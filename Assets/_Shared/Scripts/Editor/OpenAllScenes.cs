@@ -3,12 +3,27 @@ using UnityEditor.SceneManagement;
 
 public static class OpenAllScenes
 {
+    static readonly string[] Names = { "Main", "Shicheng_NPC", "Yunfan_Indoor", "Zijian_Outdoor" };
+
     [MenuItem("FarmSide/Open All Scenes")]
     static void Open()
     {
         if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
-        EditorSceneManager.OpenScene($"Assets/Scenes/{SceneBootstrap.MainScene}.unity", OpenSceneMode.Single);
-        foreach (var s in SceneBootstrap.Scenes)
-            EditorSceneManager.OpenScene($"Assets/Scenes/{s}.unity", OpenSceneMode.Additive);
+        for (int i = 0; i < Names.Length; i++)
+        {
+            string path = FindScene(Names[i]);
+            if (path == null) { UnityEngine.Debug.LogWarning($"Scene {Names[i]} not found"); continue; }
+            EditorSceneManager.OpenScene(path, i == 0 ? OpenSceneMode.Single : OpenSceneMode.Additive);
+        }
+    }
+
+    static string FindScene(string name)
+    {
+        foreach (var guid in AssetDatabase.FindAssets($"{name} t:Scene"))
+        {
+            var p = AssetDatabase.GUIDToAssetPath(guid);
+            if (System.IO.Path.GetFileNameWithoutExtension(p) == name) return p;
+        }
+        return null;
     }
 }
