@@ -1,0 +1,7 @@
+Farm Animals Pack by Quaternius
+License: CC0 1.0 Universal; original License.txt included.
+Creator: https://quaternius.com/packs/farmanimal.html
+Download: https://opengameart.org/sites/default/files/Farm%20Animals%20by%20%40Quaternius.zip
+Retrieved 2026-11-13. Included only Cow.fbx and Sheep.fbx from the FBX directory.
+Original model geometry/rig retained; outdoor scene uses URP materials matching the pack's black, white and pink material groups.
+No paid assets, packages, or executable code imported.
