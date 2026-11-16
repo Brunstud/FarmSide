@@ -1,0 +1,206 @@
+using System;
+using System.IO;
+using UnityEditor;
+using UnityEngine;
+
+namespace Yunfan.EditorTools
+{
+    /// <summary>
+    /// Synthesises simple placeholder sound effects as WAV files so interactions have audio
+    /// before real recordings are added. Replace the files with proper sounds later; keep the names.
+    /// </summary>
+    public static class PlaceholderSfx
+    {
+        public const string AudioFolder = "Assets/Yunfan/Audio";
+        public const string ResourceFolder = "Assets/Yunfan/Resources/Yunfan";
+        const int Rate = 44100;
+
+        static System.Random rng;
+
+        public static AudioClip Get(string name)
+        {
+            bool resource = name == "sfx_error" || name == "sfx_info";
+            string path = (resource ? ResourceFolder : AudioFolder) + "/" + name + ".wav";
+            var clip = AssetDatabase.LoadAssetAtPath<AudioClip>(path);
+            if (clip != null) return clip;
+
+            rng = new System.Random(name.GetHashCode());
+            float[] data = Synthesise(name);
+            if (data == null)
+            {
+                Debug.LogError("[Sfx] unknown sound " + name);
+                return null;
+            }
+            WriteWav(path, data);
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+            clip = AssetDatabase.LoadAssetAtPath<AudioClip>(path);
+            if (clip == null) Debug.LogError("[Sfx] failed to import " + path);
+            return clip;
+        }
+
+        static float[] Synthesise(string name)
+        {
+            switch (name)
+            {
+                case "sfx_click": return Mix(Tone(0.05f, 1400f, 60f, 0.5f), Noise(0.03f, 90f, 0.5f, 1f));
+                case "sfx_switch": return Mix(Tone(0.06f, 700f, 50f, 0.6f), Noise(0.04f, 70f, 0.6f, 0.6f));
+                case "sfx_ding": return Mix(Tone(0.7f, 880f, 6f, 0.45f), Tone(0.7f, 1320f, 8f, 0.25f));
+                case "sfx_done": return Concat(Tone(0.14f, 660f, 10f, 0.45f), Tone(0.14f, 880f, 10f, 0.45f), Tone(0.5f, 1320f, 6f, 0.45f));
+                case "sfx_sparkle": return Concat(Tone(0.08f, 1568f, 14f, 0.35f), Tone(0.08f, 2093f, 14f, 0.35f), Tone(0.08f, 2637f, 14f, 0.35f), Tone(0.4f, 3136f, 8f, 0.35f));
+                case "sfx_chop": return Mix(Tone(0.12f, 160f, 35f, 0.8f), Noise(0.06f, 60f, 0.5f, 0.5f));
+                case "sfx_splash": return Noise(0.35f, 9f, 0.6f, 0.25f);
+                case "sfx_scrub": return Noise(0.16f, 14f, 0.35f, 0.7f);
+                case "sfx_stir": return Noise(0.3f, 8f, 0.4f, 0.12f);
+                case "sfx_ignite": return Mix(Noise(0.45f, 5f, 0.6f, 0.08f), Tone(0.04f, 2000f, 80f, 0.4f));
+                case "sfx_door": return Mix(Tone(0.25f, 90f, 14f, 0.8f), Noise(0.1f, 30f, 0.3f, 0.2f));
+                case "sfx_error": return Concat(Buzz(0.12f, 196f, 0.35f), Buzz(0.2f, 147f, 0.35f));
+                case "sfx_info": return Tone(0.25f, 740f, 12f, 0.35f);
+                case "loop_water": return Loop(Noise(1.6f, 0f, 0.5f, 0.9f));
+                case "loop_flame": return Loop(Noise(1.6f, 0f, 0.7f, 0.04f));
+                case "loop_pour": return Loop(Noise(1.2f, 0f, 0.4f, 0.5f));
+                case "loop_salt": return Loop(Grains(1.0f, 40, 0.5f));
+                case "loop_whistle": return Whistle(1.0f, 2400f, 0.4f);
+                default: return null;
+            }
+        }
+
+        // ---------------------------------------------------------- generators
+
+        /// <summary>Sine with exponential decay.</summary>
+        static float[] Tone(float seconds, float hz, float decay, float gain)
+        {
+            var d = new float[(int)(seconds * Rate)];
+            for (int i = 0; i < d.Length; i++)
+            {
+                float t = (float)i / Rate;
+                d[i] = Mathf.Sin(2f * Mathf.PI * hz * t) * Mathf.Exp(-decay * t) * gain * Mathf.Min(1f, t * 400f);
+            }
+            return d;
+        }
+
+        static float[] Buzz(float seconds, float hz, float gain)
+        {
+            var d = new float[(int)(seconds * Rate)];
+            for (int i = 0; i < d.Length; i++)
+            {
+                float t = (float)i / Rate;
+                float s = Mathf.Sin(2f * Mathf.PI * hz * t) + 0.5f * Mathf.Sin(2f * Mathf.PI * hz * 3f * t) + 0.25f * Mathf.Sin(2f * Mathf.PI * hz * 5f * t);
+                float env = Mathf.Min(1f, t * 200f) * Mathf.Min(1f, (seconds - t) * 100f);
+                d[i] = s * env * gain * 0.6f;
+            }
+            return d;
+        }
+
+        /// <summary>Noise through a one-pole low-pass. decay 0 = constant level; brightness 1 = unfiltered.</summary>
+        static float[] Noise(float seconds, float decay, float gain, float brightness)
+        {
+            var d = new float[(int)(seconds * Rate)];
+            float lp = 0f;
+            for (int i = 0; i < d.Length; i++)
+            {
+                float t = (float)i / Rate;
+                float n = (float)(rng.NextDouble() * 2.0 - 1.0);
+                lp += (n - lp) * Mathf.Clamp01(brightness);
+                float level = brightness < 0.3f ? lp * (1f + (0.3f - brightness) * 12f) : lp;
+                d[i] = Mathf.Clamp(level, -1f, 1f) * Mathf.Exp(-decay * t) * gain * Mathf.Min(1f, t * 300f);
+            }
+            return d;
+        }
+
+        static float[] Grains(float seconds, int count, float gain)
+        {
+            var d = new float[(int)(seconds * Rate)];
+            for (int g = 0; g < count; g++)
+            {
+                int start = rng.Next(0, d.Length - 400);
+                float amp = gain * (0.4f + 0.6f * (float)rng.NextDouble());
+                for (int i = 0; i < 300; i++)
+                    d[start + i] += (float)(rng.NextDouble() * 2.0 - 1.0) * amp * Mathf.Exp(-i / 40f);
+            }
+            return d;
+        }
+
+        static float[] Whistle(float seconds, float hz, float gain)
+        {
+            var d = new float[(int)(seconds * Rate)];
+            double phase = 0;
+            float lp = 0f;
+            for (int i = 0; i < d.Length; i++)
+            {
+                float t = (float)i / Rate;
+                // Whole numbers of vibrato cycles so the loop point is seamless enough.
+                float f = hz * (1f + 0.012f * Mathf.Sin(2f * Mathf.PI * 6f * t));
+                phase += 2.0 * Math.PI * f / Rate;
+                float n = (float)(rng.NextDouble() * 2.0 - 1.0);
+                lp += (n - lp) * 0.6f;
+                d[i] = ((float)Math.Sin(phase) * 0.8f + (float)Math.Sin(phase * 2.0) * 0.15f + lp * 0.12f) * gain;
+            }
+            return Loop(d);
+        }
+
+        /// <summary>Cross-fades the end into the start so the clip loops without a click.</summary>
+        static float[] Loop(float[] d)
+        {
+            int fade = Rate / 5;
+            int len = d.Length - fade;
+            var o = new float[len];
+            for (int i = 0; i < len; i++)
+            {
+                if (i < fade)
+                {
+                    float k = (float)i / fade;
+                    o[i] = d[i] * k + d[len + i] * (1f - k);
+                }
+                else o[i] = d[i];
+            }
+            return o;
+        }
+
+        static float[] Mix(params float[][] parts)
+        {
+            int n = 0;
+            foreach (var p in parts) n = Mathf.Max(n, p.Length);
+            var o = new float[n];
+            foreach (var p in parts)
+                for (int i = 0; i < p.Length; i++) o[i] += p[i];
+            return o;
+        }
+
+        static float[] Concat(params float[][] parts)
+        {
+            int n = 0;
+            foreach (var p in parts) n += p.Length;
+            var o = new float[n];
+            int at = 0;
+            foreach (var p in parts)
+            {
+                Array.Copy(p, 0, o, at, p.Length);
+                at += p.Length;
+            }
+            return o;
+        }
+
+        static void WriteWav(string assetPath, float[] samples)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(assetPath));
+            using (var w = new BinaryWriter(File.Create(assetPath)))
+            {
+                int bytes = samples.Length * 2;
+                w.Write(System.Text.Encoding.ASCII.GetBytes("RIFF"));
+                w.Write(36 + bytes);
+                w.Write(System.Text.Encoding.ASCII.GetBytes("WAVEfmt "));
+                w.Write(16);
+                w.Write((short)1);      // PCM
+                w.Write((short)1);      // mono
+                w.Write(Rate);
+                w.Write(Rate * 2);
+                w.Write((short)2);
+                w.Write((short)16);
+                w.Write(System.Text.Encoding.ASCII.GetBytes("data"));
+                w.Write(bytes);
+                foreach (float s in samples)
+                    w.Write((short)(Mathf.Clamp(s, -1f, 1f) * 32000f));
+            }
+        }
+    }
+}
