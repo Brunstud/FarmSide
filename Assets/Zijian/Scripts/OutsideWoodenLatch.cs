@@ -38,9 +38,12 @@ public sealed class OutsideWoodenLatch : XRSimpleInteractable
         var rig=interactor.transform.GetComponentInParent<XROrigin>();
         if(rig==null||rig.Camera==null)return false;
         eye=rig.Camera.transform;
+        // Measure reach from the fixed latch mount, not the bolt as it slides away.
+        // Otherwise a valid gradual drag can cancel itself just before unlocking.
+        var latchMount=slidingBar.parent.TransformPoint(restPosition);
         return gate.transform.InverseTransformPoint(eye.position).z<-.15f
             && gate.transform.InverseTransformPoint(interactor.transform.position).z<-.12f
-            && Vector3.Distance(interactor.transform.position,slidingBar.position)<2;
+            && Vector3.Distance(interactor.transform.position,latchMount)<2;
     }
     public override bool IsSelectableBy(IXRSelectInteractor interactor)=>base.IsSelectableBy(interactor)&&CanOperate(interactor,out _);
     public override bool IsHoverableBy(IXRHoverInteractor interactor)=>base.IsHoverableBy(interactor)&&interactor is IXRSelectInteractor hand&&CanOperate(hand,out _);
@@ -87,7 +90,7 @@ public sealed class OutsideWoodenLatch : XRSimpleInteractable
             if(!TryDragX(hand,out float currentX))return;
             offset=Mathf.Clamp(startOffset+startHandX-currentX,0,travel);
             slidingBar.localPosition=restPosition+Vector3.left*offset;
-            if(offset>=travel-.02f && gate.TryReleaseLatch(selectedEye.position))EndSelection(hand);
+            if(offset>=travel*.75f && gate.TryReleaseLatch(selectedEye.position))EndSelection(hand);
         }
         else if(!gate.IsOpen&&!gate.Motion.IsMoving)
         {
