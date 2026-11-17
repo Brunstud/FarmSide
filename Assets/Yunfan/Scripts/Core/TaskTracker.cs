@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Text;
+using TMPro;
 using UnityEngine;
 
 namespace Yunfan
@@ -7,85 +9,76 @@ namespace Yunfan
     [Serializable]
     public class TaskEntry
     {
-        [Tooltip("Lower-case id. Completing the task raises the event task_done:<id>.")]
-        public string id;
-        [Tooltip("Text shown on the task board.")]
+        public string id;       // raises task_done:<id>
         public string label;
         [NonSerialized] public bool done;
     }
 
-    /// <summary>
-    /// Progress of one group of tasks (for example the kitchen chores of day 1).
-    /// Interactions report a finished task with <see cref="Report"/>; the tracker raises
-    /// task_done:&lt;id&gt; on the shared event bus, and <see cref="allDoneEvent"/> once every task is done.
-    /// </summary>
+    // One group of tasks (e.g. the day 1 kitchen chores) and the note that lists them.
+    // Anything can call TaskTracker.Report(group, id) when a task is finished.
     public class TaskTracker : MonoBehaviour
     {
         public string groupId;
         public string title;
         public List<TaskEntry> tasks = new List<TaskEntry>();
-        [Tooltip("Full event id raised when every task in the group is done, e.g. task_done:indoor_day1.")]
         public string allDoneEvent;
-        [Tooltip("Line shown on the task board once everything is done.")]
         public string allDoneMessage;
+        public TMP_Text board;
+        public FeedbackPlayer tick;
+        public bool hideUndone;     // clue board: entries not found yet show as ???
 
         static readonly Dictionary<string, TaskTracker> groups = new Dictionary<string, TaskTracker>();
 
-        /// <summary>Raised whenever a task of this group changes.</summary>
-        public event Action Changed;
-
-        public int DoneCount { get; private set; }
-        public int Total => tasks.Count;
-        public bool AllDone => Total > 0 && DoneCount >= Total;
-
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { groups.Clear(); }
-
-        public static TaskTracker Find(string groupId)
-        {
-            groups.TryGetValue(groupId ?? "", out var t);
-            return t;
-        }
-
-        /// <summary>Marks a task as done. Safe to call more than once and when no tracker exists.</summary>
-        public static void Report(string groupId, string taskId)
-        {
-            var tracker = Find(groupId);
-            if (tracker != null) tracker.Complete(taskId);
-            else Debug.LogWarning("[Tasks] no tracker for group '" + groupId + "' (task " + taskId + ")");
-        }
-
         void Awake()
         {
-            if (!string.IsNullOrEmpty(groupId)) groups[groupId] = this;
+            groups[groupId] = this;
+            Refresh();
         }
 
-        void OnDestroy()
+        void OnEnable() { GameEvents.OnEvent += OnGameEvent; }
+        void OnDisable() { GameEvents.OnEvent -= OnGameEvent; }
+
+        public static void Report(string groupId, string taskId)
         {
-            if (Find(groupId) == this) groups.Remove(groupId);
+            if (groups.TryGetValue(groupId, out var tracker) && tracker != null) tracker.Complete(taskId);
         }
 
-        public bool IsDone(string taskId)
+        // a line can stand for work finished elsewhere, e.g. the whole kitchen list on the day list
+        void OnGameEvent(string id)
         {
-            foreach (var t in tasks)
-                if (t.id == taskId) return t.done;
-            return false;
+            var task = tasks.Find(t => "task_done:" + t.id == id);
+            if (task != null && !task.done) MarkDone(task, false);
         }
 
-        public void Complete(string taskId)
+        void Complete(string taskId)
         {
+            var task = tasks.Find(t => t.id == taskId);
+            if (task != null && !task.done) MarkDone(task, true);
+        }
+
+        void MarkDone(TaskEntry task, bool raise)
+        {
+            task.done = true;
+            if (raise) GameEvents.Raise("task_done:" + task.id);
+            if (tick != null) tick.Play();
+            if (tasks.TrueForAll(t => t.done) && allDoneEvent != "") GameEvents.Raise(allDoneEvent);
+            Refresh();
+        }
+
+        void Refresh()
+        {
+            if (board == null) return;
+            int count = 0;
+            var sb = new StringBuilder("<b>" + title + "</b>\n");
             foreach (var t in tasks)
             {
-                if (t.id != taskId) continue;
-                if (t.done) return;
-                t.done = true;
-                DoneCount++;
-                GameEvents.Raise("task_done:" + t.id);
-                Changed?.Invoke();
-                if (AllDone && !string.IsNullOrEmpty(allDoneEvent)) GameEvents.Raise(allDoneEvent);
-                return;
+                if (t.done) count++;
+                if (hideUndone) sb.Append(t.done ? "<color=#7a2a1a>" + t.label + "</color>\n" : "- ???\n");
+                else sb.Append(t.done ? "<color=#3a7a3a><s>" + t.label + "</s>  done</color>\n" : "- " + t.label + "\n");
             }
-            Debug.LogWarning("[Tasks] group '" + groupId + "' has no task '" + taskId + "'");
+            sb.Append("\n<b>" + count + " / " + tasks.Count + (hideUndone ? " found" : " done") + "</b>");
+            if (count == tasks.Count) sb.Append("\n<color=#3a7a3a>" + allDoneMessage + "</color>");
+            board.text = sb.ToString();
         }
     }
 }

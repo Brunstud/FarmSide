@@ -2,66 +2,84 @@ using UnityEngine;
 
 namespace Yunfan
 {
-    /// <summary>
-    /// One-shot direct feedback for an interaction: a spatial sound, a particle burst and a
-    /// short eased "punch" of a transform. Any of the three can be left empty.
-    /// </summary>
+    // Sound + particles + a little scale bump for an interaction.
+    // One-shot: call Play(). Continuous (water, flame, whistle): tick isLoop and call SetLoop().
     public class FeedbackPlayer : MonoBehaviour
     {
-        [Header("Sound")]
         public AudioSource source;
-        public AudioClip[] clips;
-        [Range(0f, 1f)] public float volume = 0.8f;
-        [Range(0f, 0.5f)] public float pitchJitter = 0.08f;
-
-        [Header("Particles")]
+        public AudioClip clip;
+        public float volume = 0.8f;
         public ParticleSystem particles;
-        public int burstCount = 12;
-
-        [Header("Motion ease")]
+        public int burstCount = 10;
         public Transform punchTarget;
         public float punchAmount = 0.15f;
-        public float punchTime = 0.3f;
+
+        public bool isLoop;
+        public Light glow;
+        public float glowIntensity = 1.5f;
 
         Vector3 baseScale;
-        float punchT = 1f;
-        bool hasBase;
+        float punch = 1f, level;
+        bool on;
 
-        public void Play()
+        void Awake()
         {
-            PlayAt(particles != null ? particles.transform.position : transform.position);
+            if (punchTarget != null) baseScale = punchTarget.localScale;
+            if (!isLoop) return;
+            if (particles != null) particles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            if (glow != null) glow.intensity = 0f;
+            if (source != null)
+            {
+                source.clip = clip;
+                source.loop = true;
+                source.volume = 0f;
+            }
         }
 
-        /// <summary>Plays the feedback with the particle burst moved to a world position.</summary>
-        public void PlayAt(Vector3 worldPosition)
+        public void Play() { PlayAt(transform.position); }
+
+        public void PlayAt(Vector3 position)
         {
-            if (source != null && clips != null && clips.Length > 0)
+            if (source != null && clip != null)
             {
-                var clip = clips[Random.Range(0, clips.Length)];
-                if (clip != null)
-                {
-                    source.pitch = 1f + Random.Range(-pitchJitter, pitchJitter);
-                    source.PlayOneShot(clip, volume);
-                }
+                source.pitch = Random.Range(0.92f, 1.08f);
+                source.PlayOneShot(clip, volume);
             }
             if (particles != null)
             {
-                particles.transform.position = worldPosition;
+                particles.transform.position = position;
                 particles.Emit(burstCount);
             }
-            if (punchTarget != null)
+            if (punchTarget != null) punch = 0f;
+        }
+
+        public void SetLoop(bool value)
+        {
+            if (value == on) return;
+            on = value;
+            if (particles != null)
             {
-                if (!hasBase) { baseScale = punchTarget.localScale; hasBase = true; }
-                punchT = 0f;
+                if (on) particles.Play(true);
+                else particles.Stop(true, ParticleSystemStopBehavior.StopEmitting);
             }
+            if (on && source != null && !source.isPlaying) source.Play();
         }
 
         void Update()
         {
-            if (punchTarget == null || punchT >= 1f) return;
-            punchT = Mathf.Min(1f, punchT + Time.deltaTime / Mathf.Max(0.01f, punchTime));
-            punchTarget.localScale = baseScale * (1f + punchAmount * Ease.Punch(punchT));
-            if (punchT >= 1f) punchTarget.localScale = baseScale;
+            if (punch < 1f)
+            {
+                punch = Mathf.Min(1f, punch + Time.deltaTime / 0.3f);
+                // quick up, slow settle
+                float bump = Mathf.Sin(punch * Mathf.PI) * (1f - punch);
+                punchTarget.localScale = baseScale * (1f + punchAmount * bump);
+            }
+            if (!isLoop) return;
+            level = Mathf.MoveTowards(level, on ? 1f : 0f, Time.deltaTime * 4f);
+            if (glow != null) glow.intensity = glowIntensity * level;
+            if (source == null) return;
+            source.volume = volume * level;
+            if (level <= 0f && source.isPlaying) source.Stop();
         }
     }
 }

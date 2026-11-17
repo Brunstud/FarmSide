@@ -1,14 +1,10 @@
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.XR.Interaction.Toolkit;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
 
 namespace Yunfan
 {
-    /// <summary>
-    /// Kettle: filled under a running tap, heated on a lit burner, whistles when it boils and
-    /// keeps whistling until it is picked up, then pours hot water when tilted.
-    /// </summary>
+    // Fill at the tap, heat on a lit burner, whistles when it boils until picked up.
     [RequireComponent(typeof(PourSource))]
     public class Kettle : MonoBehaviour
     {
@@ -17,110 +13,53 @@ namespace Yunfan
 
         public float fillSeconds = 3f;
         public float boilSeconds = 8f;
-        [Tooltip("Seconds of pouring a full kettle holds.")]
-        public float pourSeconds = 8f;
-        public LoopFeedback whistle;
-        public LoopFeedback steam;
+        public FeedbackPlayer whistle;
         public FeedbackPlayer fullFeedback;
 
         public static readonly List<Kettle> All = new List<Kettle>();
 
-        /// <summary>0 empty .. 1 full.</summary>
-        public float Water { get; private set; }
-        /// <summary>0 cold .. 1 boiling.</summary>
-        public float Heat { get; private set; }
-        public bool Boiled { get; private set; }
-        public bool IsHeld => grab != null && grab.isSelected;
+        public bool IsHeld => grab.isSelected;
 
         PourSource pour;
         XRGrabInteractable grab;
-
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { All.Clear(); }
+        float water, heat;
 
         void Awake()
         {
             pour = GetComponent<PourSource>();
             grab = GetComponent<XRGrabInteractable>();
-            Refresh();
+            grab.selectEntered.AddListener(_ => whistle.SetLoop(false));
+            pour.hasContent = false;
+            pour.contentId = ColdWater;
         }
 
-        void OnEnable()
-        {
-            All.Add(this);
-            pour.Pouring += OnPouring;
-            if (grab != null) grab.selectEntered.AddListener(OnGrabbed);
-        }
+        void OnEnable() { All.Add(this); }
+        void OnDisable() { All.Remove(this); }
 
-        void OnDisable()
-        {
-            All.Remove(this);
-            pour.Pouring -= OnPouring;
-            if (grab != null) grab.selectEntered.RemoveListener(OnGrabbed);
-        }
-
-        void OnGrabbed(SelectEnterEventArgs _)
-        {
-            if (whistle != null) whistle.SetActive(false);
-        }
-
-        /// <summary>Called by a running tap while the kettle is under it.</summary>
+        // called by the tap while the kettle is under it
         public void AddWater(float seconds)
         {
-            if (Water >= 1f) return;
-            Water = Mathf.Min(1f, Water + seconds / fillSeconds);
-            // Cold water cools the kettle down again.
-            Heat = Mathf.Max(0f, Heat - seconds / fillSeconds);
-            if (Heat < 0.95f) SetBoiled(false);
-            if (Water >= 1f)
-            {
-                if (fullFeedback != null) fullFeedback.Play();
-                HintToast.Info("The kettle is full.", transform.position);
-            }
-            Refresh();
+            if (water >= 1f) return;
+            water += seconds / fillSeconds;
+            pour.hasContent = true;
+            if (water < 1f) return;
+            fullFeedback.Play();
+            HintPanel.Toast("The kettle is full.", transform.position, false);
         }
 
-        /// <summary>Called by a lit burner while the kettle stands on it.</summary>
+        // called by a lit burner while the kettle stands on it
         public void AddHeat(float seconds)
         {
-            if (Water <= 0.05f)
+            if (water < 1f)
             {
-                HintToast.Error("The kettle is empty. Fill it at the tap first.", transform.position);
+                HintPanel.Toast("The kettle needs water. Fill it at the tap first.", transform.position);
                 return;
             }
-            if (Boiled) return;
-            Heat = Mathf.Min(1f, Heat + seconds / boilSeconds);
-            if (Heat >= 1f)
-            {
-                SetBoiled(true);
-                if (whistle != null && !IsHeld) whistle.SetActive(true);
-            }
-            Refresh();
-        }
-
-        void OnPouring(float seconds)
-        {
-            Water = Mathf.Max(0f, Water - seconds / pourSeconds);
-            if (Water <= 0f)
-            {
-                Heat = 0f;
-                SetBoiled(false);
-            }
-            Refresh();
-        }
-
-        void SetBoiled(bool boiled)
-        {
-            if (Boiled == boiled) return;
-            Boiled = boiled;
-            if (!boiled && whistle != null) whistle.SetActive(false);
-        }
-
-        void Refresh()
-        {
-            pour.hasContent = Water > 0f;
-            pour.contentId = Boiled ? HotWater : ColdWater;
-            if (steam != null) steam.SetActive(Boiled);
+            if (heat >= 1f) return;
+            heat += seconds / boilSeconds;
+            if (heat < 1f) return;
+            pour.contentId = HotWater;
+            whistle.SetLoop(true);
         }
     }
 }

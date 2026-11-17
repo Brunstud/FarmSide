@@ -1,0 +1,480 @@
+using System.Collections.Generic;
+using TMPro;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.XR.Interaction.Toolkit.Interactables;
+using static Yunfan.EditorTools.BuildKit;
+
+namespace Yunfan.EditorTools
+{
+    public static class BedroomBuilder
+    {
+        const string ScenePath = "Assets/Yunfan/Sandbox/Yunfan_Bedroom.unity";
+        const string PrefabPath = "Assets/Yunfan/Prefabs/Bedroom.prefab";
+        const string KitchenPrefab = "Assets/Yunfan/Prefabs/Kitchen.prefab";
+        const string DayGroup = "day1";
+        const string ClueGroup = "clues";
+
+        // Room interior: x -7.3..-1.9, z 0.1..5.8. Door in the east wall (x -1.8), z 2.4..3.6.
+        const float WestX = -7.3f, EastX = -1.9f, SouthZ = 0.1f, NorthZ = 5.8f;
+        static readonly Vector3 PlayerStart = new Vector3(-5.2f, 0f, 3.0f); // beside the bed, facing the dresser (+Z)
+
+        static Transform bedroom;
+        static GameObject bedModel;
+        static Material matWood, matWoodDark, matCork, matPaper, matDenim, matDoor, matBrass, matWhite, matRed, matBulb, matStrap;
+
+        [MenuItem("Tools/Yunfan/Build Bedroom Sandbox")]
+        public static void Build()
+        {
+            Begin("[Bedroom]");
+            CreateMaterials();
+
+            var indoor = HouseGreyboxBuilder.CreateShell(PlayerStart, out bool rig, out bool sim);
+            foreach (var n in new[] { "Temp_Lights/Light_Bedroom", "Temp_Lights/Light_Kitchen" })
+            {
+                var l = GameObject.Find(n);
+                if (l != null) Object.DestroyImmediate(l);
+            }
+
+            // the kitchen too, so the whole of day 1 can be played here
+            var kitchenPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(KitchenPrefab);
+            bool kitchenPlaced = kitchenPrefab != null;
+            if (kitchenPlaced) ((GameObject)PrefabUtility.InstantiatePrefab(kitchenPrefab, indoor.scene)).transform.SetParent(indoor.transform, false);
+            else Debug.LogError("[Bedroom] kitchen prefab not found: " + KitchenPrefab);
+
+            bedroom = new GameObject("Bedroom").transform;
+            bedroom.SetParent(indoor.transform, false);
+
+            BuildFurniture();
+            Physics.SyncTransforms();
+            BuildBed();
+            BuildDresser();
+            BuildWardrobe();
+            BuildClueBoard();
+            BuildLights();
+            BuildDoor();
+
+            PrefabUtility.SaveAsPrefabAssetAndConnect(bedroom.gameObject, PrefabPath, InteractionMode.AutomatedAction);
+
+            // Stands in for Main's clock and the outdoor part: indoor done -> night, sleep -> morning.
+            var clockGo = new GameObject("Sandbox_Clock");
+            var clock = clockGo.AddComponent<GameClock>();
+            clock.hour = 7f;
+            var rules = clockGo.AddComponent<TimeRules>();
+            rules.rules = new[]
+            {
+                new TimeRules.Rule { eventId = "task_done:indoor_day1", jump = true, toHour = 20f, blendSeconds = 2f },
+                new TimeRules.Rule { eventId = "task_done:sleep_day1", jump = true, toHour = 7f, blendSeconds = 2f },
+            };
+
+            var scene = indoor.scene;
+            EditorSceneManager.MarkSceneDirty(scene);
+            bool saved = EditorSceneManager.SaveScene(scene, ScenePath);
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+
+            Debug.Log("[Bedroom] scene saved=" + saved + " path=" + ScenePath + " prefab=" + PrefabPath
+                      + "\n[Bedroom] XR Origin placed=" + rig + " at " + PlayerStart + ", simulator placed=" + sim + ", kitchen placed=" + kitchenPlaced
+                      + "\n[Bedroom] grabbables=" + bedroom.GetComponentsInChildren<XRGrabInteractable>(true).Length
+                      + " simple interactables=" + bedroom.GetComponentsInChildren<XRSimpleInteractable>(true).Length
+                      + " tutorials=" + bedroom.GetComponentsInChildren<TutorialPopup>(true).Length
+                      + " colliders=" + bedroom.GetComponentsInChildren<Collider>(true).Length
+                      + " joints=" + bedroom.GetComponentsInChildren<Joint>(true).Length
+                      + "\n" + report);
+        }
+
+        // ------------------------------------------------------------ furniture
+
+        static void BuildFurniture()
+        {
+            var g = Group("Furniture");
+            // bed in the north-west corner, headboard against the north wall
+            var bed = bedModel = FurnitureSized(g, "Bed", "bedSingle", new Vector3(WestX + 0.02f, 0f, NorthZ - 2.07f), new Vector3(1.0f, 0f, 2.05f));
+            var names = new List<string>();
+            foreach (var t in bed.GetComponentsInChildren<Transform>()) names.Add(t.name);
+            report.AppendLine("[Bedroom] bed parts: " + string.Join(", ", names));
+
+            FurnitureSized(g, "Nightstand", "sideTable", new Vector3(-6.2f, 0f, NorthZ - 0.47f), new Vector3(0.5f, 0.55f, 0.45f));
+            FurnitureSized(g, "Rug", "rugRectangle", new Vector3(-5.6f, 0f, 1.7f), new Vector3(2.2f, 0f, 1.5f));
+        }
+
+        // ------------------------------------------------------------------ bed
+
+        static void BuildBed()
+        {
+            var g = Group("BedInteraction");
+            const float bx = WestX + 0.52f;     // middle of the bed
+            float pz = NorthZ - 0.38f;
+            float pillowY = SurfaceY("pillow", bx, pz);
+            float mattressY = SurfaceY("mattress", bx, NorthZ - 1.1f);
+
+            bool modelHasPillow = false;
+            foreach (var t in bedModel.GetComponentsInChildren<Transform>())
+                if (t.name.ToLower().Contains("pillow")) modelHasPillow = true;
+            if (!modelHasPillow)
+            {
+                FurnitureSized(g, "Pillow", "pillow", new Vector3(bx - 0.28f, mattressY, pz - 0.18f), new Vector3(0.56f, 0.12f, 0.36f));
+                pillowY = mattressY + 0.12f;
+            }
+
+            // grip the pillow to sleep
+            var pillow = new GameObject("PillowSleep");
+            pillow.transform.SetParent(g, false);
+            pillow.transform.position = new Vector3(bx, pillowY - 0.06f, pz);
+            var box = pillow.AddComponent<BoxCollider>();
+            box.size = new Vector3(0.6f, 0.22f, 0.42f);
+            pillow.AddComponent<XRSimpleInteractable>();
+            var sleep = pillow.AddComponent<Bed>();
+            sleep.sleepFeedback = Feedback(pillow.transform, "SleepFeedback", Vector3.zero, "sfx_done");
+            Tutorial(pillow, "bed_sleep", "When the day's work is done and it is dark outside, grip the pillow to go to sleep.", new Vector3(0.3f, 0.35f, -0.2f));
+
+            // carved on the west wall beside the pillow: only readable with your head on the pillow
+            var view = Marker(g, "LyingViewpoint", Vector3.zero);
+            view.position = new Vector3(bx, pillowY + 0.15f, pz - 0.05f);
+            var writing = new GameObject("WallWriting");
+            writing.transform.SetParent(g, false);
+            writing.transform.position = new Vector3(WestX + 0.006f, mattressY + 0.28f, NorthZ - 0.95f);
+            writing.transform.rotation = Quaternion.LookRotation(Vector3.left);
+            var text = writing.AddComponent<TextMeshPro>();
+            text.rectTransform.sizeDelta = new Vector2(0.6f, 0.12f);
+            text.fontSize = 0.6f;
+            text.fontStyle = FontStyles.Italic;
+            text.characterSpacing = 6f;
+            text.alignment = TextAlignmentOptions.Center;
+            text.textWrappingMode = TextWrappingModes.NoWrap;
+            text.color = new Color(0.22f, 0.16f, 0.12f, 0.85f);
+            text.text = "DON'T DRINK THE TEA";
+            var reveal = writing.AddComponent<ViewpointReveal>();
+            reveal.viewpoint = view;
+            reveal.text = text;
+            reveal.taskGroup = ClueGroup;
+            reveal.taskId = "clue_tea_warning";
+            reveal.foundMessage = "Something is scratched into the wall... You found a clue.";
+            reveal.foundFeedback = Feedback(writing.transform, "FoundFeedback", Vector3.zero, "sfx_ding");
+            report.AppendLine("[Bedroom] pillow y=" + pillowY.ToString("F2") + " mattress y=" + mattressY.ToString("F2") + " model has pillow=" + modelHasPillow);
+        }
+
+        // -------------------------------------------------------------- dresser
+
+        static void BuildDresser()
+        {
+            // Built from boxes so the top drawer has a real cavity. Front faces -Z, back on the north wall.
+            var g = Group("Dresser");
+            const float x0 = -4.7f, x1 = -3.7f, zf = 5.33f, zb = NorthZ - 0.02f;
+            float cx = (x0 + x1) * 0.5f, w = x1 - x0, d = zb - zf, cz = (zf + zb) * 0.5f;
+            var body = new GameObject("Body");
+            body.transform.SetParent(g, false);
+            Box(body.transform, "Plinth", new Vector3(cx, 0.025f, cz), new Vector3(w, 0.05f, d), matWoodDark);
+            Box(body.transform, "SideL", new Vector3(x0 + 0.015f, 0.41f, cz), new Vector3(0.03f, 0.72f, d), matWood);
+            Box(body.transform, "SideR", new Vector3(x1 - 0.015f, 0.41f, cz), new Vector3(0.03f, 0.72f, d), matWood);
+            Box(body.transform, "Top", new Vector3(cx, 0.785f, cz - 0.01f), new Vector3(w + 0.04f, 0.03f, d + 0.02f), matWood);
+            Box(body.transform, "Back", new Vector3(cx, 0.41f, zb - 0.01f), new Vector3(w - 0.06f, 0.72f, 0.02f), matWood);
+            Box(body.transform, "Divider", new Vector3(cx, 0.56f, cz), new Vector3(w - 0.06f, 0.02f, d - 0.02f), matWood);
+            // two fake drawers below
+            Box(body.transform, "LowerFront", new Vector3(cx, 0.30f, zf + 0.01f), new Vector3(w - 0.06f, 0.50f, 0.02f), matWood);
+            Box(body.transform, "Seam", new Vector3(cx, 0.30f, zf - 0.001f), new Vector3(w - 0.08f, 0.006f, 0.004f), matWoodDark, false);
+            foreach (float ky in new[] { 0.425f, 0.175f })
+                Prim(PrimitiveType.Sphere, "Knob", body.transform, new Vector3(cx, ky, zf - 0.015f), Vector3.one * 0.035f, matBrass, 0);
+            SetStatic(body);
+
+            // the working drawer: slides out along -Z on a ConfigurableJoint
+            var drawer = Root("Drawer", bedroom, new Vector3(cx, 0.58f, 5.53f), 0f);
+            var t = drawer.transform;
+            Box(t, "Front", new Vector3(0f, 0.09f, -0.218f), new Vector3(0.93f, 0.185f, 0.025f), matWood, true, true);
+            Box(t, "Bottom", new Vector3(0f, 0.005f, 0f), new Vector3(0.90f, 0.01f, 0.41f), matWoodDark, true, true);
+            Box(t, "SideL", new Vector3(-0.455f, 0.07f, 0f), new Vector3(0.01f, 0.13f, 0.41f), matWoodDark, true, true);
+            Box(t, "SideR", new Vector3(0.455f, 0.07f, 0f), new Vector3(0.01f, 0.13f, 0.41f), matWoodDark, true, true);
+            Box(t, "Back", new Vector3(0f, 0.07f, 0.2f), new Vector3(0.90f, 0.13f, 0.01f), matWoodDark, true, true);
+            Prim(PrimitiveType.Sphere, "Knob", t, new Vector3(0f, 0.09f, -0.24f), Vector3.one * 0.04f, matBrass, 1);
+            var rb = drawer.AddComponent<Rigidbody>();
+            rb.mass = 2f;
+            rb.linearDamping = 3f;
+            var joint = drawer.AddComponent<ConfigurableJoint>();
+            joint.xMotion = ConfigurableJointMotion.Locked;
+            joint.yMotion = ConfigurableJointMotion.Locked;
+            joint.zMotion = ConfigurableJointMotion.Limited;
+            joint.angularXMotion = ConfigurableJointMotion.Locked;
+            joint.angularYMotion = ConfigurableJointMotion.Locked;
+            joint.angularZMotion = ConfigurableJointMotion.Locked;
+            // the limit is symmetric, so centre it half way out: closed .. 0.36 m open
+            const float travel = 0.36f;
+            joint.autoConfigureConnectedAnchor = false;
+            joint.anchor = Vector3.zero;
+            joint.connectedAnchor = drawer.transform.position + Vector3.back * (travel * 0.5f);
+            joint.linearLimit = new SoftJointLimit { limit = travel * 0.5f };
+            var grab = drawer.AddComponent<XRGrabInteractable>();
+            grab.movementType = XRBaseInteractable.MovementType.VelocityTracking;
+            grab.trackRotation = false;
+            grab.throwOnDetach = false;
+            grab.useDynamicAttach = true;
+            Tutorial(drawer, "drawer", "Grab the drawer and pull it out.", new Vector3(0f, 0.38f, -0.25f), true);
+
+            BuildDayList(new Vector3(cx - 0.12f, 0.596f, 5.5f));
+        }
+
+        static void BuildDayList(Vector3 pos)
+        {
+            var paper = Root("DayList", bedroom, pos, 0f);
+            Prim(PrimitiveType.Cube, "Paper", paper.transform, Vector3.zero, new Vector3(0.21f, 0.004f, 0.28f), matPaper, 0);
+            var box = paper.AddComponent<BoxCollider>();
+            box.size = new Vector3(0.21f, 0.012f, 0.28f);
+            Grabbable(paper, 0.03f);
+
+            var textGo = new GameObject("Text");
+            textGo.transform.SetParent(paper.transform, false);
+            textGo.transform.localPosition = new Vector3(0f, 0.0035f, 0f);
+            textGo.transform.localRotation = Quaternion.LookRotation(Vector3.down, Vector3.forward);
+            var text = textGo.AddComponent<TextMeshPro>();
+            text.rectTransform.sizeDelta = new Vector2(0.19f, 0.26f);
+            text.fontSize = 0.13f;
+            text.color = new Color(0.12f, 0.10f, 0.08f);
+            text.alignment = TextAlignmentOptions.TopLeft;
+            text.textWrappingMode = TextWrappingModes.Normal;
+            text.text = "<b>Day 1</b>";
+
+            var tracker = paper.AddComponent<TaskTracker>();
+            tracker.groupId = DayGroup;
+            tracker.title = "Day 1 - Welcome!";
+            tracker.tasks = new List<TaskEntry>
+            {
+                new TaskEntry { id = "read_list", label = "Find this list" },
+                new TaskEntry { id = "bedroom_light", label = "Turn on the light" },
+                new TaskEntry { id = "get_dressed", label = "Put on your work clothes (wardrobe)" },
+                new TaskEntry { id = "kitchen_day1", label = "Kitchen chores (list on the fridge)" },
+            };
+            tracker.allDoneEvent = "task_done:indoor_day1";
+            tracker.allDoneMessage = "All done! Go and find her outside.";
+            tracker.board = text;
+            tracker.tick = Feedback(paper.transform, "TickFeedback", Vector3.zero, "sfx_done");
+
+            var pick = paper.AddComponent<GrabReport>();
+            pick.taskGroup = DayGroup;
+            pick.taskId = "read_list";
+        }
+
+        // ------------------------------------------------------------- wardrobe
+
+        static void BuildWardrobe()
+        {
+            // A closed bookcase with two doors, turned to face +Z against the south wall.
+            var g = Group("Wardrobe");
+            var body = FurnitureSized(g, "WardrobeBody", "bookcaseClosedDoors", new Vector3(-6.9f, 0f, SouthZ + 0.02f), new Vector3(1.1f, 2.0f, 0.55f), 180f);
+            // doors: hinge on the outer edges (model x 0.4 and 3.6), slab 1.6 x 7.05 units
+            var left = body.transform.Find("doorLeft");
+            var right = body.transform.Find("doorRight");
+            if (left == null || right == null)
+            {
+                Debug.LogError("[Bedroom] bookcaseClosedDoors has no doorLeft / doorRight");
+                return;
+            }
+            Door(left, g, "WardrobeDoorL", 0.83f);
+            Door(right, g, "WardrobeDoorR", -0.83f);
+            Tutorial(left.gameObject, "wardrobe", "Grab a wardrobe door and swing it open.", new Vector3(0f, 1.25f, 0f), true);
+
+            // folded work clothes on a shelf inside
+            float y = SurfaceY("wardrobe shelf", -6.35f, 0.36f, 1.45f);
+            var clothes = Root("WorkClothes", bedroom, new Vector3(-6.35f, y + 0.004f, 0.38f), 0f);
+            Prim(PrimitiveType.Cube, "Folded", clothes.transform, new Vector3(0f, 0.035f, 0f), new Vector3(0.32f, 0.07f, 0.22f), matDenim, 1);
+            Prim(PrimitiveType.Cube, "StrapL", clothes.transform, new Vector3(-0.07f, 0.072f, 0f), new Vector3(0.03f, 0.005f, 0.22f), matStrap, 0);
+            Prim(PrimitiveType.Cube, "StrapR", clothes.transform, new Vector3(0.07f, 0.072f, 0f), new Vector3(0.03f, 0.005f, 0.22f), matStrap, 0);
+            Grabbable(clothes, 0.4f);
+            var take = clothes.AddComponent<GrabReport>();
+            take.taskGroup = DayGroup;
+            take.taskId = "get_dressed";
+            take.consume = true;
+            take.message = "You put on your work clothes.";
+            take.feedback = Feedback(clothes.transform, "DressFeedback", Vector3.zero, "sfx_done");
+            Tutorial(clothes, "work_clothes", "Pick up your work clothes to get changed.", new Vector3(0f, 0.25f, 0.25f), true);
+        }
+
+        static void Door(Transform door, Transform parent, string name, float centerX)
+        {
+            door.SetParent(parent, true);
+            door.name = name;
+            // Furniture() made the whole model static with mesh colliders; a moving door needs neither
+            foreach (var mc in door.GetComponentsInChildren<MeshCollider>()) Object.DestroyImmediate(mc);
+            foreach (var t in door.GetComponentsInChildren<Transform>()) t.gameObject.isStatic = false;
+            var box = door.gameObject.AddComponent<BoxCollider>();
+            box.center = new Vector3(centerX, 3.525f, 0f);
+            box.size = new Vector3(1.44f, 6.85f, 0.3f);   // a little short of the side, top and bottom panels
+            var rb = door.gameObject.AddComponent<Rigidbody>();
+            rb.mass = 3f;
+            rb.useGravity = false;
+            rb.angularDamping = 3f;
+            var hinge = door.gameObject.AddComponent<HingeJoint>();
+            // The doors sit between the side panels; turning about the middle of the slab
+            // pushes its inner corner into the side panel and physics shoves it shut.
+            // So hinge on the front face (model units, the slab is z -0.2..0.2).
+            hinge.anchor = new Vector3(0f, 0f, -0.2f);
+            hinge.axis = Vector3.up;
+            hinge.useLimits = true;
+            // both ways allowed: the body stops it swinging inwards, so a wrong sign cannot snap it shut
+            hinge.limits = new JointLimits { min = -110f, max = 110f };
+            var grab = door.gameObject.AddComponent<XRGrabInteractable>();
+            grab.movementType = XRBaseInteractable.MovementType.VelocityTracking;
+            grab.trackRotation = false;
+            grab.throwOnDetach = false;
+            grab.useDynamicAttach = true;
+        }
+
+        // ----------------------------------------------------------- clue board
+
+        static void BuildClueBoard()
+        {
+            var board = new GameObject("ClueBoard");
+            board.transform.SetParent(bedroom, false);
+            board.transform.position = new Vector3(-4.2f, 1.6f, NorthZ - 0.03f);
+            Prim(PrimitiveType.Cube, "Frame", board.transform, new Vector3(0f, 0f, 0.008f), new Vector3(0.84f, 0.64f, 0.02f), matWoodDark, 1);
+            Prim(PrimitiveType.Cube, "Cork", board.transform, new Vector3(0f, 0f, -0.003f), new Vector3(0.78f, 0.58f, 0.004f), matCork, 0);
+            SetStatic(board);
+
+            var textGo = new GameObject("Text");
+            textGo.transform.SetParent(board.transform, false);
+            textGo.transform.localPosition = new Vector3(0f, 0f, -0.007f);
+            var text = textGo.AddComponent<TextMeshPro>();
+            text.rectTransform.sizeDelta = new Vector2(0.72f, 0.52f);
+            text.fontSize = 0.28f;
+            text.color = new Color(0.12f, 0.10f, 0.08f);
+            text.alignment = TextAlignmentOptions.TopLeft;
+            text.textWrappingMode = TextWrappingModes.Normal;
+            text.text = "<b>Clues</b>";
+
+            var tracker = board.AddComponent<TaskTracker>();
+            tracker.groupId = ClueGroup;
+            tracker.title = "Clues";
+            tracker.hideUndone = true;
+            tracker.tasks = new List<TaskEntry>
+            {
+                new TaskEntry { id = "clue_tea_warning", label = "Scratched by the bed: DON'T DRINK THE TEA" },
+                new TaskEntry { id = "clue_mirror_note", label = "Mirror note: third shelf, the red book" },
+                new TaskEntry { id = "clue_diary", label = "The old diary" },
+            };
+            tracker.allDoneEvent = "task_done:clues_all";
+            tracker.allDoneMessage = "They all point to her study...";
+            tracker.board = text;
+            tracker.tick = Feedback(board.transform, "PinFeedback", Vector3.zero, "sfx_ding");
+        }
+
+        // --------------------------------------------------------------- lights
+
+        static void BuildLights()
+        {
+            var g = Group("Lighting");
+            var lamp = new Vector3(-4.6f, 2.6f, 3.0f);
+            Prim(PrimitiveType.Cylinder, "Cord", g, new Vector3(lamp.x, 2.9f, lamp.z), new Vector3(0.012f, 0.3f, 0.012f), matWoodDark, 0);
+            var bulb = Prim(PrimitiveType.Sphere, "Bulb", g, lamp, Vector3.one * 0.14f, matBulb, 0);
+            var ceiling = PointLight(g, "CeilingLight", lamp + Vector3.down * 0.12f, 9f, 6f);
+
+            // east wall, north of the door; faces -X
+            var button = Button(g, "LightSwitch", new Vector3(EastX, 1.25f, 4.1f), Quaternion.FromToRotation(Vector3.up, Vector3.left), false, matWhite, "sfx_switch");
+            var sw = button.gameObject.AddComponent<LightSwitch>();
+            sw.lamp = ceiling;
+            sw.bulb = bulb.GetComponent<Renderer>();
+            sw.taskGroup = DayGroup;
+            sw.taskId = "bedroom_light";
+            Tutorial(button.gameObject, "poke_switch", "Push the switch with your fingertip to turn on the light.", new Vector3(-0.12f, 0.2f, 0f));
+
+            // bedside lamp on the nightstand, button on the table top beside it
+            float tx = -5.95f, tz = NorthZ - 0.25f;
+            float top = SurfaceY("nightstand", tx, tz);
+            var lampModel = FurnitureSized(g, "BedsideLamp", "lampRoundTable", new Vector3(tx - 0.1f, top, tz - 0.1f), new Vector3(0.2f, 0f, 0.2f));
+            var lb = BoundsOf(lampModel);
+            report.AppendLine("[Bedroom] bedside lamp bounds " + lb.min.ToString("F2") + " .. " + lb.max.ToString("F2"));
+            var shade = new Vector3(lb.center.x, lb.max.y - lb.size.y * 0.3f, lb.center.z);
+            var lampBulb = Prim(PrimitiveType.Sphere, "LampBulb", g, shade, Vector3.one * 0.05f, matBulb, 0);
+            var lampLight = PointLight(g, "LampLight", shade, 3.5f, 1.5f);
+            var lampButton = Button(g, "LampButton", new Vector3(tx + 0.15f, top, tz - 0.1f), Quaternion.identity, true, matRed, "sfx_click");
+            var ls = lampButton.gameObject.AddComponent<LightSwitch>();
+            ls.lamp = lampLight;
+            ls.bulb = lampBulb.GetComponent<Renderer>();
+            ls.taskId = "";
+            Tutorial(lampButton.gameObject, "poke_button", "Push the red button with your fingertip to switch the lamp.", new Vector3(0.1f, 0.25f, -0.1f));
+        }
+
+        static Light PointLight(Transform parent, string name, Vector3 pos, float range, float intensity)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.position = pos;
+            var light = go.AddComponent<Light>();
+            light.type = LightType.Point;
+            light.range = range;
+            light.intensity = intensity;
+            light.color = new Color(1f, 0.9f, 0.75f);
+            light.shadows = LightShadows.None;
+            return light;
+        }
+
+        // ----------------------------------------------------------------- door
+
+        static void BuildDoor()
+        {
+            // Hinged on the south jamb, flush with the bedroom face of the wall; swings both ways.
+            var door = Root("BedroomDoor", bedroom, new Vector3(EastX + 0.02f, 0.015f, 2.44f), 0f);
+            var t = door.transform;
+            const float width = 1.1f, height = 2.06f;
+            Prim(PrimitiveType.Cube, "Leaf", t, new Vector3(0f, height * 0.5f, width * 0.5f), new Vector3(0.04f, height, width), matDoor, 1);
+            foreach (float side in new[] { -1f, 1f })
+                Prim(PrimitiveType.Sphere, "Knob", t, new Vector3(side * 0.045f, 1.0f, width - 0.08f), Vector3.one * 0.055f, matBrass, 0);
+            var rb = door.AddComponent<Rigidbody>();
+            rb.mass = 12f;
+            rb.useGravity = false;
+            rb.angularDamping = 2f;
+            var hinge = door.AddComponent<HingeJoint>();
+            hinge.anchor = Vector3.zero;
+            hinge.axis = Vector3.up;
+            hinge.useLimits = true;
+            hinge.limits = new JointLimits { min = -100f, max = 100f };
+            var grab = door.AddComponent<XRGrabInteractable>();
+            grab.movementType = XRBaseInteractable.MovementType.VelocityTracking;
+            grab.trackRotation = false;
+            grab.throwOnDetach = false;
+            grab.useDynamicAttach = true;
+            var obstacle = door.AddComponent<NavMeshObstacle>();
+            obstacle.shape = NavMeshObstacleShape.Box;
+            obstacle.center = new Vector3(0f, height * 0.5f, width * 0.5f);
+            obstacle.size = new Vector3(0.1f, height, width);
+            obstacle.carving = true;
+            Tutorial(door, "room_door", "Grab the door and pull or push it open.", new Vector3(-0.2f, 1.45f, width - 0.1f), true);
+        }
+
+        // ============================================================== helpers
+
+        static Transform Group(string name)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(bedroom, false);
+            return go.transform;
+        }
+
+        // world-space box with a BoxCollider (or none)
+        static GameObject Box(Transform parent, string name, Vector3 pos, Vector3 size, Material mat, bool collider = true, bool local = false)
+        {
+            var go = Prim(PrimitiveType.Cube, name, parent, Vector3.zero, size, mat, collider ? 1 : 0);
+            if (local) go.transform.localPosition = pos;
+            else go.transform.position = pos;
+            return go;
+        }
+
+        static void CreateMaterials()
+        {
+            matWood = Lit("Bedroom_Wood", new Color(0.55f, 0.38f, 0.24f), 0.3f, 0f);
+            matWoodDark = Lit("Bedroom_WoodDark", new Color(0.33f, 0.22f, 0.14f), 0.3f, 0f);
+            matCork = Lit("Bedroom_Cork", new Color(0.70f, 0.55f, 0.36f), 0.05f, 0f);
+            matPaper = Lit("Bedroom_Paper", new Color(0.97f, 0.94f, 0.82f), 0.05f, 0f);
+            matDenim = Lit("Bedroom_Denim", new Color(0.22f, 0.32f, 0.52f), 0.1f, 0f);
+            matStrap = Lit("Bedroom_Strap", new Color(0.55f, 0.42f, 0.20f), 0.2f, 0f);
+            matDoor = Lit("Bedroom_Door", new Color(0.62f, 0.47f, 0.32f), 0.25f, 0f);
+            matBrass = Lit("Bedroom_Brass", new Color(0.80f, 0.65f, 0.30f), 0.7f, 0.9f);
+            matWhite = Lit("Bedroom_White", new Color(0.92f, 0.92f, 0.90f), 0.4f, 0f);
+            matRed = Lit("Bedroom_Red", new Color(0.80f, 0.15f, 0.12f), 0.5f, 0f);
+            matBulb = Lit("Bedroom_Bulb", new Color(0.95f, 0.93f, 0.85f), 0.3f, 0f);
+            matBulb.EnableKeyword("_EMISSION");
+            matBulb.SetColor("_EmissionColor", Color.black);
+            matBulb.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+            EditorUtility.SetDirty(matBulb);
+        }
+    }
+}

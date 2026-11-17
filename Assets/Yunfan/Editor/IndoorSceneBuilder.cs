@@ -4,20 +4,25 @@ using UnityEngine;
 
 namespace Yunfan.EditorTools
 {
-    /// <summary>
-    /// Rebuilds the team's indoor scene from the generated pieces: the house shell and the room prefabs.
-    /// The scene holds no player rig, no directional light and no skybox (those live in Main), and
-    /// its render settings are left untouched. Everything sits under Indoor_Root so the whole house
-    /// can be moved as one object.
-    /// Run the room builders first (for example Build Kitchen Sandbox) so the prefabs are up to date.
-    /// </summary>
     public static class IndoorSceneBuilder
     {
         const string ScenePath = "Assets/Yunfan/Scenes/Yunfan_Indoor.unity";
         static readonly string[] RoomPrefabs =
         {
             "Assets/Yunfan/Prefabs/Kitchen.prefab",
+            "Assets/Yunfan/Prefabs/Bedroom.prefab",
+            "Assets/Yunfan/Prefabs/LivingRoom.prefab",
         };
+
+        // Regenerates every room and then this scene, in one Unity run.
+        [MenuItem("Tools/Yunfan/Build All Rooms")]
+        public static void BuildAll()
+        {
+            KitchenBuilder.Build();
+            BedroomBuilder.Build();
+            LivingRoomBuilder.Build();
+            Build();
+        }
 
         [MenuItem("Tools/Yunfan/Build Indoor Scene")]
         public static void Build()
@@ -46,9 +51,12 @@ namespace Yunfan.EditorTools
             if (lights != null)
             {
                 lights.transform.SetParent(root.transform, false);
-                // The kitchen prefab brings its own switched light.
-                var kitchenLight = lights.transform.Find("Light_Kitchen");
-                if (kitchenLight != null) Object.DestroyImmediate(kitchenLight.gameObject);
+                // these rooms bring their own switched lights
+                foreach (var n in new[] { "Light_Kitchen", "Light_Bedroom", "Light_Living_West", "Light_Living_East" })
+                {
+                    var l = lights.transform.Find(n);
+                    if (l != null) Object.DestroyImmediate(l.gameObject);
+                }
             }
 
             int rooms = 0;
