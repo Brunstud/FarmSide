@@ -3,37 +3,76 @@ using UnityEngine;
 using UnityEngine.AI;
 
 /// <summary>
-/// Body layer of the NPC. Moves with a NavMeshAgent, drives the locomotion Animator
+/// Body layer of the NPC. Plans paths with a NavMeshAgent, drives the locomotion Animator
 /// (Idle -> StartWalk -> Walk -> StopWalk -> Idle) and turns to face a target when standing still.
 /// Behaviour scripts (follow player now, schedules later) only call this public API.
 ///
-/// Animator parameters (all optional, missing ones are skipped):
-///   IsMoving  (bool)  true while the NPC should be in the start/walk part of the cycle.
-///                     Goes false a little before arrival (brakeDistance) so the stop clip
-///                     plays while the agent decelerates.
-///   WalkSpeed (float) playback multiplier of the Walk state = actual speed / walkClipSpeed.
-///   Speed     (float) raw agent speed in m/s (kept for blend trees / debugging).
-/// Clips are played in place (root motion off); the agent moves the body.
+/// Root motion mode (default, useRootMotion = true):
+///   The agent only plans the path and gives the steering direction. The body is moved by the
+///   animation's own root motion (via NPCRootMotionRelay on the Animator object), clamped to the
+///   NavMesh. Feet therefore never slide, and start / stop distances are those of the clips.
+///   Idle has its root XZ baked into the pose, so standing never drifts.
+/// Fallback (useRootMotion = false): the agent moves the body and the Walk playback rate follows its speed.
+///
+/// Animator parameters (missing ones are skipped):
+///   IsMoving  (bool)  start/walk part of the cycle. Goes false inside brakeDistance of a goal that
+///                     has stopped moving, or when overrunning a moving goal.
+///   WalkSpeed (float) Walk playback rate (slower when close, faster when far behind).
+///   Speed     (float) measured horizontal speed in m/s (debug / blend trees).
 /// </summary>
 [RequireComponent(typeof(NavMeshAgent))]
 public class NPCMotor : MonoBehaviour
 {
     [Header("Movement")]
-    public float walkSpeed = 1.4f;
-    [Tooltip("Agent acceleration (m/s²). Low values let the StartWalk / StopWalk clips match the speed ramp. " +
-             "Stopping distance ≈ walkSpeed² / (2 × acceleration).")]
+    [Tooltip("Root motion moves the body (no foot sliding). Off = the NavMeshAgent moves it (fallback).")]
+    public bool useRootMotion = true;
+    [Tooltip("Agent speed (m/s). With root motion it only affects path planning; Build NPC Prefab sets it to the Walk clip speed.")]
+    public float walkSpeed = 1.2f;
+    [Tooltip("Agent acceleration, only used when root motion is off.")]
     public float acceleration = 2f;
-    [Tooltip("How fast the NPC turns to face its target while standing (higher = snappier).")]
+    [Tooltip("Turn speed while walking (degrees per second).")]
+    public float turnSpeed = 300f;
+    [Tooltip("Turn speed while standing (higher = snappier).")]
     public float faceTurnSpeed = 6f;
+    [Tooltip("If the path starts more than this many degrees away from where she faces, turn in place before walking.")]
+    public float turnInPlaceAngle = 70f;
+
+    [Header("Turning while standing (TurnLeft / TurnRight clips)")]
+    [Tooltip("Start a turn animation when the thing she should face is more than this many degrees away. " +
+             "Smaller offsets are covered by the head and eyes (NPCGaze), the body stays still.")]
+    public float turnStartAngle = 60f;
+    [Tooltip("End the turn early once she faces within this many degrees.")]
+    public float turnStopAngle = 10f;
+    public string turnParam = "Turn";
+
+    [Header("Stopping")]
+    [Tooltip("Distance the StopWalk clip travels. Build NPC Prefab measures it from the clip.")]
+    public float brakeDistance = 0.5f;
+    [Tooltip("Walk again only if the goal is this much farther than brakeDistance (avoids flicker).")]
+    public float restartMargin = 0.3f;
+    [Tooltip("A goal moving faster than this (m/s) is 'moving': keep walking instead of braking.")]
+    public float movingGoalSpeed = 0.3f;
+    [Tooltip("Even for a moving goal, stop when this close to it (prevents walking into the player).")]
+    public float overrunGuard = 0.25f;
+
+    [Header("Walk playback rate")]
+    [Tooltip("Rate when the goal is close (just outside the brake zone).")]
+    public float minWalkRate = 0.85f;
+    [Tooltip("Rate when the goal is farDistance or more away. Root motion scales with it, so the feet still match.")]
+    public float maxWalkRate = 1.05f;
+    public float farDistance = 4f;
+    [Tooltip("Natural forward speed of the Walk clip (m/s). Measured by Build NPC Prefab; used only when root motion is off.")]
+    public float walkClipSpeed = 1.2f;
+    [Tooltip("Seconds for the playback rate to follow its target (smooth, no jumps).")]
+    public float rateDamping = 0.3f;
+
+    [Header("Smoothing")]
+    [Tooltip("Time constant (s) smoothing the root-motion speed. Hides speed jumps where the StartWalk / Walk / StopWalk " +
+             "clips meet. 0 = off. Larger = smoother but slightly more foot slip during the blend.")]
+    public float rootMotionSmoothing = 0.12f;
 
     [Header("Animation")]
     public Animator animator;
-    [Tooltip("Start the stop clip when this close to the destination (metres). Roughly walkSpeed² / (2 × acceleration).")]
-    public float brakeDistance = 0.5f;
-    [Tooltip("Walk again only if the destination is this much farther than brakeDistance (avoids flicker).")]
-    public float restartMargin = 0.3f;
-    [Tooltip("Natural forward speed of the Walk clip (m/s). Tune until the feet stop sliding.")]
-    public float walkClipSpeed = 1.4f;
     public string isMovingParam = "IsMoving";
     public string walkSpeedParam = "WalkSpeed";
     public string speedParam = "Speed";
@@ -41,15 +80,47 @@ public class NPCMotor : MonoBehaviour
     public NavMeshAgent Agent { get; private set; }
     /// <summary>True once the NPC has been placed on a NavMesh.</summary>
     public bool IsReady { get; private set; }
-    public bool IsMoving => IsReady && Agent.hasPath && !Arrived;
+    /// <summary>True while the NPC is walking (start / walk part of the cycle).</summary>
+    public bool IsMoving => IsReady && AnimMoving;
     /// <summary>The value currently sent to the Animator's IsMoving parameter.</summary>
     public bool AnimMoving { get; private set; }
-    bool Arrived => !Agent.pathPending && Agent.remainingDistance <= Agent.stoppingDistance + 0.05f;
+    /// <summary>Smoothed speed of the current destination (m/s); > 0 while chasing a moving target.</summary>
+    public float GoalSpeed { get; private set; }
+    /// <summary>Measured horizontal speed of the NPC (m/s).</summary>
+    public float CurrentSpeed { get; private set; }
 
     Transform faceTarget;
     Vector3 faceDirection;
-    int speedHash, isMovingHash, walkSpeedHash;
-    bool hasSpeedParam, hasIsMovingParam, hasWalkSpeedParam;
+    int speedHash, isMovingHash, walkSpeedHash, turnHash;
+    bool hasSpeedParam, hasIsMovingParam, hasWalkSpeedParam, hasTurnParam;
+    int currentTurn;   // -1 turning left, +1 turning right, 0 not turning
+    bool turningInPlace;
+    float targetRate = 1f, smoothedRootSpeed;
+    bool traversingLink;
+    Vector3 linkEnd;
+
+    /// <summary>True while walking across a NavMeshLink / OffMeshLink.</summary>
+    public bool IsOnLink => traversingLink;
+
+    [Header("NavMesh links")]
+    [Tooltip("Minimum speed on a link as a fraction of the walk clip speed (keeps her moving if root motion is tiny).")]
+    public float minLinkSpeedFactor = 0.6f;
+
+    [Header("Personal space (player)")]
+    [Tooltip("Never move closer than this to the player (horizontal metres). Applies to every behaviour.")]
+    public float personalSpace = 0.7f;
+    [Tooltip("If the player's capsule still ends up inside hers (e.g. leaning in VR), she steps aside so the " +
+             "player can never get stuck. Extra gap left after stepping aside (metres).")]
+    public float pushOutMargin = 0.03f;
+
+    Transform playerHead;
+    CharacterController playerBody;
+    CapsuleCollider bodyCollider;
+
+    /// <summary>True when the agent can be given commands (enabled and on the NavMesh).</summary>
+    bool AgentUsable => IsReady && Agent != null && Agent.isActiveAndEnabled && Agent.isOnNavMesh;
+    Vector3 lastDestination, goalVelocity, lastPosition;
+    bool hasLastDestination;
 
     void Awake()
     {
@@ -58,11 +129,32 @@ public class NPCMotor : MonoBehaviour
         Agent.speed = walkSpeed;
         Agent.acceleration = acceleration;
         Agent.autoBraking = true;
+        Agent.updateRotation = false;            // this script turns the body
+        Agent.updatePosition = !useRootMotion;   // root motion moves the body
+        // With root motion the agent's own link traversal would teleport the body; we walk links ourselves.
+        Agent.autoTraverseOffMeshLink = !useRootMotion;
+
         if (animator == null) animator = GetComponentInChildren<Animator>();
-        if (animator != null) animator.applyRootMotion = false;
+        if (animator != null)
+        {
+            if (useRootMotion)
+            {
+                // OnAnimatorMove is only called on the Animator's own GameObject, so relay it to us.
+                var relay = animator.GetComponent<NPCRootMotionRelay>();
+                if (relay == null) relay = animator.gameObject.AddComponent<NPCRootMotionRelay>();
+                relay.motor = this;
+                animator.applyRootMotion = true;   // "Handled by script": the relay applies it
+            }
+            else
+            {
+                animator.applyRootMotion = false;
+            }
+        }
         speedHash = Animator.StringToHash(speedParam);
         isMovingHash = Animator.StringToHash(isMovingParam);
         walkSpeedHash = Animator.StringToHash(walkSpeedParam);
+        turnHash = Animator.StringToHash(turnParam);
+        lastPosition = transform.position;
     }
 
     IEnumerator Start()
@@ -73,6 +165,7 @@ public class NPCMotor : MonoBehaviour
                 if (p.nameHash == speedHash && p.type == AnimatorControllerParameterType.Float) hasSpeedParam = true;
                 if (p.nameHash == isMovingHash && p.type == AnimatorControllerParameterType.Bool) hasIsMovingParam = true;
                 if (p.nameHash == walkSpeedHash && p.type == AnimatorControllerParameterType.Float) hasWalkSpeedParam = true;
+                if (p.nameHash == turnHash && p.type == AnimatorControllerParameterType.Int) hasTurnParam = true;
             }
         if (animator != null && !hasIsMovingParam)
             Debug.LogWarning($"[NPCMotor] {name}: Animator has no '{isMovingParam}' bool. Run 'FarmSide/NPC/Build NPC Prefab'.");
@@ -93,14 +186,16 @@ public class NPCMotor : MonoBehaviour
         }
         Agent.enabled = true;
         Agent.Warp(hit.position);
+        transform.position = hit.position;
+        lastPosition = hit.position;
         IsReady = true;
-        Debug.Log($"[NPCMotor] {name}: on NavMesh at {hit.position}.");
+        Debug.Log($"[NPCMotor] {name}: on NavMesh at {hit.position} (root motion {(useRootMotion ? "on" : "off")}).");
     }
 
     /// <summary>Walk to a world position. Returns false if the point is not reachable.</summary>
     public bool GoTo(Vector3 worldPos, float stopDistance = 0.1f)
     {
-        if (!IsReady) return false;
+        if (!IsReady || !Agent.isActiveAndEnabled) return false;
         if (!NavMesh.SamplePosition(worldPos, out var hit, 2.5f, NavMesh.AllAreas)) return false;
         Agent.stoppingDistance = stopDistance;
         Agent.isStopped = false;
@@ -120,9 +215,11 @@ public class NPCMotor : MonoBehaviour
         return GoTo(point.transform.position);
     }
 
+    /// <summary>Drop the current goal. With root motion the stop clip still finishes its natural last step.</summary>
     public void Stop()
     {
-        if (!IsReady) return;
+        AnimMoving = false;
+        if (!AgentUsable) return;   // e.g. called from OnDisable while the scene is unloading
         Agent.isStopped = true;
         Agent.ResetPath();
     }
@@ -132,45 +229,320 @@ public class NPCMotor : MonoBehaviour
 
     void Update()
     {
-        if (!IsReady) return;
+        if (!IsReady || !Agent.isActiveAndEnabled) return;
+        float dt = Mathf.Max(Time.deltaTime, 1e-4f);
+        ResolveOverlapWithPlayer();
 
+        Vector3 moved = transform.position - lastPosition;
+        moved.y = 0f;
+        CurrentSpeed = Mathf.Lerp(CurrentSpeed, moved.magnitude / dt, 1f - Mathf.Exp(-10f * dt));
+        lastPosition = transform.position;
+
+        TrackGoal(dt);
+
+        if (useRootMotion && UpdateLink())
+        {
+            // On a link: keep the walk cycle going and face along the link; the relay moves the body.
+            AnimMoving = true;
+            turningInPlace = false;
+            Vector3 dir = linkEnd - transform.position;
+            dir.y = 0f;
+            if (dir.sqrMagnitude > 0.0001f)
+                transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(dir), turnSpeed * dt);
+            UpdateAnimator();
+            return;
+        }
+
+        UpdateMoveState();
+        UpdateRotation(dt);
         UpdateAnimator();
+    }
 
-        // While walking the agent steers the body; while standing we turn manually.
-        bool moving = IsMoving;
-        Agent.updateRotation = moving;
-        if (moving) return;
+    // ---------------------------------------------------------------- personal space
 
-        Vector3 dir = faceTarget != null ? faceTarget.position - transform.position : faceDirection;
+    /// <summary>The player's body position: centre of the XR rig's CharacterController (not the head, which leans).</summary>
+    bool TryGetPlayerPoint(out Vector3 point)
+    {
+        if (playerHead == null && Camera.main != null)
+        {
+            playerHead = Camera.main.transform;
+            playerBody = playerHead.GetComponentInParent<CharacterController>();
+        }
+        if (playerBody != null) { point = playerBody.transform.TransformPoint(playerBody.center); return true; }
+        if (playerHead != null) { point = playerHead.position; return true; }
+        point = default;
+        return false;
+    }
+
+    float HorizontalDistanceToPlayer(Vector3 pos)
+    {
+        if (!TryGetPlayerPoint(out var p)) return float.PositiveInfinity;
+        Vector3 d = p - pos;
+        d.y = 0f;
+        return d.magnitude;
+    }
+
+    /// <summary>Drop a move that would bring her inside the player's personal space.</summary>
+    bool BlockedByPlayer(Vector3 from, Vector3 to)
+    {
+        float next = HorizontalDistanceToPlayer(to);
+        return next < personalSpace && next < HorizontalDistanceToPlayer(from);
+    }
+
+    // Her collider always stays on (the player cannot walk through her). If the two capsules overlap anyway
+    // (VR lean / teleport into her), she steps aside along the NavMesh until they just touch.
+    void ResolveOverlapWithPlayer()
+    {
+        if (traversingLink || !Agent.isOnNavMesh) return;
+        if (!TryGetPlayerPoint(out var p)) return;
+        if (bodyCollider == null) bodyCollider = GetComponent<CapsuleCollider>();
+        float npcRadius = bodyCollider != null ? bodyCollider.radius : Agent.radius;
+        float playerRadius = playerBody != null ? playerBody.radius : 0.1f;
+        float contact = npcRadius + playerRadius;
+
+        Vector3 away = transform.position - p;
+        away.y = 0f;
+        float d = away.magnitude;
+        if (d >= contact - 0.01f) return;
+
+        Vector3 dir = d > 0.0001f ? away / d : -transform.forward;
+        Vector3 target = transform.position + dir * (contact + pushOutMargin - d);
+        if (useRootMotion)
+        {
+            Agent.nextPosition = target;            // clamped onto the NavMesh (never into a wall)
+            transform.position = Agent.nextPosition;
+        }
+        else
+        {
+            Agent.Move(target - transform.position);
+        }
+    }
+
+    /// <summary>Start / keep / end link traversal. Returns true while on a link.</summary>
+    bool UpdateLink()
+    {
+        if (!traversingLink)
+        {
+            if (!Agent.isOnOffMeshLink) return false;
+            linkEnd = Agent.currentOffMeshLinkData.endPos;
+            traversingLink = true;
+            return true;
+        }
+        if (!Agent.isOnOffMeshLink)
+        {
+            // Path was reset mid-link (Stop / new goal): stop traversing where we are.
+            traversingLink = false;
+            Agent.nextPosition = transform.position;
+            return false;
+        }
+        return true;
+    }
+
+    // Walk straight from here to the link end at root-motion speed, interpolating height.
+    void TraverseLink(Vector3 delta)
+    {
+        float dt = Time.deltaTime;
+        float step = Mathf.Max(delta.magnitude, walkClipSpeed * minLinkSpeedFactor * dt);
+        Vector3 to = linkEnd - transform.position;
+        // Player standing on / near the link end: wait on the link instead of walking into them.
+        Vector3 next = to.magnitude <= step ? linkEnd : transform.position + to.normalized * step;
+        if (BlockedByPlayer(transform.position, next)) return;
+
+        if (to.magnitude <= step)
+        {
+            transform.position = linkEnd;
+            Agent.CompleteOffMeshLink();
+            Agent.nextPosition = linkEnd;
+            traversingLink = false;
+            return;
+        }
+        transform.position += to.normalized * step;
+    }
+
+    // Smoothed velocity of the destination: tells "chasing a walking player" apart from "going to a fixed spot".
+    void TrackGoal(float dt)
+    {
+        if (!Agent.hasPath && !Agent.pathPending)
+        {
+            goalVelocity = Vector3.zero;
+            GoalSpeed = 0f;
+            hasLastDestination = false;
+            return;
+        }
+        Vector3 dest = Agent.destination;
+        if (!hasLastDestination) { lastDestination = dest; hasLastDestination = true; }
+        Vector3 v = (dest - lastDestination) / dt;
+        v.y = 0f;
+        goalVelocity = Vector3.Lerp(goalVelocity, v, 1f - Mathf.Exp(-4f * dt));
+        lastDestination = dest;
+        GoalSpeed = goalVelocity.magnitude;
+    }
+
+    void UpdateMoveState()
+    {
+        if (Agent.pathPending) return;   // keep the previous state while a new path is computed
+        if (!Agent.hasPath || Agent.isStopped)
+        {
+            AnimMoving = false;
+            turningInPlace = false;
+            return;
+        }
+
+        float remaining = RemainingToStop();
+        bool goalMoving = GoalSpeed > movingGoalSpeed;
+
+        if (AnimMoving)
+        {
+            // Brake early for a fixed goal so the stop clip ends on it; for a moving goal keep walking
+            // unless we are about to run into it.
+            if (remaining <= overrunGuard || (!goalMoving && remaining <= brakeDistance))
+                AnimMoving = false;
+        }
+        else if (remaining > brakeDistance + restartMargin)
+        {
+            // Face the path first if it starts behind us, then walk.
+            turningInPlace = SteerAngle() > turnInPlaceAngle;
+            if (!turningInPlace) AnimMoving = true;
+        }
+        else
+        {
+            turningInPlace = false;
+        }
+    }
+
+    void UpdateRotation(float dt)
+    {
+        Vector3 dir;
+        if (AnimMoving)
+        {
+            // Walking: steer along the path (small turns while walking look natural).
+            currentTurn = 0;
+            dir = SteerDirection();
+            if (dir.sqrMagnitude < 0.0001f) return;
+            transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(dir), turnSpeed * dt);
+            return;
+        }
+
+        // Standing: face the path (before setting off) or the face target / point direction.
+        dir = turningInPlace ? SteerDirection()
+            : faceTarget != null ? faceTarget.position - transform.position : faceDirection;
         dir.y = 0f;
-        if (dir.sqrMagnitude < 0.0001f) return;
-        transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), faceTurnSpeed * Time.deltaTime);
+        if (dir.sqrMagnitude < 0.0001f) { currentTurn = 0; return; }
+
+        if (hasTurnParam && useRootMotion)
+        {
+            // Turn with the TurnLeft / TurnRight clips; their root rotation turns the body (ApplyRootMotion),
+            // so the feet step instead of sliding. Positive angle = target is to the right.
+            float angle = Vector3.SignedAngle(transform.forward, dir, Vector3.up);
+            if (currentTurn == 0)
+            {
+                if (Mathf.Abs(angle) > turnStartAngle) currentTurn = angle > 0f ? 1 : -1;
+            }
+            else if (Mathf.Abs(angle) < turnStopAngle || Mathf.Sign(angle) != currentTurn)
+            {
+                currentTurn = 0;   // facing it now (or overshot): blend back to Idle
+            }
+            return;
+        }
+
+        // Fallback without turn clips: rotate the body directly.
+        float speed = turningInPlace ? turnSpeed * 0.75f : faceTurnSpeed;
+        transform.rotation = turningInPlace
+            ? Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(dir), speed * dt)
+            : Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), speed * dt);
+    }
+
+    Vector3 SteerDirection()
+    {
+        Vector3 dir = Agent.steeringTarget - transform.position;
+        dir.y = 0f;
+        if (dir.sqrMagnitude < 0.0001f) { dir = Agent.desiredVelocity; dir.y = 0f; }
+        return dir;
+    }
+
+    /// <summary>Path distance left until the stop point (destination minus the agent's stopping distance).</summary>
+    float RemainingToStop() => Mathf.Max(0f, PathRemaining() - Agent.stoppingDistance);
+
+    readonly Vector3[] cornerBuffer = new Vector3[32];
+
+    /// <summary>
+    /// Distance along the path. remainingDistance can report Infinity on multi-corner paths (around
+    /// fences / through doors), so fall back to summing the path corners.
+    /// </summary>
+    float PathRemaining()
+    {
+        float r = Agent.remainingDistance;
+        if (!float.IsInfinity(r) && !float.IsNaN(r)) return r;
+        int n = Agent.path.GetCornersNonAlloc(cornerBuffer);
+        if (n == 0) return 0f;
+        float sum = 0f;
+        Vector3 prev = transform.position;
+        for (int i = 0; i < n; i++) { sum += Vector3.Distance(prev, cornerBuffer[i]); prev = cornerBuffer[i]; }
+        return sum;
+    }
+
+    float SteerAngle()
+    {
+        Vector3 dir = SteerDirection();
+        return dir.sqrMagnitude < 0.0001f ? 0f : Vector3.Angle(transform.forward, dir);
     }
 
     void UpdateAnimator()
     {
         if (animator == null) return;
-        float speed = Agent.velocity.magnitude;
 
-        // IsMoving with hysteresis: on when the goal is clearly ahead, off inside brakeDistance.
-        if (Agent.pathPending)
+        // Only update the target rate while walking toward the goal; while braking / standing keep the last
+        // value, so the stop clip plays at the same rate the walk had (no slow-down-then-speed-up).
+        if (AnimMoving)
         {
-            // keep the previous value while a new path is being computed (repaths every 0.25 s)
-        }
-        else if (!Agent.hasPath || Agent.isStopped)
-        {
-            AnimMoving = false;
-        }
-        else
-        {
-            float remaining = Agent.remainingDistance;
-            if (AnimMoving && remaining <= brakeDistance) AnimMoving = false;
-            else if (!AnimMoving && remaining > brakeDistance + restartMargin) AnimMoving = true;
+            if (useRootMotion)
+            {
+                float remaining = Agent.hasPath && !Agent.pathPending ? RemainingToStop() : farDistance;
+                float t = Mathf.InverseLerp(brakeDistance + restartMargin, farDistance, remaining);
+                targetRate = Mathf.Lerp(minWalkRate, maxWalkRate, t);
+            }
+            else if (walkClipSpeed > 0.01f)
+            {
+                targetRate = Mathf.Clamp(CurrentSpeed / walkClipSpeed, 0.6f, 1.4f);
+            }
         }
 
         if (hasIsMovingParam) animator.SetBool(isMovingHash, AnimMoving);
-        if (hasSpeedParam) animator.SetFloat(speedHash, speed);
-        if (hasWalkSpeedParam)
-            animator.SetFloat(walkSpeedHash, walkClipSpeed > 0.01f ? Mathf.Clamp(speed / walkClipSpeed, 0.6f, 1.4f) : 1f);
+        if (hasSpeedParam) animator.SetFloat(speedHash, CurrentSpeed);
+        if (hasWalkSpeedParam) animator.SetFloat(walkSpeedHash, targetRate, rateDamping, Time.deltaTime);
+        if (hasTurnParam) animator.SetInteger(turnHash, currentTurn);
+    }
+
+    /// <summary>
+    /// Called by NPCRootMotionRelay from OnAnimatorMove: move by the clip's root motion, kept on the NavMesh,
+    /// and turn by the clip's root rotation (only the Turn clips have it; the others bake rotation into the pose).
+    /// </summary>
+    public void ApplyRootMotion(Vector3 deltaPosition, Quaternion deltaRotation)
+    {
+        if (!IsReady || !useRootMotion || !Agent.isActiveAndEnabled) return;
+
+        if (!traversingLink)
+        {
+            float yaw = Mathf.DeltaAngle(0f, deltaRotation.eulerAngles.y);
+            if (Mathf.Abs(yaw) > 0.0001f) transform.rotation = Quaternion.Euler(0f, yaw, 0f) * transform.rotation;
+        }
+
+        deltaPosition.y = 0f;
+
+        // Smooth the speed (not the direction) so clip-to-clip speed jumps become a short ramp.
+        float dt = Time.deltaTime;
+        if (rootMotionSmoothing > 0.001f && dt > 1e-5f)
+        {
+            float raw = deltaPosition.magnitude / dt;
+            smoothedRootSpeed = Mathf.Lerp(smoothedRootSpeed, raw, 1f - Mathf.Exp(-dt / rootMotionSmoothing));
+            Vector3 dir = deltaPosition.sqrMagnitude > 1e-10f ? deltaPosition.normalized : transform.forward;
+            deltaPosition = dir * (smoothedRootSpeed * dt);
+        }
+
+        if (traversingLink) { TraverseLink(deltaPosition); return; }
+        if (BlockedByPlayer(transform.position, transform.position + deltaPosition)) deltaPosition = Vector3.zero;
+
+        Agent.nextPosition = transform.position + deltaPosition;   // the agent clamps it onto the NavMesh
+        transform.position = Agent.nextPosition;
     }
 }
