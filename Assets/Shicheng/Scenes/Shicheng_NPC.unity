@@ -276,6 +276,18 @@ PrefabInstance:
       propertyPath: m_AABB.m_Extent.z
       value: 0.19559151
       objectReference: {fileID: 0}
+    - target: {fileID: 6040314349091069862, guid: aa0e4d07263689641ac92ab40a8824e7, type: 3}
+      propertyPath: acceleration
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 6040314349091069862, guid: aa0e4d07263689641ac92ab40a8824e7, type: 3}
+      propertyPath: brakeDistance
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 7535792388493721740, guid: aa0e4d07263689641ac92ab40a8824e7, type: 3}
+      propertyPath: m_Acceleration
+      value: 2
+      objectReference: {fileID: 0}
     - target: {fileID: 7836008085903765153, guid: aa0e4d07263689641ac92ab40a8824e7, type: 3}
       propertyPath: m_DirtyAABB
       value: 0
