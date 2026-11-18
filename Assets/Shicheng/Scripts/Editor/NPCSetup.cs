@@ -23,6 +23,13 @@ public static class NPCSetup
     const string XRSimulatorPath = "Assets/Samples/XR Interaction Toolkit/3.5.1/XR Device Simulator/XR Device Simulator.prefab";
     const string AllowedSceneName = "Shicheng_NPC";
 
+    // Locomotion clips (Mixamo, Humanoid). Played in place: root motion is off, the NavMeshAgent moves the NPC.
+    const string AnimFolder = "Assets/Shicheng/Animations/";
+    const string IdleFbx = AnimFolder + "X Bot@Idle.fbx";
+    const string StartWalkFbx = AnimFolder + "X Bot@Female Start Walking.fbx";
+    const string WalkFbx = AnimFolder + "X Bot@Female Walk.fbx";
+    const string StopWalkFbx = AnimFolder + "X Bot@Female Stop Walking.fbx";
+
     // ------------------------------------------------------------------
     // Menu 1: Build NPC Prefab
     // ------------------------------------------------------------------
@@ -38,7 +45,8 @@ public static class NPCSetup
             return false;
         }
 
-        var controller = EnsureController();
+        var controller = BuildLocomotionController();
+        if (controller == null) return false;
 
         EnsureFolder("Assets/Shicheng/Prefabs");
         bool exists = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath) != null;
@@ -67,7 +75,7 @@ public static class NPCSetup
             agent.height = 1.6f;
             agent.speed = 1.4f;
             agent.angularSpeed = 360f;
-            agent.acceleration = 8f;
+            agent.acceleration = 2f;   // matches the StartWalk / StopWalk clips (NPCMotor overrides from its field)
             agent.stoppingDistance = 0.1f;
             agent.baseOffset = 0f;
 
@@ -107,27 +115,144 @@ public static class NPCSetup
         return true;
     }
 
-    // Creates the locomotion controller once. An existing controller is never overwritten.
-    static AnimatorController EnsureController()
+    // ------------------------------------------------------------------
+    // Menu: Build Locomotion Animator
+    //   Idle --IsMoving--> StartWalk --(clip ends)--> Walk (loop, speed = WalkSpeed)
+    //   StartWalk / Walk --!IsMoving--> StopWalk --(clip ends)--> Idle
+    //   StopWalk --IsMoving--> StartWalk
+    // Rebuilds the BASE layer in place every time (asset GUID kept, so prefab/scene references
+    // stay valid). Other layers, if added later by hand, are left untouched.
+    // ------------------------------------------------------------------
+    [MenuItem("FarmSide/NPC/Build Locomotion Animator")]
+    public static void BuildLocomotionAnimatorMenu()
     {
-        var existing = AssetDatabase.LoadAssetAtPath<AnimatorController>(ControllerPath);
-        if (existing != null) return existing;
+        if (BuildLocomotionController() != null)
+            EditorUtility.DisplayDialog("NPC", "Locomotion animator rebuilt:\n" + ControllerPath, "OK");
+    }
+
+    static AnimatorController BuildLocomotionController()
+    {
+        if (!ConfigureClip(IdleFbx, true) | !ConfigureClip(StartWalkFbx, false) |
+            !ConfigureClip(WalkFbx, true) | !ConfigureClip(StopWalkFbx, false))
+        {
+            EditorUtility.DisplayDialog("NPC", "Locomotion FBX files missing or not models. See Console.", "OK");
+            return null;
+        }
+
+        var idle = LoadClip(IdleFbx);
+        var startWalk = LoadClip(StartWalkFbx);
+        var walk = LoadClip(WalkFbx);
+        var stopWalk = LoadClip(StopWalkFbx);
+        if (idle == null || startWalk == null || walk == null || stopWalk == null)
+        {
+            EditorUtility.DisplayDialog("NPC", "Could not find an AnimationClip inside one of the locomotion FBX files.", "OK");
+            return null;
+        }
 
         EnsureFolder("Assets/Shicheng/Animations");
-        var controller = AnimatorController.CreateAnimatorControllerAtPath(ControllerPath);
+        var controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(ControllerPath);
+        if (controller == null) controller = AnimatorController.CreateAnimatorControllerAtPath(ControllerPath);
+
+        // --- Clear the base layer and the parameters ---
+        var sm = controller.layers[0].stateMachine;
+        foreach (var t in sm.anyStateTransitions) sm.RemoveAnyStateTransition(t);
+        foreach (var t in sm.entryTransitions) sm.RemoveEntryTransition(t);
+        foreach (var s in sm.states) sm.RemoveState(s.state);
+        foreach (var sub in AssetDatabase.LoadAllAssetsAtPath(ControllerPath))
+            if (sub is BlendTree) Object.DestroyImmediate(sub, true);   // leftover from the old empty blend tree
+        foreach (var p in controller.parameters) controller.RemoveParameter(p);
+
+        controller.AddParameter("IsMoving", AnimatorControllerParameterType.Bool);
+        controller.AddParameter(new AnimatorControllerParameter
+            { name = "WalkSpeed", type = AnimatorControllerParameterType.Float, defaultFloat = 1f });
         controller.AddParameter("Speed", AnimatorControllerParameterType.Float);
 
-        // Empty 1D blend tree: put Idle (threshold 0) and Walk (threshold 1.4) into it manually.
-        controller.CreateBlendTreeInController("Locomotion", out BlendTree tree);
-        tree.blendType = BlendTreeType.Simple1D;
-        tree.blendParameter = "Speed";
-        tree.useAutomaticThresholds = false;
+        // --- States ---
+        var sIdle = sm.AddState("Idle", new Vector3(300f, 0f));
+        sIdle.motion = idle;
+        var sStart = sm.AddState("StartWalk", new Vector3(550f, -100f));
+        sStart.motion = startWalk;
+        var sWalk = sm.AddState("Walk", new Vector3(800f, 0f));
+        sWalk.motion = walk;
+        sWalk.speedParameterActive = true;
+        sWalk.speedParameter = "WalkSpeed";
+        var sStop = sm.AddState("StopWalk", new Vector3(550f, 100f));
+        sStop.motion = stopWalk;
+        sm.defaultState = sIdle;
+
+        // --- Transitions (durations in seconds) ---
+        Link(sIdle, sStart, 0.15f, null, true);
+        Link(sStart, sWalk, 0.20f, 0.85f, null);
+        Link(sStart, sStop, 0.20f, null, false);
+        Link(sWalk, sStop, 0.20f, null, false);
+        Link(sStop, sIdle, 0.25f, 0.85f, null);
+        Link(sStop, sStart, 0.20f, null, true);
 
         EditorUtility.SetDirty(controller);
         AssetDatabase.SaveAssets();
-        Debug.LogWarning("[NPCSetup] Created NPC_Locomotion.controller with an EMPTY blend tree. " +
-                         "Add Idle (threshold 0) and Walk (threshold 1.4) Humanoid clips to it.");
+        Debug.Log($"[NPCSetup] Locomotion animator rebuilt: {ControllerPath} (Idle / StartWalk / Walk / StopWalk).");
         return controller;
+    }
+
+    static void Link(AnimatorState from, AnimatorState to, float duration, float? exitTime, bool? isMoving)
+    {
+        var t = from.AddTransition(to);
+        t.hasFixedDuration = true;
+        t.duration = duration;
+        t.offset = 0f;
+        t.hasExitTime = exitTime.HasValue;
+        if (exitTime.HasValue) t.exitTime = exitTime.Value;
+        t.interruptionSource = TransitionInterruptionSource.None;
+        if (isMoving.HasValue)
+            t.AddCondition(isMoving.Value ? AnimatorConditionMode.If : AnimatorConditionMode.IfNot, 0f, "IsMoving");
+    }
+
+    static AnimationClip LoadClip(string fbxPath) =>
+        AssetDatabase.LoadAllAssetsAtPath(fbxPath).OfType<AnimationClip>()
+            .FirstOrDefault(c => !c.name.StartsWith("__preview__"));
+
+    // Humanoid + "in place": rotation and height baked into the pose, XZ left as root motion.
+    // Root motion is disabled on the Animator, so the XZ drift is discarded and the agent moves the body.
+    // (Baking XZ into the pose would make the body drift forward and snap back each loop.)
+    static bool ConfigureClip(string fbxPath, bool loop)
+    {
+        var importer = AssetImporter.GetAtPath(fbxPath) as ModelImporter;
+        if (importer == null)
+        {
+            Debug.LogError($"[NPCSetup] Missing model: {fbxPath}");
+            return false;
+        }
+
+        bool dirty = false;
+        if (importer.animationType != ModelImporterAnimationType.Human)
+        {
+            importer.animationType = ModelImporterAnimationType.Human;
+            importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+            dirty = true;
+        }
+
+        var clips = importer.clipAnimations;
+        if (clips == null || clips.Length == 0) { clips = importer.defaultClipAnimations; dirty = true; }
+
+        foreach (var c in clips)
+        {
+            if (c.loopTime != loop) { c.loopTime = loop; dirty = true; }
+            if (!c.lockRootRotation) { c.lockRootRotation = true; dirty = true; }
+            if (!c.keepOriginalOrientation) { c.keepOriginalOrientation = true; dirty = true; }
+            if (!c.lockRootHeightY) { c.lockRootHeightY = true; dirty = true; }
+            if (!c.heightFromFeet) { c.heightFromFeet = true; dirty = true; }
+            if (c.keepOriginalPositionY) { c.keepOriginalPositionY = false; dirty = true; }
+            if (c.lockRootPositionXZ) { c.lockRootPositionXZ = false; dirty = true; }
+            if (c.keepOriginalPositionXZ) { c.keepOriginalPositionXZ = false; dirty = true; }
+        }
+
+        if (dirty)
+        {
+            importer.clipAnimations = clips;
+            importer.SaveAndReimport();
+            Debug.Log($"[NPCSetup] Import settings updated: {fbxPath} (loop={loop}).");
+        }
+        return true;
     }
 
     // ------------------------------------------------------------------
@@ -174,7 +299,7 @@ public static class NPCSetup
             }
         }
 
-        Vector3 pos = new Vector3(2f, 0f, 2f);
+        Vector3 pos = Vector3.zero;   // world origin unless an NPCPoint "npc_spawn" exists
         Quaternion rot = Quaternion.identity;
         foreach (var p in Object.FindObjectsByType<NPCPoint>(FindObjectsInactive.Include, FindObjectsSortMode.None))
         {
