@@ -1,0 +1,436 @@
+using System.IO;
+using System.Text;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.XR.Interaction.Toolkit.Filtering;
+using UnityEngine.XR.Interaction.Toolkit.Interactables;
+
+namespace Yunfan.EditorTools
+{
+    // Shared helpers for the room builders (kitchen, bedroom, ...).
+    public static class BuildKit
+    {
+        public const string MaterialFolder = "Assets/Yunfan/Materials";
+        public const string Furn = "Assets/Yunfan/Models/KenneyFurniture/";
+        public const string Food = "Assets/Yunfan/Models/KenneyFood/";
+
+        public static readonly StringBuilder report = new StringBuilder();
+        public static string Tag = "[Build]";
+        public static int interactableLayer;
+        public static Material matMetal, matMetalDark, psSoft, psAdd;
+
+        // Call first in every builder: folders, shared materials, hint panel assets.
+        public static void Begin(string tag)
+        {
+            Tag = tag;
+            report.Length = 0;
+            EnsureFolder("Assets/Yunfan", "Prefabs");
+            EnsureFolder("Assets/Yunfan", "Audio");
+            EnsureFolder("Assets/Yunfan", "Textures");
+            EnsureFolder("Assets/Yunfan", "Resources");
+            EnsureFolder("Assets/Yunfan/Resources", "Yunfan");
+            interactableLayer = LayerMask.NameToLayer("Interactable");
+
+            matMetal = Lit("Kitchen_Metal", new Color(0.72f, 0.74f, 0.76f), 0.6f, 0.8f);
+            matMetalDark = Lit("Kitchen_MetalDark", new Color(0.25f, 0.26f, 0.28f), 0.5f, 0.6f);
+            var tex = SoftParticleTexture();
+            psSoft = ParticleMaterial("Particle_Soft", tex, false);
+            psAdd = ParticleMaterial("Particle_Additive", tex, true);
+
+            // Background of hint panels, loaded by name at runtime.
+            string path = PlaceholderSfx.ResourceFolder + "/PanelBackground.mat";
+            var panel = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (panel == null)
+            {
+                var shader = Shader.Find("Universal Render Pipeline/Unlit");
+                if (shader == null) shader = Shader.Find("Sprites/Default");
+                panel = new Material(shader);
+                AssetDatabase.CreateAsset(panel, path);
+            }
+            var c = new Color(0.07f, 0.09f, 0.13f, 0.88f);
+            panel.color = c;
+            if (panel.HasProperty("_BaseColor")) panel.SetColor("_BaseColor", c);
+            MakeTransparent(panel, false);
+
+            PlaceholderSfx.Get("sfx_error");
+            PlaceholderSfx.Get("sfx_info");
+        }
+
+        // Model scaled so its bounds match size (model axes, before yaw). size.y = 0 keeps proportions from x and z.
+        public static GameObject FurnitureSized(Transform parent, string name, string model, Vector3 minCorner, Vector3 size, float yaw = 0f)
+        {
+            var probe = Model(Furn, model, name, parent);
+            var b = BoundsOf(probe);
+            // some models come in with a scale on the root already
+            var own = probe.transform.localScale;
+            Object.DestroyImmediate(probe);
+            var s = new Vector3(size.x / b.size.x * own.x, 0f, size.z / b.size.z * own.z);
+            s.y = size.y > 0f ? size.y / b.size.y * own.y : (s.x + s.z) * 0.5f;
+            report.AppendLine(Tag + " " + model + " native size " + b.size.ToString("F2") + " scale " + s.ToString("F3"));
+            return Furniture(parent, name, model, minCorner, s, yaw);
+        }
+
+        // ============================================================== helpers
+
+        public static GameObject Root(string name, Transform parent, Vector3 worldPos, float yaw)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.position = worldPos;
+            go.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+            return go;
+        }
+
+        public static Transform Marker(Transform parent, string name, Vector3 localPos)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            return go.transform;
+        }
+
+        public static GameObject Model(string folder, string model, string name, Transform parent)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(folder + model + ".fbx");
+            if (prefab == null)
+            {
+                Debug.LogError(Tag + " model not found: " + folder + model);
+                return new GameObject(name + "_MISSING");
+            }
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+            PrefabUtility.UnpackPrefabInstance(go, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+            go.name = name;
+            go.transform.SetParent(parent, false);
+            return go;
+        }
+
+        public static GameObject Furniture(Transform parent, string name, string model, Vector3 minCorner, Vector3 scale, float yaw = 0f)
+        {
+            var go = Model(Furn, model, name, parent);
+            go.transform.localScale = scale;
+            go.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+            go.transform.position = Vector3.zero;
+            var b = BoundsOf(go);
+            go.transform.position = minCorner - b.min;
+            foreach (var mf in go.GetComponentsInChildren<MeshFilter>())
+            {
+                var mc = mf.gameObject.AddComponent<MeshCollider>();
+                mc.sharedMesh = mf.sharedMesh;
+            }
+            SetStatic(go);
+            return go;
+        }
+
+        public static GameObject Visual(GameObject root, string folder, string model, float scale, Vector3 localPos, Vector3 euler, int colliderMode)
+        {
+            var go = Model(folder, model, "Visual_" + model, root.transform);
+            go.transform.localPosition = localPos;
+            go.transform.localRotation = Quaternion.Euler(euler);
+            go.transform.localScale = Vector3.one * scale;
+            AddMeshColliders(go, colliderMode);
+            return go;
+        }
+
+        public static GameObject VisualFitHeight(GameObject root, string folder, string model, float height, int colliderMode)
+        {
+            var go = Model(folder, model, "Visual_" + model, root.transform);
+            go.transform.localPosition = Vector3.zero;
+            float h = BoundsOf(go).size.y;
+            go.transform.localScale = Vector3.one * (h > 0.0001f ? height / h : 1f);
+            AddMeshColliders(go, colliderMode);
+            return go;
+        }
+
+        public static void AddMeshColliders(GameObject go, int colliderMode)
+        {
+            if (colliderMode == 0) return;
+            foreach (var mf in go.GetComponentsInChildren<MeshFilter>())
+            {
+                var mc = mf.gameObject.AddComponent<MeshCollider>();
+                mc.sharedMesh = mf.sharedMesh;
+                mc.convex = colliderMode == 2;
+            }
+        }
+
+        public static GameObject Prim(PrimitiveType type, string name, Transform parent, Vector3 localPos, Vector3 scale, Material mat, int colliderMode, Quaternion? rot = null)
+        {
+            var go = GameObject.CreatePrimitive(type);
+            go.name = name;
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            go.transform.localRotation = rot ?? Quaternion.identity;
+            go.transform.localScale = scale;
+            go.GetComponent<MeshRenderer>().sharedMaterial = mat;
+            if (colliderMode != 1) Object.DestroyImmediate(go.GetComponent<Collider>());
+            if (colliderMode == 2)
+            {
+                var mc = go.AddComponent<MeshCollider>();
+                mc.sharedMesh = go.GetComponent<MeshFilter>().sharedMesh;
+                mc.convex = true;
+            }
+            return go;
+        }
+
+        public static Rigidbody Grabbable(GameObject root, float mass)
+        {
+            var rb = root.AddComponent<Rigidbody>();
+            rb.mass = mass;
+            rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+            var grab = root.AddComponent<XRGrabInteractable>();
+            grab.useDynamicAttach = true;
+            // follows the hand through physics, so a held object stops at walls instead of passing through
+            grab.movementType = XRBaseInteractable.MovementType.VelocityTracking;
+            SetLayer(root);
+            return rb;
+        }
+
+        public static PressButton Button(Transform parent, string name, Vector3 worldPos, Quaternion rotation, bool round, Material capMat, string sfx)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.position = worldPos;
+            go.transform.rotation = rotation;
+            GameObject cap;
+            var box = go.AddComponent<BoxCollider>();
+            if (round)
+            {
+                Prim(PrimitiveType.Cylinder, "Base", go.transform, new Vector3(0f, 0.003f, 0f), new Vector3(0.046f, 0.003f, 0.046f), matMetalDark, 0);
+                cap = Prim(PrimitiveType.Cylinder, "Cap", go.transform, new Vector3(0f, 0.014f, 0f), new Vector3(0.034f, 0.008f, 0.034f), capMat, 0);
+                box.center = new Vector3(0f, 0.013f, 0f);
+                box.size = new Vector3(0.05f, 0.03f, 0.05f);
+            }
+            else
+            {
+                Prim(PrimitiveType.Cube, "Plate", go.transform, new Vector3(0f, 0.004f, 0f), new Vector3(0.12f, 0.008f, 0.08f), matMetal, 0);
+                cap = Prim(PrimitiveType.Cube, "Cap", go.transform, new Vector3(0f, 0.015f, 0f), new Vector3(0.07f, 0.014f, 0.045f), capMat, 0);
+                box.center = new Vector3(0f, 0.013f, 0f);
+                box.size = new Vector3(0.09f, 0.03f, 0.06f);
+            }
+            go.AddComponent<XRSimpleInteractable>();
+            var filter = go.AddComponent<XRPokeFilter>();
+            var so = new SerializedObject(filter);
+            SetProp(so, "m_PokeCollider", p => p.objectReferenceValue = box);
+            SetProp(so, "m_PokeConfiguration.m_UseConstant", p => p.boolValue = true);
+            SetProp(so, "m_PokeConfiguration.m_ConstantValue.m_PokeDirection", p => p.intValue = 5); // negative Y
+            SetProp(so, "m_PokeConfiguration.m_ConstantValue.m_EnablePokeAngleThreshold", p => p.boolValue = true);
+            SetProp(so, "m_PokeConfiguration.m_ConstantValue.m_PokeAngleThreshold", p => p.floatValue = 60f);
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            var button = go.AddComponent<PressButton>();
+            button.cap = cap.transform;
+            button.feedback = Feedback(go.transform, "PressFeedback", Vector3.zero, sfx);
+            return button;
+        }
+
+        public static void SetProp(SerializedObject so, string path, System.Action<SerializedProperty> set)
+        {
+            var p = so.FindProperty(path);
+            if (p == null) report.AppendLine(Tag + " WARNING poke filter property not found: " + path);
+            else set(p);
+        }
+
+        public static void Tutorial(GameObject go, string key, string message, Vector3 offset, bool completeOnGrab = false)
+        {
+            var t = go.AddComponent<TutorialPopup>();
+            t.key = key;
+            t.message = message;
+            t.offset = offset;
+            t.completeOnGrab = completeOnGrab;
+        }
+
+        public static FeedbackPlayer Feedback(Transform parent, string name, Vector3 localPos, string sfx, ParticleSystem burst = null, int count = 10)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            var fb = go.AddComponent<FeedbackPlayer>();
+            fb.source = Source(go);
+            fb.clip = PlaceholderSfx.Get(sfx);
+            fb.particles = burst;
+            fb.burstCount = count;
+            return fb;
+        }
+
+        public static FeedbackPlayer Loop(Transform parent, string name, Vector3 localPos, string sfx, float volume, ParticleSystem particles)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            var loop = go.AddComponent<FeedbackPlayer>();
+            loop.isLoop = true;
+            if (sfx != null)
+            {
+                loop.source = Source(go);
+                loop.clip = PlaceholderSfx.Get(sfx);
+            }
+            loop.volume = volume;
+            loop.particles = particles;
+            return loop;
+        }
+
+        public static AudioSource Source(GameObject go)
+        {
+            var s = go.AddComponent<AudioSource>();
+            s.playOnAwake = false;
+            s.spatialBlend = 1f;
+            s.dopplerLevel = 0f;
+            s.rolloffMode = AudioRolloffMode.Linear;
+            s.minDistance = 0.4f;
+            s.maxDistance = 8f;
+            return s;
+        }
+
+        public static ParticleSystem Particles(string name, Transform parent, Vector3 localPos, Quaternion localRot, Material mat, bool burst,
+            float rate, float life, float speed, float size, Color color, float gravity, float coneAngle, float radius)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            go.transform.localRotation = localRot;
+            var ps = go.AddComponent<ParticleSystem>();
+            var main = ps.main;
+            main.loop = true;
+            main.playOnAwake = burst;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(life * 0.7f, life);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(speed * 0.6f, speed);
+            main.startSize = new ParticleSystem.MinMaxCurve(size * 0.6f, size);
+            main.startColor = color;
+            main.gravityModifier = gravity;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.maxParticles = 300;
+            var emission = ps.emission;
+            emission.rateOverTime = burst ? 0f : rate;
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Cone;
+            shape.angle = coneAngle;
+            shape.radius = radius;
+            var col = ps.colorOverLifetime;
+            col.enabled = true;
+            var grad = new Gradient();
+            grad.SetKeys(
+                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(1f, 0.6f), new GradientAlphaKey(0f, 1f) });
+            col.color = new ParticleSystem.MinMaxGradient(grad);
+            var r = go.GetComponent<ParticleSystemRenderer>();
+            r.sharedMaterial = mat;
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            return ps;
+        }
+
+        public static float SurfaceY(string what, float x, float z, float fromY = 1.4f)
+        {
+            Physics.SyncTransforms();
+            if (Physics.Raycast(new Vector3(x, fromY, z), Vector3.down, out var hit, fromY, ~0, QueryTriggerInteraction.Ignore))
+            {
+                report.AppendLine(Tag + " surface under " + what + " (" + x.ToString("F2") + ", " + z.ToString("F2") + ") y=" + hit.point.y.ToString("F3") + " on " + hit.collider.name);
+                return hit.point.y;
+            }
+            report.AppendLine(Tag + " WARNING no surface found under " + what + ", using 0.9");
+            return 0.9f;
+        }
+
+        public static Bounds BoundsOf(GameObject go)
+        {
+            var rs = go.GetComponentsInChildren<Renderer>();
+            if (rs.Length == 0) return new Bounds(go.transform.position, Vector3.zero);
+            var b = rs[0].bounds;
+            foreach (var r in rs) b.Encapsulate(r.bounds);
+            return b;
+        }
+
+        public static void SetStatic(GameObject go)
+        {
+            foreach (var t in go.GetComponentsInChildren<Transform>(true)) t.gameObject.isStatic = true;
+        }
+
+        public static void SetLayer(GameObject go)
+        {
+            if (interactableLayer < 0) return;
+            foreach (var t in go.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = interactableLayer;
+        }
+
+        public static void EnsureFolder(string parent, string child)
+        {
+            if (!AssetDatabase.IsValidFolder(parent + "/" + child))
+                AssetDatabase.CreateFolder(parent, child);
+        }
+
+        public static Material Lit(string name, Color color, float smoothness, float metallic)
+        {
+            string path = MaterialFolder + "/" + name + ".mat";
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null)
+            {
+                var shader = Shader.Find("Universal Render Pipeline/Lit");
+                if (shader == null) shader = Shader.Find("Standard");
+                mat = new Material(shader);
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            mat.color = color;
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
+            if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", smoothness);
+            if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", metallic);
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        public static Material ParticleMaterial(string name, Texture2D tex, bool additive)
+        {
+            string path = MaterialFolder + "/" + name + ".mat";
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null)
+            {
+                var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+                if (shader == null)
+                {
+                    report.AppendLine(Tag + " WARNING URP particle shader not found, using Sprites/Default");
+                    shader = Shader.Find("Sprites/Default");
+                }
+                mat = new Material(shader);
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", tex);
+            if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", tex);
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", Color.white);
+            MakeTransparent(mat, additive);
+            return mat;
+        }
+
+        public static void MakeTransparent(Material m, bool additive)
+        {
+            if (m.HasProperty("_Surface")) m.SetFloat("_Surface", 1f);
+            if (m.HasProperty("_Blend")) m.SetFloat("_Blend", additive ? 2f : 0f);
+            if (m.HasProperty("_SrcBlend")) m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            if (m.HasProperty("_DstBlend")) m.SetFloat("_DstBlend", (float)(additive ? BlendMode.One : BlendMode.OneMinusSrcAlpha));
+            if (m.HasProperty("_SrcBlendAlpha")) m.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
+            if (m.HasProperty("_DstBlendAlpha")) m.SetFloat("_DstBlendAlpha", (float)(additive ? BlendMode.One : BlendMode.OneMinusSrcAlpha));
+            if (m.HasProperty("_ZWrite")) m.SetFloat("_ZWrite", 0f);
+            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            m.SetOverrideTag("RenderType", "Transparent");
+            m.renderQueue = (int)RenderQueue.Transparent;
+            EditorUtility.SetDirty(m);
+        }
+
+        public static Texture2D SoftParticleTexture()
+        {
+            const string path = "Assets/Yunfan/Textures/SoftParticle.png";
+            var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            if (tex != null) return tex;
+            const int n = 64;
+            var t = new Texture2D(n, n, TextureFormat.RGBA32, false);
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float dx = (x + 0.5f) / n * 2f - 1f, dy = (y + 0.5f) / n * 2f - 1f;
+                    float a = Mathf.Clamp01(1f - Mathf.Sqrt(dx * dx + dy * dy));
+                    t.SetPixel(x, y, new Color(1f, 1f, 1f, a * a));
+                }
+            t.Apply();
+            File.WriteAllBytes(path, t.EncodeToPNG());
+            Object.DestroyImmediate(t);
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
+    }
+}

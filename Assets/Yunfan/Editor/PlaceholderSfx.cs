@@ -5,10 +5,6 @@ using UnityEngine;
 
 namespace Yunfan.EditorTools
 {
-    /// <summary>
-    /// Synthesises simple placeholder sound effects as WAV files so interactions have audio
-    /// before real recordings are added. Replace the files with proper sounds later; keep the names.
-    /// </summary>
     public static class PlaceholderSfx
     {
         public const string AudioFolder = "Assets/Yunfan/Audio";
@@ -60,13 +56,22 @@ namespace Yunfan.EditorTools
                 case "loop_pour": return Loop(Noise(1.2f, 0f, 0.4f, 0.5f));
                 case "loop_salt": return Loop(Grains(1.0f, 40, 0.5f));
                 case "loop_whistle": return Whistle(1.0f, 2400f, 0.4f);
+                case "sfx_strike": return Noise(0.25f, 14f, 0.6f, 0.9f);
+                case "sfx_sweep": return Noise(0.3f, 9f, 0.35f, 0.5f);
+                case "sfx_spray": return Noise(0.35f, 7f, 0.4f, 1f);
+                case "sfx_slide": return Noise(1.4f, 1.5f, 0.6f, 0.03f);
+                case "sfx_chime": return Mix(Tone(2.2f, 196f, 1.6f, 0.5f), Tone(2.2f, 392f, 2.2f, 0.25f), Tone(2.2f, 494f, 3f, 0.12f));
+                case "loop_embers": return Loop(Grains(2.2f, 14, 0.5f));
+                case "radio_tune_a": return Melody(0.3f, 392f, 494f, 587f, 494f, 440f, 523f, 659f, 523f);
+                case "radio_tune_b": return Melody(0.45f, 330f, 262f, 294f, 247f, 262f, 220f);
+                case "radio_static": return Mix(Loop(Noise(4.4f, 0f, 0.25f, 0.9f)), Concat(new float[Rate / 2],
+                    Morse(0.1f), Morse(0.1f), Morse(0.1f), Morse(0.3f), Morse(0.3f), Morse(0.3f), Morse(0.1f), Morse(0.1f), Morse(0.1f)));
                 default: return null;
             }
         }
 
         // ---------------------------------------------------------- generators
 
-        /// <summary>Sine with exponential decay.</summary>
         static float[] Tone(float seconds, float hz, float decay, float gain)
         {
             var d = new float[(int)(seconds * Rate)];
@@ -76,6 +81,20 @@ namespace Yunfan.EditorTools
                 d[i] = Mathf.Sin(2f * Mathf.PI * hz * t) * Mathf.Exp(-decay * t) * gain * Mathf.Min(1f, t * 400f);
             }
             return d;
+        }
+
+        static float[] Melody(float noteSeconds, params float[] notes)
+        {
+            var parts = new float[notes.Length][];
+            for (int i = 0; i < notes.Length; i++)
+                parts[i] = Mix(Tone(noteSeconds, notes[i], 5f, 0.3f), Tone(noteSeconds, notes[i] * 2f, 7f, 0.1f));
+            return Concat(parts);
+        }
+
+        // one beep and the gap after it
+        static float[] Morse(float seconds)
+        {
+            return Concat(Buzz(seconds, 700f, 0.3f), new float[Rate / 10]);
         }
 
         static float[] Buzz(float seconds, float hz, float gain)
@@ -91,7 +110,6 @@ namespace Yunfan.EditorTools
             return d;
         }
 
-        /// <summary>Noise through a one-pole low-pass. decay 0 = constant level; brightness 1 = unfiltered.</summary>
         static float[] Noise(float seconds, float decay, float gain, float brightness)
         {
             var d = new float[(int)(seconds * Rate)];
@@ -138,7 +156,6 @@ namespace Yunfan.EditorTools
             return Loop(d);
         }
 
-        /// <summary>Cross-fades the end into the start so the clip loops without a click.</summary>
         static float[] Loop(float[] d)
         {
             int fade = Rate / 5;

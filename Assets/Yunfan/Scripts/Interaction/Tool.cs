@@ -3,21 +3,14 @@ using UnityEngine.XR.Interaction.Toolkit.Interactables;
 
 namespace Yunfan
 {
-    /// <summary>
-    /// Marks a grabbable object as a tool of a given kind (knife, spoon, sponge, broom...).
-    /// <see cref="ToolTarget"/> zones react when the right tool touches them.
-    /// </summary>
+    // Grabbable tool (knife, spoon, sponge). ToolTarget zones check the id.
     public class Tool : MonoBehaviour
     {
-        [Tooltip("Lower-case kind of tool, matched against ToolTarget.requiredTool.")]
         public string toolId;
-        [Tooltip("Working end of the tool (blade, spoon bowl). Defaults to this transform.")]
-        public Transform tip;
+        public Transform tip;   // working end
 
-        public bool IsHeld => grab != null && grab.isSelected;
-        /// <summary>Speed of the working end in metres per second, smoothed.</summary>
+        public bool IsHeld => grab.isSelected;
         public float Speed { get; private set; }
-        public Vector3 TipPosition => tip.position;
 
         XRGrabInteractable grab;
         Vector3 lastTip;
@@ -31,11 +24,9 @@ namespace Yunfan
 
         void Update()
         {
-            float dt = Time.deltaTime;
-            if (dt <= 0f) return;
-            float instant = (tip.position - lastTip).magnitude / dt;
+            if (Time.deltaTime <= 0f) return;
+            Speed = Mathf.Lerp(Speed, (tip.position - lastTip).magnitude / Time.deltaTime, 0.5f);
             lastTip = tip.position;
-            Speed = Mathf.Lerp(Speed, instant, 0.5f);
         }
     }
 }
