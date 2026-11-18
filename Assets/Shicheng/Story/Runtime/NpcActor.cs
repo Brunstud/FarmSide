@@ -1,0 +1,565 @@
+using System;
+using System.Collections.Generic;
+using System.Text.RegularExpressions;
+using UnityEngine;
+using UnityEngine.AI;
+
+namespace FarmSide.Story.Runtime
+{
+    /// <summary>
+    /// INpcActor for a real NPC: wraps NPCMotor (walking / facing), NPCGaze (looking), NpcLinePlayer (lines)
+    /// and NPCFollowPlayer (the follow behaviour). Put it on the NPC root next to NPCMotor.
+    ///
+    /// Behaviour rule ("one behaviour at a time"): while the story owns the NPC, NPCFollowPlayer is disabled
+    /// and this component sets / clears the motor goal, face target and gaze target. "follow on" clears them
+    /// and enables NPCFollowPlayer; any later movement / face / look command disables it again.
+    /// </summary>
+    [DisallowMultipleComponent]
+    [RequireComponent(typeof(NPCMotor))]
+    public class NpcActor : MonoBehaviour, INpcActor
+    {
+        [Header("Wiring (auto-filled from this GameObject when empty)")]
+        public NPCMotor motor;
+        public NPCGaze gaze;
+        public NPCFollowPlayer follow;
+        public NpcLinePlayer linePlayer;
+        public ActivityLabel activityLabel;
+
+        [Header("Story control")]
+        [Tooltip("Disable NPCFollowPlayer on Start so the story owns the body.")]
+        public bool takeControlOnStart = true;
+
+        [Header("Arrival")]
+        [Tooltip("Extra slack (m) on top of the stop distance: the stop clip may end a little short or long.")]
+        public float arriveTolerance = 0.6f;
+        [Tooltip("Not moving and not arrived for this long = stuck (reported as unreachable).")]
+        public float stuckSeconds = 4f;
+        [Tooltip("After reaching a point, wait at most this long for the turn toward the point's forward.")]
+        public float faceSettleSeconds = 2.5f;
+        [Tooltip("Re-plan interval (s) while approaching the (moving) player.")]
+        public float approachRepath = 0.3f;
+
+        [Header("Lines")]
+        [Tooltip("Duration per character when there is no NpcLinePlayer (log-only fallback).")]
+        public float fallbackSecondsPerChar = 0.12f;
+
+        [Header("Activity label")]
+        public float labelHeight = 2.05f;
+        [Tooltip("Activity name -> label text. Unknown names show the name itself.")]
+        public List<ActivityName> activityNames = new List<ActivityName>
+        {
+            new ActivityName("water", "浇水"), new ActivityName("cook", "做饭"), new ActivityName("sweep", "扫地"),
+            new ActivityName("feed", "喂食"), new ActivityName("harvest", "收获"), new ActivityName("eat", "吃饭"),
+            new ActivityName("sleep", "睡觉"), new ActivityName("read", "看书"), new ActivityName("wash", "洗衣"),
+            new ActivityName("rest", "休息"), new ActivityName("plant", "播种"), new ActivityName("clean", "打扫"),
+        };
+
+        [Serializable]
+        public struct ActivityName
+        {
+            public string name;
+            public string label;
+            public ActivityName(string n, string l) { name = n; label = l; }
+        }
+
+        /// <summary>Line table used by Say (set by StoryRunner).</summary>
+        public LineTable Lines { get; set; }
+
+        public bool IsReady => motor != null && motor.IsReady;
+        public double Now => Time.timeAsDouble;
+        public MoveStatus MoveStatus => status;
+        public bool IsArrived => status == MoveStatus.Arrived;
+        public bool IsFollowing => follow != null && follow.enabled;
+
+        /// <summary>Activity currently shown (null = none).</summary>
+        public string CurrentActivity { get; private set; }
+
+        // ---- P2 ----
+
+        [Header("P2")]
+        [Tooltip("Stop distance for 'approach player' without a distance. NpcDirector drives it from mask_crack.")]
+        public float defaultApproachDistance = 1.5f;
+
+        /// <summary>activities.csv (labels and animator tags), set by NpcDirector. Falls back to activityNames.</summary>
+        public ActivityTable Activities { get; set; }
+
+        /// <summary>Humming (good mood): adds a note to the activity label.</summary>
+        public bool Humming
+        {
+            get => humming;
+            set
+            {
+                if (humming == value) return;
+                humming = value;
+                RefreshLabel();
+            }
+        }
+
+        /// <summary>True while a line started by this actor is playing.</summary>
+        public bool IsSpeakingNow => speakingHandle != 0 && IsSpeaking(speakingHandle);
+
+        bool humming;
+        string faceTargetName, lookTargetName, labelText;
+
+        enum GoalKind { None, Point, Position, Player }
+
+        GoalKind goal;
+        string goalPoint;
+        Vector3 goalPosition;
+        float goalStop;
+        bool issued;
+        MoveStatus status = MoveStatus.Idle;
+        float nextRepath, lastProgress, reachedAt = -1f;
+        Vector3 lastPos;
+
+        int lastHandle, speakingHandle;
+        float fallbackSpeechEnd = -1f;
+
+        Transform playerHead;
+        CharacterController playerRig;
+        readonly Vector3[] corners = new Vector3[32];
+        static readonly Regex TagRegex = new Regex(@"\[[^\]]*\]");
+
+        void Awake()
+        {
+            if (motor == null) motor = GetComponent<NPCMotor>();
+            if (gaze == null) gaze = GetComponent<NPCGaze>();
+            if (follow == null) follow = GetComponent<NPCFollowPlayer>();
+            if (linePlayer == null) linePlayer = GetComponent<NpcLinePlayer>();
+        }
+
+        // Start (not Awake): every Awake / OnEnable has run, so NPCFollowPlayer.OnDisable can safely clear the motor.
+        void Start()
+        {
+            if (takeControlOnStart) TakeControl();
+        }
+
+        /// <summary>Story owns the body: switch the follow behaviour off.</summary>
+        public void TakeControl()
+        {
+            if (follow != null && follow.enabled)
+            {
+                follow.enabled = false;
+                StoryLog.Info($"[Story] {name}: story takes control (NPCFollowPlayer disabled).");
+            }
+        }
+
+        // ------------------------------------------------------------------ player
+
+        bool FindPlayer()
+        {
+            if (playerHead != null) return true;
+            var cam = Camera.main;
+            if (cam == null) return false;
+            playerHead = cam.transform;
+            playerRig = playerHead.GetComponentInParent<CharacterController>();
+            return true;
+        }
+
+        Transform PlayerHead => FindPlayer() ? playerHead : null;
+
+        /// <summary>Player feet: XR rig / CharacterController root height under the head.</summary>
+        Vector3 PlayerFeet()
+        {
+            Vector3 head = playerHead.position;
+            if (playerRig != null) return new Vector3(head.x, playerRig.transform.position.y, head.z);
+            if (Physics.Raycast(head, Vector3.down, out var hit, 3f, ~0, QueryTriggerInteraction.Ignore)) return hit.point;
+            return head + Vector3.down * 1.5f;
+        }
+
+        public float PlayerDistance
+        {
+            get
+            {
+                if (!FindPlayer()) return float.PositiveInfinity;
+                Vector3 d = playerHead.position - transform.position;
+                d.y = 0f;
+                return d.magnitude;
+            }
+        }
+
+        // ------------------------------------------------------------------ movement
+
+        void ReleaseFollow(string why)
+        {
+            if (follow != null && follow.enabled)
+            {
+                follow.enabled = false;   // its OnDisable clears motor goal / face / gaze
+                faceTargetName = null;
+                lookTargetName = null;
+                StoryLog.Info($"[Story] {name}: follow off ({why}).");
+            }
+        }
+
+        void SetGoal(GoalKind kind)
+        {
+            ReleaseFollow("story movement");
+            goal = kind;
+            issued = false;
+            status = MoveStatus.Moving;
+            reachedAt = -1f;
+            lastProgress = Time.time;
+            lastPos = transform.position;
+            nextRepath = 0f;
+            Issue();
+        }
+
+        public void GoToPoint(string pointId)
+        {
+            goalPoint = pointId;
+            if (!NPCPoint.All.ContainsKey(pointId ?? ""))
+            {
+                Debug.LogWarning($"[Story] {name}: NPCPoint '{pointId}' not found.", this);
+                ReleaseFollow("story movement");
+                goal = GoalKind.None;
+                status = MoveStatus.Unreachable;
+                return;
+            }
+            SetGoal(GoalKind.Point);
+        }
+
+        public void GoToPosition(Vector3 position, float stopDistance)
+        {
+            goalPosition = position;
+            goalStop = Mathf.Max(0f, stopDistance);
+            SetGoal(GoalKind.Position);
+        }
+
+        public void Approach(string target, float distance)
+        {
+            if (target != "player") Debug.LogWarning($"[Story] {name}: approach '{target}' not supported, approaching the player.", this);
+            goalStop = distance < 0f ? defaultApproachDistance : distance;   // negative = talk distance (P2)
+            SetGoal(GoalKind.Player);
+        }
+
+        public void StopMoving()
+        {
+            goal = GoalKind.None;
+            status = MoveStatus.Idle;
+            if (motor != null) motor.Stop();
+        }
+
+        /// <summary>Send the goal to the motor. Waits (stays Moving) while the motor is not on the NavMesh yet.</summary>
+        void Issue()
+        {
+            if (!motor.IsReady) return;
+            bool ok;
+            switch (goal)
+            {
+                case GoalKind.Point: ok = motor.GoTo(goalPoint); break;
+                case GoalKind.Position: ok = motor.GoTo(goalPosition, goalStop); break;
+                case GoalKind.Player:
+                    if (!FindPlayer()) { status = MoveStatus.Unreachable; return; }
+                    ok = motor.GoTo(PlayerFeet(), goalStop);
+                    nextRepath = Time.time + approachRepath;
+                    break;
+                default: return;
+            }
+            issued = true;
+            if (!ok) status = MoveStatus.Unreachable;
+        }
+
+        void Update()
+        {
+            if (goal == GoalKind.None || motor == null) return;
+            if (!motor.IsReady) { status = MoveStatus.Moving; return; }
+            if (!issued) { Issue(); if (!issued) return; }
+
+            if (goal == GoalKind.Player && Time.time >= nextRepath)
+            {
+                // Player already close enough: done without walking.
+                if (PlayerDistance <= goalStop + 0.05f && !motor.IsMoving) { Arrive(); return; }
+                Issue();
+            }
+
+            var agent = motor.Agent;
+            if (agent == null || !agent.isActiveAndEnabled) return;
+            if (agent.pathPending) return;
+
+            // Progress / stuck detection.
+            Vector3 moved = transform.position - lastPos;
+            moved.y = 0f;
+            if (moved.sqrMagnitude > 0.05f * 0.05f || motor.IsMoving)
+            {
+                lastProgress = Time.time;
+                lastPos = transform.position;
+            }
+
+            bool close = IsClose(agent);
+            if (close && !motor.IsMoving)
+            {
+                if (goal == GoalKind.Point && !FacingPoint())
+                {
+                    if (reachedAt < 0f) reachedAt = Time.time;
+                    if (Time.time - reachedAt < faceSettleSeconds) { status = MoveStatus.Moving; return; }
+                }
+                Arrive();
+                return;
+            }
+
+            bool partial = agent.hasPath && agent.pathStatus != NavMeshPathStatus.PathComplete;
+            bool stuck = !motor.IsMoving && Time.time - lastProgress > stuckSeconds;
+            status = partial || stuck || agent.pathStatus == NavMeshPathStatus.PathInvalid ? MoveStatus.Unreachable : MoveStatus.Moving;
+        }
+
+        void Arrive()
+        {
+            goal = GoalKind.None;
+            status = MoveStatus.Arrived;
+        }
+
+        bool IsClose(NavMeshAgent agent)
+        {
+            float stop = goal == GoalKind.Point ? 0.1f : goalStop;
+            // NPCMotor never starts walking when the goal is within brakeDistance + restartMargin, so anything
+            // inside that band must count as arrived or the step would wait forever.
+            float limit = stop + Mathf.Max(arriveTolerance, motor.brakeDistance + motor.restartMargin + 0.05f);
+            if (agent.hasPath) return PathRemaining(agent) <= limit;
+
+            Vector3 target;
+            switch (goal)
+            {
+                case GoalKind.Point:
+                    if (!NPCPoint.All.TryGetValue(goalPoint, out var p)) return false;
+                    target = p.transform.position;
+                    break;
+                case GoalKind.Position: target = goalPosition; break;
+                case GoalKind.Player: return PlayerDistance <= limit;
+                default: return false;
+            }
+            Vector3 d = target - transform.position;
+            d.y = 0f;
+            return d.magnitude <= limit;
+        }
+
+        bool FacingPoint()
+        {
+            if (!NPCPoint.All.TryGetValue(goalPoint, out var p)) return true;
+            Vector3 f = p.transform.forward;
+            f.y = 0f;
+            if (f.sqrMagnitude < 1e-4f) return true;
+            // NPCMotor only turns its body beyond turnStartAngle (smaller offsets are head / eyes), so that is "facing".
+            return Vector3.Angle(transform.forward, f) <= motor.turnStartAngle + 2f;
+        }
+
+        float PathRemaining(NavMeshAgent agent)
+        {
+            float r = agent.remainingDistance;
+            if (!float.IsInfinity(r) && !float.IsNaN(r)) return r;
+            int n = agent.path.GetCornersNonAlloc(corners);
+            float sum = 0f;
+            Vector3 prev = transform.position;
+            for (int i = 0; i < n; i++) { sum += Vector3.Distance(prev, corners[i]); prev = corners[i]; }
+            return sum;
+        }
+
+        // ------------------------------------------------------------------ face / look
+
+        Transform ResolveTarget(string target, string verb)
+        {
+            if (target == "player") return PlayerHead;
+            if (target == "none" || string.IsNullOrEmpty(target)) return null;
+            if (NPCPoint.All.TryGetValue(target, out var p)) return p.transform;
+            Debug.LogWarning($"[Story] {name}: {verb} target '{target}' not found (player / none / NPCPoint id).", this);
+            return null;
+        }
+
+        public void Face(string target)
+        {
+            ReleaseFollow("story face");
+            var t = ResolveTarget(target, "face");
+            motor.SetFaceTarget(t);
+            faceTargetName = t != null ? target : null;
+        }
+
+        public void Look(string target)
+        {
+            ReleaseFollow("story look");
+            if (gaze == null) return;
+            var t = ResolveTarget(target, "look");
+            if (t != null) gaze.LookAt(t);
+            else gaze.Clear();
+            lookTargetName = t != null ? target : null;
+        }
+
+        // ------------------------------------------------------------------ speech
+
+        public bool Say(string lineId, out int handle)
+        {
+            handle = 0;
+            if (Lines == null || !Lines.TryGet(lineId, out var line))
+            {
+                Debug.LogWarning($"[Story] {name}: unknown line id '{lineId}'.", this);
+                return false;
+            }
+
+            AudioClip clip = null;
+            if (!string.IsNullOrEmpty(line.Audio))
+            {
+                clip = Resources.Load<AudioClip>(line.Audio);
+                if (clip == null) Debug.LogWarning($"[Story] audio '{line.Audio}' for line '{lineId}' not found under Resources; subtitles only.", this);
+            }
+
+            handle = ++lastHandle;
+            speakingHandle = handle;
+            StoryLog.Info($"[Story]   say {lineId} ({line.Speaker}): {line.Text}");
+
+            if (linePlayer != null && linePlayer.isActiveAndEnabled)
+            {
+                fallbackSpeechEnd = -1f;
+                linePlayer.Play(clip, line.Text, lineId);
+            }
+            else
+            {
+                int chars = Mathf.Max(1, TagRegex.Replace(line.Text ?? "", "").Length);
+                fallbackSpeechEnd = Time.time + (clip != null ? clip.length : chars * fallbackSecondsPerChar);
+            }
+            return true;
+        }
+
+        public bool IsSpeaking(int handle)
+        {
+            if (handle == 0 || handle != speakingHandle) return false;
+            if (fallbackSpeechEnd >= 0f) return Time.time < fallbackSpeechEnd;
+            return linePlayer != null && linePlayer.IsPlaying;
+        }
+
+        public void StopSpeaking()
+        {
+            speakingHandle = 0;
+            fallbackSpeechEnd = -1f;
+            if (linePlayer != null && linePlayer.IsPlaying) linePlayer.Stop();
+        }
+
+        public void PlayAction(string tag)
+        {
+            StoryLog.Info($"[Story]   anim {tag}");
+            if (linePlayer != null) linePlayer.onAction.Invoke(tag);
+            TryPlayAnimation(tag);
+        }
+
+        // ------------------------------------------------------------------ activity / follow
+
+        public void BeginActivity(string activity, float seconds)
+        {
+            CurrentActivity = activity;
+            if (activityLabel == null)
+            {
+                var go = new GameObject("ActivityLabel");
+                go.transform.SetParent(transform, false);
+                go.transform.localPosition = new Vector3(0f, labelHeight, 0f);
+                activityLabel = go.AddComponent<ActivityLabel>();
+            }
+            labelText = "[" + ActivityText(activity) + "]";
+            activityLabel.Show(LabelWithHumming(), seconds);
+            if (Activities != null && Activities.TryGet(activity, out var def)) TryPlayAnimation(def.AnimTag);
+        }
+
+        public void EndActivity()
+        {
+            CurrentActivity = null;
+            labelText = null;
+            if (activityLabel != null) activityLabel.Hide();
+        }
+
+        string ActivityText(string activity)
+        {
+            if (Activities != null && Activities.TryGet(activity, out var def) && !string.IsNullOrEmpty(def.Label)) return def.Label;
+            foreach (var a in activityNames)
+                if (a.name == activity) return a.label;
+            return activity;
+        }
+
+        public void SetFollow(bool on)
+        {
+            if (follow == null)
+            {
+                Debug.LogWarning($"[Story] {name}: no NPCFollowPlayer, 'follow {(on ? "on" : "off")}' ignored.", this);
+                return;
+            }
+            if (on)
+            {
+                // Hand the body over: clear what the story owns, then let the behaviour take it.
+                goal = GoalKind.None;
+                status = MoveStatus.Idle;
+                motor.Stop();
+                motor.SetFaceTarget(null);
+                if (gaze != null) gaze.Clear();
+                faceTargetName = null;
+                lookTargetName = null;
+                follow.enabled = true;
+                StoryLog.Info($"[Story] {name}: follow on.");
+            }
+            else
+            {
+                ReleaseFollow("follow off");
+            }
+        }
+
+        // ------------------------------------------------------------------ P2: body snapshot / animation
+
+        sealed class BodySnapshot
+        {
+            public bool Follow;
+            public string Face;
+            public string Look;
+        }
+
+        public object CaptureBody() => new BodySnapshot { Follow = IsFollowing, Face = faceTargetName, Look = lookTargetName };
+
+        public void RestoreBody(object snapshot)
+        {
+            if (!(snapshot is BodySnapshot b)) { ResetBody(); return; }
+            if (b.Follow)
+            {
+                SetFollow(true);
+                return;
+            }
+            ReleaseFollow("restore");
+            Face(b.Face ?? "none");
+            Look(b.Look ?? "none");
+        }
+
+        public void ResetBody()
+        {
+            ReleaseFollow("layer change");
+            if (motor != null) motor.SetFaceTarget(null);
+            if (gaze != null) gaze.Clear();
+            faceTargetName = null;
+            lookTargetName = null;
+            EndActivity();
+        }
+
+        string LabelWithHumming() => humming ? labelText + " \u266A" : labelText;
+
+        void RefreshLabel()
+        {
+            if (activityLabel != null && labelText != null && activityLabel.Visible) activityLabel.SetText(LabelWithHumming());
+        }
+
+        /// <summary>
+        /// Play an Animator trigger or state named tag if the controller has one (activity / anim tags are
+        /// placeholders until the clips exist). Does nothing and returns false otherwise.
+        /// </summary>
+        public bool TryPlayAnimation(string tag)
+        {
+            if (string.IsNullOrEmpty(tag) || motor == null) return false;
+            var anim = motor.animator;
+            if (anim == null || anim.runtimeAnimatorController == null || !anim.isActiveAndEnabled) return false;
+            int hash = Animator.StringToHash(tag);
+            foreach (var p in anim.parameters)
+                if (p.nameHash == hash && p.type == AnimatorControllerParameterType.Trigger)
+                {
+                    anim.SetTrigger(hash);
+                    return true;
+                }
+            for (int layer = 0; layer < anim.layerCount; layer++)
+            {
+                int full = Animator.StringToHash(anim.GetLayerName(layer) + "." + tag);
+                if (anim.HasState(layer, full)) { anim.CrossFadeInFixedTime(full, 0.2f, layer); return true; }
+                if (anim.HasState(layer, hash)) { anim.CrossFadeInFixedTime(hash, 0.2f, layer); return true; }
+            }
+            return false;
+        }
+    }
+}

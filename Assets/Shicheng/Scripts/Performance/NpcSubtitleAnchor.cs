@@ -31,13 +31,26 @@ public class NpcSubtitleAnchor : MonoBehaviour
     [Tooltip("Letters fall all the way to the ground under her instead of the style's fixed drop.")]
     public bool lettersFallToGround = true;
 
+    [Header("Size by distance")]
+    [Tooltip("Grow the text when the player is far away, so it stays about as readable as at referenceDistance.")]
+    public bool scaleWithDistance = true;
+    [Tooltip("Up to this distance (metres, player eyes to text) the text keeps its built size.")]
+    public float referenceDistance = 1.6f;
+    [Tooltip("Never grow more than this many times the built size.")]
+    public float maxScaleFactor = 2.5f;
+    [Tooltip("How quickly the size follows the distance (higher = faster).")]
+    public float scaleFollowSpeed = 4f;
+
     Transform cam;
     bool detached;
+    Vector3 baseScale;
+    float scaleFactor = 1f;
 
     void Start()
     {
         if (owner == null) owner = transform.parent;
         Detach();
+        baseScale = transform.localScale;   // world scale after detaching (built size)
         Place();
     }
 
@@ -46,17 +59,20 @@ public class NpcSubtitleAnchor : MonoBehaviour
     {
         if (!TryGetTarget(out var pos, out var rot)) return;
         transform.SetPositionAndRotation(pos, rot);
+        UpdateScale(true);
         UpdateFloor();
     }
 
     void LateUpdate()
     {
         if (owner == null) { Destroy(gameObject); return; }   // the NPC was destroyed
-        if (mode != Mode.FollowAround || !TryGetTarget(out var pos, out var rot)) return;
-
-        float k = 1f - Mathf.Exp(-followSpeed * Time.deltaTime);
-        transform.position = Vector3.Lerp(transform.position, pos, k);
-        transform.rotation = Quaternion.Slerp(transform.rotation, rot, k);
+        if (mode == Mode.FollowAround && TryGetTarget(out var pos, out var rot))
+        {
+            float k = 1f - Mathf.Exp(-followSpeed * Time.deltaTime);
+            transform.position = Vector3.Lerp(transform.position, pos, k);
+            transform.rotation = Quaternion.Slerp(transform.rotation, rot, k);
+        }
+        UpdateScale(false);
         UpdateFloor();
     }
 
@@ -82,6 +98,18 @@ public class NpcSubtitleAnchor : MonoBehaviour
         pos = owner.position + Vector3.up * height + toPlayer * radius;
         rot = Quaternion.LookRotation(-toPlayer, Vector3.up);   // a world-space canvas reads correctly when it faces away from the viewer
         return true;
+    }
+
+    // Constant angular size beyond referenceDistance: scale = distance / referenceDistance, clamped to [1, max].
+    // The canvas pivot is the text's bottom edge, so the text grows upward and never sinks into her.
+    void UpdateScale(bool snap)
+    {
+        if (!detached || baseScale == Vector3.zero) return;
+        float target = 1f;
+        if (scaleWithDistance && cam != null && referenceDistance > 0.01f)
+            target = Mathf.Clamp(Vector3.Distance(cam.position, transform.position) / referenceDistance, 1f, Mathf.Max(1f, maxScaleFactor));
+        scaleFactor = snap ? target : Mathf.Lerp(scaleFactor, target, 1f - Mathf.Exp(-scaleFollowSpeed * Time.deltaTime));
+        transform.localScale = baseScale * scaleFactor;
     }
 
     // FloorOverride is in canvas pixels below the text's bottom edge.

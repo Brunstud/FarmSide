@@ -1,0 +1,121 @@
+using System.Collections.Generic;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace FarmSide.Story.Tests
+{
+    /// <summary>Scriptable INpcActor: records every call in <see cref="Log"/>; time is advanced by hand.</summary>
+    public sealed class FakeActor : INpcActor
+    {
+        public readonly List<string> Log = new List<string>();
+
+        public bool IsReady { get; set; } = true;
+        public double Now { get; set; }
+        public MoveStatus MoveStatus { get; set; } = MoveStatus.Idle;
+        public bool IsArrived => MoveStatus == MoveStatus.Arrived;
+        public float PlayerDistance { get; set; } = 10f;
+
+        /// <summary>Status a movement command leaves behind (Arrived = instant arrival).</summary>
+        public MoveStatus StatusAfterMoveCommand = MoveStatus.Arrived;
+        /// <summary>Seconds each line plays.</summary>
+        public double LineDuration = 2;
+        /// <summary>Line ids Say accepts (null = all).</summary>
+        public HashSet<string> KnownLines;
+
+        int handles;
+        int speakingHandle;
+        double speechEnd;
+
+        public void GoToPoint(string pointId) { Log.Add("goto " + pointId); MoveStatus = StatusAfterMoveCommand; }
+        public void GoToPosition(Vector3 position, float stopDistance) { Log.Add("goto_pos"); MoveStatus = StatusAfterMoveCommand; }
+        public void Approach(string target, float distance) { Log.Add($"approach {target} {distance}"); MoveStatus = StatusAfterMoveCommand; }
+        public void StopMoving() { Log.Add("stop"); MoveStatus = MoveStatus.Idle; }
+        public void Face(string target) => Log.Add("face " + target);
+        public void Look(string target) => Log.Add("look " + target);
+
+        public bool Say(string lineId, out int handle)
+        {
+            handle = 0;
+            if (KnownLines != null && !KnownLines.Contains(lineId)) return false;
+            handle = ++handles;
+            speakingHandle = handle;
+            speechEnd = Now + LineDuration;
+            Log.Add("say " + lineId);
+            return true;
+        }
+
+        public bool IsSpeaking(int handle) => handle != 0 && handle == speakingHandle && Now < speechEnd;
+
+        public void StopSpeaking()
+        {
+            Log.Add("stop_speaking");
+            speakingHandle = 0;
+        }
+
+        public void PlayAction(string tag) => Log.Add("anim " + tag);
+        public void BeginActivity(string name, float seconds) => Log.Add($"act {name} {seconds}");
+        public void EndActivity() => Log.Add("end_act");
+        public void SetFollow(bool on) => Log.Add(on ? "follow on" : "follow off");
+
+        // P2 body snapshot: a string is enough to check save / restore order.
+        public string BodyTag = "neutral";
+        public object CaptureBody() { Log.Add("capture " + BodyTag); return BodyTag; }
+        public void RestoreBody(object snapshot) { BodyTag = (string)snapshot; Log.Add("restore " + BodyTag); }
+        public void ResetBody() { BodyTag = "neutral"; Log.Add("reset"); }
+
+        public int Count(string entry)
+        {
+            int n = 0;
+            foreach (var e in Log) if (e == entry) n++;
+            return n;
+        }
+    }
+
+    /// <summary>Captures StoryLog output so expected warnings / errors do not reach the Unity console.</summary>
+    public abstract class StoryTestBase
+    {
+        protected readonly List<string> Warnings = new List<string>();
+        protected readonly List<string> Errors = new List<string>();
+        System.Action<StoryLogLevel, string> savedSink;
+
+        [SetUp]
+        public void CaptureLog()
+        {
+            Warnings.Clear();
+            Errors.Clear();
+            savedSink = StoryLog.Sink;
+            StoryLog.Sink = (level, msg) =>
+            {
+                if (level == StoryLogLevel.Warning) Warnings.Add(msg);
+                else if (level == StoryLogLevel.Error) Errors.Add(msg);
+            };
+        }
+
+        [TearDown]
+        public void RestoreLog() => StoryLog.Sink = savedSink;
+
+        /// <summary>Parse a script (must have no errors) into a new library.</summary>
+        protected static StoryLibrary Load(string script, string file = "test.story")
+        {
+            var lib = new StoryLibrary();
+            lib.AddScript(file, script);
+            foreach (var e in lib.Issues)
+                if (e.IsError) Assert.Fail("unexpected parse error: " + e);
+            return lib;
+        }
+
+        protected static TaskRunner StartTask(StoryLibrary lib, string taskId, FakeActor actor, Blackboard board)
+        {
+            var runner = new TaskRunner(lib, board, actor);
+            runner.Start(lib.Find(taskId));
+            return runner;
+        }
+
+        /// <summary>Advance the fake clock to time t and tick once.</summary>
+        protected static void TickAt(TaskRunner runner, FakeActor actor, double t)
+        {
+            actor.Now = t;
+            runner.Tick();
+        }
+    }
+}

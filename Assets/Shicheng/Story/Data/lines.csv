@@ -1,0 +1,38 @@
+id,speaker,text,audio,note
+L_p1_wake,kuri,"[joy][wave]你醒啦！",,test_p1: at bed_side
+L_p1_come,kuri,"[fun]过来一点嘛，我有话跟你说。",,test_p1: say nowait
+L_p1_nudge,kuri,"[think]……你在那边发什么呆呀？过来呀。",,test_p1: wait_player else
+L_p1_warm,kuri,"[shy]能和你一起住在农场，其实我挺开心的。",,test_p1: if trust >= 30
+L_p1_cold,kuri,"[neutral]嗯……我们还不太熟呢。",,test_p1: else branch
+L_p1_kitchen,kuri,"[joy]跟我来厨房吧，我给你做早饭！",,test_p1: before goto kitchen_stove
+L_p1_cook_done,kuri,"[fun]好啦，热乎乎的煎蛋！[nod]吃完我们去田里看看。",,test_p1: called task p1_breakfast
+L_p1_go_field,kuri,"[neutral]去西南角那块黄色的田吧，你走前面，我跟着你。",,test_p1: before follow on
+L_p1_hurry,kuri,"[angry]……还没到吗？田在西南角，黄色的那块地。",,test_p1: wait_signal else
+L_p1_field,kuri,"[joy][clap]就是这里！今天要浇的就是这一片。",,test_p1: after enter:field_a
+L_p1_done,kuri,"[fun]第一天的任务完成啦，辛苦了！",,test_p1: last line
+L_intro_001,kuri,"[joy][wave]你醒啦！",,spec example
+L_intro_002,kuri,"[think]……你还记得自己的名字吗？",,spec example (nowait)
+L_intro_nudge,kuri,"[sad]别站那么远嘛……",,spec example (wait_player else)
+L_hurry,kuri,"[angry]快一点啦，厨房在那边！",,spec example (wait_signal else)
+L_warm,kuri,"[shy]有你在真好。",,spec example (if branch)
+L_cold,kuri,"[neutral]……随便你吧。",,spec example (else branch)
+L_csv_demo,kuri,"[surprised]逗号, ""引号"" 和
+换行都可以写在一格里。",,"RFC 4180 demo: comma, ""quotes"", newline"
+L_p1_nudge_impatient,kuri,"[angry]……你到底要我等多久啊？快过来！",,P2: _impatient variant (longing > 70)
+L_p1_hurry_impatient,kuri,"[angry]我一个人在这里等好久了……快点到田里来！",,P2: _impatient variant (longing > 70)
+L_p2_morning_1,kuri,"[joy]啊，你在这里！我刚翻完一半的地。",,test_p2: story interrupts till
+L_p2_morning_2,kuri,"[fun]等会儿一起去喂鸡吧，它们可吵了。",,test_p2
+L_p2_nudge,kuri,"[think]……再靠近一点嘛。",,test_p2: wait_player else
+L_p2_nudge_impatient,kuri,"[angry]你是不是在躲着我？",,test_p2: impatient variant
+L_p2_idle,kuri,"[think]你一直站在那里……不舒服吗？",,test_p2: player_idle reaction (trust < 30)
+L_r_idle_warm,kuri,"[joy][wave]发什么呆呢？我这里有刚烤好的饼干，要不要？",,reaction: player_idle and trust >= 30
+L_r_forbid_gentle,kuri,"[surprised]那边不能去哦……地窖里很危险的，回来吧。",,reaction: forbidden zone (first time)
+L_r_forbid_again,kuri,"[sad]我说过了，那里不可以去。",,reaction: forbidden zone again
+L_r_forbid_cold,kuri,"[neutral]……你在那里做什么。出来。",,reaction: forbidden zone with suspicion >= 40
+L_r_noise,kuri,"[surprised]刚才是什么声音？",,reaction: noise
+L_r_longing,kuri,"[shy]没什么事……就是想看看你在做什么。",,reaction: longing > 70
+L_r_gift,kuri,"[joy]给我的吗？谢谢你！",,reaction: gift
+L_r_gift_close,kuri,"[shy]你总是记得我喜欢什么……我会好好收着的。",,reaction: gift with trust >= 60
+L_r_caught,kuri,"[angry]……你在这里做什么？",,reaction: caught (interrupt=story)
+L_r_door,kuri,"[think]门怎么开着……是你动过吗？",,reaction: door_tampered
+L_r_exit,kuri,"[sad]别走太远哦，外面天黑得很快的。",,reaction: near_exit

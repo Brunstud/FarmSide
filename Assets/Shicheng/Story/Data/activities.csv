@@ -1,0 +1,12 @@
+activity,label,anim_tag,energy_rate,hunger_effect
+wake,起床,wake,0,
+cook,做饭,cook,-0.1,
+eat,吃饭,eat,0.5,reset
+till,翻地,till,-0.3,
+water,浇水,water,-0.3,
+feed,喂鸡,feed,-0.2,
+sweep,扫地,sweep,-0.3,
+sleep,睡觉,sleep,1,
+read,看书,read,0.5,
+harvest,收获,harvest,-0.3,
+rest,休息,rest,0.5,
