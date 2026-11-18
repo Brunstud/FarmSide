@@ -16,9 +16,19 @@ public static class LatchPointerPlayValidation
 {
     const string Key="FarmSide.LatchPointer.Test";
     static int step;static double next,deadline;static XROrigin rig;static FarmSimulatorCollision guard;static FarmGateLock gate;static OutsideWoodenLatch latch;
-    static NearFarInteractor hand;static Transform controllerTransform;static XRSimulatedController device;static XRSimulatedHMD hmd;static Vector3 handPosition,aimPoint;
+    static float dragDistance; static NearFarInteractor hand;static Transform controllerTransform;static XRSimulatedController device;static XRSimulatedHMD hmd;static Vector3 handPosition,aimPoint;
     [InitializeOnLoadMethod]static void Register(){EditorApplication.playModeStateChanged-=Changed;EditorApplication.playModeStateChanged+=Changed;}
-    public static void Run(){EditorSceneManager.OpenScene("Assets/Zijian/Scenes/Zijian_Outdoor.unity",OpenSceneMode.Single);SessionState.SetBool(Key,true);SessionState.SetBool(Key+"Fail",false);EditorApplication.EnterPlaymode();}
+    public static void Run()=>StartTest(false);
+    public static void RunMain()=>StartTest(true);
+    static void StartTest(bool mainRig)
+    {
+        SessionState.SetBool(Key+"Main",mainRig);
+        EditorSceneManager.OpenScene("Assets/Scenes/Main.unity",OpenSceneMode.Single);
+        EditorSceneManager.OpenScene("Assets/Yunfan/Scenes/Yunfan_Indoor.unity",OpenSceneMode.Additive);
+        EditorSceneManager.OpenScene("Assets/Shicheng/Scenes/Shicheng_NPC.unity",OpenSceneMode.Additive);
+        EditorSceneManager.OpenScene("Assets/Zijian/Scenes/Zijian_Outdoor.unity",OpenSceneMode.Additive);
+        SessionState.SetBool(Key,true);SessionState.SetBool(Key+"Fail",false);EditorApplication.EnterPlaymode();
+    }
     static void Changed(PlayModeStateChange state)
     {
         if(!SessionState.GetBool(Key,false))return;
@@ -47,15 +57,20 @@ public static class LatchPointerPlayValidation
             switch(step++)
             {
                 case 0:
-                    guard=UnityEngine.Object.FindFirstObjectByType<FarmSimulatorCollision>();rig=guard.Rig;
+                    guard=UnityEngine.Object.FindFirstObjectByType<FarmSimulatorCollision>();
+                    rig=SessionState.GetBool(Key+"Main",false)
+                        ?UnityEngine.Object.FindObjectsByType<XROrigin>(FindObjectsSortMode.None).Single(r=>r.gameObject.scene.name=="Main"):guard.Rig;
+                    foreach(var listener in UnityEngine.Object.FindObjectsByType<AudioListener>(FindObjectsSortMode.None))listener.enabled=false;
+                    Debug.Log("LATCH_TEST_RIG: "+rig.gameObject.scene.name);
                     foreach(var simulator in UnityEngine.Object.FindObjectsByType<XRInteractionSimulator>(FindObjectsSortMode.None))simulator.enabled=false;
+                    foreach(var classic in UnityEngine.Object.FindObjectsByType<XRDeviceSimulator>(FindObjectsSortMode.None))classic.enabled=false;
                     foreach(var provider in rig.GetComponentsInChildren<LocomotionProvider>())provider.enabled=false;
                     gate=UnityEngine.Object.FindObjectsByType<FarmGateLock>(FindObjectsSortMode.None).Single(g=>g.Rule==FarmGateLock.GateRule.OutsideLatch);latch=gate.GetComponentInChildren<OutsideWoodenLatch>();
                     hand=rig.GetComponentsInChildren<NearFarInteractor>(true).Single(h=>OutdoorCollisionAudit.PathOf(h.transform).Contains("Right Controller"));
                     controllerTransform=rig.GetComponentsInChildren<Transform>(true).Single(t=>t.name=="Right Controller");
                     device=InputSystem.devices.OfType<XRSimulatedController>().Single(d=>d.usages.Contains(CommonUsages.RightHand));hmd=InputSystem.devices.OfType<XRSimulatedHMD>().First();
-                    rig.MoveCameraToWorldLocation(new Vector3(29.2f,1.7f,72));guard.ResetCollisionPose();
-                    handPosition=gate.transform.TransformPoint(new Vector3(.4f,1.15f,-1.05f));aimPoint=gate.transform.TransformPoint(new Vector3(.65f,1.15f,-.36f));Aim(0,false);break;
+                    rig.MoveCameraToWorldLocation(gate.transform.TransformPoint(new Vector3(1.4f,1.7f,-1.9f)));guard.ResetCollisionPose();
+                    handPosition=gate.transform.TransformPoint(new Vector3(1.95f,1.15f,-1.9f));aimPoint=gate.transform.TransformPoint(new Vector3(1.4f,1.15f,-.49f));Aim(0,false);break;
                 case 1:
                     var targets=new List<IXRInteractable>();hand.GetValidTargets(targets);
                     Require(latch.colliders.Any(c=>c.name=="Timber Bolt"),"Whole wooden bar must be registered, not only grip");
@@ -67,13 +82,23 @@ public static class LatchPointerPlayValidation
                     Require(latch.Offset>.15f&&latch.Offset<.4f&&!gate.IsOpen,$"Pointer rotation must partially slide bar: offset={latch.Offset}");Aim(.25f,false);next=Time.timeAsDouble+.8;break;
                 case 4:Require(latch.Offset<.01f,"Partial pointer drag release must reset");Aim(0,false);break;
                 case 5:Aim(0,true);break;
-                case 6:Require(latch.isSelected,"Second grip must select again");Aim(.75f,true);break;
-                case 7:Require(gate.IsOpen,"Full pointer drag must unlatch door without translating controller");Aim(.75f,false);next=Time.timeAsDouble+1.5;break;
-                case 8:Require(gate.Motion.IsFullyOpen,"Door must animate open");Head(new Vector3(25,1.7f,72));next=Time.timeAsDouble+2;break;
+                case 6:Require(latch.isSelected,"Second grip must select again");dragDistance=0;next=Time.timeAsDouble+.05;break;
+                case 7:
+                    // Small pointer movements reproduce cancellation that an instant full slide misses.
+                    if(!gate.IsOpen&&dragDistance<.75f)
+                    {
+                        Require(latch.isSelected,$"Gradual drag cancelled: slide={dragDistance}, offset={latch.Offset}, distance={Vector3.Distance(hand.transform.position,latch.SlidingBar.position)}");
+                        dragDistance+=.04f;Aim(dragDistance,true);step--;next=Time.timeAsDouble+.05;break;
+                    }
+                    Require(gate.IsOpen,$"Full pointer drag must unlatch door: selected={latch.isSelected}, offset={latch.Offset}, eye={gate.transform.InverseTransformPoint(rig.Camera.transform.position)}");
+                    Require(latch.Offset>=.4874f&&latch.Offset<.55f,$"Latch should open at 75% travel, before the end stop: {latch.Offset}");
+                    Debug.Log($"LATCH_RELEASE_OFFSET: {latch.Offset:F3}m of 0.65m travel.");
+                    Aim(.75f,false);next=Time.timeAsDouble+1.5;break;
+                case 8:Require(gate.Motion.IsFullyOpen,"Door must animate open");Head(gate.transform.TransformPoint(new Vector3(0,1.7f,3)));next=Time.timeAsDouble+2;break;
                 case 9:
                     Require(!gate.IsOpen&&latch.Offset<.01f,"Side door must close and relatch after entry");
                     Require(!latch.IsSelectableBy((IXRSelectInteractor)hand),"Farm-side camera must still be rejected even with controller outside");
-                    Debug.Log("LATCH_POINTER_PLAYMODE_OK: saved NearFarInteractor, actual simulated Grip input, full-bar ray target, rotation-only partial/full drag, release reset, animated opening, return relatch and farm-side rejection.");
+                    Debug.Log("LATCH_POINTER_PLAYMODE_OK: saved NearFarInteractor, actual simulated Grip input, full-bar ray target, rotation-only partial/gradual full drag near reach limit, release reset, animated opening, return relatch and farm-side rejection.");
                     EditorApplication.update-=Tick;EditorApplication.ExitPlaymode();break;
             }
         }

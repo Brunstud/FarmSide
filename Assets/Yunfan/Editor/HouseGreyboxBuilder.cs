@@ -6,13 +6,6 @@ using UnityEngine;
 
 namespace Yunfan.EditorTools
 {
-    /// <summary>
-    /// Builds the greybox shell of the farmhouse (floors, walls, ceiling, door openings,
-    /// cellar and its staircase) into a sandbox scene. No furniture, no interaction.
-    /// Origin = centre of the footprint at ground level. Front door faces -Z.
-    /// Back row (west to east): bedroom, hallway with the cellar stair, study.
-    /// Front row: living room, kitchen. The cellar sits under the kitchen.
-    /// </summary>
     public static class HouseGreyboxBuilder
     {
         const string ScenePath = "Assets/Yunfan/Sandbox/Yunfan_Greybox.unity";
@@ -45,6 +38,12 @@ namespace Yunfan.EditorTools
         const float StudyDoorZ = 5.2f;   // opens onto the landing at the top of the stair
         const float SecretDoorX = 6.7f;  // hidden door study <-> kitchen, at the east end of the partition
 
+        // Living room window in the south wall, as wide as a door.
+        public const float WindowX = -4f;
+        public const float WindowW = DoorW;
+        public const float WindowSill = 0.9f;
+        public const float WindowTop = 2.0f;
+
         // Stair: one straight flight along the east wall of the hallway, running south
         // and passing under the front/back partition into the cellar.
         const float StairMinX = 1.5f, StairMaxX = 2.5f;
@@ -74,10 +73,6 @@ namespace Yunfan.EditorTools
                       + ", XR Device Simulator placed=" + simPlaced);
         }
 
-        /// <summary>
-        /// Creates a new empty scene holding the greybox shell, temporary lights and the player rig,
-        /// without saving it. Other builders call this and then add their rooms. Returns Indoor_Root.
-        /// </summary>
         public static GameObject CreateShell(Vector3 playerStart, out bool rigPlaced, out bool simPlaced)
         {
             EnsureFolder("Assets/Yunfan", "Sandbox");
@@ -92,10 +87,6 @@ namespace Yunfan.EditorTools
             return root;
         }
 
-        /// <summary>
-        /// Adds the shell (Indoor_Root) and the temporary room lights (Temp_Lights) to the active scene.
-        /// No player rig and no render settings, so it is also safe for the team's indoor scene.
-        /// </summary>
         public static GameObject BuildShellInActiveScene()
         {
             EnsureFolder("Assets/Yunfan", "Materials");
@@ -115,7 +106,6 @@ namespace Yunfan.EditorTools
             return root;
         }
 
-        /// <summary>Drops a prefab instance into the scene, optionally moving its root.</summary>
         static bool PlacePrefab(string path, Vector3? position)
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
@@ -153,7 +143,11 @@ namespace Yunfan.EditorTools
 
         static void BuildOuterWalls(Transform p)
         {
-            WallAlongX("Wall_South", p, -HalfZ + T * 0.5f, -HalfX, HalfX, 0f, H, new[] { FrontDoorX });
+            float southZ = -HalfZ + T * 0.5f;
+            WallAlongX("Wall_South", p, southZ, -HalfX, HalfX, 0f, H, new[] { FrontDoorX, WindowX });
+            // the window is cut like a door, then closed again below the sill
+            Box("Wall_South_Sill", p, new Vector3(WindowX - WindowW * 0.5f, 0f, -HalfZ), new Vector3(WindowX + WindowW * 0.5f, WindowSill, -HalfZ + T), wallMat);
+            Box("Wall_South_WindowTop", p, new Vector3(WindowX - WindowW * 0.5f, WindowTop, -HalfZ), new Vector3(WindowX + WindowW * 0.5f, DoorH, -HalfZ + T), wallMat);
             WallAlongX("Wall_North", p, HalfZ - T * 0.5f, -HalfX, HalfX, 0f, H, null);
             WallAlongZ("Wall_West", p, -HalfX + T * 0.5f, -HalfZ + T, HalfZ - T, 0f, H, null);
             WallAlongZ("Wall_East", p, HalfX - T * 0.5f, -HalfZ + T, HalfZ - T, 0f, H, null);
@@ -244,7 +238,6 @@ namespace Yunfan.EditorTools
             return go;
         }
 
-        /// <summary>Wall running along X at the given centre Z, with optional door openings (centre X).</summary>
         static void WallAlongX(string name, Transform parent, float centerZ, float x0, float x1, float y0, float y1, float[] doors)
         {
             float z0 = centerZ - T * 0.5f, z1 = centerZ + T * 0.5f;
@@ -256,7 +249,6 @@ namespace Yunfan.EditorTools
                 Box(name + "_Lintel", parent, new Vector3(d - DoorW * 0.5f, y0 + DoorH, z0), new Vector3(d + DoorW * 0.5f, y1, z1), wallMat);
         }
 
-        /// <summary>Wall running along Z at the given centre X, with optional door openings (centre Z).</summary>
         static void WallAlongZ(string name, Transform parent, float centerX, float z0, float z1, float y0, float y1, float[] doors)
         {
             float x0 = centerX - T * 0.5f, x1 = centerX + T * 0.5f;
@@ -268,7 +260,6 @@ namespace Yunfan.EditorTools
                 Box(name + "_Lintel", parent, new Vector3(x0, y0 + DoorH, d - DoorW * 0.5f), new Vector3(x1, y1, d + DoorW * 0.5f), wallMat);
         }
 
-        /// <summary>Solid spans of [a, b] left after removing the door openings.</summary>
         static List<Vector2> Split(float a, float b, float[] doors)
         {
             var result = new List<Vector2>();
@@ -288,7 +279,6 @@ namespace Yunfan.EditorTools
             return result;
         }
 
-        /// <summary>Sloped slab whose top surface runs from <paramref name="top"/> down to <paramref name="bottom"/>.</summary>
         static void Ramp(string name, Transform parent, Vector3 top, Vector3 bottom, float width)
         {
             Vector3 dir = (bottom - top).normalized;

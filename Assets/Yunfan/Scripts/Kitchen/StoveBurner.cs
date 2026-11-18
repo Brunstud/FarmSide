@@ -2,71 +2,43 @@ using UnityEngine;
 
 namespace Yunfan
 {
-    /// <summary>
-    /// One gas burner: the knob opens the gas, the igniter button lights it.
-    /// A kettle standing on the lit burner heats up.
-    /// </summary>
+    // Sits at the burner. Knob opens the gas, igniter lights it, a kettle on top heats up.
     public class StoveBurner : MonoBehaviour
     {
         public TurnHandle knob;
         public PressButton igniter;
-        [Tooltip("Centre of the burner, at the height of the grate.")]
-        public Transform heatPoint;
-        public float heatRadius = 0.11f;
-        public LoopFeedback flame;
+        public FeedbackPlayer flame;
         public FeedbackPlayer igniteFeedback;
+        public float heatRadius = 0.11f;
 
-        public bool GasOn => knob != null && knob.IsOn;
-        public bool Lit { get; private set; }
+        bool lit;
 
-        void OnEnable()
+        void Awake()
         {
-            if (knob != null) knob.Toggled += OnKnobToggled;
-            if (igniter != null) igniter.Pressed += OnIgniterPressed;
-        }
-
-        void OnDisable()
-        {
-            if (knob != null) knob.Toggled -= OnKnobToggled;
-            if (igniter != null) igniter.Pressed -= OnIgniterPressed;
-        }
-
-        void OnKnobToggled(bool on)
-        {
-            if (!on) SetLit(false);
-        }
-
-        void OnIgniterPressed()
-        {
-            if (!GasOn)
+            knob.Toggled += on => { if (!on) SetLit(false); };
+            igniter.Pressed += () =>
             {
-                HintToast.Error("Nothing happens. Turn the knob to open the gas first.", igniter.transform.position);
-                return;
-            }
-            if (Lit) return;
-            SetLit(true);
-            if (igniteFeedback != null) igniteFeedback.Play();
+                if (knob.IsOn) SetLit(true);
+                else HintPanel.Toast("Nothing happens. Turn the knob to open the gas first.", igniter.transform.position);
+            };
         }
 
-        void SetLit(bool lit)
+        void SetLit(bool value)
         {
-            if (Lit == lit) return;
-            Lit = lit;
-            if (flame != null) flame.SetActive(lit);
+            if (value == lit) return;
+            lit = value;
+            flame.SetLoop(lit);
+            if (lit) igniteFeedback.Play();
         }
 
         void Update()
         {
-            if (!Lit) return;
-            Vector3 h = heatPoint.position;
+            if (!lit) return;
             foreach (var kettle in Kettle.All)
             {
-                if (kettle.IsHeld) continue;
-                Vector3 k = kettle.transform.position;
-                if (Mathf.Abs(k.y - h.y) > 0.08f) continue;
-                float dx = h.x - k.x, dz = h.z - k.z;
-                if (dx * dx + dz * dz > heatRadius * heatRadius) continue;
-                kettle.AddHeat(Time.deltaTime);
+                Vector3 d = kettle.transform.position - transform.position;
+                if (!kettle.IsHeld && Mathf.Abs(d.y) < 0.08f && d.x * d.x + d.z * d.z < heatRadius * heatRadius)
+                    kettle.AddHeat(Time.deltaTime);
             }
         }
     }
