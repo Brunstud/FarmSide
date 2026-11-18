@@ -1,0 +1,7 @@
+signal,trust,suspicion,longing,once,note
+lesson_done:*,5,0,0,true,完成教学
+task_done:indoor_*,3,-3,0,false,完成室内家务（Yunfan 发）
+task_done:outdoor_*,3,-3,0,false,完成室外农活（Zijian 发）
+watered:*,1,0,0,false,浇水
+fed:*,1,0,0,false,喂动物
+story:caught,-10,30,0,false,被抓

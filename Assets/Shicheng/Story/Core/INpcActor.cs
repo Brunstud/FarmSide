@@ -69,6 +69,12 @@ namespace FarmSide.Story
         /// <summary>Horizontal straight-line distance to the player (metres); +Infinity when there is no player.</summary>
         float PlayerDistance { get; }
 
+        /// <summary>P3b: walking (NavMesh path) distance to the player; falls back to <see cref="PlayerDistance"/> when no path is known.</summary>
+        float PlayerPathDistance { get; }
+
+        /// <summary>P3b: appear (teleport) behind the player, facing the player's back. False when there is no player / no NavMesh spot.</summary>
+        bool AppearBehindPlayer(float distance);
+
         // ---- P2: body ownership between director layers ----
 
         /// <summary>Snapshot of what a layer set up on the body (follow on/off, face target, look target).</summary>

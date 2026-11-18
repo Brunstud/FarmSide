@@ -44,7 +44,7 @@ task react_longing priority=reaction cooldown=180 when longing > 70
   wait 1
 end
 
-# 5. A gift (gift:<itemId>; trust +3..8 is added by the NPC state).
+# 5. A gift (gift:<itemId>). P3a: no trust change for now (rewards.csv has no gift row until hand interaction is done).
 task react_gift priority=reaction cooldown=3 on=gift:*
   face player
   look player
@@ -56,7 +56,7 @@ task react_gift priority=reaction cooldown=3 on=gift:*
   end
 end
 
-# 6. Caught: detection reached 100 (state emits story:caught, suspicion +30, trust -10). Interrupts story tasks.
+# 6. Caught: detection reached 100 (state emits story:caught; rewards.csv: suspicion +30, trust -10). Interrupts story tasks.
 task react_caught priority=reaction interrupt=story cooldown=20 on=story:caught
   face player
   look player

@@ -54,7 +54,8 @@ namespace FarmSide.Story
     /// </summary>
     public sealed class Director
     {
-        public readonly StoryLibrary Library;
+        /// <summary>Task library (replaced by <see cref="Reload"/>).</summary>
+        public StoryLibrary Library { get; private set; }
         public readonly Blackboard Board;
         public readonly INpcActor Actor;
         public readonly TaskRunner Story, Reaction, Routine;
@@ -94,6 +95,38 @@ namespace FarmSide.Story
             Story = Make("story");
             Reaction = Make("reaction");
             Routine = Make("routine");
+            // P3a: signals that arrive while a story / reaction task is paused are kept and delivered on resume.
+            Story.BufferWhilePaused = true;
+            Reaction.BufferWhilePaused = true;
+        }
+
+        StoryClock clock;
+        RewardBook rewards;
+
+        /// <summary>P3a: game clock rules (time=frozen, clock / wait_hour steps). Null = no clock control.</summary>
+        public StoryClock Clock
+        {
+            get => clock;
+            set { clock = value; Story.Clock = value; Reaction.Clock = value; Routine.Clock = value; }
+        }
+
+        /// <summary>P3a: reward log used by the reward step.</summary>
+        public RewardBook Rewards
+        {
+            get => rewards;
+            set { rewards = value; Story.Rewards = value; Reaction.Rewards = value; Routine.Rewards = value; }
+        }
+
+        /// <summary>P3a: id of the active task that freezes the clock (story first), or null.</summary>
+        public string ClockFreezer
+        {
+            get
+            {
+                if (Story.IsActive && Story.Task != null && Story.Task.FreezesClock) return Story.Task.Id;
+                if (Reaction.IsActive && Reaction.Task != null && Reaction.Task.FreezesClock) return Reaction.Task.Id;
+                if (Routine.IsActive && Routine.Task != null && Routine.Task.FreezesClock) return Routine.Task.Id;
+                return null;
+            }
         }
 
         TaskRunner Make(string name)
@@ -174,6 +207,12 @@ namespace FarmSide.Story
         // ------------------------------------------------------------------ tick
 
         public void Tick()
+        {
+            TickLayers();
+            Clock?.Tick(Actor.Now, ClockFreezer);   // P3a: time=frozen while such a task is active
+        }
+
+        void TickLayers()
         {
             if (!Actor.IsReady) return;
 
@@ -322,6 +361,80 @@ namespace FarmSide.Story
             if (runner == Routine) RoutineProvider = null;   // a hand-started routine task would be replaced at once otherwise
             StartTask(runner, t);
             return true;
+        }
+
+        /// <summary>P3a (debugStart, P3b save): treat a once task as already done.</summary>
+        public bool MarkCompleted(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return false;
+            completed.Add(id);
+            return Library.Find(id) != null;
+        }
+
+        /// <summary>
+        /// P3a hot reload: abort every running task, switch to the new library and let the layers pick again.
+        /// Blackboard, completed once tasks and cooldowns are kept.
+        /// </summary>
+        public void Reload(StoryLibrary library)
+        {
+            if (library == null) throw new ArgumentNullException(nameof(library));
+            AbortAll();
+            Library = library;
+            Story.Library = library;
+            Reaction.Library = library;
+            Routine.Library = library;
+            StoryLog.Info($"[Story] director: reloaded ({library.Tasks.Count} task(s)); completed once tasks kept: {completed.Count}");
+        }
+
+        /// <summary>
+        /// P3b: abort every running task, drop pending triggers and saved bodies and give the body back
+        /// (the layers pick their tasks again on the next Tick). Once / cooldown history is kept.
+        /// </summary>
+        public void AbortAll()
+        {
+            Story.Abort();
+            Reaction.Abort();
+            Routine.Abort();
+            triggers.Clear();
+            savedBody.Clear();
+            var previous = ActiveLayer;
+            ActiveLayer = Layer.None;
+            SwitchingTo = Layer.None;
+            Actor.ResetBody();
+            if (previous != Layer.None) LayerChanged?.Invoke(previous, Layer.None);
+        }
+
+        /// <summary>P3b (save): seconds left on every running cooldown (tasks with cooldown > 0 only).</summary>
+        public Dictionary<string, double> CooldownsLeft()
+        {
+            var result = new Dictionary<string, double>(StringComparer.Ordinal);
+            foreach (var t in Library.Tasks)
+            {
+                double left = CooldownLeft(t);
+                if (left > 0.01) result[t.Id] = left;
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// P3b (load): replace the once-completed set and the cooldowns. Running tasks are aborted first (call this
+        /// before starting anything); cooldown remainders become "ended N seconds ago".
+        /// </summary>
+        public void RestoreProgress(IEnumerable<string> completedIds, IDictionary<string, double> cooldownLeft)
+        {
+            AbortAll();
+            completed.Clear();
+            lastEnded.Clear();
+            if (completedIds != null)
+                foreach (var id in completedIds)
+                    if (!string.IsNullOrEmpty(id)) completed.Add(id);
+            if (cooldownLeft == null) return;
+            foreach (var kv in cooldownLeft)
+            {
+                var t = Library.Find(kv.Key);
+                if (t == null || t.Cooldown <= 0 || kv.Value <= 0) continue;
+                lastEnded[kv.Key] = Actor.Now - Math.Max(0.0, t.Cooldown - kv.Value);
+            }
         }
 
         /// <summary>Seconds left on a task's cooldown (0 = ready).</summary>

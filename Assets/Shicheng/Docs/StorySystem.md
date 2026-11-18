@@ -1,9 +1,7 @@
-·
-
 # FarmSide 剧情系统（Story System）
 
 负责人：Shicheng（NPC）。代码全部在 `Assets/Shicheng/Story/`。
-本文件每个阶段结束时更新。最后更新：P2。
+本文件每个阶段结束时更新。最后更新：P3b。
 
 ---
 
@@ -11,40 +9,53 @@
 
 ```
 Assets/Shicheng/Story/
-├─ Core/        asmdef FarmSide.Story.Core —— 纯逻辑，不引用任何 NPC 脚本，可做 EditMode 测试
+├─ Core/        asmdef FarmSide.Story.Core —— 纯逻辑，不引用任何 NPC 脚本 / Assembly-CSharp，可做 EditMode 测试
 │   ├─ Blackboard / StoryValue      剧情进度键值（bool/int/float/string）；P2：WriteInterceptor / SetSystem
 │   ├─ Condition                    条件表达式
-│   ├─ Csv / LineTable              台词表（RFC 4180 CSV）
-│   ├─ StoryParser / StoryModel     DSL 解析 → StoryTask + Step 列表
+│   ├─ Csv / LineTable              台词表（RFC 4180 CSV）；P3a：Csv.Escape/Join，内联台词标记 Inline / Draft
+│   ├─ StoryParser / StoryModel     DSL 解析 → StoryTask + Step 列表；P3a：内联 say、clock、wait_hour、reward、time=
 │   ├─ Steps                        每条指令一个 Step 类（Enter / Tick / Exit / CanPauseNow）
-│   ├─ TaskRunner                   单任务状态机（调用栈、暂停/恢复/中止/跳过；P2：RequestPause 优雅暂停）
+│   ├─ TaskRunner                   单任务状态机（调用栈、暂停/恢复/中止/跳过；P2 优雅暂停；P3a 暂停期间信号缓冲）
 │   ├─ StoryScheduler               P1 单层调度（StoryRunner 用）
 │   ├─ Director  (P2)               三层导演：Arbiter（纯函数仲裁）+ Director（Story / Reaction / Routine 三个 TaskRunner）
 │   ├─ NpcState  (P2)               8 状态 + 8 标志：NpcStatsSettings / NpcStateModel / NpcKeys
 │   ├─ Routine   (P2)               schedule / routes / activities 表 + RoutinePlanner（日程 → 例行任务）
+│   ├─ StoryClock (P3a)             时间规则（空闲模式 fixed/flow、time=frozen），只通过 IClockDevice 读写 GameClock
+│   ├─ Rewards   (P3a)              rewards.csv（RewardTable）+ RewardBook（应用、once 记录、最近 5 次）
+│   ├─ Voice     (P3a)              StoryAudioPaths、TtsScript（导出）、TtsManifest、VoiceCheck、TextEncodingCheck（UTF-8）
+│   ├─ LessonSteps (P3b)            lesson 编译出的步骤：LessonBegin / LessonExpect（提示、纠正、stay_near、fail_soft）/ LessonDone，AppearStep
+│   ├─ StorySave  (P3b)             存档数据（StorySaveData）+ Capture / Apply / JSON，不碰文件
 │   ├─ StoryValidator               静态校验
 │   ├─ INpcActor                    运行器驱动 NPC 身体的接口（P2：Capture/Restore/ResetBody）
 │   └─ StoryLog                     日志出口（测试可截获）
 ├─ Runtime/     （无 asmdef，属于 Assembly-CSharp）Unity 胶水层
-│   ├─ NpcDirector (P2)    场景入口（取代 StoryRunner）：状态模型 + 视野 + 日程 + 三层导演
+│   ├─ NpcDirector (P2)    场景入口：状态模型 + 视野 + 日程 + 三层导演；P3a：StoryClock、奖励表、F10 热重载、debugStart、F11
+│   ├─ GameClockDevice (P3a) IClockDevice → 共享 GameClock（hour / flowing / gameMinutesPerSecond / JumpTo / StartFlow / StopFlow）
 │   ├─ NpcStatsConfig (P2) ScriptableObject，装 NpcStatsSettings（所有数值）
+│   ├─ StoryAudioConfig (P3a) ScriptableObject：情绪 → TTS 前缀映射（默认全空）
 │   ├─ NpcFaceDriver (P2)  心情默认表情 / 冷脸 / 面具裂缝闪烁
-│   ├─ NpcActor            INpcActor 实现：包装 NPCMotor / NPCGaze / NpcLinePlayer / NPCFollowPlayer
+│   ├─ NpcActor            INpcActor 实现：包装 NPCMotor / NPCGaze / NpcLinePlayer / NPCFollowPlayer；P3a：按 id 自动找语音
 │   ├─ StoryRunner         P1 场景入口（单层，仍可用）
 │   ├─ StoryBus            GameEvents ⇄ 剧情信号桥（含最近 10 条信号）
 │   ├─ ActivityLabel       头顶活动占位标签 "[浇水]"（哼歌时加 ♪）
 │   ├─ StoryDebugOverlay   IMGUI 调试面板 + 调试按键（仅 Editor / Development Build）
+│   ├─ StorySaveFile (P3b) 存档文件 Application.persistentDataPath/farmside_story.json（临时文件 + 替换）
 │   ├─ DebugKeys           按键封装（新输入系统，旧输入 #if 兼容）
-│   ├─ DesktopTestPlayer   测试场景里的桌面玩家（WASD + 右键转视角）
+│   ├─ DesktopTestPlayer   测试场景里的桌面玩家（WASD + 右键转视角；P3a：Teleport 供 F11 用）
 │   └─ FaceCameraBillboard 测试场景点位标签朝向相机
-├─ Editor/      StoryImporter（.story → TextAsset）、StoryMenus（FarmSide/Story/...）
-├─ Tests/EditMode/  asmdef FarmSide.Story.Tests（P1 39 + P2 27 = 66 个用例）
+├─ Editor/      StoryImporter（.story → TextAsset）、StoryMenus（校验 / 测试场景）、
+│               StoryVoiceTools（P3a：导出内联台词 / TTS 脚本、StoryAudioPostprocessor）、StoryIntegrationCheck（P3a）
+├─ Resources/StoryAudio/   P3a：语音文件 <lineId>.wav / .mp3 / .ogg
+├─ Tests/EditMode/  asmdef FarmSide.Story.Tests（P1 39 + P2 27 + P3a 35 + P3b 21 = 122 个用例）
 └─ Data/
     ├─ lines.csv                台词表
+    ├─ rewards.csv              奖励表（P3a）
     ├─ reactions.story          反应规则（P2）
     ├─ schedule.csv / routes.csv / activities.csv   日程（P2）
     ├─ NpcStatsConfig.asset     状态数值（菜单 Create Story Test Scene 自动创建）
-    └─ Scripts/*.story          test_p1 / test_p2
+    ├─ StoryAudioConfig.asset   情绪 → TTS 前缀（P3a，第一次 Export TTS Script 时自动创建）
+    ├─ Export/                  P3a：tts_export.csv / tts_export.txt / tts_manifest.json（不在 Resources 里）
+    └─ Scripts/*.story          day1（第一天，P3b）/ test_p1 / test_p2（P3a 测试任务也在 test_p2 里）
 ```
 
 ### 1.1 三层导演（P2）
@@ -53,6 +64,7 @@ Assets/Shicheng/Story/
             ┌──────────── NpcDirector.Update（每帧）────────────┐
 场景 ──────►│ 玩家位置 / 视野射线 / GameClock / 当前活动          │
 GameEvents ►│ NpcStateModel.OnSignal / Tick  → 镜像到 Blackboard  │──► emit env:flicker / story:caught …
+            │ RewardBook.OnSignal（rewards.csv，P3a）             │
             │ 效果：talkDistance、默认表情、哼歌                   │
             │ Director.Tick：                                    │
             │   1 候选：story（when/once/cooldown/on=）           │
@@ -60,6 +72,7 @@ GameEvents ►│ NpcStateModel.OnSignal / Tick  → 镜像到 Blackboard  │�
             │          routine（RoutinePlanner.Choose）           │
             │   2 仲裁：Arbiter.Active → 切换层（优雅暂停/恢复）  │
             │   3 只 Tick 拥有身体的那一层                         │
+            │   4 StoryClock.Tick（time=frozen，P3a）             │
             └────────────────────────────────────────────────────┘
 ```
 
@@ -76,6 +89,15 @@ GameEvents ►│ NpcStateModel.OnSignal / Tick  → 镜像到 Blackboard  │�
 1. 当前步骤可以暂停（不在说话）→ 立刻 Pause（以“中断”方式 Exit：停走路、收活动标签）。
 2. 正在说台词 → 让这句说完（最多 `pauseGrace` = 3 s），说完后在**步骤边界**暂停，不进入下一步；超时则 StopSpeaking 并暂停（恢复时这句重说）。
 3. 被暂停层的身体设置（follow / face / look）存档；恢复时还原。新开始的层拿到中性身体（follow off、face/look none、无活动标签）。
+
+### 1.2 暂停期间的信号缓冲（P3a）
+
+- Story 层和 Reaction 层的 TaskRunner 在**暂停期间**收到的信号进入该 runner 的队列（上限 32，超出丢最旧，每次暂停只警告一次）。
+  暂停那一刻还没交给步骤的信号也进队列。Routine 层不缓冲（日程步骤不等信号）。
+- Resume 后：第一个**等信号的步骤**（wait_signal；P3b 的 expect / on_wrong）拿到整个队列，然后立刻 Tick 一次（匹配就直接完成）。
+  恢复时重说的台词（被切断的 say）会把队列留给下一步；其他等待步骤（goto、wait、act…）会丢弃队列，避免陈旧信号。
+- 调试面板：被暂停的层显示 `buffered signals: n`。
+- `on=` 触发保持 10 s 规则（不受缓冲影响）。
 
 **行为组件约定（沿用 NPCFollowPlayer）**：同一时间只启用一个行为。NpcActor 在 Start 时禁用 NPCFollowPlayer，
 由剧情拥有 motor 目标 / 朝向目标 / 视线目标。`follow on` 时 NpcActor 清空这三者并启用 NPCFollowPlayer；
@@ -95,6 +117,8 @@ GameEvents ►│ NpcStateModel.OnSignal / Tick  → 镜像到 Blackboard  │�
 | ----------------------------------------------- | --------------------------------------------------- |
 | `var <key> <默认值>`                          | 声明黑板键及默认值（加载时若黑板没有该键就写入）。  |
 | `task <id> [选项…] [when <条件>]` … `end` | 任务块。when 可以写在同一行（P2），也可以单独一行。 |
+| `lesson <id> [选项…] [when <条件>]` … `end` | （P3b）教学块，编译成普通任务（默认 once）。见 2.2。 |
+| `line <lineId> "文本"`                        | （P3b）只定义一句内联台词、不播放（给 `else=` / `hint=` 引用；顶层或任务内都可以）。 |
 
 任务选项：
 
@@ -105,6 +129,7 @@ GameEvents ►│ NpcStateModel.OnSignal / Tick  → 镜像到 Blackboard  │�
 | `cooldown=秒`                     | 结束后多久才能再次启动（反应必须有，否则校验警告）。                                                 |
 | `interrupt=story`                 | （P2）反应可以打断剧情任务，并替换正在运行的普通反应。                                               |
 | `on=<信号模式>`                   | （P2）需要收到匹配信号才可触发（10 s 内有效，启动即消耗），可再加 when 进一步限制。例：`on=gift:*` |
+| `time=frozen\|free`               | （P3a）任务活动（运行或被暂停）期间时钟是否冻结。默认：story = frozen，reaction / routine = free。见第 7 节。 |
 
 ### 任务内
 
@@ -115,14 +140,22 @@ GameEvents ►│ NpcStateModel.OnSignal / Tick  → 镜像到 Blackboard  │�
 | `face player\|none\|<pointId>`                               | 站立时身体朝向。`none` = 不再追踪目标（保持最后方向）。                                                   |
 | `look player\|none\|<pointId>`                               | 头+眼注视。`none` 取消。                                                                                  |
 | `approach player [距离]`                                   | 走到离玩家「路径距离」≤ 距离。**P2：省略距离 = 当前对话距离**（随 mask_crack 从 2.0 m 缩到 1.1 m）。 |
-| `say <lineId> [nowait]`                                    | 播放台词（字幕+表情+语音），默认等说完。                                                                    |
+| `say <lineId> [nowait]`                                    | 播放 lines.csv（或脚本内联定义）的台词（字幕+表情+语音），默认等说完。                                      |
+| `say <lineId> "<带标签文本>" [nowait]`                     | （P3a）**内联台词**：在脚本里直接定义并播放。id 规则见下。                                                 |
+| `say "<带标签文本>" [nowait]`                              | （P3a）**草稿台词**：自动 id `draft_<文件名>_<任务id>_<序号>`，校验警告「草稿台词无稳定 id，不能配音」。 |
 | `wait <秒>`                                                | 等待。                                                                                                      |
 | `wait_player <米> [timeout=秒] [else=lineId] [nudges=n]`   | 等玩家进入水平距离 ≤ 米。                                                                                  |
-| `wait_signal <模式> [timeout=秒] [else=lineId] [nudges=n]` | 等信号，支持通配 `*` `?`。只计步骤开始之后到达的信号。                                                  |
+| `wait_signal <模式> [timeout=秒] [else=lineId] [nudges=n]` | 等信号，支持通配 `*` `?`。只计步骤开始之后到达的信号（P3a：加上暂停期间缓冲的信号）。                      |
 | `anim <tag>`                                               | 动作标签，转发给 `NpcLinePlayer.onAction`；P2：Animator 有同名 Trigger / 状态时也会播放。                 |
 | `act <活动> <秒>`                                          | 活动占位：头顶显示标签（来自 activities.csv），持续 N 秒。                                                  |
 | `follow on\|off`                                            | 启用 / 关闭 NPCFollowPlayer。                                                                               |
+| `appear behind player [米=1.2]`                            | （P3b）瞬间出现在玩家身后（NavMesh 上最近点），并面向玩家。没有玩家 / 没有落点：警告并继续。               |
 | `set <key> <值>` / `add <key> <数>`                      | 写黑板。NPC 状态键见第 3 节（多数只读）。                                                                   |
+| `reward <key> <数>`                                        | （P3a）等价于 `add`，但会出现在调试面板「最近奖励」里。例：`reward trust 5` / `reward suspicion -3`。     |
+| `clock jump <hour> [blendSeconds]`                         | （P3a）GameClock.JumpTo，默认 4 s 平滑；只向前走（跳到更早的时刻 = 跨午夜）。也可写 `blend=2`。             |
+| `clock flow [minutesPerSecond]`                            | （P3a）空闲模式改为 flow（可选新速度）。                                                                   |
+| `clock fixed`                                              | （P3a）空闲模式改为 fixed。                                                                                |
+| `wait_hour <hour> [timeout=秒]`                            | （P3a）等 GameClock.hour 到达该时刻，**永远向前**算（23:00 时 `wait_hour 2` 等到次日 02:00；正好在该时刻立即完成）。 |
 | `emit <信号>` / `unlock <id>` / `hint "文本"`          | 发信号（unlock:/hint: 前缀）。                                                                              |
 | `if <条件>` / `else` / `end`                           | 可嵌套。                                                                                                    |
 | `call <taskId>`                                            | 执行另一个任务的步骤，结束后返回。                                                                          |
@@ -131,8 +164,72 @@ GameEvents ►│ NpcStateModel.OnSignal / Tick  → 镜像到 Blackboard  │�
 **timeout / else / nudges**：没有 timeout = 永远等；有 timeout 无 else = 超时继续；有 else：超时说提醒台词，说完重新计时，
 已提醒 nudges 次（默认 2）后再超时就继续。提醒期间条件满足也立即结束。
 **P2：急躁提醒**——longing > 70（NpcStatsConfig.impatientAbove）且台词表里有 `<else>_impatient` 时，改说这句。
+`else=` 只能写台词 id（来自 lines.csv 或某处的内联定义）。
 
 **到不了的目标**：路径 Partial / Invalid、采样失败、或站着不动 4 s 都算不可达；连续不可达 15 s 后跳过该步骤并警告。
+
+**时间指令没有 GameClock 时**：警告一次，之后所有时间指令跳过（wait_hour 立即完成）。
+
+### 2.1 台词写法（P3a）
+
+```
+say L_d1_wake "[joy][wave]早上好呀。"     # 内联定义 + 播放（推荐，id 稳定，可配音）
+say L_d1_wake                             # 之后再用同一句：只写 id
+say L_p1_wake                             # 引用 lines.csv
+say "[think]这句还没想好 id"               # 草稿：能播，但不能配音（校验警告）
+```
+
+- **台词 id 规则**：字母、数字、`_`，以字母或 `_` 开头（与黑板键相同，但允许大写、不允许 `.`，因为 id 也是语音文件名）。建议前缀 `L_`，第一天用 `L_d1_`。
+- 同一 id 在脚本和 lines.csv（或两处内联）**文本不一致 → 校验报错**（文件:行）。文本相同则以 lines.csv 那行为准（保留它的 audio 列）。
+- 内联台词的 speaker 固定为 `kuri`。
+- 菜单 **FarmSide/Story/Export Inline Lines To CSV**：把所有带 id 的内联台词追加到 lines.csv（已存在的 id 跳过并列出；草稿不导出），
+  保持原来的 UTF-8 / BOM 与换行风格。导出后若要改文本，**脚本和 lines.csv 两处一起改**（否则校验报不一致）。
+
+### 2.2 教学 lesson（P3b）
+
+```
+lesson water_crops time=frozen
+  when intro_done and !lesson.water_crops.done
+  clock jump 8                                  # 普通步骤（expect 之前的在教学开始前运行）
+  intro L_d1_water_intro "[fun]来，我教你浇水。"          # 开场白（内联；也可只写 id 引用 lines.csv）
+  demo water field_a 4                          # 她走到 field_a，act water 4 秒
+  stay_near player 3                            # 教学期间保持在玩家 3 m 内（路径距离）
+  expect watered:field_b timeout=30 hint=L_d1_water_hint "[think]试试旁边那块？" max_hints=3
+  on_wrong watered:field_a say=L_d1_water_wrong "[sad]这块浇过啦。"    # 做错：温和纠正，继续等待
+  on_wrong item_drop:watering_can say=L_pick_it_up                     # say= 也可以引用已有 id
+  praise L_d1_water_good "[joy]对，就是这样！"
+  fail_soft L_d1_water_skip "[fun]没关系，这次我来。"
+  reward trust 1                                # expect 之后的普通步骤：在 praise / fail_soft 之后运行
+end
+```
+
+lesson 在**解析时编译成一个普通任务**（所以能被打断 / 恢复，信号走第 1.2 节的缓冲），默认 `once`，选项和 task 一样（`time=`、`cooldown=` …）：
+
+| 步骤顺序 | 内容 |
+| --- | --- |
+| 1 | 重置 `lesson.<id>.hints / .wrong / .seconds / .helped / .done` |
+| 2 | expect 之前写的普通步骤、`intro`、`demo`（`goto` + `act`），按书写顺序 |
+| 3 | `expect`（见下） |
+| 4 | `if lesson.<id>.helped`：`fail_soft` 台词 + 再做一遍 demo ／ 否则 `praise` 台词 |
+| 5 | expect 之后写的普通步骤 |
+| 6 | `lesson.<id>.done = true`，emit `lesson_done:<id>`（触发 rewards.csv 的 `lesson_done:*`：trust +5，每个 lesson 一次） |
+
+**expect 的规则**
+
+- `expect <信号模式> [timeout=30] [hint=lineId ["文本"]] [max_hints=3]`：先判断是否成功（匹配 expect 的信号），再判断 `on_wrong`。
+  `timeout=0` = 不给提示、一直等。`hint=` 后面可以跟一段引号文本，同时定义这句提示（和 `say <id> "文本"` 一样）。
+- **做错**（`on_wrong <信号模式> say=<id> ["文本"]`）：她说纠正台词，`lesson.<id>.wrong` +1，**继续等待，不失败**；纠正说完才重新计时。
+  同时来多个错误最多排 3 个。
+- **提示**：每 `timeout` 秒没有成功就说提示台词（`.hints` +1），最多 `max_hints` 次；没有 `hint=` 就不给提示。
+- **fail_soft**：提示用完、再等一个 `timeout` 仍然没做 → `.helped = true`，走 fail_soft 分支（她帮忙做完、再 demo 一遍），
+  然后剧情继续，**不会卡关**。fail_soft 不会替玩家 emit `watered:*` 之类的信号（不触发浇水奖励，也不影响队友的农田状态）。
+- **stay_near player N**：等待期间如果她到玩家的**路径距离** > N + 0.25 m（NpcActor 用 NavMesh 路径算，没有路径时用直线），
+  她用 `approach` 走到约 N−1 m（至少 1 m）；到了就停下、面向玩家。走路不重置提示计时 / 计数。走不到（不可达）就 2 秒后再试。
+- **被打断恢复**：计数在黑板里，不会清零；只有当前这一次的提示计时重新开始。暂停期间到达的信号（包括 `on_wrong`）恢复后会被处理。
+- 黑板键：`lesson.<id>.done`（bool）、`.hints`（int）、`.wrong`（int）、`.seconds`（float，花在 expect 上的真实秒数）、`.helped`（bool，fail_soft 时为 true）。
+  lesson 自动声明这些键的默认值（var）。
+- 限制：lesson 里不能写 `if` / `else`（需要分支就 `call` 一个任务）；一个 lesson 只有一个 `expect` 和一个 `demo`；
+  `intro` / `demo` 必须写在 `expect` 之前；`stay_near` / `on_wrong` / `praise` / `fail_soft` 写在哪里都行。
 
 ### 条件表达式
 
@@ -159,12 +256,15 @@ a and b   a or b   ( … )        字面量：true false 123 4.5 "字符串"
 | -------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
 | `energy`     | 走路 −0.1/s；做活动时按 activities.csv 的 energy_rate（工作 −0.3、坐 +0.5、睡 +1） | <20 → 日程插入「去睡」，睡到 >90                                                                |
 | `hunger`     | +0.03/s；开始 `eat`（hunger_effect=reset）时归零                                   | >70 → 日程插入「做饭→吃饭」                                                                    |
-| `trust`      | 一起做家务 +5、送礼 +3~8、她工作时玩家在 3 m 内 +0.2/s、被抓 −10                    | 剧情门槛 30 / 60                                                                                 |
-| `suspicion`  | 进禁区 +15、拿可疑物 +10、动门 +20、被抓 +30、一起做家务 −5、自然 −0.05/s          | ≥40 冷脸、不哼歌；≥70 emit `env:flicker`（每 20 s 重复）；≥100 emit `story:suspicion_max` |
+| `trust`      | **P3a：由 rewards.csv 驱动**（完成任务 / 家务 / 被抓）；她工作时玩家在 3 m 内被动增长 +0.05/s（trustWorkNearRate） | 剧情门槛 30 / 60                                                                                 |
+| `suspicion`  | 进禁区 +15、拿可疑物 +10、动门 +20、自然 −0.05/s；P3a：家务 / 被抓的增减在 rewards.csv | ≥40 冷脸、不哼歌；≥70 emit `env:flicker`（每 20 s 重复）；≥100 emit `story:suspicion_max` |
 | `longing`    | 看不见玩家 +0.15/s；看得见但 >6 m +0.05/s；3 m 内看得见或对话中 −0.5/s              | >70 反应 react_longing；急躁提醒                                                                 |
 | `mood`       | 平滑趋向 50 + (trust − suspicion)/2（energy<30 或 hunger>70 再 −15），时间常数 5 s | >65 joy、<35 sad、否则 neutral；>65 且不冷 = 哼歌                                                |
-| `detection`  | 看得见玩家且玩家在禁区：+40/s × (1 − 距离/8)；否则 −10/s                          | 到 100：emit `story:caught`、suspicion +30、trust −10（一次；降回 0 后才会再次结算）          |
+| `detection`  | 看得见玩家且玩家在禁区：+40/s × (1 − 距离/8)；否则 −10/s                          | 到 100：emit `story:caught`（一次；降回 0 后才会再次结算）。被抓的 trust −10 / suspicion +30 来自 rewards.csv 的 `story:caught` 行（表里没有这一行时用 NpcStatsConfig 的旧数值） |
 | `mask_crack` | 只增不减；longing>80 或 suspicion>60 时 +0.02/s；剧情可 `add mask_crack N`         | 对话距离 = lerp(2.0, 1.1, mask_crack/100)；>50 偶发 0.3 s 表情闪烁（每 60–120 s，台词中不触发） |
+
+P3a 删除了 P2 里写死的「一起做家务 trust+5 / suspicion−5」和「送礼 trust +3~8」。送礼暂不加分（rewards.csv 不写 gift，
+react_gift 反应保留），**待手部交互完成**后再加。
 
 ### 3.2 标志（bool，每帧计算）
 
@@ -181,7 +281,17 @@ a and b   a or b   ( … )        字面量：true false 123 4.5 "字符串"
 
 其他镜像键：`hour`（float，GameClock）、`is_night`、`humming`、`activity`（当前活动名）。
 
-**写入规则**：脚本可以 `set` / `add` 8 个状态（mask_crack 只能变大）和 `set door_tampered false`；其他镜像键只读（写入被忽略并警告，校验也会警告）。
+**写入规则**：脚本可以 `set` / `add` / `reward` 8 个状态（mask_crack 只能变大）和 `set door_tampered false`；其他镜像键只读（写入被忽略并警告，校验也会警告）。
+
+### 3.3 键名表
+
+| 类别       | 键                                                                                                   | 谁写                     |
+| ---------- | ---------------------------------------------------------------------------------------------------- | ------------------------ |
+| 状态       | energy hunger trust suspicion longing mood detection mask_crack                                      | NpcStateModel（脚本可写） |
+| 标志       | player_idle in_forbidden_zone holding_suspicious_item player_out_of_sight noise_made player_spotted door_tampered near_exit | NpcStateModel（只读，door_tampered 可清除） |
+| 系统       | hour is_night humming activity                                                                       | NpcDirector（只读）       |
+| 反应用     | forbid_warned                                                                                        | reactions.story          |
+| 测试用     | p2_done、p3a_go / p3a_done、p3a_free_go                                                               | test_p2.story            |
 
 ---
 
@@ -194,47 +304,136 @@ a and b   a or b   ( … )        字面量：true false 123 4.5 "字符串"
 | `Data/activities.csv` | activity,label,anim_tag,energy_rate,hunger_effect | label = 头顶文字；anim_tag = Animator 同名 Trigger / 状态（没有就跳过）；hunger_effect = `reset` 或每秒额外饥饿值 |
 
 插入需求（优先级从高到低）：低能量去睡（bed）> 饿了做饭 20 s（kitchen_stove）+ 吃饭 15 s（dining_chair）> 日程时段。点位和时长在 NpcStatsConfig。
-跟随 GameClock.hour 切换；测试场景 GameClock 从 06:00 开始，1 游戏分钟/秒（1 游戏小时 = 1 真实分钟），F6 ×10，F8 跳到下一个时段。
+跟随 GameClock.hour 切换。
 
 ---
 
 ## 5. 信号表（GameEvents 字符串）
 
-| 信号                                                                            | 含义                             | 谁负责 Raise                         | 状态影响（P2）                                                           |
+| 信号                                                                            | 含义                             | 谁负责 Raise                         | 状态 / 奖励影响                                                           |
 | ------------------------------------------------------------------------------- | -------------------------------- | ------------------------------------ | ------------------------------------------------------------------------ |
 | `enter:<areaId>` / `exit:<areaId>`                                          | 玩家进入 / 离开区域              | 已有 `AreaTrigger`，场景作者放置   | `forbidden_*`：in_forbidden_zone、suspicion +15；`exit_*`：near_exit |
 | `task_done:<taskId>`                                                          | 剧情 / 反应任务正常结束          | Director / StoryScheduler（自动）    |                                                                          |
+| `task_done:indoor_<id>`                                                       | 室内家务完成                     | Yunfan                               | rewards.csv：trust +3、suspicion −3                                      |
+| `task_done:outdoor_<id>`                                                      | 室外农活完成                     | Zijian                               | rewards.csv：trust +3、suspicion −3                                      |
+| `lesson_done:<lessonId>`                                                      | 教学完成（P3b）                  | 剧情（自动）                          | rewards.csv：trust +5（每个 lesson 一次）                                |
 | `story:<事件>`                                                                | 剧情节点                         | 剧情脚本 `emit`                    |                                                                          |
-| `story:caught`                                                                | detection 到 100                 | NpcStateModel（自动）                | 触发 react_caught                                                        |
+| `story:caught`                                                                | detection 到 100                 | NpcStateModel（自动）                | rewards.csv：trust −10、suspicion +30；触发 react_caught                 |
 | `story:suspicion_max`                                                         | suspicion 到 100                 | NpcStateModel（自动）                |                                                                          |
 | `env:flicker`                                                                 | 灯闪（suspicion ≥ 70，每 20 s） | NpcStateModel（自动）                | **场景实现灯光效果**                                               |
 | `unlock:<id>`                                                                 | 解锁                             | 剧情脚本 `unlock`；门 / 交互方订阅 |                                                                          |
 | `hint:<文本>`                                                                 | 提示文字                         | 剧情脚本 `hint`；UI 订阅           |                                                                          |
 | `item_pickup:<itemId>` / `item_drop:<itemId>`                               | 拿起 / 放下物品                  | 交互 / 物品系统（队友）              | 可疑物：holding_suspicious_item、suspicion +10                           |
-| `gift:<itemId>`                                                               | 把物品交给 NPC                   | 交互系统（队友）                     | trust +3~8；触发 react_gift                                              |
+| `gift:<itemId>`                                                               | 把物品交给 NPC                   | 交互系统（队友）                     | 触发 react_gift；**暂不加分**（待手部交互完成）                          |
 | `door_tamper:<doorId>`                                                        | 擅自开 / 撬门                    | 门交互（队友）                       | door_tampered、suspicion +20                                             |
 | `noise`                                                                       | 制造噪音                         | 交互 / 物理（队友）                  | noise_made 2 s                                                           |
-| `watered:<plotId>` / `fed:<animalId>` / `swept:<areaId>` / `chore:<id>` | 做完一件家务                     | 农田 / 动物 / 清扫（队友）           | 玩家在她 3 m 内：trust +5、suspicion −5（一起做家务）                   |
+| `watered:<plotId>` / `fed:<animalId>`                                         | 浇水 / 喂动物                    | 农田 / 动物（队友）                  | rewards.csv：trust +1                                                    |
+| `swept:<areaId>` / `chore:<id>`                                               | 其他家务                         | 清扫等（队友）                       | 目前无奖励（需要时在 rewards.csv 加行）                                  |
 
 约定：前缀小写 + 冒号 + id；id 用小写下划线。新增信号请在此表登记。
+**FarmSide/Story/Integration Check** 会根据脚本和表格自动生成「需要队友 Raise 的信号」清单（第 9 节）。
 
 ---
 
-## 6. 调试
+## 6. 奖励表（P3a，`Data/rewards.csv`）
+
+列：`signal,trust,suspicion,longing,once,note`
+
+- `signal` 支持通配 `*` `?`；一条信号匹配多行时**累加**。
+- `once=true`：每个**具体信号**只奖励一次（`lesson_done:water_crops` 和 `lesson_done:feed_chickens` 各一次）。记录在 RewardBook.OnceGiven（P3b 存档）。
+- 数值通过黑板写入 NPC 状态（与 `add` 相同的规则，0–100 截断）。
+- 脚本里 `reward trust 5` 等价于 `add trust 5`，但会出现在调试面板「最近奖励」里。
+- 当前内容：
+
+| signal | trust | suspicion | longing | once | note |
+| --- | --- | --- | --- | --- | --- |
+| `lesson_done:*` | 5 | 0 | 0 | true | 完成教学 |
+| `task_done:indoor_*` | 3 | −3 | 0 | false | 完成室内家务（Yunfan 发） |
+| `task_done:outdoor_*` | 3 | −3 | 0 | false | 完成室外农活（Zijian 发） |
+| `watered:*` | 1 | 0 | 0 | false | 浇水 |
+| `fed:*` | 1 | 0 | 0 | false | 喂动物 |
+| `story:caught` | −10 | 30 | 0 | false | 被抓 |
+
+**新增奖励**：在 rewards.csv 加一行（UTF-8 保存），F10 热重载或重新 Play 生效。
+
+---
+
+## 7. 时间规则（P3a）
+
+时间的**唯一来源**是共享的 `GameClock`（主场景天空也读它）。剧情只通过它的公开 API 读写
+（hour、flowing、gameMinutesPerSecond、JumpTo、StartFlow、StopFlow、OnHourPassed），不自己计时。
+
+- **StoryClock**（NpcDirector 持有）。`controlClock`（默认 true）；false = 只读不写（clock 指令、冻结、空闲模式都不生效，wait_hour 仍可用）。
+  场景没有 GameClock：警告一次，跳过所有时间指令。
+- **空闲模式**（没有冻结任务时）：
+  - `fixed`：不流动，只由脚本跳转（开局教学期用）。
+  - `flow`：按 `idleMinutesPerSecond` 流动（NpcStatsConfig，默认 0.5 游戏分钟/秒）。
+  - 初始模式在 NpcDirector Inspector 的 `Idle Mode`（默认 Fixed）；脚本 `clock flow` / `clock fixed` 改变。
+- **time=frozen**（story 任务默认）：任务活动（运行，或被反应暂停）期间 StopFlow。期间若别的脚本（例如队友的 TimeRules、F6）
+  又把时间开起来，每帧重新 StopFlow，只警告一次。任务结束 / 中止后恢复空闲模式。冻结期间改空闲模式（`clock flow`）会在任务结束时生效。
+- **time=free**（reaction / routine 默认；种菜、做饭这类长线 story 任务可写 `time=free`）：完全不碰时钟，时间照常按空闲模式流动。
+- `clock jump` 在冻结中也可以用（天空平滑跳转，跳完仍冻结）。
+- 旧的 P2 选项 `startClockFlow` 只在 controlClock 关闭时生效。
+
+---
+
+## 8. 配音流程（P3a）
+
+1. **写台词**：脚本里 `say L_d1_xxx "[joy]……"`（或写进 lines.csv）。草稿 `say "…"` 不能配音。
+2. **FarmSide/Story/Export TTS Script**：输出到 `Assets/Shicheng/Story/Data/Export/`：
+   - `tts_export.csv`：`id,speaker,text,emotion`——text 去掉所有 `[标签]` 和多余空格；emotion = 该句第一个情绪标签
+     （neutral / joy / fun / sad / angry / surprised / shy / think，没有则 neutral）。带 BOM，Excel 直接打开不乱码。
+   - `tts_export.txt`：每行 `id|text`，方便复制到批量工具。
+   - `tts_manifest.json`：每条 id 导出时的文本哈希（情绪 + 去标签文本）。
+   - 只导出「**没有语音**」或「**文本在上次导出后改过**」的台词；**Export TTS Script (All)** 导出全部。
+   - `Data/StoryAudioConfig.asset`：情绪 → TTS 前缀（默认全空，例如以后可填 joy → `(happy)`），非空时加在 text 前。
+3. **用 Fish Audio 批量生成**，把文件命名为 `<id>.wav`（或 `.mp3` / `.ogg`）。
+4. **放进 `Assets/Shicheng/Story/Resources/StoryAudio/`**。导入设置自动改为 Force To Mono、Vorbis 质量 0.7、Decompress On Load、Preload Audio Data（StoryAudioPostprocessor）。
+5. **FarmSide/Story/Validate All Scripts**：
+   - 缺语音的台词数量（一条汇总警告，列出前 20 个 id）；
+   - 已有语音但文本在导出后改过 → 警告「需要重新生成」（重新 Export 后该警告消失，所以先生成再导出下一批）；
+   - StoryAudio 里有但台词表没有的孤儿文件 → 警告。
+
+播放时：lines.csv 的 `audio` 列非空时优先用该 Resources 路径；否则 `Resources.Load<AudioClip>("StoryAudio/" + id)`。
+找不到就只放字幕与表情（不报错）。有语音时 NpcLinePlayer 同时驱动口型。
+
+---
+
+## 9. 调试
 
 ### 菜单 `FarmSide/Story/`
 
-- **Validate All Scripts**：解析 `Assets/Shicheng` 下所有 `.story` + `lines.csv` + schedule / routes / activities，检查
-  未知台词 id、未知 NPCPoint（扫描当前打开场景；没有点位则跳过）、未定义 call、递归 call、重复任务 id、
-  未定义黑板键（警告）、只读键写入（警告）、未知活动 / 路线、缺失语音（警告）。消息格式 `文件:行 说明`。
+- **Validate All Scripts**：解析 `Assets/Shicheng` 下所有 `.story` + `lines.csv` + schedule / routes / activities / rewards，检查
+  未知台词 id、内联台词与 CSV 不一致、草稿台词（警告）、未知 NPCPoint（扫描当前打开场景；没有点位则跳过）、未定义 call、递归 call、
+  重复任务 id、未定义黑板键（警告）、只读键写入（警告）、未知活动 / 路线、**CSV 不是 UTF-8（错误：用 VS Code 或 Google Sheets 导出 UTF-8）**、
+  语音（见第 8 节）。消息格式 `文件:行 说明`。
+- **Export Inline Lines To CSV**（P3a）：见 2.1。
+- **Export TTS Script / Export TTS Script (All)**（P3a）：见第 8 节。
+- **Integration Check**（P3a）：汇总所有脚本、日程、路线引用的 NPCPoint、forbidden_* / exit_* 区域、需要队友 Raise 的信号
+  （wait_signal / on= / rewards.csv + 状态模型监听的信号）、NPC 会发出的信号（emit / unlock / hint / env:flicker …），
+  对照**当前已加载的所有场景**标出缺失的点位和区域，检查玩家（Camera.main 的 CharacterController 所在物体）是否有 Player 标签，
+  输出 `Assets/Shicheng/Docs/Integration_Checklist.md`（可直接发给队友）并在 Console 打印摘要。
 - **Create Story Test Scene**：生成 `Assets/Shicheng/Scenes/StoryTest.unity`（已存在会询问覆盖）并烘焙 NavMesh；
-  P2 版：NpcDirector（reactions.story + test_p2.story + 日程表 + NpcStatsConfig），GameClock 06:00 起 1 分钟/秒。
+  NpcDirector（**day1.story** + reactions.story + 日程表 + rewards.csv + NpcStatsConfig；test_p1 / test_p2 留在文件夹里，要用手动拖到 scripts），GameClock 06:00 起、**不流动**；controlClock 开，**Idle Mode = Fixed**，startTask = intro_wake。
 
 ### StoryTest 场景
 
 - 点位：bed、bed_side、kitchen_stove、dining_chair（面向地窖，约 5 m）、field_a、field_b、coop、yard_a/b/c、door_cellar、forbidden_cellar。
-- 区域：field_a、field_b、kitchen、coop、forbidden_cellar（红，6×4 m）、exit_gate（红，西边缘）。HideWall：地窖前的矮墙，躲在后面她看不见。
+- 区域：field_a、field_b、kitchen、coop、door_cellar（P3b，地窖门前，触发 day1 的 anomaly_cellar_door）、forbidden_cellar（红，6×4 m）、exit_gate（红，西边缘）。HideWall：地窖前的矮墙，躲在后面她看不见。
 - 玩家：TestPlayer（WASD 走，Shift 加速，按住右键转视角）。
+
+### NpcDirector 的测试起点 debugStart（P3a，仅 Editor / Development Build）
+
+| 字段            | 说明                                                                 |
+| --------------- | -------------------------------------------------------------------- |
+| enabled         | 勾上才生效                                                           |
+| startTask       | 立即启动的任务（任意层，忽略 when / once），可空                     |
+| startHour       | 立即跳到的时刻（JumpTo 0 s），-1 = 不改                              |
+| idleMode        | NoChange / Fixed / Flow                                             |
+| blackboard      | 多行 `key=value`（例 `trust=40`、`intro_done=true`、`name="Ann"`）；状态键写进 NPC 状态 |
+| completedOnce   | 多行任务 id：视为已完成的 once 任务                                  |
+
+Play 时在 Start 末尾**最先**应用（早于第一次导演选择），Console 打印一行 `[Story] debugStart: hour 13:00 · trust=40 · …`。
 
 ### 按键（StoryDebugOverlay，Play 中）
 
@@ -244,38 +443,137 @@ a and b   a or b   ( … )        字面量：true false 123 4.5 "字符串"
 | F2            | 跳过当前步骤（拥有身体的那一层）                                                 |
 | F3            | 重新开始当前任务（拥有身体的那一层）                                             |
 | F4            | 下一个剧情任务                                                                   |
-| 1–6          | Raise 测试信号（Inspector 可改）                                                 |
-| F6            | GameClock 流速 ×10 开关                                                         |
+| 1–6          | Raise 测试信号（P3a 默认：`watered:field_b`、`fed:chicken_1`、`task_done:indoor_dishes`、`item_pickup:knife`、`noise`、`door_tamper:cellar`；Inspector 可改；场景里仍是 P2 默认值的会自动换成新默认） |
+| F6            | GameClock 流速 ×10 开关（冻结任务期间会被压回）                                 |
 | F7            | （P2）循环选择一个状态（面板里黄色 `>`）                                       |
 | `[` / `]` | （P2）所选状态 −10 / +10（mask_crack 也可以减，仅调试）                         |
 | F8            | （P2）时钟跳到下一个日程时段开始（JumpTo，1 s）                                  |
 | Shift+1–8    | （P2）切换对应标志的强制值：无 → 强制 true → 强制 false → 无（序号同 3.2 表） |
+| F10           | （P3a，仅 Editor）热重载：从磁盘重新读取所有 .story、lines.csv、schedule / routes / activities / rewards.csv，重建任务库与日程；正在运行的任务全部中止，导演重新挑选；黑板、状态、once / cooldown、奖励 once 记录保留。解析失败则保留旧库并在 Console 报错 |
+| F11           | （P3a）满足当前等待：拥有身体的层在 wait_signal → Raise 一个匹配的信号（`*` 换成 `test`，`?` 换成 `x`）；在 wait_player → 把 DesktopTestPlayer 传送到她面前 1.5 m；在 wait_hour → JumpTo 该时刻 |
+| Ctrl+1–6      | （P3b）Raise 备用测试信号：`watered:field_a`（浇错）、`fed:rooster`（喂错）、`item_drop:watering_can`、`gift:flower`、`enter:forbidden_cellar`、`exit:forbidden_cellar`（Inspector 的 altSignals 可改） |
+| F5            | （P3b）存档（Application.persistentDataPath/farmside_story.json） |
+| F9            | （P3b）读档；**Shift+F9 删除存档** |
 
-面板（P2）：拥有身体的层 + 是否在等台词说完、三层各自任务 / 状态（Running / Paused / Idle）/ 步骤 / 等待原因、
-当前活动 + 日程原因 + 时段剩余（真实分:秒）、8 状态进度条、8 标志（forced 标记）、脚本黑板键、最近 10 条信号、时钟。
+面板：拥有身体的层 + 是否在等台词说完、三层各自任务 / 状态 / 步骤 / 等待原因（P3a：被暂停层的缓冲信号数）、
+**Clock rule**（P3a：空闲模式、是否被冻结、由哪个任务冻结、最近一次时钟操作）、当前活动 + 日程原因 + 时段剩余、8 状态进度条、8 标志、
+**Rewards**（P3a：最近 5 次「信号 → 变化」）、脚本黑板键、最近 10 条信号、时钟。
 
-NpcDirector 右键菜单：Start Task、Skip Step、Restart Task、Next Story Task、Jump To Next Slot、Dump Blackboard。
+NpcDirector 右键菜单：Start Task、Skip Step、Restart Task、Next Story Task、Jump To Next Slot、Dump Blackboard、Hot Reload (F10)、Satisfy Current Wait (F11)。
 
 ### 日志
 
 每步一行：`[Story] test_p1#4 (test_p1.story:14) say L_p1_wake`；层切换 `[Story] director: Routine -> Story`；
-状态事件 `[Story] state: story:caught`。关闭 verboseLog 只保留警告和错误。
+状态事件 `[Story] state: story:caught`；P3a：`[Story] clock: frozen by 'x'`、`[Story] reward: watered:field_b -> trust +1`、
+`[Story] story: delivering 2 signal(s) received while paused …`。关闭 verboseLog 只保留警告和错误。
 
 ---
 
-## 7. 进度
+## 10. 如何新增内容
+
+- **剧情任务**：在 `Data/Scripts/` 新建或编辑 `.story`，拖到 NpcDirector.scripts；台词用内联 `say L_xxx "…"`；跑 Validate。
+- **反应**：在 `reactions.story` 加 `task … priority=reaction cooldown=秒 [on=信号] when …`。
+- **活动 / 日程**：activities.csv 加活动；schedule.csv / routes.csv 引用它。
+- **奖励**：rewards.csv 加一行（第 6 节）。
+- Play 中改完按 F10 立即生效（Editor）。
+
+---
+
+## 11. 第一天剧情（P3b，`Data/Scripts/day1.story`）
+
+开局：NpcDirector 空闲模式 = **Fixed**，GameClock 06:00 不流动，时间只由脚本 `clock jump` 推进。每段 story 任务冻结时钟，段与段之间用 `when` 串联
+（空档里日程和反应照常运行）。台词全部内联，id 以 `L_d1_` 开头，共 31 句（用 Export TTS Script 一次导出）。
+
+| 顺序 | 任务 | 触发（when） | 时间 | 内容 | 需要的信号 / 点位 |
+| --- | --- | --- | --- | --- | --- |
+| 1 | `intro_wake` | `!intro_done` | jump 7 | 去 bed_side，等玩家靠近（20 s 超时 + 1 次催促），说 6 句；**直接叫出玩家名字（违和点 1）**；`set intro_done true` | bed_side |
+| 2 | lesson `water_crops` | intro_done 且没教过 | jump 8 | 示范浇水，等 `watered:field_b`；浇错 `watered:field_a`、扔下水壶有纠正；3 次提示后 fail_soft | field_a；`watered:field_b`（Zijian） |
+| 3 | lesson `feed_chickens` | 浇水教完 | jump 10 | 示范喂鸡，等 `fed:chicken_*`；`fed:rooster` 是喂错对象 | coop；`fed:chicken_*`（Zijian） |
+| 4 | `chores_together` | 喂鸡教完 | jump 16 | 带玩家去 kitchen_stove，等玩家 3 m 内，等 `task_done:indoor_*`（60 s 超时 + 2 次催促），完成后 `reward trust 3` | kitchen_stove；`task_done:indoor_*`（Yunfan） |
+| 5 | `dinner` | chores_done | jump 18 | 在 dining_chair 吃饭 12 s；**trust ≥ 30 说亲近台词，否则普通**；叮嘱别去地窖；结束后 `clock flow`（空闲开始缓慢流动 0.5 分钟/秒） | dining_chair |
+| 6 | `anomaly_cellar` / `anomaly_cellar_door` | dinner_done 且（hour ≥ 22 且 in_forbidden_zone，**或** `enter:door_cellar`） | 冻结 | 调 `anomaly_scene`：**瞬间出现在玩家身后（appear）**，面具裂缝台词，`add mask_crack 10`、`add suspicion 15` | enter:forbidden_cellar、enter:door_cellar（AreaTrigger） |
+
+要点：
+
+- 玩家名字是**占位**「小禾」（搜索替换）。违和点：她知道没人告诉过她的名字；说话中的小停顿；晚饭时「我好久没有和谁一起吃过晚饭了」；地窖「什么都没有」。
+- 教学期间时间不动；每段剧情按脚本跳时间；晚饭后时间开始缓慢流动（晚饭 18:00 → 22:00 约 8 分钟真实时间，可用 F6 / F8 / debugStart 加速）。
+- trust 分支：起点 trust = 20；两个 lesson 各 +5（rewards.csv）→ 至少 30，所以正常流程走亲近台词；要看普通台词，用 `[` 把 trust 调低（F7 选 trust）。
+- 完整流程的测试：用 1–6 / Ctrl+1–6 / F11 代替队友的信号（见第 9 节按键表）。F11 在 lesson 的 expect 上会 Raise 一个匹配的成功信号。
+- `test_p1.story` / `test_p2.story` 仍在 `Data/Scripts/`，要用时手动拖到 NpcDirector.scripts（P3a 的测试任务 `test_p3a_wait` / `test_p3a_free` 在 test_p2 里）。
+
+---
+
+## 12. 存档读档（P3b）
+
+- 文件：`Application.persistentDataPath/farmside_story.json`（Windows：`%USERPROFILE%/AppData/LocalLow/<公司>/<项目>/farmside_story.json`），JSON，写入走临时文件再替换。
+- 内容（`StorySaveData`，版本号 `version`，当前 1）：
+
+| 字段 | 内容 |
+| --- | --- |
+| `blackboard` | 脚本键（key / kind / value）；NPC 状态镜像键和标志不存（标志每帧重算） |
+| `stats` | 8 个状态的值 |
+| `completed` | 已完成的 once 任务（lesson 也是 once）|
+| `cooldowns` | 还在冷却的任务和剩余秒数 |
+| `rewardOnce` | 奖励表 once 记录（`pattern|signal`） |
+| `currentStory` | 存档时正在运行的 story 任务 id（"" = 无）；读档后**从该任务开头重来**（lesson 会重置自己的 hints / wrong / seconds / helped） |
+| `hasHour / hour`、`idleMode / idleMinutesPerSecond` | GameClock.hour（读档时 `JumpTo(hour, 0)`）和空闲模式 |
+| `hasNpc / npcPosition / npcYaw` | NPC 位置：读档时 NavMesh.SamplePosition 校正后 Warp |
+
+- **自动存档**：每个 story 任务（含 lesson）正常结束时（在它的奖励结算之后）+ `GameClock.OnHourPassed`（跳时间一次跨很多小时，最多每 2 真实秒存一次）。
+  NpcDirector.autoSave 可关。**上一次会话留下的存档**在这次会话 F9 读取 / F5 覆盖 / Shift+F9 删除之前不会被自动存档覆盖
+  （否则新一轮开局的第一次跳时间就把存档冲掉了；Console 会提示一次）。
+- **调试键**：F5 存、F9 读、Shift+F9 删除。NpcDirector 选项 `loadOnStart`（默认 false，测试场景里可勾）：Play 开始时读档；`debugStart` 在它之后应用。
+- **兼容**：字段缺失用默认值（黑板缺的键由 `var` 补上，没有状态 = 保持当前，没有时间 = 不动时钟）；版本比当前高 → 警告并尽量读取；JSON 损坏 → 警告并当作没有存档。
+- 读档会：中止所有运行中的任务和台词、清掉暂停期间缓冲的信号和 `on=` 触发、替换 once / 冷却记录。
+
+---
+
+## 13. 接入 Main 的步骤
+
+1. 在 Main（或它的子场景）里放好 NPC（`NPC.prefab`，带 NpcActor）；在场景里放一个空物体挂 **NpcDirector** + **StoryDebugOverlay**（可选）。
+2. NpcDirector 的槽：`Scripts` = day1.story + reactions.story；`Lines` = lines.csv；`Rewards` = rewards.csv；`Schedule / Routes / Activities` = 三张表；
+   `Config` = NpcStatsConfig.asset；`Idle Mode` = Fixed；`Control Clock` 打开；正式游戏勾 `Load On Start`。
+3. 场景里需要：`NPCPoint`（id 见 Integration Check）、`AreaTrigger`（forbidden_* / exit_* / door_cellar …，Collider 勾 Is Trigger）、
+   **Player 标签**在玩家（带 CharacterController 的物体）上、相机带 MainCamera 标签、NPC 所在地面烘焙了 NavMesh。
+4. 运行 **FarmSide/Story/Integration Check**（Main 与它的子场景都打开）→ 把 `Docs/Integration_Checklist.md` 发给队友。
+5. 队友按清单 `GameEvents.Raise(...)`：`watered:*`、`fed:*`、`task_done:indoor_*`（Yunfan）、`task_done:outdoor_*`（Zijian）、`item_pickup:*`、`door_tamper:*`、`noise` ……
+6. **不要**在 Main 里放第二个会写 GameClock 的脚本而不告诉我：剧情冻结时会把时间压回并警告（TimeRules 之类要和 time=frozen 配合）。
+7. 订阅方：`env:flicker`（灯闪）、`unlock:<id>`（门）、`hint:<文本>`（UI）。
+
+---
+
+## 14. 其他 P3b 说明
+
+- INpcActor 新增两个成员（NpcActor / 测试的 FakeActor 实现）：`PlayerPathDistance`（路径距离，stay_near 用）、`AppearBehindPlayer(distance)`（appear 用）。
+  NpcActor 另有 `WarpTo(position, yaw)`（读档用）。没有改 NPCMotor / NPCGaze / NPCFollowPlayer / NpcLinePlayer / NpcSubtitleAnchor。
+- 按键 Ctrl+1–6 的备用信号、F5 / F9 / Shift+F9 在 StoryDebugOverlay；面板新增一行 `Save: …`。
+
+---
+
+## 15. 进度
 
 | 阶段 | 状态             | 内容                                                                                                                      |
 | ---- | ---------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | P1   | 已完成           | Core（黑板、条件、CSV、DSL、运行器、调度、校验）、Runtime 胶水、编辑器菜单、调试面板、39 个测试、test_p1                  |
-| P2   | 已完成（待验收） | 三层导演 + 优雅打断、8 状态 / 8 标志、视野、日程 / 路线 / 活动表、反应规则 8 条、面具裂缝、调试扩展、27 个新测试、test_p2 |
-| P3   | 未开始           | 存档（Blackboard.ToDictionary + once / cooldown / 状态）、提示 UI、解锁对接                                               |
+| P2   | 已完成           | 三层导演 + 优雅打断、8 状态 / 8 标志、视野、日程 / 路线 / 活动表、反应规则 8 条、面具裂缝、调试扩展、27 个测试、test_p2 |
+| P3a  | 已完成（待验收） | 信号缓冲、内联台词 + 稳定 id、语音自动匹配 + TTS 导出 + 语音校验、StoryClock 时间规则、奖励表、F10 热重载、debugStart、F11、UTF-8 检查、Integration Check、35 个测试 |
+| P3b  | 已完成（待验收） | lesson 教学结构（提示 / 纠正 / fail_soft / stay_near）、第一天剧情 day1.story（31 句）、存档读档（StorySave）、appear / line 指令、Ctrl+1–6 备用信号、StoryTest 场景改用 day1、21 个测试、文档补齐（本文件 + StorySystem_Features.md） |
 
 ### 已知限制
 
-- 只有一个 NPC。暂停中的层收不到信号（wait_signal 会错过）；`on=` 触发在 10 s 内有效。
+- 只有一个 NPC。`on=` 触发在 10 s 内有效；暂停期间的信号只缓冲 story / reaction 层，且只交给恢复后第一个等信号的步骤。
 - 视野以身体朝向为准（头 / 眼的额外转动不算）。
 - 活动动画只在 Animator 有同名 Trigger / 状态时播放；目前 NPC_Locomotion 没有，所以只有头顶标签。
 - 被打断后恢复时，说到一半被切断的台词会重说；暂停期间 follow / face / look 会恢复，但「正在走向哪里」由重新进入的步骤重新发出。
-- once / cooldown / 状态只在本次运行内有效（P3 存档）。
+- 存档只有一个槽位；读档后正在运行的 story 任务（含 lesson）从开头重来，台词和走路进度不保存。
 - 头顶标签字体用 KuriSubtitle 的中文占位字体（Windows 有；Quest 需在 ActivityLabel.font 指定字体资产）。
+- P3a：wait_hour 永远向前算（已过的时刻要等到第二天）。F6 ×10 在冻结任务期间会被压回（并警告一次）。
+- P3a：F10 热重载只在 Editor 可用；重建日程会清掉「正在插入的睡觉 / 吃饭」状态（按当前状态重新判断）。
+- P3a：Export TTS Script 更新 manifest 后，「需要重新生成」的警告就消失——请先生成语音再导出下一批。
+- P3a：草稿台词（无 id）不导出、不配音。
+- P3b：lesson 每个只有一个 expect 和一个 demo，不能写 if；多段提示用同一句台词（没有逐次不同的提示）；stay_near 只支持 player。
+- P3b：fail_soft 的「她帮忙做完」只是再演示一遍动作和台词，不会替玩家 emit watered:* / fed:*（农田 / 动物状态由队友的系统决定）。
+- P3b：`appear behind player` 是瞬移（无淡入淡出）；落点取玩家身后的 NavMesh 最近点（2.5 m 内），找不到就警告并继续。
+- P3b：存档的 NPC 位置读档时 Warp 到 NavMesh；`hour` 用 JumpTo(0 s) 恢复，会触发一次 OnHourPassed。
+- P3b：上一次会话的存档在 F9 / F5 / Shift+F9 之前不会被自动存档覆盖；没有存档文件时从第一个存档点起正常自动存档。
+- P3b：玩家名字「小禾」是占位，day1.story 里还没有按玩家实际名字替换的机制。

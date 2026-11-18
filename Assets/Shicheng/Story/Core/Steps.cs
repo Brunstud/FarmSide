@@ -121,11 +121,15 @@ namespace FarmSide.Story.Steps
 
     // ====================================================================== speech / waiting
 
-    /// <summary>say &lt;lineId&gt; [nowait]</summary>
+    /// <summary>say &lt;lineId&gt; [nowait]; P3a: say &lt;lineId&gt; "text" [nowait] (inline) and say "text" [nowait] (draft).</summary>
     public sealed class SayStep : Step
     {
         public string LineId;
         public bool NoWait;
+        /// <summary>P3a: text defined in the script (merged into the line table by StoryLibrary), or null.</summary>
+        public string InlineText;
+        /// <summary>P3a: written without an id; LineId is generated (draft_&lt;file&gt;_&lt;task&gt;_&lt;n&gt;).</summary>
+        public bool Draft;
 
         public override StepStatus Enter(StepContext c)
         {
@@ -149,6 +153,9 @@ namespace FarmSide.Story.Steps
 
         // Let the line finish before a graceful pause (P2).
         public override bool CanPauseNow(StepContext c) => NoWait || c.Handle == 0 || !c.Actor.IsSpeaking(c.Handle);
+
+        // P3a: a line said again after a resume keeps the paused-signal buffer for the following wait.
+        public override bool KeepsSignalBuffer => true;
 
         public override void CollectRefs(StoryRefs refs) => refs.Line(LineId, this);
     }
@@ -266,12 +273,31 @@ namespace FarmSide.Story.Steps
         }
     }
 
-    /// <summary>wait_signal &lt;pattern&gt; [timeout=s] [else=lineId] [nudges=n]. Only signals raised after the step starts count.</summary>
-    public sealed class WaitSignalStep : NudgeWaitStep
+    /// <summary>P3a: a step that waits for a signal pattern (debug F11 raises a matching signal; Integration Check lists it).</summary>
+    public interface ISignalWait
+    {
+        string WaitPattern { get; }
+    }
+
+    /// <summary>
+    /// wait_signal &lt;pattern&gt; [timeout=s] [else=lineId] [nudges=n]. Only signals raised after the step starts count
+    /// (P3a: plus signals buffered while the task was paused, delivered on resume).
+    /// </summary>
+    public sealed class WaitSignalStep : NudgeWaitStep, ISignalWait
     {
         public string Pattern;
 
+        public string WaitPattern => Pattern;
+
+        public override bool WantsSignals => true;
+
         protected override bool Satisfied(StepContext c) => c.Flag;
+
+        public override void CollectRefs(StoryRefs refs)
+        {
+            base.CollectRefs(refs);
+            refs.WaitSignal(Pattern, this);
+        }
 
         protected override string Describe(StepContext c) => "wait signal " + Pattern;
 
@@ -397,6 +423,111 @@ namespace FarmSide.Story.Steps
             if (!string.IsNullOrEmpty(LogMessage)) StoryLog.Info(LogMessage);
             c.Runner.Emit(Signal);
             return StepStatus.Done;
+        }
+
+        public override void CollectRefs(StoryRefs refs) => refs.EmitSignal(Signal, this);
+    }
+
+    /// <summary>
+    /// P3a: reward &lt;key&gt; &lt;number&gt; — like add, but the change is listed under "recent rewards" in the debug panel.
+    /// </summary>
+    public sealed class RewardStep : Step
+    {
+        public string Key;
+        public double Amount;
+
+        public override StepStatus Enter(StepContext c)
+        {
+            c.Board.Add(Key, Amount);
+            var rewards = c.Runner.Rewards;
+            if (rewards != null)
+                rewards.Record("script:" + (c.Runner.Task != null ? c.Runner.Task.Id : "?"), Key, Amount, c.Now);
+            return StepStatus.Done;
+        }
+
+        public override void CollectRefs(StoryRefs refs) => refs.Write(Key, this);
+    }
+
+    // ====================================================================== P3a: game clock
+
+    /// <summary>
+    /// clock jump &lt;hour&gt; [blendSeconds=4] | clock flow [minutesPerSecond] | clock fixed.
+    /// Goes through the director's <see cref="StoryClock"/> (GameClock API only). Without a clock: warned once, skipped.
+    /// </summary>
+    public sealed class ClockStep : Step
+    {
+        public enum Kind { Jump, Flow, Fixed }
+
+        public const float DefaultBlend = 4f;
+
+        public Kind Mode;
+        public float Hour;
+        public float Blend = DefaultBlend;
+        /// <summary>clock flow speed; &lt;= 0 keeps the current idle speed.</summary>
+        public float MinutesPerSecond = -1f;
+
+        public override StepStatus Enter(StepContext c)
+        {
+            var clock = c.Runner.Clock;
+            if (clock == null)
+            {
+                StoryClock.WarnNoClockOnce(Source);
+                return StepStatus.Done;
+            }
+            switch (Mode)
+            {
+                case Kind.Jump: clock.Jump(Hour, Blend); break;
+                case Kind.Flow: clock.SetIdleMode(IdleClockMode.Flow, MinutesPerSecond > 0 ? MinutesPerSecond : (float?)null); break;
+                default: clock.SetIdleMode(IdleClockMode.Fixed); break;
+            }
+            return StepStatus.Done;
+        }
+    }
+
+    /// <summary>
+    /// wait_hour &lt;hour&gt; [timeout=s]: wait until the game clock reaches the hour, always moving forward
+    /// (at 23:00, "wait_hour 6" waits for 06:00 tomorrow; at the exact hour it finishes at once).
+    /// Without a clock: warned once, skipped.
+    /// </summary>
+    public sealed class WaitHourStep : Step
+    {
+        public float Hour;
+        public float Timeout;
+
+        // ValueA = last seen hour, ValueB = game hours to go at Enter; Counter unused; progress kept in TimerStart.
+        public override StepStatus Enter(StepContext c)
+        {
+            var clock = c.Runner.Clock;
+            if (clock == null || !clock.Available)
+            {
+                if (clock == null) StoryClock.WarnNoClockOnce(Source);
+                else clock.CheckAvailable(Source);
+                return StepStatus.Done;
+            }
+            c.ValueA = clock.Hour;
+            c.ValueB = StoryClock.Forward(clock.Hour, Hour);
+            c.TimerStart = 0;   // game hours passed since Enter
+            if (c.ValueB < 1e-4) return StepStatus.Done;
+            return Tick(c);
+        }
+
+        public override StepStatus Tick(StepContext c)
+        {
+            var clock = c.Runner.Clock;
+            if (clock == null || !clock.Available) return StepStatus.Done;
+            float h = clock.Hour;
+            c.TimerStart += StoryClock.Forward((float)c.ValueA, h);
+            c.ValueA = h;
+            if (c.TimerStart >= c.ValueB - 1e-4) return StepStatus.Done;
+
+            if (Timeout > 0 && c.Now - c.StartTime >= Timeout)
+            {
+                StoryLog.Info($"[Story] {Location} wait_hour {Hour:0.##}: timeout after {Timeout:0.#} s, continuing.");
+                return StepStatus.Done;
+            }
+            c.WaitReason = $"wait hour {StoryClock.Format(Hour)} (now {StoryClock.Format(h)}, {c.ValueB - c.TimerStart:0.0} h left" +
+                           (Timeout > 0 ? $", timeout {c.Now - c.StartTime:0}/{Timeout:0} s)" : ")");
+            return StepStatus.Running;
         }
     }
 

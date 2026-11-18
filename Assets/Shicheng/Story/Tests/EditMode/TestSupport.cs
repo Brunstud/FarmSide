@@ -14,6 +14,11 @@ namespace FarmSide.Story.Tests
         public MoveStatus MoveStatus { get; set; } = MoveStatus.Idle;
         public bool IsArrived => MoveStatus == MoveStatus.Arrived;
         public float PlayerDistance { get; set; } = 10f;
+        /// <summary>P3b: walking distance; null = same as PlayerDistance.</summary>
+        public float? PathDistance { get; set; }
+        public float PlayerPathDistance => PathDistance ?? PlayerDistance;
+        public bool AppearResult = true;
+        public bool AppearBehindPlayer(float distance) { Log.Add("appear " + distance.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)); return AppearResult; }
 
         /// <summary>Status a movement command leaves behind (Arrived = instant arrival).</summary>
         public MoveStatus StatusAfterMoveCommand = MoveStatus.Arrived;

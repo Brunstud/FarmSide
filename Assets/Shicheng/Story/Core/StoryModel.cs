@@ -4,6 +4,9 @@ namespace FarmSide.Story
 {
     public enum TaskPriority { Story, Reaction, Routine }
 
+    /// <summary>P3a "time=" task option. Default: story tasks freeze the clock, reactions / routines leave it alone.</summary>
+    public enum TaskTime { Default, Frozen, Free }
+
     /// <summary>A parsed "task ... end" block.</summary>
     public sealed class StoryTask
     {
@@ -22,7 +25,14 @@ namespace FarmSide.Story
         public bool InterruptStory;
         /// <summary>P2: signal pattern that triggers this task ("on=gift:*"); null = condition only.</summary>
         public string OnSignal;
+        /// <summary>P3a: "time=frozen|free" (Default = frozen for priority=story, free otherwise).</summary>
+        public TaskTime Time = TaskTime.Default;
+        /// <summary>P3b: compiled from a "lesson ... end" block (an ordinary task otherwise).</summary>
+        public bool IsLesson;
         public readonly List<Step> Steps = new List<Step>();
+
+        /// <summary>P3a: while this task is active (running or paused) the game clock must not flow.</summary>
+        public bool FreezesClock => Time == TaskTime.Frozen || (Time == TaskTime.Default && Priority == TaskPriority.Story);
 
         public string Location => $"{File}:{Line}";
         public override string ToString() => Id;
@@ -75,6 +85,15 @@ namespace FarmSide.Story
         /// <summary>True for if/else bookkeeping steps that are not worth a log line.</summary>
         public virtual bool IsControlFlow => false;
 
+        /// <summary>P3a: the step reacts to signals (gets the signals buffered while its task was paused).</summary>
+        public virtual bool WantsSignals => false;
+
+        /// <summary>
+        /// P3a: a running step that passes the paused-signal buffer on to the next step instead of dropping it
+        /// (a line cut by the interruption and said again on resume).
+        /// </summary>
+        public virtual bool KeepsSignalBuffer => false;
+
         public string Location => $"{File}:{Line}";
         public override string ToString() => Source;
     }
@@ -95,6 +114,10 @@ namespace FarmSide.Story
         public int Counter;
         public int Handle;
         public bool Flag;
+        /// <summary>P3a: numeric scratch values (e.g. wait_hour progress).</summary>
+        public double ValueA, ValueB;
+        /// <summary>P3b: per-run scratch object of a step (reset to null on Enter).</summary>
+        public object State;
         /// <summary>Human-readable reason the step is waiting (overlay).</summary>
         public string WaitReason;
 
@@ -109,6 +132,9 @@ namespace FarmSide.Story
             Counter = 0;
             Handle = 0;
             Flag = false;
+            ValueA = 0;
+            ValueB = 0;
+            State = null;
             WaitReason = null;
             JumpTo = null;
             CallTask = null;
@@ -130,7 +156,13 @@ namespace FarmSide.Story
         public readonly List<Ref> Calls = new List<Ref>();
         public readonly List<Ref> KeysRead = new List<Ref>();
         public readonly List<Ref> KeysWritten = new List<Ref>();
+        /// <summary>P3a: signal patterns the scripts wait for (wait_signal; P3b expect).</summary>
+        public readonly List<Ref> SignalsWaited = new List<Ref>();
+        /// <summary>P3a: signals the scripts emit (emit / unlock / hint).</summary>
+        public readonly List<Ref> SignalsEmitted = new List<Ref>();
 
+        public void WaitSignal(string pattern, Step s) => SignalsWaited.Add(new Ref { Id = pattern, File = s.File, Line = s.Line });
+        public void EmitSignal(string signal, Step s) => SignalsEmitted.Add(new Ref { Id = signal, File = s.File, Line = s.Line });
         public void Line(string id, Step s) => Lines.Add(new Ref { Id = id, File = s.File, Line = s.Line });
         public void Point(string id, Step s) => Points.Add(new Ref { Id = id, File = s.File, Line = s.Line });
         public void Call(string id, Step s) => Calls.Add(new Ref { Id = id, File = s.File, Line = s.Line });

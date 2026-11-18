@@ -15,6 +15,11 @@ namespace FarmSide.Story
     /// Pause() exits the current step (interrupted) and keeps the stack; Resume() re-enters the same step.
     /// Abort() exits the current step and clears everything. Signals posted while running are queued and
     /// delivered to the current step at the start of the next Tick.
+    ///
+    /// P3a signal buffer: with <see cref="BufferWhilePaused"/>, signals posted while paused are kept (max
+    /// <see cref="MaxBufferedSignals"/>, oldest dropped with a warning). After Resume they are handed to the first
+    /// waiting step that wants signals (wait_signal; P3b expect), which then ticks at once. A line said again on
+    /// resume passes the buffer on; another waiting step (goto, wait, ...) drops it.
     /// </summary>
     public sealed class TaskRunner
     {
@@ -28,6 +33,27 @@ namespace FarmSide.Story
 
         public const int MaxCallDepth = 16;
         public const int MaxStepsPerTick = 256;
+        /// <summary>P3a: capacity of the paused-signal buffer.</summary>
+        public const int MaxBufferedSignals = 32;
+
+        /// <summary>P3a: keep signals that arrive while paused (Director: story and reaction layers).</summary>
+        public bool BufferWhilePaused;
+
+        /// <summary>P3a: game clock for clock / wait_hour steps (set by the Director; null = no clock).</summary>
+        public StoryClock Clock { get; set; }
+
+        /// <summary>P3a: reward log for the reward step (set by the Director; null = plain add).</summary>
+        public RewardBook Rewards { get; set; }
+
+        /// <summary>Task library used by call (replaced on hot reload).</summary>
+        public StoryLibrary Library
+        {
+            get => ctx.Library;
+            set => ctx.Library = value;
+        }
+
+        /// <summary>P3a: signals waiting in the paused buffer.</summary>
+        public int BufferedSignalCount => pausedSignals.Count;
 
         /// <summary>Seconds a movement step may stay unreachable before it is skipped.</summary>
         public float UnreachableTimeout = 15f;
@@ -66,9 +92,12 @@ namespace FarmSide.Story
 
         readonly List<Frame> stack = new List<Frame>();
         readonly Queue<string> pendingSignals = new Queue<string>();
+        readonly Queue<string> pausedSignals = new Queue<string>();
         readonly StepContext ctx;
         Step current;
         bool entered;
+        bool deliverBuffered;
+        int droppedSignals;
 
         public TaskRunner(StoryLibrary library, Blackboard board, INpcActor actor)
         {
@@ -89,6 +118,7 @@ namespace FarmSide.Story
             PausePending = false;
             stack.Clear();
             pendingSignals.Clear();
+            ClearBuffer();
             stack.Add(new Frame { Task = task, Index = 0 });
             Task = task;
             State = RunnerState.Running;
@@ -121,10 +151,44 @@ namespace FarmSide.Story
             if (State == RunnerState.Running && PausePending && entered && current.CanPauseNow(ctx)) Pause();
         }
 
-        /// <summary>Queue a signal for the current step (ignored unless running).</summary>
+        /// <summary>Queue a signal for the current step (running), or buffer it (paused with <see cref="BufferWhilePaused"/>).</summary>
         public void PostSignal(string signal)
         {
-            if (State == RunnerState.Running && !string.IsNullOrEmpty(signal)) pendingSignals.Enqueue(signal);
+            if (string.IsNullOrEmpty(signal)) return;
+            if (State == RunnerState.Running) pendingSignals.Enqueue(signal);
+            else if (State == RunnerState.Paused && BufferWhilePaused) BufferSignal(signal);
+        }
+
+        void BufferSignal(string signal)
+        {
+            if (pausedSignals.Count >= MaxBufferedSignals)
+            {
+                string dropped = pausedSignals.Dequeue();
+                if (droppedSignals++ == 0)
+                    StoryLog.Warn($"[Story] {Name}: more than {MaxBufferedSignals} signals while '{Task?.Id}' is paused; dropping the oldest ('{dropped}' first).");
+            }
+            pausedSignals.Enqueue(signal);
+        }
+
+        void ClearBuffer()
+        {
+            pausedSignals.Clear();
+            deliverBuffered = false;
+            droppedSignals = 0;
+        }
+
+        /// <summary>Hand the paused buffer to the current step (after its Enter).</summary>
+        void DeliverBuffered()
+        {
+            deliverBuffered = false;
+            StoryLog.Info($"[Story] {Name}: delivering {pausedSignals.Count} signal(s) received while paused to {current.Location}");
+            while (pausedSignals.Count > 0 && entered)
+            {
+                string s = pausedSignals.Dequeue();
+                try { current.OnSignal(ctx, s); }
+                catch (Exception e) { StoryLog.Error($"[Story] {current.Location} OnSignal threw: {e}"); }
+            }
+            pausedSignals.Clear();
         }
 
         /// <summary>Called by steps to emit a signal.</summary>
@@ -164,6 +228,10 @@ namespace FarmSide.Story
             if (State != RunnerState.Running) return false;
             PausePending = false;
             ExitCurrent(true);
+            // Signals queued for the step this frame arrived while it was running: keep them in the buffer (P3a).
+            // A buffer not yet delivered (paused again before reaching a waiting step) is kept as well.
+            if (BufferWhilePaused)
+                while (pendingSignals.Count > 0) BufferSignal(pendingSignals.Dequeue());
             pendingSignals.Clear();
             State = RunnerState.Paused;
             StoryLog.Info($"[Story] pause '{Task.Id}' at {Describe(Top)}");
@@ -175,7 +243,12 @@ namespace FarmSide.Story
             if (State != RunnerState.Paused) return false;
             PausePending = false;
             State = RunnerState.Running;
-            StoryLog.Info($"[Story] resume '{Task.Id}' at {Describe(Top)}");
+            deliverBuffered = pausedSignals.Count > 0;
+            string buffered = pausedSignals.Count > 0
+                ? $" ({pausedSignals.Count} buffered signal(s){(droppedSignals > 0 ? $", {droppedSignals} dropped" : "")})"
+                : "";
+            droppedSignals = 0;
+            StoryLog.Info($"[Story] resume '{Task.Id}' at {Describe(Top)}{buffered}");
             return true;
         }
 
@@ -186,6 +259,7 @@ namespace FarmSide.Story
             ExitCurrent(true);
             stack.Clear();
             pendingSignals.Clear();
+            ClearBuffer();
             State = RunnerState.Aborted;
             StoryLog.Info($"[Story] abort task '{Task.Id}'");
             TaskEnded?.Invoke(Task, RunnerState.Aborted);
@@ -238,6 +312,22 @@ namespace FarmSide.Story
                     if (!current.IsControlFlow) StoryLog.Info($"[Story] {Describe(top)}");
                     StepEntered?.Invoke(current);
                     status = SafeEnter(current);
+
+                    // P3a: after a resume, the first waiting step that wants signals gets the paused buffer and ticks
+                    // at once. A line said again passes it on; any other waiting step drops it (stale signals).
+                    if (deliverBuffered && status == StepStatus.Running && entered && State == RunnerState.Running)
+                    {
+                        if (current.WantsSignals)
+                        {
+                            DeliverBuffered();
+                            if (entered) status = SafeTick(current);
+                        }
+                        else if (!current.KeepsSignalBuffer)
+                        {
+                            StoryLog.Info($"[Story] {Name}: {pausedSignals.Count} signal(s) received while paused dropped ({current.Location} does not wait for signals)");
+                            ClearBuffer();
+                        }
+                    }
                 }
                 else
                 {

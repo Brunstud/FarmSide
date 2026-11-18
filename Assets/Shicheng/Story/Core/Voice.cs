@@ -1,0 +1,259 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+using System.Text.RegularExpressions;
+using UnityEngine;
+
+namespace FarmSide.Story
+{
+    /// <summary>P3a: where voice clips live. A line plays Resources/StoryAudio/&lt;lineId&gt; unless its audio column says otherwise.</summary>
+    public static class StoryAudioPaths
+    {
+        /// <summary>Resources.Load path prefix.</summary>
+        public const string ResourcesFolder = "StoryAudio";
+        /// <summary>Project folder (AssetPostprocessor, export, validation).</summary>
+        public const string AssetFolder = "Assets/Shicheng/Story/Resources/StoryAudio";
+        public const string ExportFolder = "Assets/Shicheng/Story/Data/Export";
+        public static readonly string[] Extensions = { ".wav", ".mp3", ".ogg" };
+
+        public static string ResourcePathFor(string lineId) => ResourcesFolder + "/" + lineId;
+    }
+
+    /// <summary>One row of tts_export.csv.</summary>
+    public sealed class TtsRow
+    {
+        public string Id;
+        public string Speaker;
+        /// <summary>Text sent to TTS: emotion prefix (if any) + text without tags.</summary>
+        public string Text;
+        public string CleanText;
+        public string Emotion;
+        public string Hash;
+        /// <summary>"no voice", "changed" or "all".</summary>
+        public string Reason;
+    }
+
+    [Serializable]
+    public sealed class TtsManifestEntry
+    {
+        public string id;
+        public string hash;
+        public string text;
+        public string exported;
+    }
+
+    /// <summary>tts_manifest.json: the text hash of every line at its last export.</summary>
+    [Serializable]
+    public sealed class TtsManifest
+    {
+        public int version = 1;
+        public List<TtsManifestEntry> lines = new List<TtsManifestEntry>();
+
+        public TtsManifestEntry Find(string id)
+        {
+            foreach (var e in lines) if (e.id == id) return e;
+            return null;
+        }
+
+        public void Set(string id, string hash, string text, string exported)
+        {
+            var e = Find(id);
+            if (e == null) lines.Add(e = new TtsManifestEntry { id = id });
+            e.hash = hash;
+            e.text = text;
+            e.exported = exported;
+        }
+
+        public string ToJson() => JsonUtility.ToJson(this, true);
+
+        public static TtsManifest FromJson(string json)
+        {
+            if (string.IsNullOrWhiteSpace(json)) return new TtsManifest();
+            try
+            {
+                var m = JsonUtility.FromJson<TtsManifest>(json) ?? new TtsManifest();
+                if (m.lines == null) m.lines = new List<TtsManifestEntry>();
+                return m;
+            }
+            catch (Exception e)
+            {
+                StoryLog.Warn("[Story] tts_manifest.json could not be read, starting a new one: " + e.Message);
+                return new TtsManifest();
+            }
+        }
+    }
+
+    /// <summary>
+    /// P3a: TTS export for batch voice generation (Fish Audio etc.). Text loses every [tag] and extra spaces;
+    /// emotion = the first emotion tag of the line (neutral when none). Lines are exported when they have no voice yet
+    /// or their text changed since the last export (manifest hash), or always with "all". Drafts are never exported.
+    /// </summary>
+    public static class TtsScript
+    {
+        /// <summary>Emotion tags understood by ExpressionController (other tags are actions such as [wave]).</summary>
+        public static readonly string[] Emotions = { "neutral", "joy", "fun", "sad", "angry", "surprised", "shy", "think" };
+        public const string DefaultEmotion = "neutral";
+
+        static readonly Regex TagRegex = new Regex(@"\[([^\]]*)\]");
+        static readonly Regex SpaceRegex = new Regex(@"\s+");
+
+        public static string CleanText(string tagged)
+        {
+            string s = TagRegex.Replace(tagged ?? "", "");
+            return SpaceRegex.Replace(s, " ").Trim();
+        }
+
+        public static string FirstEmotion(string tagged)
+        {
+            foreach (Match m in TagRegex.Matches(tagged ?? ""))
+            {
+                string tag = m.Groups[1].Value.Trim().ToLowerInvariant();
+                if (Array.IndexOf(Emotions, tag) >= 0) return tag;
+            }
+            return DefaultEmotion;
+        }
+
+        /// <summary>Stable hash (FNV-1a 64, hex) of what the voice depends on: emotion + clean text.</summary>
+        public static string Hash(string tagged)
+        {
+            string key = FirstEmotion(tagged) + "|" + CleanText(tagged);
+            ulong h = 14695981039346656037UL;
+            foreach (byte b in Encoding.UTF8.GetBytes(key))
+            {
+                h ^= b;
+                h *= 1099511628211UL;
+            }
+            return h.ToString("x16", CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>True when the line has a voice but its text changed since it was exported.</summary>
+        public static bool ChangedSinceExport(LineEntry line, TtsManifest manifest)
+        {
+            var e = manifest?.Find(line.Id);
+            return e != null && e.hash != Hash(line.Text);
+        }
+
+        /// <param name="hasVoice">Whether the line already has a clip.</param>
+        /// <param name="prefixFor">Emotion -&gt; TTS prefix such as "(happy)"; null or "" = none.</param>
+        public static List<TtsRow> BuildExport(IEnumerable<LineEntry> lines, Func<LineEntry, bool> hasVoice, TtsManifest manifest,
+            bool all, Func<string, string> prefixFor = null)
+        {
+            var rows = new List<TtsRow>();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var line in lines)
+            {
+                if (line == null || line.Draft || string.IsNullOrEmpty(line.Id) || !seen.Add(line.Id)) continue;
+                string clean = CleanText(line.Text);
+                if (clean.Length == 0) continue;
+
+                string reason;
+                bool voiced = hasVoice != null && hasVoice(line);
+                if (all) reason = "all";
+                else if (!voiced) reason = "no voice";
+                else if (ChangedSinceExport(line, manifest)) reason = "changed";
+                else continue;
+
+                string emotion = FirstEmotion(line.Text);
+                string prefix = prefixFor != null ? prefixFor(emotion) : null;
+                rows.Add(new TtsRow
+                {
+                    Id = line.Id,
+                    Speaker = string.IsNullOrEmpty(line.Speaker) ? LineTable.DefaultSpeaker : line.Speaker,
+                    CleanText = clean,
+                    Text = string.IsNullOrEmpty(prefix) ? clean : prefix + clean,
+                    Emotion = emotion,
+                    Hash = Hash(line.Text),
+                    Reason = reason,
+                });
+            }
+            return rows;
+        }
+
+        /// <summary>tts_export.csv: id,speaker,text,emotion.</summary>
+        public static string ToCsv(IEnumerable<TtsRow> rows)
+        {
+            var sb = new StringBuilder();
+            sb.Append(Csv.Join("id", "speaker", "text", "emotion")).Append('\n');
+            foreach (var r in rows) sb.Append(Csv.Join(r.Id, r.Speaker, r.Text, r.Emotion)).Append('\n');
+            return sb.ToString();
+        }
+
+        /// <summary>tts_export.txt: "id|text" per line.</summary>
+        public static string ToTxt(IEnumerable<TtsRow> rows)
+        {
+            var sb = new StringBuilder();
+            foreach (var r in rows) sb.Append(r.Id).Append('|').Append(r.Text.Replace('\n', ' ').Replace('|', '/')).Append('\n');
+            return sb.ToString();
+        }
+    }
+
+    /// <summary>
+    /// P3a validation of voice clips: lines without a voice (one summary warning, first 20 ids), voiced lines whose text
+    /// changed after the TTS export ("needs regenerating"), and files in StoryAudio that match no line (orphans).
+    /// </summary>
+    public static class VoiceCheck
+    {
+        public const int ListedMissing = 20;
+
+        /// <param name="hasVoice">Whether a line has a clip (audio column path or StoryAudio/&lt;id&gt;).</param>
+        /// <param name="voiceFiles">File names (without extension) found in StoryAudio.</param>
+        public static List<StoryError> Validate(LineTable lines, Func<LineEntry, bool> hasVoice, IEnumerable<string> voiceFiles, TtsManifest manifest)
+        {
+            var issues = new List<StoryError>();
+            var missing = new List<string>();
+            foreach (var line in lines.All)
+            {
+                if (line.Draft) continue;
+                bool voiced = hasVoice(line);
+                if (!voiced) { missing.Add(line.Id); continue; }
+                if (TtsScript.ChangedSinceExport(line, manifest))
+                    issues.Add(new StoryError(line.File, line.Line,
+                        $"line '{line.Id}' changed after the TTS export: the voice needs regenerating (需要重新生成)", StorySeverity.Warning));
+            }
+            if (missing.Count > 0)
+            {
+                var shown = missing.GetRange(0, Math.Min(ListedMissing, missing.Count));
+                issues.Add(new StoryError("StoryAudio", 0,
+                    $"{missing.Count} line(s) have no voice yet (subtitles only): {string.Join(", ", shown)}{(missing.Count > shown.Count ? ", …" : "")}",
+                    StorySeverity.Warning));
+            }
+            if (voiceFiles != null)
+                foreach (var f in voiceFiles)
+                    if (!lines.Contains(f))
+                        issues.Add(new StoryError("StoryAudio", 0, $"orphan voice file '{f}': no line with this id", StorySeverity.Warning));
+            return issues;
+        }
+    }
+
+    /// <summary>P3a: encoding check for data files.</summary>
+    public static class TextEncodingCheck
+    {
+        public const string Utf8Hint = "file is not valid UTF-8 (用 VS Code 或 Google Sheets 导出 UTF-8)";
+
+        /// <summary>Strict UTF-8 (with or without BOM).</summary>
+        public static bool IsValidUtf8(byte[] bytes)
+        {
+            if (bytes == null || bytes.Length == 0) return true;
+            try
+            {
+                new UTF8Encoding(false, true).GetString(bytes);
+                return true;
+            }
+            catch (DecoderFallbackException)
+            {
+                return false;
+            }
+        }
+
+        /// <summary>Decode UTF-8 and drop a BOM.</summary>
+        public static string DecodeUtf8(byte[] bytes)
+        {
+            if (bytes == null) return "";
+            string s = new UTF8Encoding(false, false).GetString(bytes);
+            return s.Length > 0 && s[0] == '﻿' ? s.Substring(1) : s;
+        }
+
+        public static bool HasBom(byte[] bytes) => bytes != null && bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF;
+    }
+}

@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 08b0cb8e8747730439ec3a4c89fd482f, type: 3}
+  m_Name: StoryAudioConfig
+  m_EditorClassIdentifier: Assembly-CSharp::FarmSide.Story.Runtime.StoryAudioConfig
+  ttsPrefixes:
+  - emotion: neutral
+    prefix: 
+  - emotion: joy
+    prefix: 
+  - emotion: fun
+    prefix: 
+  - emotion: sad
+    prefix: 
+  - emotion: angry
+    prefix: 
+  - emotion: surprised
+    prefix: 
+  - emotion: shy
+    prefix: 
+  - emotion: think
+    prefix: 

@@ -98,11 +98,10 @@ namespace FarmSide.Story
         [Tooltip("Above this the routine inserts cook + eat.")]
         public float hungryAbove = 70f;
 
-        [Header("Trust")]
-        public float trustChore = 5f;
-        public int giftTrustMin = 3;
-        public int giftTrustMax = 8;
-        public float trustWorkNearRate = 0.2f;
+        [Header("Trust (P3a: chores, finished tasks and 'caught' are in Data/rewards.csv)")]
+        [Tooltip("Passive trust per second while she works and the player is within togetherDistance (Passive Dynamics demo).")]
+        public float trustWorkNearRate = 0.05f;
+        [Tooltip("Only used when rewards.csv has no story:caught row.")]
         public float trustCaught = -10f;
 
         [Header("Suspicion")]
@@ -110,7 +109,6 @@ namespace FarmSide.Story
         public float suspicionItem = 10f;
         public float suspicionDoor = 20f;
         public float suspicionDecay = 0.05f;
-        public float suspicionChore = -5f;
         [Tooltip(">= this: cold face, no humming.")]
         public float coldAbove = 40f;
         [Tooltip(">= this: emit env:flicker (again every flickerRepeat seconds).")]
@@ -140,6 +138,7 @@ namespace FarmSide.Story
         public float detectionGain = 40f;
         public float detectionRange = 8f;
         public float detectionDecay = 10f;
+        [Tooltip("Only used when rewards.csv has no story:caught row.")]
         public float caughtSuspicion = 30f;
 
         [Header("Mask crack")]
@@ -165,8 +164,6 @@ namespace FarmSide.Story
         public string exitPrefix = "exit_";
         [Tooltip("item_pickup:<id> with these ids sets holding_suspicious_item.")]
         public string[] suspiciousItems = { "knife", "cellar_key", "matches", "lockpick" };
-        [Tooltip("Signal prefixes that count as a chore done (with the player nearby = 'chores together').")]
-        public string[] choreSignals = { "watered:", "fed:", "swept:", "chore:" };
 
         [Header("Routine needs")]
         public string sleepPoint = "bed";
@@ -174,6 +171,10 @@ namespace FarmSide.Story
         public string eatPoint = "dining_chair";
         public float cookSeconds = 20f;
         public float eatSeconds = 15f;
+
+        [Header("Clock (P3a)")]
+        [Tooltip("Speed of the 'flow' idle mode: game minutes per real second.")]
+        public float idleMinutesPerSecond = 0.5f;
 
         public float Start(NpcStat s)
         {
@@ -233,7 +234,12 @@ namespace FarmSide.Story
         readonly bool[] rawFlags = new bool[Count];
         readonly bool[] flags = new bool[Count];
         readonly bool?[] overrides = new bool?[Count];
-        readonly System.Random random;
+
+        /// <summary>
+        /// P3a: when true (default, P2 behaviour) reaching detection 100 also applies caughtSuspicion / trustCaught.
+        /// NpcDirector turns it off when rewards.csv has a story:caught row, which then applies the values instead.
+        /// </summary>
+        public bool ApplyCaughtPenalty = true;
 
         readonly HashSet<string> forbiddenAreas = new HashSet<string>(StringComparer.Ordinal);
         readonly HashSet<string> exitAreas = new HashSet<string>(StringComparer.Ordinal);
@@ -252,10 +258,10 @@ namespace FarmSide.Story
 
         public bool Humming { get; private set; }
 
+        /// <param name="seed">Unused since P3a (gift trust moved to rewards.csv); kept for API compatibility.</param>
         public NpcStateModel(NpcStatsSettings settings, int seed = 12345)
         {
             Settings = settings ?? new NpcStatsSettings();
-            random = new System.Random(seed);
             for (int i = 0; i < Count; i++) values[i] = Mathf.Clamp(Settings.Start((NpcStat)i), 0f, 100f);
         }
 
@@ -342,24 +348,7 @@ namespace FarmSide.Story
                 doorTampered = true;
                 Add(NpcStat.Suspicion, s.suspicionDoor);
             }
-            else if (signal.StartsWith("gift:", StringComparison.Ordinal))
-            {
-                int lo = Math.Min(s.giftTrustMin, s.giftTrustMax), hi = Math.Max(s.giftTrustMin, s.giftTrustMax);
-                Add(NpcStat.Trust, random.Next(lo, hi + 1));
-            }
-            else if (IsChore(signal) && playerDistance <= s.togetherDistance)
-            {
-                Add(NpcStat.Trust, s.trustChore);
-                Add(NpcStat.Suspicion, s.suspicionChore);
-            }
-        }
-
-        bool IsChore(string signal)
-        {
-            if (Settings.choreSignals == null) return false;
-            foreach (var p in Settings.choreSignals)
-                if (!string.IsNullOrEmpty(p) && signal.StartsWith(p, StringComparison.Ordinal)) return true;
-            return false;
+            // P3a: chores (watered: / fed: / ...), task_done and gifts no longer change trust here: Data/rewards.csv does.
         }
 
         static bool TryArg(string signal, string prefix, out string arg)
@@ -434,9 +423,12 @@ namespace FarmSide.Story
             {
                 caughtLatched = true;
                 CaughtCount++;
-                Add(NpcStat.Suspicion, s.caughtSuspicion);
-                Add(NpcStat.Trust, s.trustCaught);
-                Emit("story:caught");
+                if (ApplyCaughtPenalty)
+                {
+                    Add(NpcStat.Suspicion, s.caughtSuspicion);
+                    Add(NpcStat.Trust, s.trustCaught);
+                }
+                Emit("story:caught");   // P3a: rewards.csv "story:caught" applies the values when present
             }
             else if (Get(NpcStat.Detection) <= 0f)
             {

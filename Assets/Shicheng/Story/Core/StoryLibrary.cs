@@ -14,7 +14,14 @@ namespace FarmSide.Story
         public readonly List<StoryError> Issues = new List<StoryError>();
         public LineTable Lines { get; private set; } = new LineTable();
 
+        /// <summary>
+        /// P3a: lines defined in scripts (say &lt;id&gt; "text", drafts say "text"), in parse order. They are merged into
+        /// <see cref="Lines"/>; when lines.csv already has the id the texts must match (otherwise an error).
+        /// </summary>
+        public readonly List<LineEntry> InlineLines = new List<LineEntry>();
+
         readonly Dictionary<string, StoryTask> byId = new Dictionary<string, StoryTask>(StringComparer.Ordinal);
+        readonly HashSet<string> reportedConflicts = new HashSet<string>(StringComparer.Ordinal);
 
         public bool HasErrors
         {
@@ -43,12 +50,33 @@ namespace FarmSide.Story
                 Tasks.Add(t);
             }
             Vars.AddRange(result.Vars);
+            foreach (var line in result.InlineLines)
+            {
+                InlineLines.Add(line);
+                MergeInline(line);
+            }
         }
 
-        /// <summary>Load (replace) the line table from CSV text.</summary>
+        /// <summary>Load (replace) the line table from CSV text. Inline lines from scripts are merged again.</summary>
         public void LoadLines(string csvText, string fileName)
         {
             Lines = LineTable.Parse(csvText, fileName, Issues);
+            foreach (var line in InlineLines) MergeInline(line);
+        }
+
+        void MergeInline(LineEntry line)
+        {
+            if (!Lines.TryGet(line.Id, out var existing))
+            {
+                Lines.Add(line);
+                return;
+            }
+            if (existing == line) return;
+            if (LineTable.NormalizeText(existing.Text) == LineTable.NormalizeText(line.Text)) return;   // same text: the CSV row (with its audio column) wins
+            if (!reportedConflicts.Add(line.Id + "@" + line.File + ":" + line.Line)) return;
+            Issues.Add(new StoryError(line.File, line.Line,
+                $"line '{line.Id}' has a different text than {existing.File}:{existing.Line} (\"{LineTable.NormalizeText(existing.Text)}\"); " +
+                "keep one definition or make the texts identical"));
         }
 
         /// <summary>Write var defaults for keys the blackboard does not have yet.</summary>

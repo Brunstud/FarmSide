@@ -6,7 +6,7 @@ using UnityEngine.InputSystem;
 namespace FarmSide.Story.Runtime
 {
     /// <summary>Keys used by the story debug tools.</summary>
-    public enum DebugKey { F1, F2, F3, F4, F6, Digit1, Digit2, Digit3, Digit4, Digit5, Digit6, F7, F8, LeftBracket, RightBracket, Digit7, Digit8 }
+    public enum DebugKey { F1, F2, F3, F4, F6, Digit1, Digit2, Digit3, Digit4, Digit5, Digit6, F7, F8, LeftBracket, RightBracket, Digit7, Digit8, F10, F11, F5, F9 }
 
     /// <summary>
     /// Key polling that works with the new Input System (this project: Active Input Handling = Input System)
@@ -36,6 +36,10 @@ namespace FarmSide.Story.Runtime
                 case DebugKey.Digit8: return kb.digit8Key.wasPressedThisFrame;
                 case DebugKey.F7: return kb.f7Key.wasPressedThisFrame;
                 case DebugKey.F8: return kb.f8Key.wasPressedThisFrame;
+                case DebugKey.F10: return kb.f10Key.wasPressedThisFrame;
+                case DebugKey.F5: return kb.f5Key.wasPressedThisFrame;
+                case DebugKey.F9: return kb.f9Key.wasPressedThisFrame;
+                case DebugKey.F11: return kb.f11Key.wasPressedThisFrame;
                 case DebugKey.LeftBracket: return kb.leftBracketKey.wasPressedThisFrame;
                 case DebugKey.RightBracket: return kb.rightBracketKey.wasPressedThisFrame;
                 default: return false;
@@ -58,6 +62,10 @@ namespace FarmSide.Story.Runtime
                 case DebugKey.Digit8: return Input.GetKeyDown(KeyCode.Alpha8);
                 case DebugKey.F7: return Input.GetKeyDown(KeyCode.F7);
                 case DebugKey.F8: return Input.GetKeyDown(KeyCode.F8);
+                case DebugKey.F10: return Input.GetKeyDown(KeyCode.F10);
+                case DebugKey.F5: return Input.GetKeyDown(KeyCode.F5);
+                case DebugKey.F9: return Input.GetKeyDown(KeyCode.F9);
+                case DebugKey.F11: return Input.GetKeyDown(KeyCode.F11);
                 case DebugKey.LeftBracket: return Input.GetKeyDown(KeyCode.LeftBracket);
                 case DebugKey.RightBracket: return Input.GetKeyDown(KeyCode.RightBracket);
                 default: return false;
@@ -65,6 +73,22 @@ namespace FarmSide.Story.Runtime
 #else
             return false;
 #endif
+        }
+
+        /// <summary>Either Ctrl key held (P3b: Ctrl+1-6 raise the alternative test signals).</summary>
+        public static bool CtrlHeld
+        {
+            get
+            {
+#if ENABLE_INPUT_SYSTEM
+                var kb = Keyboard.current;
+                return kb != null && (kb.leftCtrlKey.isPressed || kb.rightCtrlKey.isPressed);
+#elif ENABLE_LEGACY_INPUT_MANAGER
+                return Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
+#else
+                return false;
+#endif
+            }
         }
 
         /// <summary>Either Shift key held (P2: Shift+1-8 toggles flag overrides).</summary>

@@ -11,6 +11,8 @@ namespace FarmSide.Story.Runtime
     /// P2 (with an NpcDirector): the three layers, 8 stat bars, 8 flags, current activity and time left, and
     ///   F7 select a stat · [ / ] stat -10 / +10 · F8 jump to the next schedule slot · Shift+1-8 flag override
     ///   (none -> forced true -> forced false -> none).
+    /// P3a: F10 hot reload (Editor) · F11 satisfy the current wait; panel shows the clock rules, recent rewards and
+    ///   signals buffered by paused layers.
     /// </summary>
     public class StoryDebugOverlay : MonoBehaviour
     {
@@ -20,10 +22,37 @@ namespace FarmSide.Story.Runtime
         public bool visible = true;
 
         [Tooltip("Signals raised by keys 1-6 (through GameEvents, like real gameplay).")]
-        public string[] testSignals =
+        public string[] testSignals = (string[])DefaultTestSignals.Clone();
+
+        [Tooltip("P3b: signals raised by Ctrl+1-6 (wrong answers for the lessons, forbidden zone enter / exit, a gift).")]
+        public string[] altSignals = (string[])DefaultAltSignals.Clone();
+
+        public static readonly string[] DefaultAltSignals =
+        {
+            "watered:field_a", "fed:rooster", "item_drop:watering_can", "gift:flower", "enter:forbidden_cellar", "exit:forbidden_cellar",
+        };
+
+        /// <summary>P3a defaults for keys 1-6.</summary>
+        public static readonly string[] DefaultTestSignals =
+        {
+            "watered:field_b", "fed:chicken_1", "task_done:indoor_dishes", "item_pickup:knife", "noise", "door_tamper:cellar",
+        };
+
+        /// <summary>P2 defaults: scenes saved with exactly these get the P3a defaults (Awake / OnValidate).</summary>
+        static readonly string[] P2TestSignals =
         {
             "enter:field_a", "enter:kitchen", "noise", "gift:flower", "item_pickup:key", "door_tamper:door_cellar",
         };
+
+        void MigrateTestSignals()
+        {
+            if (testSignals == null || testSignals.Length != P2TestSignals.Length) return;
+            for (int i = 0; i < P2TestSignals.Length; i++)
+                if (testSignals[i] != P2TestSignals[i]) return;
+            testSignals = (string[])DefaultTestSignals.Clone();
+        }
+
+        void OnValidate() => MigrateTestSignals();
 
         [Tooltip("GameClock speed multiplier for F6.")]
         public float fastFactor = 10f;
@@ -54,6 +83,7 @@ namespace FarmSide.Story.Runtime
 
         void Awake()
         {
+            MigrateTestSignals();
             if (runner == null) runner = GetComponent<StoryRunner>();
             if (runner == null) runner = FindAnyObjectByType<StoryRunner>();
             if (director == null) director = GetComponent<NpcDirector>();
@@ -77,8 +107,9 @@ namespace FarmSide.Story.Runtime
             {
                 if (DebugKeys.ShiftHeld) break;   // Shift+digit = flag override (P2)
                 if (!DebugKeys.Down(DigitKeys[i])) continue;
-                if (testSignals != null && i < testSignals.Length && !string.IsNullOrEmpty(testSignals[i]))
-                    StoryBus.Raise(testSignals[i]);
+                var set = DebugKeys.CtrlHeld ? altSignals : testSignals;   // P3b: Ctrl+1-6 = alternative signals
+                if (set != null && i < set.Length && !string.IsNullOrEmpty(set[i]))
+                    StoryBus.Raise(set[i]);
             }
             if (DebugKeys.Down(DebugKey.F6)) ToggleFastClock();
         }
@@ -92,6 +123,14 @@ namespace FarmSide.Story.Runtime
             if (DebugKeys.Down(DebugKey.LeftBracket)) director.AdjustStat((NpcStat)selectedStat, -10f);
             if (DebugKeys.Down(DebugKey.RightBracket)) director.AdjustStat((NpcStat)selectedStat, 10f);
             if (DebugKeys.Down(DebugKey.F8)) director.JumpToNextSlot();
+            if (DebugKeys.Down(DebugKey.F10)) director.HotReload();
+            if (DebugKeys.Down(DebugKey.F11)) director.SatisfyCurrentWait();
+            if (DebugKeys.Down(DebugKey.F5)) director.SaveGame();
+            if (DebugKeys.Down(DebugKey.F9))
+            {
+                if (DebugKeys.ShiftHeld) director.DeleteSave();
+                else director.LoadGame();
+            }
             if (DebugKeys.ShiftHeld)
                 for (int i = 0; i < FlagKeys.Length; i++)
                     if (DebugKeys.Down(FlagKeys[i])) director.CycleFlagOverride((NpcFlag)i);
@@ -137,7 +176,7 @@ namespace FarmSide.Story.Runtime
                 return;
             }
 
-            float h = Mathf.Min(Screen.height - 16f, HasDirector ? 1000f : 720f);
+            float h = Mathf.Min(Screen.height - 16f, HasDirector ? 1100f : 720f);
             var area = new Rect(8, 8, width, h);
             GUI.color = new Color(0f, 0f, 0f, 0.7f);
             GUI.DrawTexture(area, Texture2D.whiteTexture);
@@ -209,6 +248,12 @@ namespace FarmSide.Story.Runtime
                 for (int i = 0; i < testSignals.Length && i < 6; i++) sb.Append(i + 1).Append('=').Append(testSignals[i]).Append("  ");
                 sb.Append("</color>\n");
             }
+            if (altSignals != null && altSignals.Length > 0)
+            {
+                sb.Append("<color=#aaa>Ctrl+: ");
+                for (int i = 0; i < altSignals.Length && i < 6; i++) sb.Append(i + 1).Append('=').Append(altSignals[i]).Append("  ");
+                sb.Append("</color>\n");
+            }
             GUILayout.Label(sb.ToString(), style);
 
             var clock = GameClock.I;
@@ -235,7 +280,8 @@ namespace FarmSide.Story.Runtime
         {
             var d = director;
             var core = d.Core;
-            GUILayout.Label("<color=#aaa>F7 select stat · [ ] -10/+10 · F8 next slot · Shift+1-8 force flag</color>", style);
+            GUILayout.Label("<color=#aaa>F7 select stat · [ ] -10/+10 · F8 next slot · Shift+1-8 force flag · F10 reload · F11 satisfy wait · F5 save · F9 load · Shift+F9 delete save</color>", style);
+            GUILayout.Label("<color=#aaa>Save: " + d.LastSaveInfo + "</color>", style);
 
             sb.Clear();
             int errors = StoryValidator.CountErrors(d.Issues);
@@ -257,8 +303,17 @@ namespace FarmSide.Story.Runtime
                     var step = r.CurrentStep;
                     if (top != null && step != null) sb.Append("  #").Append(top.Index).Append(" <color=#8cf>").Append(step.Location).Append("</color> ").Append(step.Source);
                     if (owner && r.WaitReason != null) sb.Append("\n      wait: ").Append(r.WaitReason);
+                    if (r.BufferedSignalCount > 0) sb.Append("\n      <color=#fc6>buffered signals: ").Append(r.BufferedSignalCount).Append("</color>");
                 }
                 sb.Append('\n');
+            }
+
+            // P3a: clock rules
+            var clock = d.Clock;
+            if (clock != null)
+            {
+                sb.Append("Clock rule: ").Append(clock.IsFrozen ? "<color=#f88>" : "<color=#8f8>").Append(clock.Describe()).Append("</color>")
+                  .Append("  <color=#aaa>last: ").Append(clock.LastAction).Append("</color>\n");
             }
 
             var planner = d.Planner;
@@ -311,6 +366,19 @@ namespace FarmSide.Story.Runtime
                 sb.Append('\n');
             }
             GUILayout.Label(sb.ToString(), style);
+
+            // P3a: recent rewards
+            if (d.Rewards != null)
+            {
+                sb.Clear();
+                sb.Append("<b>Rewards</b> <color=#aaa>(last ").Append(RewardBook.RecentCapacity).Append(")</color>\n");
+                var recent = d.Rewards.Recent;
+                if (recent.Count == 0) sb.Append("  <color=#888>-</color>\n");
+                for (int i = recent.Count - 1; i >= 0; i--)
+                    sb.Append("  <color=#aaa>").Append(recent[i].Time.ToString("0.0")).Append("s</color>  ").Append(recent[i].Source)
+                      .Append(" -> <color=#bfb>").Append(recent[i].Change).Append("</color>\n");
+                GUILayout.Label(sb.ToString(), style);
+            }
 
             // Other blackboard keys (the mirrored ones are shown above)
             sb.Clear();

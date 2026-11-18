@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text;
 using DeskSide.Avatar;
 using UnityEngine;
 
@@ -11,17 +12,40 @@ namespace FarmSide.Story.Runtime
     ///
     /// Each frame: read the scene (player, vision, clock, activity) -> NpcStateModel.Tick -> mirror into the
     /// blackboard (read-only keys) -> apply effects (talk distance, face, humming) -> Director.Tick.
-    /// Signals: GameEvents -> StoryBus -> state model + director; emits (scripts, state) -> GameEvents.
+    /// Signals: GameEvents -> StoryBus -> state model + rewards + director; emits (scripts, state) -> GameEvents.
+    ///
+    /// P3a: StoryClock (time rules over the shared GameClock: idle mode fixed / flow, time=frozen tasks),
+    /// rewards.csv, F10 hot reload (Editor), debugStart (Editor / Development Build), F11 "satisfy the current wait".
     /// Right-click the component header for debug actions.
     /// </summary>
     [DefaultExecutionOrder(100)]
     public class NpcDirector : MonoBehaviour
     {
+        public enum IdleModeOverride { NoChange, Fixed, Flow }
+
+        /// <summary>P3a: applied first on Play (Editor and Development Builds only).</summary>
+        [Serializable]
+        public class DebugStartOptions
+        {
+            public bool enabled;
+            [Tooltip("Task started right away (any layer, ignores when / once). Empty = none.")]
+            public string startTask = "";
+            [Tooltip("GameClock hour to jump to at once; -1 = keep.")]
+            public float startHour = -1f;
+            public IdleModeOverride idleMode = IdleModeOverride.NoChange;
+            [Tooltip("One key=value per line, e.g. trust=40 / intro_done=true / name=\"Ann\".")]
+            [TextArea(2, 6)] public string blackboard = "";
+            [Tooltip("Once tasks to mark as already completed, one id per line.")]
+            [TextArea(2, 6)] public string completedOnce = "";
+        }
+
         [Header("Content")]
         public NpcActor actor;
         [Tooltip(".story files: story / reaction tasks (routine tasks come from the schedule).")]
         public TextAsset[] scripts;
         public TextAsset lines;
+        [Tooltip("P3a: Data/rewards.csv (signal,trust,suspicion,longing,once,note).")]
+        public TextAsset rewards;
 
         [Header("Routine")]
         public TextAsset schedule;
@@ -40,13 +64,27 @@ namespace FarmSide.Story.Runtime
         [Tooltip("Extra blackboard keys written by code (suppresses 'never set' warnings).")]
         public string[] externalKeys = new string[0];
 
-        [Header("Clock (test scenes)")]
+        [Header("Clock (P3a, via the shared GameClock)")]
+        [Tooltip("true: the story stops / starts / jumps the GameClock (idle mode, time=frozen, clock commands). false: read only.")]
+        public bool controlClock = true;
+        [Tooltip("Idle mode at start: Fixed = time only moves by script (clock jump); Flow = idleMinutesPerSecond from NpcStatsConfig.")]
+        public IdleClockMode idleMode = IdleClockMode.Fixed;
+
+        [Header("Clock (legacy P2: only used when controlClock is off)")]
         [Tooltip("On Start, make GameClock flow at clockMinutesPerSecond (1 = one game hour per real minute).")]
         public bool startClockFlow;
         public float clockMinutesPerSecond = 1f;
 
+        [Header("Save (P3b)")]
+        [Tooltip("Load Application.persistentDataPath/farmside_story.json when Play starts (debugStart is applied after it).")]
+        public bool loadOnStart;
+        [Tooltip("Save when a story task (lessons included) finishes and every game hour (F5 / F9 / Shift+F9 in the debug panel).")]
+        public bool autoSave = true;
+
         [Header("Debug")]
         public string startTask = "test_p2_morning";
+        [Tooltip("P3a: applied first on Play (Editor / Development Build).")]
+        public DebugStartOptions debugStart = new DebugStartOptions();
 
         public Blackboard Board { get; private set; }
         public StoryLibrary Library { get; private set; }
@@ -56,6 +94,10 @@ namespace FarmSide.Story.Runtime
         public RoutinePlanner Planner { get; private set; }
         public NpcFaceDriver Face { get; private set; }
         public NpcStatsSettings Settings { get; private set; }
+        /// <summary>P3a: time rules over GameClock.</summary>
+        public StoryClock Clock { get; private set; }
+        /// <summary>P3a: rewards.csv + recent rewards.</summary>
+        public RewardBook Rewards { get; private set; }
         public IReadOnlyList<StoryError> Issues => issues;
         /// <summary>Last vision result (before overrides).</summary>
         public bool SeesPlayerRaw { get; private set; }
@@ -64,6 +106,81 @@ namespace FarmSide.Story.Runtime
         readonly RaycastHit[] hits = new RaycastHit[16];
         Transform playerHead;
         CharacterController playerRig;
+
+        // ------------------------------------------------------------------ content (Start and F10)
+
+        sealed class Content
+        {
+            public StoryLibrary Library = new StoryLibrary();
+            public RoutineData Routine = new RoutineData();
+            public RewardTable Rewards = new RewardTable();
+            public List<StoryError> Issues = new List<StoryError>();
+            /// <summary>Errors from parsing (scripts, tables, encoding) — a hot reload is refused when &gt; 0.</summary>
+            public int ParseErrors;
+        }
+
+        /// <summary>Text of a TextAsset: imported text, or (hot reload in the Editor) the file on disk.</summary>
+        static string ReadText(TextAsset asset, bool fromDisk, string label, bool checkUtf8, List<StoryError> errors)
+        {
+            byte[] bytes = null;
+            string text = null;
+#if UNITY_EDITOR
+            if (fromDisk)
+            {
+                string path = UnityEditor.AssetDatabase.GetAssetPath(asset);
+                if (!string.IsNullOrEmpty(path) && System.IO.File.Exists(path))
+                {
+                    bytes = System.IO.File.ReadAllBytes(path);
+                    text = TextEncodingCheck.DecodeUtf8(bytes);
+                }
+            }
+#endif
+            if (text == null)
+            {
+                text = asset.text;
+                if (checkUtf8) bytes = asset.bytes;
+            }
+            if (checkUtf8 && !TextEncodingCheck.IsValidUtf8(bytes))
+                errors.Add(new StoryError(label, 0, TextEncodingCheck.Utf8Hint));
+            return text;
+        }
+
+        Content BuildContent(bool fromDisk)
+        {
+            var c = new Content();
+            var tableIssues = new List<StoryError>();
+
+            if (lines != null) c.Library.LoadLines(ReadText(lines, fromDisk, lines.name + ".csv", true, tableIssues), lines.name + ".csv");
+            if (scripts != null)
+                foreach (var s in scripts)
+                    if (s != null) c.Library.AddScript(s.name + ".story", ReadText(s, fromDisk, s.name + ".story", false, tableIssues));
+
+            if (schedule != null) c.Routine.Schedule = Schedule.Parse(ReadText(schedule, fromDisk, schedule.name + ".csv", true, tableIssues), schedule.name + ".csv", tableIssues);
+            if (routes != null) c.Routine.Routes = RouteTable.Parse(ReadText(routes, fromDisk, routes.name + ".csv", true, tableIssues), routes.name + ".csv", tableIssues);
+            if (activities != null) c.Routine.Activities = ActivityTable.Parse(ReadText(activities, fromDisk, activities.name + ".csv", true, tableIssues), activities.name + ".csv", tableIssues);
+            if (rewards != null) c.Rewards = RewardTable.Parse(ReadText(rewards, fromDisk, rewards.name + ".csv", true, tableIssues), rewards.name + ".csv", tableIssues);
+
+            c.ParseErrors = StoryValidator.CountErrors(c.Library.Issues) + StoryValidator.CountErrors(tableIssues);
+
+            ICollection<string> points = NPCPoint.All.Count > 0 ? NPCPoint.All.Keys : null;
+            c.Issues = StoryValidator.Validate(c.Library, points, p => Resources.Load<AudioClip>(p) != null, externalKeys);
+            c.Issues.AddRange(tableIssues);
+            c.Routine.Validate(points, c.Issues, Settings.sleepPoint);
+            return c;
+        }
+
+        void LogIssues(string what)
+        {
+            int errors = StoryValidator.CountErrors(issues);
+            foreach (var e in issues)
+            {
+                if (e.IsError) Debug.LogError("[Story] " + e, this);
+                else Debug.LogWarning("[Story] " + e, this);
+            }
+            Debug.Log($"[Story] {what}: {Library.Tasks.Count} task(s), {Library.Lines.Count} line(s), " +
+                      $"{Routine.Schedule.Entries.Count} schedule slot(s), {Rewards.Table.Rules.Count} reward row(s); " +
+                      $"{errors} error(s), {issues.Count - errors} warning(s).", this);
+        }
 
         // ------------------------------------------------------------------ setup
 
@@ -81,19 +198,10 @@ namespace FarmSide.Story.Runtime
             Settings = config != null ? config.settings : new NpcStatsSettings();
             if (config == null) Debug.LogWarning("[Story] NpcDirector: no NpcStatsConfig assigned, using defaults.", this);
 
-            // Scripts and lines
-            Library = new StoryLibrary();
-            if (lines != null) Library.LoadLines(lines.text, lines.name + ".csv");
-            if (scripts != null)
-                foreach (var s in scripts)
-                    if (s != null) Library.AddScript(s.name + ".story", s.text);
-
-            // Routine tables
-            var routineIssues = new List<StoryError>();
-            Routine = new RoutineData();
-            if (schedule != null) Routine.Schedule = Schedule.Parse(schedule.text, schedule.name + ".csv", routineIssues);
-            if (routes != null) Routine.Routes = RouteTable.Parse(routes.text, routes.name + ".csv", routineIssues);
-            if (activities != null) Routine.Activities = ActivityTable.Parse(activities.text, activities.name + ".csv", routineIssues);
+            // Scripts, lines, routine tables, rewards
+            var content = BuildContent(false);
+            Library = content.Library;
+            Routine = content.Routine;
             Planner = new RoutinePlanner(Routine, Settings);
 
             // State + blackboard
@@ -105,41 +213,59 @@ namespace FarmSide.Story.Runtime
             MirrorClock();
             Steps.NudgeWaitStep.ImpatienceThreshold = Settings.impatientAbove;
 
-            // Validation
-            ICollection<string> points = NPCPoint.All.Count > 0 ? NPCPoint.All.Keys : null;
-            issues = StoryValidator.Validate(Library, points, p => Resources.Load<AudioClip>(p) != null, externalKeys);
-            issues.AddRange(routineIssues);
-            Routine.Validate(points, issues, Settings.sleepPoint);
-            int errors = StoryValidator.CountErrors(issues);
-            foreach (var e in issues)
-            {
-                if (e.IsError) Debug.LogError("[Story] " + e, this);
-                else Debug.LogWarning("[Story] " + e, this);
-            }
-            Debug.Log($"[Story] director: {Library.Tasks.Count} task(s), {Library.Lines.Count} line(s), " +
-                      $"{Routine.Schedule.Entries.Count} schedule slot(s); {errors} error(s), {issues.Count - errors} warning(s).", this);
+            // Rewards (P3a): stats go straight into the state model (the mirror may be a frame old: story:caught is
+            // emitted inside State.Tick); other keys through the blackboard. The table applies story:caught when it has such a row.
+            Rewards = new RewardBook(content.Rewards, ApplyReward);
+            State.ApplyCaughtPenalty = !Rewards.Table.Covers("story:caught");
+
+            issues = content.Issues;
+            LogIssues("director");
 
             // Body + director
             actor.Lines = Library.Lines;
             actor.Activities = Routine.Activities;
             Face = new NpcFaceDriver(actor.GetComponent<ExpressionController>(), Settings);
 
+            Clock = new StoryClock(new GameClockDevice())
+            {
+                ControlClock = controlClock,
+                IdleMinutesPerSecond = Settings.idleMinutesPerSecond,
+            };
+
             Core = new Director(Library, Board, actor)
             {
                 PauseGrace = pauseGrace,
                 RoutineProvider = ChooseRoutine,
                 RoutineFinished = Planner.OnTaskFinished,
+                Clock = Clock,
+                Rewards = Rewards,
             };
             Core.UnreachableTimeout = unreachableTimeout;
             Core.Emitted += StoryBus.Raise;
+            Core.Emitted += OnDirectorEmitted;   // after StoryBus.Raise: rewards of the finished task are in before the save
             State.Emitted += StoryBus.Raise;
 
             StoryBus.Ensure();
             StoryBus.Signal += OnSignal;
             GameClock.OnHourPassed += OnHourPassed;
 
-            var clock = GameClock.I;
-            if (startClockFlow && clock != null) clock.StartFlow(clockMinutesPerSecond);
+            // Clock (P3a): the idle mode owns 'flowing'; the legacy startClockFlow only applies without clock control.
+            if (controlClock)
+            {
+                if (Clock.CheckAvailable("NpcDirector start"))
+                {
+                    if (startClockFlow) Debug.Log("[Story] NpcDirector: startClockFlow is ignored while controlClock is on (idle mode decides).", this);
+                    Clock.SetIdleMode(idleMode);
+                }
+            }
+            else if (startClockFlow && GameClock.I != null)
+            {
+                GameClock.I.StartFlow(clockMinutesPerSecond);
+            }
+
+            ownsSave = !StorySaveFile.Exists;
+            if (loadOnStart) LoadGame();
+            ApplyDebugStart();
         }
 
         void OnDestroy()
@@ -149,6 +275,7 @@ namespace FarmSide.Story.Runtime
             if (Core != null)
             {
                 Core.Emitted -= StoryBus.Raise;
+                Core.Emitted -= OnDirectorEmitted;
                 Core.Story.Abort();
                 Core.Reaction.Abort();
                 Core.Routine.Abort();
@@ -156,10 +283,24 @@ namespace FarmSide.Story.Runtime
             if (State != null) State.Emitted -= StoryBus.Raise;
         }
 
+        void ApplyReward(string key, double delta)
+        {
+            if (NpcKeys.TryStat(key, out var stat))
+            {
+                State.Add(stat, (float)delta);
+                State.WriteTo(Board);
+            }
+            else
+            {
+                Board.Add(key, delta);
+            }
+        }
+
         void OnSignal(string signal)
         {
             if (State == null) return;
             State.OnSignal(signal, Time.timeAsDouble, actor.PlayerDistance);
+            Rewards.OnSignal(signal, Time.timeAsDouble);
             Core.PostSignal(signal);
         }
 
@@ -168,6 +309,115 @@ namespace FarmSide.Story.Runtime
             if (Planner == null) return;
             var e = Routine.Schedule.Find(hour + 0.001f);
             StoryLog.Info($"[Story] {hour:00}:00 -> {(e != null ? e.ToString() : "no slot")}");
+            // A clock jump crosses many hours in one go: save at most every 2 real seconds.
+            if (autoSave && Time.realtimeSinceStartup - lastAutoSave > 2f) AutoSave($"hour {hour:00}:00");
+        }
+
+        // ------------------------------------------------------------------ P3b: save / load
+
+        float lastAutoSave = -100f;
+        bool loading;
+
+        /// <summary>One line about the last save / load, for the debug panel.</summary>
+        public string LastSaveInfo { get; private set; } = "-";
+
+        void OnDirectorEmitted(string signal)
+        {
+            const string prefix = "task_done:";
+            if (!autoSave || loading || !signal.StartsWith(prefix, StringComparison.Ordinal)) return;
+            var task = Library.Find(signal.Substring(prefix.Length));
+            if (task != null && task.Priority == TaskPriority.Story) AutoSave(signal);
+        }
+
+        // A save left by an earlier session is never overwritten by the automatic saves until this session has
+        // loaded it (F9 / loadOnStart), replaced it by hand (F5) or deleted it (Shift+F9). Otherwise the opening
+        // beats of a fresh Play would overwrite it before F9 could be pressed.
+        bool ownsSave = true;
+        bool warnedProtected;
+
+        void AutoSave(string reason)
+        {
+            if (loading || Core == null) return;
+            if (!ownsSave)
+            {
+                if (!warnedProtected)
+                {
+                    warnedProtected = true;
+                    Debug.Log("[Story] autosave paused: a save from an earlier session exists. F9 loads it, F5 overwrites it, Shift+F9 deletes it.", this);
+                }
+                return;
+            }
+            lastAutoSave = Time.realtimeSinceStartup;
+            SaveGame("auto: " + reason);
+        }
+
+        /// <summary>Write Application.persistentDataPath/farmside_story.json (F5).</summary>
+        [ContextMenu("Save (F5)")]
+        public bool SaveGame() => SaveGame("manual");
+
+        public bool SaveGame(string reason)
+        {
+            if (Core == null) return false;
+            var t = actor.transform;
+            var data = StorySave.Capture(Core, Board, State, Rewards, Clock, true, t.position, t.eulerAngles.y);
+            bool ok = StorySaveFile.Write(StorySave.ToJson(data));
+            if (ok && reason == "manual") ownsSave = true;
+            LastSaveInfo = ok
+                ? $"saved {DateTime.Now:HH:mm:ss} ({reason}): {data.completed.Count} done, story '{(data.currentStory.Length > 0 ? data.currentStory : "-")}', hour {StoryClock.Format(data.hour)}"
+                : "save FAILED";
+            if (ok) Debug.Log($"[Story] {LastSaveInfo} -> {StorySaveFile.Path}", this);
+            return ok;
+        }
+
+        /// <summary>
+        /// Load the save file (F9): blackboard, NPC stats, once / cooldown history, reward records, clock hour and idle
+        /// mode, NPC position. Running tasks are aborted; the saved story task starts again from its first step.
+        /// </summary>
+        [ContextMenu("Load (F9)")]
+        public bool LoadGame()
+        {
+            if (Core == null) return false;
+            string json = StorySaveFile.Read();
+            if (json == null)
+            {
+                LastSaveInfo = "no save file";
+                Debug.Log($"[Story] no save file at {StorySaveFile.Path}", this);
+                return false;
+            }
+            var data = StorySave.FromJson(json);
+            if (data == null)
+            {
+                LastSaveInfo = "save file unreadable";
+                Debug.LogWarning("[Story] the save file could not be read; starting fresh.", this);
+                return false;
+            }
+
+            loading = true;
+            try
+            {
+                actor.StopSpeaking();
+                StorySave.Apply(data, Core, Board, State, Rewards, Clock);
+                if (data.hasNpc) actor.WarpTo(data.npcPosition, data.npcYaw);
+                MirrorClock();
+            }
+            finally
+            {
+                loading = false;
+            }
+            ownsSave = true;
+            LastSaveInfo = $"loaded {DateTime.Now:HH:mm:ss}: saved {data.savedAt}, {data.completed.Count} done, story '{(data.currentStory.Length > 0 ? data.currentStory : "-")}'";
+            Debug.Log($"[Story] {LastSaveInfo}", this);
+            return true;
+        }
+
+        /// <summary>Delete the save file (Shift+F9).</summary>
+        [ContextMenu("Delete Save (Shift+F9)")]
+        public void DeleteSave()
+        {
+            bool deleted = StorySaveFile.Delete();
+            ownsSave = true;
+            LastSaveInfo = deleted ? "save deleted" : "no save to delete";
+            Debug.Log($"[Story] {LastSaveInfo} ({StorySaveFile.Path})", this);
         }
 
         StoryTask ChooseRoutine()
@@ -177,6 +427,77 @@ namespace FarmSide.Story.Runtime
         }
 
         public float CurrentHour => GameClock.I != null ? GameClock.I.hour : 12f;
+
+        // ------------------------------------------------------------------ P3a: debug start
+
+        void ApplyDebugStart()
+        {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            var o = debugStart;
+            if (o == null || !o.enabled) return;
+            var summary = new List<string>();
+
+            if (o.startHour >= 0f)
+            {
+                if (GameClock.I != null)
+                {
+                    float h = Mathf.Repeat(o.startHour, 24f);
+                    GameClock.I.JumpTo(h, 0f);
+                    MirrorClock();
+                    summary.Add("hour " + StoryClock.Format(h));
+                }
+                else summary.Add("hour skipped (no GameClock)");
+            }
+
+            if (o.idleMode != IdleModeOverride.NoChange)
+            {
+                Clock.SetIdleMode(o.idleMode == IdleModeOverride.Flow ? IdleClockMode.Flow : IdleClockMode.Fixed);
+                summary.Add("idle " + o.idleMode.ToString().ToLowerInvariant());
+            }
+
+            foreach (var raw in SplitLines(o.blackboard))
+            {
+                int eq = raw.IndexOf('=');
+                if (eq <= 0) { Debug.LogWarning($"[Story] debugStart: '{raw}' is not key=value.", this); continue; }
+                string key = raw.Substring(0, eq).Trim();
+                var value = ParseValue(raw.Substring(eq + 1).Trim());
+                Board.Set(key, value);
+                summary.Add(key + "=" + Board.Get(key).ToLiteral());
+            }
+            State.WriteTo(Board);
+
+            var done = new List<string>();
+            foreach (var id in SplitLines(o.completedOnce))
+            {
+                if (!Core.MarkCompleted(id)) Debug.LogWarning($"[Story] debugStart: no task '{id}' (marked anyway).", this);
+                done.Add(id);
+            }
+            if (done.Count > 0) summary.Add("done: " + string.Join(",", done));
+
+            if (!string.IsNullOrWhiteSpace(o.startTask))
+            {
+                if (Core.StartTaskById(o.startTask.Trim())) summary.Add("start " + o.startTask.Trim());
+            }
+
+            Debug.Log("[Story] debugStart: " + (summary.Count > 0 ? string.Join(" · ", summary) : "(nothing set)"), this);
+#endif
+        }
+
+        static IEnumerable<string> SplitLines(string text)
+        {
+            if (string.IsNullOrEmpty(text)) yield break;
+            foreach (var l in text.Replace("\r", "").Split('\n'))
+            {
+                string t = l.Trim();
+                if (t.Length > 0 && !t.StartsWith("#", StringComparison.Ordinal)) yield return t;
+            }
+        }
+
+        static StoryValue ParseValue(string text)
+        {
+            if (text.Length >= 2 && text[0] == '"' && text[text.Length - 1] == '"') return StoryValue.From(text.Substring(1, text.Length - 2));
+            return StoryValue.TryParseLiteral(text, out var v) ? v : StoryValue.From(text);
+        }
 
         // ------------------------------------------------------------------ frame
 
@@ -228,7 +549,7 @@ namespace FarmSide.Story.Runtime
 
             Core.AutoRunStory = autoRunStory;
             Core.AutoRunReactions = autoRunReactions;
-            Core.Tick();
+            Core.Tick();   // also ticks the StoryClock (time=frozen)
         }
 
         void MirrorClock()
@@ -335,9 +656,102 @@ namespace FarmSide.Story.Runtime
         public void DumpBlackboard()
         {
             if (!CheckPlaying()) return;
-            var sb = new System.Text.StringBuilder("[Story] blackboard:\n");
+            var sb = new StringBuilder("[Story] blackboard:\n");
             foreach (var kv in Board.Snapshot()) sb.Append("  ").Append(kv.Key).Append(" = ").Append(kv.Value.ToLiteral()).Append('\n');
             Debug.Log(sb.ToString(), this);
+        }
+
+        /// <summary>
+        /// P3a (F10, Editor only): read every .story, lines.csv, schedule / routes / activities / rewards.csv from disk,
+        /// rebuild the task library and the routine, abort running tasks and let the director choose again.
+        /// Blackboard, NPC state, once / cooldown history and reward once-records are kept.
+        /// On a parse error the old content stays.
+        /// </summary>
+        [ContextMenu("Hot Reload (F10)")]
+        public bool HotReload()
+        {
+#if UNITY_EDITOR
+            if (!CheckPlaying()) return false;
+            var content = BuildContent(true);
+            if (content.ParseErrors > 0)
+            {
+                foreach (var e in content.Issues)
+                    if (e.IsError) Debug.LogError("[Story] " + e, this);
+                Debug.LogError($"[Story] F10 hot reload failed: {content.ParseErrors} parse error(s); the old scripts stay loaded.", this);
+                return false;
+            }
+
+            Library = content.Library;
+            Routine = content.Routine;
+            Planner = new RoutinePlanner(Routine, Settings);
+            Library.ApplyDefaults(Board);
+            Rewards.Table = content.Rewards;
+            State.ApplyCaughtPenalty = !Rewards.Table.Covers("story:caught");
+            actor.StopSpeaking();
+            actor.Lines = Library.Lines;
+            actor.Activities = Routine.Activities;
+            issues = content.Issues;
+
+            Core.RoutineProvider = ChooseRoutine;
+            Core.RoutineFinished = Planner.OnTaskFinished;
+            Core.Reload(Library);
+            LogIssues("F10 hot reload");
+            return true;
+#else
+            Debug.LogWarning("[Story] Hot reload (F10) only works in the Editor.", this);
+            return false;
+#endif
+        }
+
+        /// <summary>
+        /// P3a (F11): satisfy what the body owner waits for — wait_signal (or any ISignalWait): raise a matching signal
+        /// ('*' -&gt; test); wait_player: put the DesktopTestPlayer 1.5 m in front of her; wait_hour: JumpTo that hour.
+        /// </summary>
+        [ContextMenu("Satisfy Current Wait (F11)")]
+        public void SatisfyCurrentWait()
+        {
+            if (!CheckPlaying()) return;
+            var runner = Core.ActiveRunner;
+            var step = runner != null && runner.IsActive ? runner.CurrentStep : null;
+            switch (step)
+            {
+                case Steps.ISignalWait wait:
+                {
+                    string signal = SignalPattern.Example(wait.WaitPattern);
+                    Debug.Log($"[Story] F11: raising '{signal}' for {step.Location} ({wait.WaitPattern})", this);
+                    StoryBus.Raise(signal);
+                    break;
+                }
+                case Steps.WaitPlayerStep waitPlayer:
+                    TeleportPlayer(waitPlayer.Distance >= 1.5f ? 1.5f : Mathf.Max(0.3f, waitPlayer.Distance * 0.8f));
+                    break;
+                case Steps.WaitHourStep waitHour:
+                    if (GameClock.I == null) { Debug.LogWarning("[Story] F11: no GameClock.", this); break; }
+                    Debug.Log($"[Story] F11: clock jump to {StoryClock.Format(waitHour.Hour)}", this);
+                    GameClock.I.JumpTo(waitHour.Hour, 1f);
+                    break;
+                default:
+                    Debug.Log("[Story] F11: the active layer is not waiting for a signal, the player or an hour" +
+                              (step != null ? $" ({step.Location} {step.Source})." : "."), this);
+                    break;
+            }
+        }
+
+        void TeleportPlayer(float distance)
+        {
+            var player = FindAnyObjectByType<DesktopTestPlayer>();
+            if (player == null)
+            {
+                Debug.LogWarning("[Story] F11: no DesktopTestPlayer in the scene; teleport only works in test scenes.", this);
+                return;
+            }
+            Vector3 fwd = actor.transform.forward;
+            fwd.y = 0f;
+            if (fwd.sqrMagnitude < 1e-4f) fwd = Vector3.forward;
+            fwd.Normalize();
+            Vector3 pos = actor.transform.position + fwd * distance;
+            player.Teleport(pos, Quaternion.LookRotation(-fwd, Vector3.up).eulerAngles.y);
+            Debug.Log($"[Story] F11: player moved {distance:0.0} m in front of {actor.name}.", this);
         }
 
         /// <summary>Debug: change a stat by delta (mask_crack may go down here).</summary>

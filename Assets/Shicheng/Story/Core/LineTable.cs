@@ -15,6 +15,10 @@ namespace FarmSide.Story
         public string Note;
         public string File;
         public int Line;
+        /// <summary>P3a: defined in a script (say &lt;id&gt; "text") rather than in lines.csv.</summary>
+        public bool Inline;
+        /// <summary>P3a: inline line without an id (say "text"); its generated id is not stable, so it cannot be voiced.</summary>
+        public bool Draft;
     }
 
     /// <summary>
@@ -23,6 +27,26 @@ namespace FarmSide.Story
     /// </summary>
     public sealed class LineTable
     {
+        /// <summary>P3a: speaker of inline lines.</summary>
+        public const string DefaultSpeaker = "kuri";
+
+        /// <summary>
+        /// P3a: rule for line ids defined in scripts. Like blackboard keys, but upper case is allowed (L_ prefix) and
+        /// '.' is not (the id is also the voice file name): [A-Za-z_][A-Za-z0-9_]*.
+        /// </summary>
+        public static bool IsValidId(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return false;
+            char c0 = id[0];
+            if (!((c0 >= 'a' && c0 <= 'z') || (c0 >= 'A' && c0 <= 'Z') || c0 == '_')) return false;
+            foreach (char c in id)
+                if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_')) return false;
+            return true;
+        }
+
+        /// <summary>P3a: text comparison for inline vs. CSV conflicts (line endings and outer spaces ignored).</summary>
+        public static string NormalizeText(string text) => (text ?? "").Replace("\r\n", "\n").Replace('\r', '\n').Trim();
+
         readonly Dictionary<string, LineEntry> map = new Dictionary<string, LineEntry>(StringComparer.Ordinal);
         readonly List<LineEntry> ordered = new List<LineEntry>();
 

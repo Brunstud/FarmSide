@@ -36,3 +36,4 @@ L_r_gift_close,kuri,"[shy]你总是记得我喜欢什么……我会好好收着
 L_r_caught,kuri,"[angry]……你在这里做什么？",,reaction: caught (interrupt=story)
 L_r_door,kuri,"[think]门怎么开着……是你动过吗？",,reaction: door_tampered
 L_r_exit,kuri,"[sad]别走太远哦，外面天黑得很快的。",,reaction: near_exit
+L_p3a_nudge,kuri,"[think]field_b 就在西南边……按 1 就当你浇好了哦。",,test_p3a_wait: wait_signal else

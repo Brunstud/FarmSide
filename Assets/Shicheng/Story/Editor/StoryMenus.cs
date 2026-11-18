@@ -25,27 +25,33 @@ namespace FarmSide.Story.EditorTools
         // P2
         const string ReactionsPath = DataFolder + "/reactions.story";
         const string TestP2Path = DataFolder + "/Scripts/test_p2.story";
+        const string Day1Path = DataFolder + "/Scripts/day1.story";   // P3b
         const string SchedulePath = DataFolder + "/schedule.csv";
         const string RoutesPath = DataFolder + "/routes.csv";
         const string ActivitiesPath = DataFolder + "/activities.csv";
         const string ConfigPath = DataFolder + "/NpcStatsConfig.asset";
+        // P3a
+        internal const string RewardsPath = DataFolder + "/rewards.csv";
+        internal const string ManifestPath = StoryAudioPaths.ExportFolder + "/tts_manifest.json";
 
-        // ------------------------------------------------------------------ Validate All Scripts
-
-        [MenuItem("FarmSide/Story/Validate All Scripts")]
-        public static void ValidateAllScripts()
+        /// <summary>
+        /// P3a: every .story under Assets/Shicheng (and lines.csv when withLines) read straight from disk.
+        /// assetOf maps the file names used in messages to asset paths.
+        /// </summary>
+        internal static StoryLibrary LoadLibraryFromDisk(bool withLines, Dictionary<string, string> assetOf, out int scriptCount)
         {
             var lib = new StoryLibrary();
-            var assetOf = new Dictionary<string, string>();   // file name in messages -> asset path (for Console pinging)
-
-            if (File.Exists(LinesPath))
+            if (withLines)
             {
-                lib.LoadLines(File.ReadAllText(LinesPath), "lines.csv");
-                assetOf["lines.csv"] = LinesPath;
-            }
-            else
-            {
-                lib.Issues.Add(new StoryError("lines.csv", 0, $"line table not found at {LinesPath}"));
+                if (File.Exists(LinesPath))
+                {
+                    lib.LoadLines(File.ReadAllText(LinesPath), "lines.csv");
+                    assetOf["lines.csv"] = LinesPath;
+                }
+                else
+                {
+                    lib.Issues.Add(new StoryError("lines.csv", 0, $"line table not found at {LinesPath}"));
+                }
             }
 
             var files = Directory.GetFiles(SearchRoot, "*.story", SearchOption.AllDirectories);
@@ -57,6 +63,37 @@ namespace FarmSide.Story.EditorTools
                 assetOf[name] = path;
                 lib.AddScript(name, File.ReadAllText(path));
             }
+            scriptCount = files.Length;
+            return lib;
+        }
+
+        /// <summary>P3a: ids (file names without extension) of the clips in Resources/StoryAudio.</summary>
+        internal static HashSet<string> VoiceFileIds()
+        {
+            var set = new HashSet<string>();
+            if (!Directory.Exists(StoryAudioPaths.AssetFolder)) return set;
+            foreach (var f in Directory.GetFiles(StoryAudioPaths.AssetFolder))
+            {
+                string ext = Path.GetExtension(f).ToLowerInvariant();
+                if (System.Array.IndexOf(StoryAudioPaths.Extensions, ext) >= 0) set.Add(Path.GetFileNameWithoutExtension(f));
+            }
+            return set;
+        }
+
+        /// <summary>P3a: does the line have a clip (audio column path under Resources, or StoryAudio/&lt;id&gt;)?</summary>
+        internal static System.Func<LineEntry, bool> HasVoice(HashSet<string> voiceIds) => line =>
+            voiceIds.Contains(line.Id) || (!string.IsNullOrEmpty(line.Audio) && Resources.Load<AudioClip>(line.Audio) != null);
+
+        internal static TtsManifest LoadManifest() =>
+            File.Exists(ManifestPath) ? TtsManifest.FromJson(File.ReadAllText(ManifestPath)) : new TtsManifest();
+
+        // ------------------------------------------------------------------ Validate All Scripts
+
+        [MenuItem("FarmSide/Story/Validate All Scripts")]
+        public static void ValidateAllScripts()
+        {
+            var assetOf = new Dictionary<string, string>();   // file name in messages -> asset path (for Console pinging)
+            var lib = LoadLibraryFromDisk(true, assetOf, out int scriptCount);
 
             var points = CollectPointIds();
             var issues = StoryValidator.Validate(lib, points.Count > 0 ? points : null, p => Resources.Load<AudioClip>(p) != null);
@@ -65,6 +102,26 @@ namespace FarmSide.Story.EditorTools
             var routine = LoadRoutine(issues, assetOf);
             var config = AssetDatabase.LoadAssetAtPath<NpcStatsConfig>(ConfigPath);
             routine.Validate(points.Count > 0 ? points : null, issues, config != null ? config.settings.sleepPoint : "bed");
+
+            // P3a: rewards table, CSV encoding, voices
+            if (File.Exists(RewardsPath))
+            {
+                RewardTable.Parse(File.ReadAllText(RewardsPath), "rewards.csv", issues);
+                assetOf["rewards.csv"] = RewardsPath;
+            }
+            foreach (var f in Directory.GetFiles(DataFolder, "*.csv", SearchOption.AllDirectories))
+            {
+                string path = f.Replace('\\', '/');
+                if (!TextEncodingCheck.IsValidUtf8(File.ReadAllBytes(path)))
+                {
+                    string name = Path.GetFileName(path);
+                    assetOf[name] = path;
+                    issues.Add(new StoryError(name, 0, TextEncodingCheck.Utf8Hint));
+                }
+            }
+            var voiceIds = VoiceFileIds();
+            issues.AddRange(VoiceCheck.Validate(lib.Lines, HasVoice(voiceIds), voiceIds, LoadManifest()));
+
             int errors = StoryValidator.CountErrors(issues);
             int warnings = issues.Count - errors;
 
@@ -76,7 +133,8 @@ namespace FarmSide.Story.EditorTools
             }
 
             var sb = new StringBuilder();
-            sb.Append($"{files.Length} script(s), {lib.Tasks.Count} task(s), {lib.Lines.Count} line(s), {routine.Schedule.Entries.Count} schedule slot(s)\n");
+            sb.Append($"{scriptCount} script(s), {lib.Tasks.Count} task(s), {lib.Lines.Count} line(s) ({lib.InlineLines.Count} inline), " +
+                      $"{routine.Schedule.Entries.Count} schedule slot(s), {voiceIds.Count} voice file(s)\n");
             sb.Append($"Errors: {errors}   Warnings: {warnings}\n");
             if (points.Count == 0) sb.Append("(NPCPoint check skipped: no NPCPoint in the open scenes)\n");
             else sb.Append($"(checked against {points.Count} NPCPoint(s) in the open scenes)\n");
@@ -143,12 +201,13 @@ namespace FarmSide.Story.EditorTools
             }
             var lines = AssetDatabase.LoadAssetAtPath<TextAsset>(LinesPath);
             var reactions = AssetDatabase.LoadAssetAtPath<TextAsset>(ReactionsPath);
-            var testP2 = AssetDatabase.LoadAssetAtPath<TextAsset>(TestP2Path);
+            var day1 = AssetDatabase.LoadAssetAtPath<TextAsset>(Day1Path);   // P3b: replaces test_p2 (still in the folder: add it by hand)
             var scheduleCsv = AssetDatabase.LoadAssetAtPath<TextAsset>(SchedulePath);
             var routesCsv = AssetDatabase.LoadAssetAtPath<TextAsset>(RoutesPath);
             var activitiesCsv = AssetDatabase.LoadAssetAtPath<TextAsset>(ActivitiesPath);
+            var rewardsCsv = AssetDatabase.LoadAssetAtPath<TextAsset>(RewardsPath);   // P3a
             foreach (var (asset, path) in new (Object, string)[]
-                     { (lines, LinesPath), (reactions, ReactionsPath), (testP2, TestP2Path), (scheduleCsv, SchedulePath), (routesCsv, RoutesPath), (activitiesCsv, ActivitiesPath) })
+                     { (lines, LinesPath), (reactions, ReactionsPath), (day1, Day1Path), (scheduleCsv, SchedulePath), (routesCsv, RoutesPath), (activitiesCsv, ActivitiesPath), (rewardsCsv, RewardsPath) })
                 if (asset == null) Debug.LogWarning($"[Story] {path} not found / not imported as TextAsset. Assign it to NpcDirector by hand.");
             var config = AssetDatabase.LoadAssetAtPath<NpcStatsConfig>(ConfigPath);
             if (config == null)
@@ -215,12 +274,13 @@ namespace FarmSide.Story.EditorTools
             MakeArea(areasRoot, "kitchen", new Vector3(9f, 0f, 9.5f), new Vector3(5f, 2f, 4f), matArea);
             MakeArea(areasRoot, "coop", new Vector3(9f, 0f, -9f), new Vector3(4f, 2f, 4f), matArea);
             MakeArea(areasRoot, "forbidden_cellar", new Vector3(4f, 0f, 14f), new Vector3(6f, 2f, 4f), matForbidden);
+            MakeArea(areasRoot, "door_cellar", new Vector3(4f, 0f, 10.8f), new Vector3(4f, 2f, 1.6f), matArea);   // P3b: day1 anomaly_cellar_door (enter:door_cellar)
             MakeArea(areasRoot, "exit_gate", new Vector3(-13.5f, 0f, 0f), new Vector3(2.5f, 2f, 4f), matForbidden);   // P2: near_exit
 
             // Game clock
             var clock = new GameObject("GameClock").AddComponent<GameClock>();
-            clock.hour = 6f;                    // P2: start at 06:00 (wake), 1 game minute per real second
-            clock.flowing = true;
+            clock.hour = 6f;                    // P3b: 06:00; the story moves the time (idle mode Fixed)
+            clock.flowing = false;
             clock.gameMinutesPerSecond = 1f;
 
             // NPC
@@ -252,16 +312,20 @@ namespace FarmSide.Story.EditorTools
             director.actor = actor;
             var scripts = new List<TextAsset>();
             if (reactions != null) scripts.Add(reactions);
-            if (testP2 != null) scripts.Add(testP2);
+            if (day1 != null) scripts.Add(day1);
             director.scripts = scripts.ToArray();
             director.lines = lines;
             director.schedule = scheduleCsv;
             director.routes = routesCsv;
             director.activities = activitiesCsv;
+            director.rewards = rewardsCsv;
             director.config = config;
-            director.startClockFlow = true;
+            // P3a/P3b: the story owns GameClock.flowing; Fixed = the clock only moves by clock jump (opening day); dinner switches to flow.
+            director.controlClock = true;
+            director.idleMode = IdleClockMode.Fixed;
+            director.startClockFlow = false;
             director.clockMinutesPerSecond = 1f;
-            director.startTask = "test_p2_morning";
+            director.startTask = "intro_wake";
             storyGo.AddComponent<StoryDebugOverlay>().director = director;
 
             // Bake and store the NavMesh next to the scene.

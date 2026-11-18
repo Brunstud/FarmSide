@@ -393,12 +393,14 @@ namespace FarmSide.Story.Runtime
                 return false;
             }
 
+            // Voice: the audio column wins; otherwise (P3a) Resources/StoryAudio/<lineId>. No clip = subtitles + face only.
             AudioClip clip = null;
             if (!string.IsNullOrEmpty(line.Audio))
             {
                 clip = Resources.Load<AudioClip>(line.Audio);
-                if (clip == null) Debug.LogWarning($"[Story] audio '{line.Audio}' for line '{lineId}' not found under Resources; subtitles only.", this);
+                if (clip == null) Debug.LogWarning($"[Story] audio '{line.Audio}' for line '{lineId}' not found under Resources; trying StoryAudio/{lineId}.", this);
             }
+            if (clip == null) clip = Resources.Load<AudioClip>(StoryAudioPaths.ResourcePathFor(lineId));
 
             handle = ++lastHandle;
             speakingHandle = handle;
@@ -494,6 +496,82 @@ namespace FarmSide.Story.Runtime
             {
                 ReleaseFollow("follow off");
             }
+        }
+
+        // ------------------------------------------------------------------ P3b: path distance, warping
+
+        NavMeshPath playerPath;
+        float pathDistance, pathDistanceAt = -10f;
+
+        /// <summary>
+        /// Walking distance to the player (NavMesh path from the agent), refreshed every 0.25 s.
+        /// Falls back to the straight line when there is no path (no player, not on the NavMesh, partial path).
+        /// </summary>
+        public float PlayerPathDistance
+        {
+            get
+            {
+                if (!FindPlayer()) return float.PositiveInfinity;
+                if (Time.time - pathDistanceAt < 0.25f) return pathDistance;
+                pathDistanceAt = Time.time;
+                float straight = PlayerDistance;
+                pathDistance = straight;
+
+                var agent = motor != null && motor.IsReady ? motor.Agent : null;
+                if (agent == null || !agent.isOnNavMesh) return pathDistance;
+                if (!NavMesh.SamplePosition(PlayerFeet(), out var hit, 2f, NavMesh.AllAreas)) return pathDistance;
+                if (playerPath == null) playerPath = new NavMeshPath();
+                if (!agent.CalculatePath(hit.position, playerPath) || playerPath.status != NavMeshPathStatus.PathComplete) return pathDistance;
+
+                int n = playerPath.GetCornersNonAlloc(corners);
+                if (n < 2 || n >= corners.Length) return pathDistance;   // no / truncated path: keep the straight line
+                float sum = 0f;
+                for (int i = 1; i < n; i++) sum += Vector3.Distance(corners[i - 1], corners[i]);
+                pathDistance = Mathf.Max(straight, sum);
+                return pathDistance;
+            }
+        }
+
+        /// <summary>
+        /// Teleport to (the nearest NavMesh point to) position and face yawDegrees. Stops the current movement.
+        /// Used by loading a save and by "appear behind player".
+        /// </summary>
+        public bool WarpTo(Vector3 position, float yawDegrees)
+        {
+            if (motor == null || motor.Agent == null) return false;
+            if (!NavMesh.SamplePosition(position, out var hit, 2.5f, NavMesh.AllAreas))
+            {
+                Debug.LogWarning($"[Story] {name}: no NavMesh near {position}, warp skipped.", this);
+                return false;
+            }
+            StopMoving();
+            // NPCMotor places itself on the NavMesh once it is ready (it samples around transform.position), so moving the
+            // transform is enough before that; afterwards the agent is warped too.
+            if (motor.Agent.isActiveAndEnabled && motor.Agent.isOnNavMesh) motor.Agent.Warp(hit.position);
+            transform.SetPositionAndRotation(hit.position, Quaternion.Euler(0f, yawDegrees, 0f));
+            return true;
+        }
+
+        /// <summary>A spot 'distance' metres behind the player (opposite to where the head looks), on the NavMesh; she then faces the player.</summary>
+        public bool AppearBehindPlayer(float distance)
+        {
+            if (!FindPlayer()) return false;
+            Vector3 back = -playerHead.forward;
+            back.y = 0f;
+            if (back.sqrMagnitude < 1e-4f) back = -(playerRig != null ? playerRig.transform.forward : playerHead.root.forward);
+            back.y = 0f;
+            back.Normalize();
+
+            Vector3 feet = PlayerFeet();
+            Vector3 spot = feet + back * Mathf.Max(0.3f, distance);
+            float yaw = Quaternion.LookRotation(feet - spot, Vector3.up).eulerAngles.y;
+            if (!WarpTo(spot, yaw)) return false;
+
+            ReleaseFollow("appear");
+            if (motor != null) motor.SetFaceTarget(playerHead);
+            faceTargetName = "player";
+            StoryLog.Info($"[Story] {name}: appears {distance:0.0} m behind the player.");
+            return true;
         }
 
         // ------------------------------------------------------------------ P2: body snapshot / animation

@@ -30,7 +30,7 @@ MonoBehaviour:
     trustChore: 5
     giftTrustMin: 3
     giftTrustMax: 8
-    trustWorkNearRate: 0.2
+    trustWorkNearRate: 0.05
     trustCaught: -10
     suspicionForbiddenEnter: 15
     suspicionItem: 10

@@ -33,6 +33,18 @@ namespace FarmSide.Story.Runtime
 
         static float NormalizePitch(float x) => x > 180f ? x - 360f : x;
 
+        /// <summary>P3a (debug F11): move the player (feet) to position, facing yawDegrees.</summary>
+        public void Teleport(Vector3 position, float yawDegrees)
+        {
+            if (controller == null) controller = GetComponent<CharacterController>();
+            bool was = controller.enabled;
+            controller.enabled = false;   // a CharacterController overrides direct transform writes
+            yaw = yawDegrees;
+            verticalSpeed = 0f;
+            transform.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
+            controller.enabled = was;
+        }
+
         void Update()
         {
             Vector2 move = Vector2.zero;

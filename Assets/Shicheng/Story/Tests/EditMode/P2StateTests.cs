@@ -56,10 +56,11 @@ namespace FarmSide.Story.Tests
         [Test]
         public void TogetherWhileWorkingBuildsTrustAndEasesLonging()
         {
-            var m = new NpcStateModel(new NpcStatsSettings());
+            var settings = new NpcStatsSettings();   // P3a: default rate 0.05/s (was 0.2)
+            var m = new NpcStateModel(settings);
             m.Set(NpcStat.Longing, 50f);
             Run(m, 0, 60f, t => Input(t, 2f, true, "feed", -0.2f));
-            Assert.AreEqual(20f + 0.2f * 60f, m.Get(NpcStat.Trust), 0.05f, "trust +0.2/s while she works and the player is within 3 m");
+            Assert.AreEqual(20f + settings.trustWorkNearRate * 60f, m.Get(NpcStat.Trust), 0.05f, "passive trust while she works and the player is within 3 m");
             Assert.AreEqual(50f - 0.5f * 60f, m.Get(NpcStat.Longing), 0.05f, "together -0.5/s");
 
             // Sitting / sleeping restore energy; walking costs.

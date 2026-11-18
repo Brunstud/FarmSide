@@ -8,6 +8,9 @@ namespace FarmSide.Story
     {
         public static bool HasWildcard(string pattern) => pattern != null && (pattern.IndexOf('*') >= 0 || pattern.IndexOf('?') >= 0);
 
+        /// <summary>P3a (debug F11): a concrete signal matching the pattern ('*' -&gt; "test", '?' -&gt; "x").</summary>
+        public static string Example(string pattern) => (pattern ?? "").Replace("*", "test").Replace("?", "x");
+
         public static bool Match(string pattern, string signal)
         {
             if (pattern == null || signal == null) return false;
