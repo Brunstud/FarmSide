@@ -26,12 +26,15 @@ namespace Yunfan
         public TMP_Text board;
         public FeedbackPlayer tick;
         public bool hideUndone;     // clue board: entries not found yet show as ???
+        public Renderer paper;      // goes black in high contrast
 
         static readonly Dictionary<string, TaskTracker> groups = new Dictionary<string, TaskTracker>();
+        Color ink;
 
         void Awake()
         {
             groups[groupId] = this;
+            if (board != null) ink = board.color;
             Refresh();
         }
 
@@ -65,19 +68,29 @@ namespace Yunfan
             Refresh();
         }
 
-        void Refresh()
+        public void Refresh()
         {
             if (board == null) return;
+            bool contrast = HintPanel.HighContrast && paper != null;
+            board.color = contrast ? Color.white : ink;
+            if (paper != null)
+            {
+                var block = new MaterialPropertyBlock();
+                if (contrast) block.SetColor("_BaseColor", Color.black);
+                paper.SetPropertyBlock(block);
+            }
+            string found = contrast ? "<color=#ffe61a>" : "<color=#7a2a1a>";
+            string green = contrast ? "<color=#ffe61a>" : "<color=#3a7a3a>";
             int count = 0;
             var sb = new StringBuilder("<b>" + title + "</b>\n");
             foreach (var t in tasks)
             {
                 if (t.done) count++;
-                if (hideUndone) sb.Append(t.done ? "<color=#7a2a1a>" + t.label + "</color>\n" : "- ???\n");
-                else sb.Append(t.done ? "<color=#3a7a3a><s>" + t.label + "</s>  done</color>\n" : "- " + t.label + "\n");
+                if (hideUndone) sb.Append(t.done ? found + t.label + "</color>\n" : "- ???\n");
+                else sb.Append(t.done ? green + "<s>" + t.label + "</s>  done</color>\n" : "- " + t.label + "\n");
             }
             sb.Append("\n<b>" + count + " / " + tasks.Count + (hideUndone ? " found" : " done") + "</b>");
-            if (count == tasks.Count) sb.Append("\n<color=#3a7a3a>" + allDoneMessage + "</color>");
+            if (count == tasks.Count) sb.Append("\n" + green + allDoneMessage + "</color>");
             board.text = sb.ToString();
         }
     }

@@ -17,12 +17,12 @@ namespace Yunfan.EditorTools
         static readonly Vector3 PlayerStart = new Vector3(0f, 0f, -4.5f); // living room, just inside the front door, facing +Z
 
         // Footprint and shared sizes (metres).
-        const float HalfX = 7.5f;        // 15 m along X
-        const float HalfZ = 6f;          // 12 m along Z
-        const float T = 0.2f;            // wall and slab thickness
-        const float H = 3.2f;            // clear height of the ground floor
-        const float DoorW = 1.2f;
-        const float DoorH = 2.1f;
+        public const float HalfX = 7.5f; // 15 m along X
+        public const float HalfZ = 6f;   // 12 m along Z
+        public const float T = 0.2f;     // wall and slab thickness
+        public const float H = 3.2f;     // clear height of the ground floor
+        public const float DoorW = 1.2f;
+        public const float DoorH = 2.1f;
 
         // Partition centre lines.
         const float SplitZ = 0f;         // front row (living, kitchen) | back row
@@ -31,7 +31,7 @@ namespace Yunfan.EditorTools
         const float StudyX = 2.6f;       // hallway | study
 
         // Door centres.
-        const float FrontDoorX = 0f;
+        public const float FrontDoorX = 0f;
         const float HallDoorX = -0.3f;   // living <-> hallway, clear of the stair opening
         const float KitchenDoorZ = -3f;
         const float BedroomDoorZ = 3f;

@@ -78,6 +78,7 @@ namespace Yunfan.EditorTools
             BuildClock();
             BuildTasksAndLight();
 
+            Finish(living.gameObject);
             PrefabUtility.SaveAsPrefabAssetAndConnect(living.gameObject, PrefabPath, InteractionMode.AutomatedAction);
 
             // Stands in for Main's clock and the outdoor part.
@@ -231,6 +232,7 @@ namespace Yunfan.EditorTools
             var stick = match.AddComponent<BoxCollider>();
             stick.size = new Vector3(0.014f, 0.014f, 0.115f);
             Grabbable(match, 0.02f);
+            GripPose(match, new Vector3(0f, 0f, -0.035f), Vector3.zero);      // held by the tail, head forward
             var tiny = Particles("Flame", head.transform, Vector3.zero, Quaternion.identity, psAdd, false,
                 25f, 0.25f, 0.12f, 0.03f, new Color(1f, 0.6f, 0.15f, 0.9f), -0.2f, 6f, 0.003f);
             tiny.transform.localScale = Vector3.one / 0.014f;
@@ -326,7 +328,7 @@ namespace Yunfan.EditorTools
             portrait.browTilt = tilt.ToArray();
             portrait.browDrop = PortraitEyes[0].z * 0.15f;
             portrait.picture = canvas.GetComponent<Renderer>();
-            portrait.moodEvents = new[] { "task_done:clue_mirror_note", "task_done:clues_all" };
+            portrait.moodEvents = new[] { "task_done:clue_mirror_note", "task_done:clues_all", "task_done:safe_opened" };
         }
 
         // ------------------------------------------- broom, dust, hand mirror
@@ -341,6 +343,7 @@ namespace Yunfan.EditorTools
             Prim(PrimitiveType.Cube, "HeadBar", t, new Vector3(0f, 0.155f, 0f), new Vector3(0.32f, 0.03f, 0.06f), matWoodDark, 1);
             Prim(PrimitiveType.Cylinder, "Handle", t, new Vector3(0f, 0.79f, 0f), new Vector3(0.028f, 0.62f, 0.028f), matWood, 1);
             Grabbable(broom, 0.5f);
+            GripPose(broom, new Vector3(0f, 0.95f, 0f), new Vector3(30f, 0f, 0f));    // bristles forward and down
             var tool = broom.AddComponent<Tool>();
             tool.toolId = "broom";
             tool.tip = Marker(t, "BristleTip", new Vector3(0f, 0.02f, 0f));
@@ -359,6 +362,7 @@ namespace Yunfan.EditorTools
             Prim(PrimitiveType.Cylinder, "Handle", mt, new Vector3(0f, -0.15f, -0.006f), new Vector3(0.022f, 0.06f, 0.022f), matBrass, 1);
             var glass = Prim(PrimitiveType.Quad, "Glass", mt, new Vector3(0f, 0f, 0.001f), new Vector3(0.12f, 0.16f, 1f), matMirror, 0, Quaternion.Euler(0f, 180f, 0f));
             Grabbable(mirror, 0.2f);
+            GripPose(mirror, new Vector3(0f, -0.15f, -0.006f), new Vector3(0f, 180f, 0f));    // glass towards the player
             var hm = mirror.AddComponent<HandMirror>();
             hm.glass = glass.GetComponent<Renderer>();
             hm.glassHeight = 0.16f;
@@ -464,6 +468,7 @@ namespace Yunfan.EditorTools
             Prim(PrimitiveType.Cube, "Head", bt, new Vector3(0f, 0.175f, 0.015f), new Vector3(0.035f, 0.035f, 0.08f), matWhite, 1);
             Prim(PrimitiveType.Cube, "Trigger", bt, new Vector3(0f, 0.14f, 0.035f), new Vector3(0.012f, 0.04f, 0.012f), matRed, 0);
             Grabbable(bottle, 0.3f);
+            GripPose(bottle, new Vector3(0f, 0.12f, 0f), Vector3.zero);       // nozzle along the pointing direction
             var nozzle = Marker(bt, "Nozzle", new Vector3(0f, 0.175f, 0.06f));
             var mist = Particles("Mist", nozzle, Vector3.zero, Quaternion.identity, psSoft, true,
                 0f, 0.4f, 2.2f, 0.04f, new Color(0.85f, 0.95f, 1f, 0.6f), 0.2f, 14f, 0.005f);
@@ -486,6 +491,7 @@ namespace Yunfan.EditorTools
             var spout = Marker(ct, "SpoutTip", new Vector3(0.175f, 0.165f, 0f));
             spout.localRotation = Quaternion.LookRotation(new Vector3(1f, 0.5f, 0f));
             Grabbable(can, 0.5f);
+            GripPose(can, new Vector3(-0.085f, 0.1f, 0f), new Vector3(0f, 90f, 0f));  // by the handle, spout forward
             var stream = Particles("PourStream", spout, Vector3.zero, Quaternion.identity, psSoft, false,
                 70f, 0.6f, 0.35f, 0.016f, new Color(0.7f, 0.88f, 1f, 0.8f), 1f, 3f, 0.004f);
             var pour = can.AddComponent<PourSource>();
@@ -763,29 +769,6 @@ namespace Yunfan.EditorTools
             var go = new GameObject(name);
             go.transform.SetParent(living, false);
             return go.transform;
-        }
-
-        // world-space box from its two corners
-        static GameObject Block(Transform parent, string name, Vector3 min, Vector3 max, Material mat, bool collider = true)
-        {
-            var go = Prim(PrimitiveType.Cube, name, parent, Vector3.zero, max - min, mat, collider ? 1 : 0);
-            go.transform.position = (min + max) * 0.5f;
-            return go;
-        }
-
-        static Material Unlit(string name, Color color, Texture2D tex)
-        {
-            string path = MaterialFolder + "/" + name + ".mat";
-            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
-            if (mat == null)
-            {
-                mat = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
-                AssetDatabase.CreateAsset(mat, path);
-            }
-            mat.SetColor("_BaseColor", color);
-            mat.SetTexture("_BaseMap", tex);
-            EditorUtility.SetDirty(mat);
-            return mat;
         }
 
         static void CreateMaterials()
