@@ -1,0 +1,447 @@
+using System;
+using System.Collections.Generic;
+
+namespace FarmSide.Story
+{
+    /// <summary>Director layers, highest priority first.</summary>
+    public enum Layer { None = -1, Story = 0, Reaction = 1, Routine = 2 }
+
+    /// <summary>
+    /// Preemption rules as pure functions (unit tested):
+    ///   Story &gt; Reaction &gt; Routine, except a reaction with interrupt=story outranks the story layer.
+    ///   Only one task per layer. A reaction does not start while a story runs unless it has interrupt=story.
+    ///   An interrupt=story reaction replaces (aborts) a running ordinary reaction.
+    /// </summary>
+    public static class Arbiter
+    {
+        /// <summary>The layer that should own the body, given which layers have an active task.</summary>
+        public static Layer Active(bool storyActive, bool reactionActive, bool reactionInterruptsStory, bool routineActive)
+        {
+            if (reactionActive && reactionInterruptsStory) return Layer.Reaction;
+            if (storyActive) return Layer.Story;
+            if (reactionActive) return Layer.Reaction;
+            if (routineActive) return Layer.Routine;
+            return Layer.None;
+        }
+
+        public enum ReactionDecision { Reject, Start, ReplaceCurrent }
+
+        /// <summary>May a reaction candidate start now?</summary>
+        public static ReactionDecision CanStartReaction(bool storyActive, bool reactionActive, bool runningInterruptsStory,
+            bool candidateInterruptsStory)
+        {
+            if (reactionActive)
+                return candidateInterruptsStory && !runningInterruptsStory ? ReactionDecision.ReplaceCurrent : ReactionDecision.Reject;
+            if (storyActive && !candidateInterruptsStory) return ReactionDecision.Reject;
+            return ReactionDecision.Start;
+        }
+
+        /// <summary>True if switching from 'current' to 'wanted' means 'current' must be paused first.</summary>
+        public static bool MustPause(Layer current, Layer wanted) => current != Layer.None && current != wanted;
+    }
+
+    /// <summary>
+    /// Three-layer director (Story / Reaction / Routine), one TaskRunner per layer, one body (INpcActor).
+    ///
+    /// Each Tick:
+    ///   1. Start candidates: the first eligible story task (when / once / cooldown / on=) if the story layer is idle;
+    ///      an eligible reaction if <see cref="Arbiter.CanStartReaction"/> allows it; the routine task chosen by
+    ///      <see cref="RoutineProvider"/> (swapped when it changes).
+    ///   2. Arbitrate the layer that owns the body. When it changes, the current owner is paused gracefully
+    ///      (a line in progress may finish, max <see cref="PauseGrace"/> s), its body setup (follow / face / look)
+    ///      is saved, and the new owner resumes (body restored, current step re-entered) or starts fresh (neutral body).
+    ///   3. Tick the owner only.
+    /// </summary>
+    public sealed class Director
+    {
+        /// <summary>Task library (replaced by <see cref="Reload"/>).</summary>
+        public StoryLibrary Library { get; private set; }
+        public readonly Blackboard Board;
+        public readonly INpcActor Actor;
+        public readonly TaskRunner Story, Reaction, Routine;
+
+        /// <summary>Returns the routine task that should run now (same instance while unchanged), or null.</summary>
+        public Func<StoryTask> RoutineProvider;
+        /// <summary>Called when a routine task finishes normally (ends an inserted meal etc.).</summary>
+        public Action<StoryTask> RoutineFinished;
+
+        /// <summary>Max seconds a line may continue after a pause was requested.</summary>
+        public float PauseGrace = 3f;
+        /// <summary>How long an on=&lt;signal&gt; trigger stays valid while the task cannot start yet.</summary>
+        public float TriggerWindow = 10f;
+        public bool AutoRunStory = true;
+        public bool AutoRunReactions = true;
+
+        public Layer ActiveLayer { get; private set; } = Layer.None;
+        /// <summary>Layer waiting for the current owner to finish pausing (None when not switching).</summary>
+        public Layer SwitchingTo { get; private set; } = Layer.None;
+
+        /// <summary>Script emits plus task_done:&lt;id&gt;.</summary>
+        public event Action<string> Emitted;
+        public event Action<Layer, Layer> LayerChanged;
+
+        readonly HashSet<string> completed = new HashSet<string>(StringComparer.Ordinal);
+        readonly Dictionary<string, double> lastEnded = new Dictionary<string, double>(StringComparer.Ordinal);
+        readonly Dictionary<string, double> triggers = new Dictionary<string, double>(StringComparer.Ordinal);
+        readonly Dictionary<Layer, object> savedBody = new Dictionary<Layer, object>();
+
+        public IReadOnlyCollection<string> Completed => completed;
+
+        public Director(StoryLibrary library, Blackboard board, INpcActor actor)
+        {
+            Library = library;
+            Board = board;
+            Actor = actor;
+            Story = Make("story");
+            Reaction = Make("reaction");
+            Routine = Make("routine");
+            // P3a: signals that arrive while a story / reaction task is paused are kept and delivered on resume.
+            Story.BufferWhilePaused = true;
+            Reaction.BufferWhilePaused = true;
+        }
+
+        StoryClock clock;
+        RewardBook rewards;
+
+        /// <summary>P3a: game clock rules (time=frozen, clock / wait_hour steps). Null = no clock control.</summary>
+        public StoryClock Clock
+        {
+            get => clock;
+            set { clock = value; Story.Clock = value; Reaction.Clock = value; Routine.Clock = value; }
+        }
+
+        /// <summary>P3a: reward log used by the reward step.</summary>
+        public RewardBook Rewards
+        {
+            get => rewards;
+            set { rewards = value; Story.Rewards = value; Reaction.Rewards = value; Routine.Rewards = value; }
+        }
+
+        /// <summary>P3a: id of the active task that freezes the clock (story first), or null.</summary>
+        public string ClockFreezer
+        {
+            get
+            {
+                if (Story.IsActive && Story.Task != null && Story.Task.FreezesClock) return Story.Task.Id;
+                if (Reaction.IsActive && Reaction.Task != null && Reaction.Task.FreezesClock) return Reaction.Task.Id;
+                if (Routine.IsActive && Routine.Task != null && Routine.Task.FreezesClock) return Routine.Task.Id;
+                return null;
+            }
+        }
+
+        TaskRunner Make(string name)
+        {
+            var r = new TaskRunner(Library, Board, Actor) { Name = name };
+            r.Emitted += s => Emitted?.Invoke(s);
+            r.TaskEnded += (task, state) => OnTaskEnded(r, task, state);
+            return r;
+        }
+
+        public TaskRunner RunnerOf(Layer layer)
+        {
+            switch (layer)
+            {
+                case Layer.Story: return Story;
+                case Layer.Reaction: return Reaction;
+                case Layer.Routine: return Routine;
+                default: return null;
+            }
+        }
+
+        public TaskRunner ActiveRunner => RunnerOf(ActiveLayer);
+
+        public float UnreachableTimeout
+        {
+            set { Story.UnreachableTimeout = value; Reaction.UnreachableTimeout = value; Routine.UnreachableTimeout = value; }
+        }
+
+        void OnTaskEnded(TaskRunner runner, StoryTask task, RunnerState state)
+        {
+            lastEnded[task.Id] = Actor.Now;
+            Layer layer = runner == Story ? Layer.Story : runner == Reaction ? Layer.Reaction : Layer.Routine;
+            savedBody.Remove(layer);
+            if (state != RunnerState.Finished) return;
+            if (task.Once) completed.Add(task.Id);
+            if (runner == Routine) RoutineFinished?.Invoke(task);
+            else Emitted?.Invoke("task_done:" + task.Id);
+        }
+
+        // ------------------------------------------------------------------ signals
+
+        /// <summary>Deliver a signal to the running layers and record on=&lt;pattern&gt; triggers.</summary>
+        public void PostSignal(string signal)
+        {
+            if (string.IsNullOrEmpty(signal)) return;
+            Story.PostSignal(signal);
+            Reaction.PostSignal(signal);
+            Routine.PostSignal(signal);
+            foreach (var t in Library.Tasks)
+                if (t.OnSignal != null && SignalPattern.Match(t.OnSignal, signal)) triggers[t.Id] = Actor.Now;
+        }
+
+        // ------------------------------------------------------------------ eligibility
+
+        public bool IsEligible(StoryTask t, TaskPriority layer)
+        {
+            if (t.Priority != layer) return false;
+            if (t.Once && completed.Contains(t.Id)) return false;
+            double now = Actor.Now;
+            if (t.Cooldown > 0 && lastEnded.TryGetValue(t.Id, out double end) && now - end < t.Cooldown) return false;
+            if (t.OnSignal != null && !(triggers.TryGetValue(t.Id, out double at) && now - at <= TriggerWindow)) return false;
+            return t.When == null || t.When.Evaluate(Board);
+        }
+
+        public StoryTask FindEligible(TaskPriority layer, Func<StoryTask, bool> filter = null)
+        {
+            foreach (var t in Library.Tasks)
+                if (IsEligible(t, layer) && (filter == null || filter(t))) return t;
+            return null;
+        }
+
+        void StartTask(TaskRunner runner, StoryTask task)
+        {
+            triggers.Remove(task.Id);
+            runner.Start(task);
+        }
+
+        // ------------------------------------------------------------------ tick
+
+        public void Tick()
+        {
+            TickLayers();
+            Clock?.Tick(Actor.Now, ClockFreezer);   // P3a: time=frozen while such a task is active
+        }
+
+        void TickLayers()
+        {
+            if (!Actor.IsReady) return;
+
+            // 1. candidates
+            if (AutoRunStory && !Story.IsActive)
+            {
+                var t = FindEligible(TaskPriority.Story);
+                if (t != null) StartTask(Story, t);
+            }
+
+            if (AutoRunReactions)
+            {
+                bool running = Reaction.IsActive;
+                bool runningInterrupts = running && Reaction.Task.InterruptStory;
+                if (!running || !runningInterrupts)
+                {
+                    // An idle reaction layer takes any allowed candidate; a busy one only an interrupt=story one.
+                    var t = FindEligible(TaskPriority.Reaction, c =>
+                        Arbiter.CanStartReaction(Story.IsActive, running, runningInterrupts, c.InterruptStory) != Arbiter.ReactionDecision.Reject);
+                    if (t != null)
+                    {
+                        var decision = Arbiter.CanStartReaction(Story.IsActive, running, runningInterrupts, t.InterruptStory);
+                        if (decision == Arbiter.ReactionDecision.ReplaceCurrent)
+                        {
+                            StoryLog.Info($"[Story] reaction '{t.Id}' (interrupt=story) replaces '{Reaction.Task.Id}'");
+                            Reaction.Abort();
+                        }
+                        StartTask(Reaction, t);
+                    }
+                }
+            }
+
+            if (RoutineProvider != null)
+            {
+                var want = RoutineProvider();
+                if (want == null)
+                {
+                    if (Routine.IsActive) Routine.Abort();
+                }
+                else if (want != Routine.Task || !Routine.IsActive)
+                {
+                    // A different activity is due (or the last one finished): drop the old one, never replay the past.
+                    StartTask(Routine, want);
+                }
+            }
+
+            // 2. arbitration
+            var wanted = Arbiter.Active(Story.IsActive, Reaction.IsActive, Reaction.IsActive && Reaction.Task.InterruptStory, Routine.IsActive);
+            if (wanted == ActiveLayer)
+            {
+                // The reason to switch went away (e.g. the reaction ended while the owner was finishing its line).
+                SwitchingTo = Layer.None;
+                var owner = ActiveRunner;
+                if (owner != null && owner.PausePending) owner.CancelPauseRequest();
+                else if (owner != null && owner.State == RunnerState.Paused)
+                {
+                    if (savedBody.TryGetValue(ActiveLayer, out var body)) Actor.RestoreBody(body);
+                    savedBody.Remove(ActiveLayer);
+                    owner.Resume();
+                }
+            }
+            else
+            {
+                var current = ActiveRunner;
+                if (current != null && current.State == RunnerState.Running)
+                {
+                    SwitchingTo = wanted;
+                    if (!current.PausePending) savedBody[ActiveLayer] = Actor.CaptureBody();
+                    if (!current.RequestPause(PauseGrace))
+                    {
+                        current.Tick();   // let the line finish; the runner pauses itself at the step boundary
+                        if (current.State == RunnerState.Running) return;
+                    }
+                }
+                else if (current != null && current.State == RunnerState.Paused && !savedBody.ContainsKey(ActiveLayer))
+                {
+                    savedBody[ActiveLayer] = Actor.CaptureBody();
+                }
+
+                var previous = ActiveLayer;
+                ActiveLayer = wanted;
+                SwitchingTo = Layer.None;
+                var next = ActiveRunner;
+                if (next != null && next.State == RunnerState.Paused)
+                {
+                    if (savedBody.TryGetValue(wanted, out var body)) Actor.RestoreBody(body);
+                    else Actor.ResetBody();
+                    savedBody.Remove(wanted);
+                    next.Resume();
+                }
+                else
+                {
+                    Actor.ResetBody();
+                }
+                StoryLog.Info($"[Story] director: {previous} -> {wanted}");
+                LayerChanged?.Invoke(previous, wanted);
+            }
+
+            // 3. run the owner
+            ActiveRunner?.Tick();
+        }
+
+        // ------------------------------------------------------------------ debug controls
+
+        /// <summary>Skip the current step of the layer that owns the body.</summary>
+        public bool SkipStep() => ActiveRunner != null && ActiveRunner.SkipStep();
+
+        /// <summary>Restart the owner's current task from its first step.</summary>
+        public bool RestartCurrent()
+        {
+            var r = ActiveRunner;
+            if (r == null || r.Task == null) return false;
+            completed.Remove(r.Task.Id);
+            r.Start(r.Task);
+            return true;
+        }
+
+        /// <summary>Abort the current story task (a once task counts as done) and force-start the next story task in order.</summary>
+        public StoryTask NextStoryTask()
+        {
+            var cur = Story.Task;
+            int index = cur != null ? Library.Tasks.IndexOf(cur) : -1;
+            if (cur != null && Story.IsActive)
+            {
+                Story.Abort();
+                if (cur.Once) completed.Add(cur.Id);
+            }
+            int n = Library.Tasks.Count;
+            for (int k = 1; k <= n; k++)
+            {
+                var t = Library.Tasks[((index + k) % n + n) % n];
+                if (t.Priority != TaskPriority.Story || (t.Once && completed.Contains(t.Id))) continue;
+                StartTask(Story, t);
+                return t;
+            }
+            StoryLog.Info("[Story] NextStoryTask: no more story tasks.");
+            return null;
+        }
+
+        /// <summary>Start a task by id on its own layer now (ignores when / once / cooldown).</summary>
+        public bool StartTaskById(string id)
+        {
+            var t = Library.Find(id);
+            if (t == null) { StoryLog.Warn($"[Story] no task '{id}'."); return false; }
+            var runner = t.Priority == TaskPriority.Story ? Story : t.Priority == TaskPriority.Reaction ? Reaction : Routine;
+            if (runner == Routine) RoutineProvider = null;   // a hand-started routine task would be replaced at once otherwise
+            StartTask(runner, t);
+            return true;
+        }
+
+        /// <summary>P3a (debugStart, P3b save): treat a once task as already done.</summary>
+        public bool MarkCompleted(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return false;
+            completed.Add(id);
+            return Library.Find(id) != null;
+        }
+
+        /// <summary>
+        /// P3a hot reload: abort every running task, switch to the new library and let the layers pick again.
+        /// Blackboard, completed once tasks and cooldowns are kept.
+        /// </summary>
+        public void Reload(StoryLibrary library)
+        {
+            if (library == null) throw new ArgumentNullException(nameof(library));
+            AbortAll();
+            Library = library;
+            Story.Library = library;
+            Reaction.Library = library;
+            Routine.Library = library;
+            StoryLog.Info($"[Story] director: reloaded ({library.Tasks.Count} task(s)); completed once tasks kept: {completed.Count}");
+        }
+
+        /// <summary>
+        /// P3b: abort every running task, drop pending triggers and saved bodies and give the body back
+        /// (the layers pick their tasks again on the next Tick). Once / cooldown history is kept.
+        /// </summary>
+        public void AbortAll()
+        {
+            Story.Abort();
+            Reaction.Abort();
+            Routine.Abort();
+            triggers.Clear();
+            savedBody.Clear();
+            var previous = ActiveLayer;
+            ActiveLayer = Layer.None;
+            SwitchingTo = Layer.None;
+            Actor.ResetBody();
+            if (previous != Layer.None) LayerChanged?.Invoke(previous, Layer.None);
+        }
+
+        /// <summary>P3b (save): seconds left on every running cooldown (tasks with cooldown > 0 only).</summary>
+        public Dictionary<string, double> CooldownsLeft()
+        {
+            var result = new Dictionary<string, double>(StringComparer.Ordinal);
+            foreach (var t in Library.Tasks)
+            {
+                double left = CooldownLeft(t);
+                if (left > 0.01) result[t.Id] = left;
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// P3b (load): replace the once-completed set and the cooldowns. Running tasks are aborted first (call this
+        /// before starting anything); cooldown remainders become "ended N seconds ago".
+        /// </summary>
+        public void RestoreProgress(IEnumerable<string> completedIds, IDictionary<string, double> cooldownLeft)
+        {
+            AbortAll();
+            completed.Clear();
+            lastEnded.Clear();
+            if (completedIds != null)
+                foreach (var id in completedIds)
+                    if (!string.IsNullOrEmpty(id)) completed.Add(id);
+            if (cooldownLeft == null) return;
+            foreach (var kv in cooldownLeft)
+            {
+                var t = Library.Find(kv.Key);
+                if (t == null || t.Cooldown <= 0 || kv.Value <= 0) continue;
+                lastEnded[kv.Key] = Actor.Now - Math.Max(0.0, t.Cooldown - kv.Value);
+            }
+        }
+
+        /// <summary>Seconds left on a task's cooldown (0 = ready).</summary>
+        public double CooldownLeft(StoryTask t)
+        {
+            if (t.Cooldown <= 0 || !lastEnded.TryGetValue(t.Id, out double end)) return 0;
+            return Math.Max(0, t.Cooldown - (Actor.Now - end));
+        }
+    }
+}

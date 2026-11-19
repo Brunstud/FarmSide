@@ -1,0 +1,90 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4ce5c651e37461840bf0193c6f62879c, type: 3}
+  m_Name: NpcStatsConfig
+  m_EditorClassIdentifier: Assembly-CSharp::FarmSide.Story.Runtime.NpcStatsConfig
+  settings:
+    energy: 80
+    hunger: 20
+    trust: 20
+    suspicion: 0
+    longing: 20
+    mood: 50
+    detection: 0
+    maskCrack: 0
+    energyWalk: -0.1
+    energyIdle: 0
+    sleepBelow: 20
+    wakeAbove: 90
+    hungerRate: 0.03
+    hungryAbove: 70
+    trustChore: 5
+    giftTrustMin: 3
+    giftTrustMax: 8
+    trustWorkNearRate: 0.05
+    trustCaught: -10
+    suspicionForbiddenEnter: 15
+    suspicionItem: 10
+    suspicionDoor: 20
+    suspicionDecay: 0.05
+    suspicionChore: -5
+    coldAbove: 40
+    flickerAbove: 70
+    flickerRepeat: 20
+    longingUnseen: 0.15
+    longingFar: 0.05
+    longingTogether: -0.5
+    farDistance: 6
+    togetherDistance: 3
+    impatientAbove: 70
+    moodSmoothing: 5
+    moodLowEnergy: 30
+    moodPenalty: 15
+    joyAbove: 65
+    sadBelow: 35
+    detectionGain: 40
+    detectionRange: 8
+    detectionDecay: 10
+    caughtSuspicion: 30
+    maskCrackRate: 0.02
+    maskLongingAbove: 80
+    maskSuspicionAbove: 60
+    talkDistanceFar: 2
+    talkDistanceNear: 1.1
+    glitchAbove: 50
+    glitchIntervalMin: 60
+    glitchIntervalMax: 120
+    glitchDuration: 0.3
+    idleSeconds: 20
+    idleDistance: 0.5
+    noiseSeconds: 2
+    nightStart: 22
+    nightEnd: 6
+    visionAngle: 110
+    visionRange: 15
+    forbiddenPrefix: forbidden_
+    exitPrefix: exit_
+    suspiciousItems:
+    - knife
+    - cellar_key
+    - matches
+    - lockpick
+    choreSignals:
+    - 'watered:'
+    - 'fed:'
+    - 'swept:'
+    - 'chore:'
+    sleepPoint: bed
+    cookPoint: kitchen_stove
+    eatPoint: dining_chair
+    cookSeconds: 20
+    eatSeconds: 15

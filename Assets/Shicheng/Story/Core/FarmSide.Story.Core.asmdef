@@ -1,0 +1,14 @@
+{
+    "name": "FarmSide.Story.Core",
+    "rootNamespace": "FarmSide.Story",
+    "references": [],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

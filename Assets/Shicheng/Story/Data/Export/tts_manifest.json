@@ -1,0 +1,437 @@
+{
+    "version": 1,
+    "lines": [
+        {
+            "id": "L_cold",
+            "hash": "01059ddfc750ac5d",
+            "text": "……随便你吧。",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_csv_demo",
+            "hash": "c934c3f8e8a17599",
+            "text": "逗号, \"引号\" 和 换行都可以写在一格里。",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_d1_chore_done",
+            "hash": "163a341dd6472180",
+            "text": "谢谢你。有人陪着，连洗碗都不觉得无聊了。",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_d1_chore_hurry",
+            "hash": "c8ff0eb8c39cdf31",
+            "text": "不着急，慢慢洗。我就在旁边等你。",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_d1_chore_intro",
+            "hash": "8b022f8c5c727195",
+            "text": "累了吧？跟我来厨房，我们一起把碗洗了。",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_d1_chore_nudge",
+            "hash": "af67154c9f0d91e7",
+            "text": "厨房在这边哦……碗都快凉了。",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_d1_chore_start",
+            "hash": "eb90a1e9d4800f09",
+            "text": "你来洗，我来擦。两个人一起做的话，一下子就做完啦。",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_d1_crack_1",
+            "hash": "93289e99b8089784",
+            "text": "……你在这里做什么？",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_d1_crack_2",
+            "hash": "8f81983591e57916",
+            "text": "那扇门后面什么都没有。真的……什么都没有。",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_d1_crack_3",
+            "hash": "8ff801cab0a5fc39",
+            "text": "我明明说过的，不要过来。",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_d1_crack_4",
+            "hash": "76a778ed53076831",
+            "text": "……啊，抱歉，吓到你了吧？我只是担心你。天晚了，我陪你回去睡觉。",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_d1_dinner_end",
+            "hash": "05253945aca86163",
+            "text": "对了，晚上不要去地窖那边。里面又乱又冷……听话，好不好？",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_d1_dinner_plain",
+            "hash": "24c603b2b9486237",
+            "text": "多吃点。你今天辛苦了。",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_d1_dinner_sit",
+            "hash": "55bd74c7943f833e",
+            "text": "坐吧，今天的晚饭是我最拿手的炖菜。",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_d1_dinner_warm",
+            "hash": "5022ceb8838514c3",
+            "text": "你知道吗，我好久没有和谁一起吃过晚饭了……真好。",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_d1_feed_good",
+            "hash": "32ebb46b94e0ff17",
+            "text": "真棒！你看，它们都喜欢你。",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_d1_feed_hint",
+            "hash": "e6c9cfba876be53e",
+            "text": "去鸡舍那边撒点饲料吧，小鸡会自己围过来的。",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_d1_feed_intro",
+            "hash": "f26ee2ecacce4d4a",
+            "text": "接下来是喂鸡。它们每天这个时候都饿得咕咕叫。",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_d1_feed_skip",
+            "hash": "78dcc8e16dbffad6",
+            "text": "好吧，今天我来……可是下次，你一定要自己试试哦。",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_d1_feed_wrong",
+            "hash": "5cf8ab7269ebc05a",
+            "text": "呀，那是公鸡，它可不吃这一份……换小鸡来，好不好？",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_d1_wake_1",
+            "hash": "e591a0b36d890584",
+            "text": "啊，你醒啦！早上好，小禾。",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_d1_wake_2",
+            "hash": "afb4d43715deca2a",
+            "text": "别这样看着我……我是说，你昨晚睡得还好吗？",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_d1_wake_3",
+            "hash": "21d1b7721bfbf4f3",
+            "text": "你还记得自己是怎么来到农场的吗？不记得也没关系，慢慢来。",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_d1_wake_4",
+            "hash": "a54608eb6106ef67",
+            "text": "你叫小禾。这个名字，我一直记得很清楚。",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_d1_wake_5",
+            "hash": "d73898d13bf3af47",
+            "text": "先去洗把脸吧，今天有好多事要教你呢。",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_d1_wake_6",
+            "hash": "18b99fac85f15de2",
+            "text": "……不用问我是怎么知道的。你只管安心待在这里就好。",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_d1_wake_nudge",
+            "hash": "767939c414de6a48",
+            "text": "别站那么远嘛……过来，让我看看你有没有发烧。",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_d1_water_drop",
+            "hash": "be8ff8598ae3cabc",
+            "text": "水壶掉了呀。捡起来再试一次，不着急。",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_d1_water_good",
+            "hash": "8f1b010bdaa32377",
+            "text": "对，就是这样！你学得真快……好像本来就会一样。",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_d1_water_hint",
+            "hash": "83cf8811e2aacdb1",
+            "text": "旁边那块地，field_b，试着浇一浇？水壶就在你手边。",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_d1_water_intro",
+            "hash": "ee4c675e1388f19f",
+            "text": "来，我教你浇水。看好了，水要浇在根上，不是叶子上。",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_d1_water_skip",
+            "hash": "cc345b9c6197aa67",
+            "text": "没关系，这次我来。你看着就好，下次再试。",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_d1_water_wrong",
+            "hash": "f5e714e13b09b8f9",
+            "text": "啊，这块我已经浇过啦。去隔壁那块吧，别担心，水不会白费的。",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_hurry",
+            "hash": "3f40348488585c06",
+            "text": "快一点啦，厨房在那边！",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_intro_001",
+            "hash": "ee603aabda16ee4d",
+            "text": "你醒啦！",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_intro_002",
+            "hash": "4cc13f93c3ed6ad7",
+            "text": "……你还记得自己的名字吗？",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_intro_nudge",
+            "hash": "974e2812094b6a50",
+            "text": "别站那么远嘛……",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_p1_cold",
+            "hash": "12aed48f53045c01",
+            "text": "嗯……我们还不太熟呢。",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_p1_come",
+            "hash": "8c89f86f48d04822",
+            "text": "过来一点嘛，我有话跟你说。",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_p1_cook_done",
+            "hash": "890d4532959b1bd7",
+            "text": "好啦，热乎乎的煎蛋！吃完我们去田里看看。",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_p1_done",
+            "hash": "4f3378d2ff7a4a94",
+            "text": "第一天的任务完成啦，辛苦了！",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_p1_field",
+            "hash": "4a4c28f0b1a5ef0c",
+            "text": "就是这里！今天要浇的就是这一片。",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_p1_go_field",
+            "hash": "fb1f1f7c6bb2e496",
+            "text": "去西南角那块黄色的田吧，你走前面，我跟着你。",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_p1_hurry",
+            "hash": "90638915f3971657",
+            "text": "……还没到吗？田在西南角，黄色的那块地。",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_p1_hurry_impatient",
+            "hash": "b278753c50d6064b",
+            "text": "我一个人在这里等好久了……快点到田里来！",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_p1_kitchen",
+            "hash": "8d197a27d58d13d1",
+            "text": "跟我来厨房吧，我给你做早饭！",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_p1_nudge",
+            "hash": "e1950e90404800e4",
+            "text": "……你在那边发什么呆呀？过来呀。",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_p1_nudge_impatient",
+            "hash": "f55910a949b6514b",
+            "text": "……你到底要我等多久啊？快过来！",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_p1_wake",
+            "hash": "ee603aabda16ee4d",
+            "text": "你醒啦！",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_p1_warm",
+            "hash": "98a305c294bf2171",
+            "text": "能和你一起住在农场，其实我挺开心的。",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_p2_idle",
+            "hash": "17c5d959d45b5c2e",
+            "text": "你一直站在那里……不舒服吗？",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_p2_morning_1",
+            "hash": "e89911e6d11174f7",
+            "text": "啊，你在这里！我刚翻完一半的地。",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_p2_morning_2",
+            "hash": "34dba2e17883f516",
+            "text": "等会儿一起去喂鸡吧，它们可吵了。",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_p2_nudge",
+            "hash": "1b226c4b7c0b80e2",
+            "text": "……再靠近一点嘛。",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_p2_nudge_impatient",
+            "hash": "5a4156608f1891a0",
+            "text": "你是不是在躲着我？",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_p3a_ask",
+            "hash": "b58f29f89d3e535e",
+            "text": "帮我去把 field_b 浇一下吧（按 1）。",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_p3a_free_done",
+            "hash": "bf6f230a9414ca29",
+            "text": "浇完啦，时间过得真快。",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_p3a_nudge",
+            "hash": "821695343d14a861",
+            "text": "field_b 就在西南边……按 1 就当你浇好了哦。",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_p3a_thanks",
+            "hash": "53b9f573ea758165",
+            "text": "谢谢！今天的菜一定长得很好。",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_r_caught",
+            "hash": "d569b69a1e01ea7e",
+            "text": "……你在这里做什么？",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_r_door",
+            "hash": "7db7b2c4a948ecf8",
+            "text": "门怎么开着……是你动过吗？",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_r_exit",
+            "hash": "75f1e2fc2507dccb",
+            "text": "别走太远哦，外面天黑得很快的。",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_r_forbid_again",
+            "hash": "4850c3c337ebb083",
+            "text": "我说过了，那里不可以去。",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_r_forbid_cold",
+            "hash": "205b694290780660",
+            "text": "……你在那里做什么。出来。",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_r_forbid_gentle",
+            "hash": "702ca829a11d753c",
+            "text": "那边不能去哦……地窖里很危险的，回来吧。",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_r_gift",
+            "hash": "cfe99b2bbc0ff0ab",
+            "text": "给我的吗？谢谢你！",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_r_gift_close",
+            "hash": "acd9c8ab2f45edc3",
+            "text": "你总是记得我喜欢什么……我会好好收着的。",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_r_idle_warm",
+            "hash": "b5d26fcda1b4e6e3",
+            "text": "发什么呆呢？我这里有刚烤好的饼干，要不要？",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_r_longing",
+            "hash": "39b9c08ab852b869",
+            "text": "没什么事……就是想看看你在做什么。",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_r_noise",
+            "hash": "ddfa2ddf4525b3df",
+            "text": "刚才是什么声音？",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_test_inline",
+            "hash": "9c1f3bbdcf84f8f6",
+            "text": "内联台词测试",
+            "exported": "2026-11-18 17:18"
+        },
+        {
+            "id": "L_warm",
+            "hash": "2dde1abf732e12e4",
+            "text": "有你在真好。",
+            "exported": "2026-11-18 17:18"
+        }
+    ]
+}

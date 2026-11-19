@@ -1,0 +1,1081 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+using FarmSide.Story.Steps;
+
+namespace FarmSide.Story
+{
+    public sealed class ParseResult
+    {
+        public readonly List<StoryTask> Tasks = new List<StoryTask>();
+        public readonly List<VarDecl> Vars = new List<VarDecl>();
+        public readonly List<StoryError> Errors = new List<StoryError>();
+        /// <summary>P3a: lines defined inline (say &lt;id&gt; "text" / say "text").</summary>
+        public readonly List<LineEntry> InlineLines = new List<LineEntry>();
+
+        public bool HasErrors
+        {
+            get
+            {
+                foreach (var e in Errors) if (e.IsError) return true;
+                return false;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Parser for .story files. Line based; indentation is free; '#' starts a comment (outside quotes,
+    /// at the start of a word). See Docs/StorySystem.md for the full syntax.
+    ///
+    ///   var trust 0
+    ///   task intro_wake priority=story once cooldown=30
+    ///     when !intro_done
+    ///     goto bed_side
+    ///     if trust >= 30
+    ///       say L_warm
+    ///     else
+    ///       say L_cold
+    ///     end
+    ///   end
+    ///
+    /// The parser keeps going after an error so one run reports every problem as "file:line message".
+    /// </summary>
+    public static class StoryParser
+    {
+        sealed class Token
+        {
+            public string Text;     // unquoted text (quotes removed)
+            public bool Quoted;     // whole token was a "quoted string"
+            public string AttrKey;  // non-null for key=value tokens
+            public string AttrValue;
+        }
+
+        sealed class IfFrame
+        {
+            public IfStep If;
+            public JumpStep ElseJump;
+            public int Line;
+        }
+
+        public static ParseResult Parse(string text, string fileName)
+        {
+            var result = new ParseResult();
+            fileName = string.IsNullOrEmpty(fileName) ? "<story>" : fileName;
+            if (text == null) return result;
+
+            StoryTask task = null;
+            LessonBuilder lesson = null;   // P3b: set while inside "lesson ... end"
+            var ifs = new List<IfFrame>();
+            bool sawStep = false;
+            int draftCount = 0;   // P3a: draft lines (say "text") per task
+
+            string[] lines = text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
+            for (int n = 0; n < lines.Length; n++)
+            {
+                int lineNo = n + 1;
+                string raw = lines[n];
+                if (n == 0 && raw.Length > 0 && raw[0] == (char)0xFEFF) raw = raw.Substring(1);
+
+                string code = StripComment(raw, out string quoteError).Trim();
+                if (code.Length == 0) continue;
+
+                void Error(string msg) => result.Errors.Add(new StoryError(fileName, lineNo, msg));
+                void Warn(string msg) => result.Errors.Add(new StoryError(fileName, lineNo, msg, StorySeverity.Warning));
+
+                if (quoteError != null) { Error(quoteError); continue; }
+
+                var tokens = Tokenize(code);
+                string keyword = tokens[0].Quoted ? null : tokens[0].Text;
+                if (keyword == null) { Error("a line must start with a command"); continue; }
+                string rest = code.Substring(Math.Min(code.Length, FirstWordLength(code))).Trim();
+
+                // ------------------------------------------------ top level
+                if (task == null)
+                {
+                    if (keyword == "task")
+                    {
+                        task = ParseTaskHeader(code, fileName, lineNo, Error);
+                        ifs.Clear();
+                        sawStep = false;
+                        draftCount = 0;
+                    }
+                    else if (keyword == "lesson")
+                    {
+                        task = ParseLessonHeader(code, fileName, lineNo, result, Error, out lesson);
+                        ifs.Clear();
+                        sawStep = false;
+                        draftCount = 0;
+                    }
+                    else if (keyword == "var")
+                    {
+                        ParseVar(tokens, fileName, lineNo, result, Error, Warn);
+                    }
+                    else if (keyword == "line")
+                    {
+                        ParseLineDef(tokens, fileName, lineNo, result, Error);
+                    }
+                    else if (keyword == "end")
+                    {
+                        Error("'end' without an open task or if");
+                    }
+                    else
+                    {
+                        Error($"'{keyword}' outside a task (expected 'task <id>' or 'var <key> <value>')");
+                    }
+                    continue;
+                }
+
+                // ------------------------------------------------ inside a task / lesson
+                switch (keyword)
+                {
+                    case "task":
+                    case "lesson":
+                        Error($"{(lesson != null ? "lesson" : "task")} '{task.Id}' (line {task.Line}) is missing 'end' before the next {keyword}");
+                        CloseTask(task, ifs, result, fileName);
+                        lesson = null;
+                        task = keyword == "task"
+                            ? ParseTaskHeader(code, fileName, lineNo, Error)
+                            : ParseLessonHeader(code, fileName, lineNo, result, Error, out lesson);
+                        ifs.Clear();
+                        sawStep = false;
+                        draftCount = 0;
+                        continue;
+
+                    case "var":
+                        Error("'var' must be at the top level, outside tasks");
+                        continue;
+
+                    case "line":
+                        ParseLineDef(tokens, fileName, lineNo, result, Error);
+                        continue;
+
+                    case "when":
+                        if (sawStep) Error("'when' must come before the first step of the task");
+                        else if (task.When != null) Error("task already has a 'when' (combine conditions with and / or)");
+                        else if (rest.Length == 0) Error("'when' needs a condition");
+                        else if (Condition.TryParse(rest, out var whenCond, out var whenErr)) { task.When = whenCond; task.WhenLine = lineNo; }
+                        else Error(whenErr);
+                        continue;
+
+                    case "if":
+                    {
+                        sawStep = true;
+                        if (lesson != null) { Error("'if' is not supported inside a lesson (put the branch in a task and 'call' it)"); continue; }
+                        if (rest.Length == 0) { Error("'if' needs a condition"); continue; }
+                        if (!Condition.TryParse(rest, out var cond, out var condErr)) { Error(condErr); cond = Condition.Parse("false"); }
+                        var step = new IfStep { Condition = cond };
+                        AddStep(task, step, fileName, lineNo, code);
+                        ifs.Add(new IfFrame { If = step, Line = lineNo });
+                        continue;
+                    }
+
+                    case "else":
+                    {
+                        if (lesson != null) { Error("'else' is not supported inside a lesson"); continue; }
+                        if (tokens.Count > 1) Error("'else' takes no arguments (use a nested if)");
+                        if (ifs.Count == 0) { Error("'else' without 'if'"); continue; }
+                        var frame = ifs[ifs.Count - 1];
+                        if (frame.ElseJump != null) { Error($"second 'else' for the if at line {frame.Line}"); continue; }
+                        var jump = new JumpStep();
+                        AddStep(task, jump, fileName, lineNo, "else");
+                        frame.ElseJump = jump;
+                        frame.If.ElseIndex = task.Steps.Count;
+                        continue;
+                    }
+
+                    case "end":
+                        if (tokens.Count > 1) Error("'end' takes no arguments");
+                        if (lesson != null)
+                        {
+                            AssembleLesson(task, lesson, fileName, result);
+                            CloseTask(task, ifs, result, fileName);
+                            task = null;
+                            lesson = null;
+                        }
+                        else if (ifs.Count > 0)
+                        {
+                            var frame = ifs[ifs.Count - 1];
+                            ifs.RemoveAt(ifs.Count - 1);
+                            if (frame.ElseJump != null) frame.ElseJump.Target = task.Steps.Count;
+                            else frame.If.ElseIndex = task.Steps.Count;
+                        }
+                        else
+                        {
+                            CloseTask(task, ifs, result, fileName);
+                            task = null;
+                        }
+                        continue;
+                }
+
+                sawStep = true;
+
+                // P3b: lesson directives (intro, demo, stay_near, expect, on_wrong, praise, fail_soft).
+                if (LessonDirectives.Contains(keyword))
+                {
+                    if (lesson == null) Error($"'{keyword}' is only valid inside a lesson (lesson <id> ... end)");
+                    else ParseLessonDirective(keyword, tokens, lesson, fileName, lineNo, code, result, Error, Warn, () => ++draftCount);
+                    continue;
+                }
+
+                var parsed = ParseStep(keyword, tokens, rest, Error, Warn);
+                if (parsed == null) continue;
+                if (lesson != null) Stamp(parsed, fileName, lineNo, code, lesson.Current);
+                else AddStep(task, parsed, fileName, lineNo, code);
+
+                // P3a: inline line definitions.
+                if (parsed is SayStep say) RegisterSay(say, fileName, lineNo, task.Id, result, Warn, () => ++draftCount);
+            }
+
+            if (task != null)
+            {
+                result.Errors.Add(new StoryError(fileName, task.Line, $"task '{task.Id}' is missing 'end'"));
+                CloseTask(task, ifs, result, fileName);
+            }
+            return result;
+        }
+
+        static void CloseTask(StoryTask task, List<IfFrame> ifs, ParseResult result, string fileName)
+        {
+            foreach (var f in ifs)
+            {
+                result.Errors.Add(new StoryError(fileName, f.Line, "'if' is missing 'end'"));
+                if (f.ElseJump != null) f.ElseJump.Target = task.Steps.Count;
+                else f.If.ElseIndex = task.Steps.Count;
+            }
+            ifs.Clear();
+            if (task.Id != null) result.Tasks.Add(task);
+        }
+
+        static void AddStep(StoryTask task, Step step, string file, int line, string source)
+        {
+            step.File = file;
+            step.Line = line;
+            step.Source = source;
+            task.Steps.Add(step);
+        }
+
+        // ------------------------------------------------------------------ headers
+
+        /// <summary>Header line, optionally with an inline condition: "task id options... when &lt;condition&gt;".</summary>
+        static StoryTask ParseTaskHeader(string code, string file, int line, Action<string> error)
+        {
+            string whenText = null;
+            int w = IndexOfWord(code, "when");
+            if (w > 0)
+            {
+                whenText = code.Substring(w + 4).Trim();
+                code = code.Substring(0, w).TrimEnd();
+            }
+            var task = ParseTaskHeader(Tokenize(code), file, line, error);
+            if (whenText != null)
+            {
+                if (whenText.Length == 0) error("'when' needs a condition");
+                else if (Condition.TryParse(whenText, out var cond, out var condError)) { task.When = cond; task.WhenLine = line; }
+                else error(condError);
+            }
+            return task;
+        }
+
+        /// <summary>Index of a whole word outside quotes, or -1.</summary>
+        static int IndexOfWord(string s, string word)
+        {
+            bool inQuotes = false;
+            for (int i = 0; i + word.Length <= s.Length; i++)
+            {
+                if (s[i] == '"') { inQuotes = !inQuotes; continue; }
+                if (inQuotes || string.CompareOrdinal(s, i, word, 0, word.Length) != 0) continue;
+                bool startOk = i == 0 || char.IsWhiteSpace(s[i - 1]);
+                bool endOk = i + word.Length == s.Length || char.IsWhiteSpace(s[i + word.Length]);
+                if (startOk && endOk) return i;
+            }
+            return -1;
+        }
+
+        static StoryTask ParseTaskHeader(List<Token> tokens, string file, int line, Action<string> error)
+        {
+            var task = new StoryTask { File = file, Line = line };
+            if (tokens.Count < 2 || tokens[1].AttrKey != null || tokens[1].Quoted)
+            {
+                error("'task' needs an id: task <id> [priority=story|reaction|routine] [once] [cooldown=seconds] [interrupt=story] [on=signal] [time=frozen|free]");
+                task.Id = "<unnamed@" + line + ">";
+                return task;
+            }
+            task.Id = tokens[1].Text;
+            if (!IsIdentifier(task.Id)) error($"bad task id '{task.Id}' (letters, digits, '_' and '.')");
+
+            for (int i = 2; i < tokens.Count; i++)
+            {
+                var t = tokens[i];
+                if (t.AttrKey == null)
+                {
+                    if (t.Text == "once") task.Once = true;
+                    else error($"unknown task option '{t.Text}'");
+                    continue;
+                }
+                switch (t.AttrKey)
+                {
+                    case "priority":
+                        switch (t.AttrValue)
+                        {
+                            case "story": task.Priority = TaskPriority.Story; break;
+                            case "reaction": task.Priority = TaskPriority.Reaction; break;
+                            case "routine": task.Priority = TaskPriority.Routine; break;
+                            default: error($"priority must be story, reaction or routine (got '{t.AttrValue}')"); break;
+                        }
+                        break;
+                    case "cooldown":
+                        if (TryFloat(t.AttrValue, out float cd) && cd >= 0) task.Cooldown = cd;
+                        else error($"cooldown must be a number of seconds (got '{t.AttrValue}')");
+                        break;
+                    case "once":
+                        if (t.AttrValue == "true") task.Once = true;
+                        else if (t.AttrValue == "false") task.Once = false;
+                        else error("once=true|false");
+                        break;
+                    case "interrupt":
+                        if (t.AttrValue == "story") task.InterruptStory = true;
+                        else if (t.AttrValue == "none") task.InterruptStory = false;
+                        else error($"interrupt=story|none (got '{t.AttrValue}')");
+                        break;
+                    case "on":
+                        if (string.IsNullOrEmpty(t.AttrValue)) error("on= needs a signal pattern, e.g. on=gift:*");
+                        else task.OnSignal = t.AttrValue;
+                        break;
+                    case "time":
+                        if (t.AttrValue == "frozen") task.Time = TaskTime.Frozen;
+                        else if (t.AttrValue == "free") task.Time = TaskTime.Free;
+                        else error($"time=frozen|free (got '{t.AttrValue}')");
+                        break;
+                    default:
+                        error($"unknown task option '{t.AttrKey}='");
+                        break;
+                }
+            }
+            return task;
+        }
+
+        static void ParseVar(List<Token> tokens, string file, int line, ParseResult result, Action<string> error, Action<string> warn)
+        {
+            if (tokens.Count != 3) { error("usage: var <key> <default value>"); return; }
+            string key = tokens[1].Text;
+            if (!Blackboard.IsValidKey(key)) warn($"blackboard key '{key}' does not follow the naming rule (lowercase, digits, '_' or '.')");
+            if (!TryValue(tokens[2], out var v, out bool bare)) { error($"bad value '{tokens[2].Text}'"); return; }
+            if (bare) warn($"unquoted string \"{tokens[2].Text}\" (write strings in quotes)");
+            result.Vars.Add(new VarDecl { Key = key, Default = v, File = file, Line = line });
+        }
+
+        // ------------------------------------------------------------------ steps
+
+        static Step ParseStep(string keyword, List<Token> tokens, string rest, Action<string> error, Action<string> warn)
+        {
+            // Split positional arguments and key=value attributes.
+            var args = new List<Token>();
+            var attrs = new Dictionary<string, string>(StringComparer.Ordinal);
+            for (int i = 1; i < tokens.Count; i++)
+            {
+                var t = tokens[i];
+                if (t.AttrKey != null)
+                {
+                    if (attrs.ContainsKey(t.AttrKey)) error($"option '{t.AttrKey}' given twice");
+                    attrs[t.AttrKey] = t.AttrValue;
+                }
+                else args.Add(t);
+            }
+
+            bool Args(int min, int max, string usage)
+            {
+                if (args.Count >= min && args.Count <= max) return true;
+                error($"{(args.Count < min ? "missing argument" : "too many arguments")} — usage: {usage}");
+                return false;
+            }
+
+            bool NoAttrs()
+            {
+                if (attrs.Count == 0) return true;
+                foreach (var k in attrs.Keys) error($"'{keyword}' has no option '{k}='");
+                return false;
+            }
+
+            switch (keyword)
+            {
+                case "goto":
+                    if (!Args(1, 1, "goto <pointId>") || !NoAttrs()) return null;
+                    return new GotoStep { PointId = args[0].Text };
+
+                case "face":
+                    if (!Args(1, 1, "face player|none|<pointId>") || !NoAttrs()) return null;
+                    return new FaceStep { Target = args[0].Text };
+
+                case "look":
+                    if (!Args(1, 1, "look player|none|<pointId>") || !NoAttrs()) return null;
+                    return new LookStep { Target = args[0].Text };
+
+                case "approach":
+                {
+                    if (!Args(1, 2, "approach player [distance]") || !NoAttrs()) return null;
+                    if (args[0].Text != TargetNames.Player) { error($"approach only supports 'player' for now (got '{args[0].Text}'); use goto for points"); return null; }
+                    float dist = -1f;   // omitted: the NPC's talk distance (P2)
+                    if (args.Count == 2 && (!TryFloat(args[1].Text, out dist) || dist < 0)) { error($"bad distance '{args[1].Text}'"); return null; }
+                    return new ApproachStep { Target = args[0].Text, Distance = dist };
+                }
+
+                case "say":
+                {
+                    if (!NoAttrs()) return null;
+                    return ParseSay(args, error, SayUsage);
+                }
+
+                case "appear":
+                {
+                    // appear behind player [meters]
+                    if (!Args(2, 3, "appear behind player [meters]") || !NoAttrs()) return null;
+                    if (args[0].Text != "behind" || args[1].Text != TargetNames.Player)
+                    {
+                        error("only 'appear behind player [meters]' is supported");
+                        return null;
+                    }
+                    float dist = AppearStep.DefaultDistance;
+                    if (args.Count == 3 && (!TryFloat(args[2].Text, out dist) || dist < 0.3f)) { error($"bad distance '{args[2].Text}' (at least 0.3)"); return null; }
+                    return new AppearStep { Distance = dist };
+                }
+
+                case "clock":
+                {
+                    const string usage = "clock jump <hour> [blendSeconds]  |  clock flow [minutesPerSecond]  |  clock fixed";
+                    if (args.Count == 0) { error("missing argument — usage: " + usage); return null; }
+                    string mode = args[0].Text;
+                    if (mode == "jump")
+                    {
+                        float blend = ClockStep.DefaultBlend;
+                        if (args.Count < 2 || args.Count > 3) { error("usage: clock jump <hour> [blendSeconds]"); return null; }
+                        if (!TryHour(args[1].Text, out float hour)) { error($"bad hour '{args[1].Text}' (0-24)"); return null; }
+                        if (args.Count == 3 && (!TryFloat(args[2].Text, out blend) || blend < 0)) { error($"bad blend seconds '{args[2].Text}'"); return null; }
+                        foreach (var kv in attrs)
+                        {
+                            if ((kv.Key == "blend" || kv.Key == "blendSeconds") && TryFloat(kv.Value, out float b) && b >= 0) blend = b;
+                            else { error($"unknown option '{kv.Key}={kv.Value}' (blend=seconds)"); return null; }
+                        }
+                        return new ClockStep { Mode = ClockStep.Kind.Jump, Hour = hour, Blend = blend };
+                    }
+                    if (!NoAttrs()) return null;
+                    if (mode == "flow")
+                    {
+                        if (args.Count > 2) { error("usage: clock flow [minutesPerSecond]"); return null; }
+                        float mps = -1f;
+                        if (args.Count == 2 && (!TryFloat(args[1].Text, out mps) || mps <= 0)) { error($"bad minutesPerSecond '{args[1].Text}'"); return null; }
+                        return new ClockStep { Mode = ClockStep.Kind.Flow, MinutesPerSecond = mps };
+                    }
+                    if (mode == "fixed")
+                    {
+                        if (args.Count > 1) { error("usage: clock fixed"); return null; }
+                        return new ClockStep { Mode = ClockStep.Kind.Fixed };
+                    }
+                    error($"unknown clock mode '{mode}' — usage: {usage}");
+                    return null;
+                }
+
+                case "wait_hour":
+                {
+                    if (!Args(1, 1, "wait_hour <hour> [timeout=seconds]")) return null;
+                    if (!TryHour(args[0].Text, out float hour)) { error($"bad hour '{args[0].Text}' (0-24)"); return null; }
+                    var step = new WaitHourStep { Hour = hour };
+                    foreach (var kv in attrs)
+                    {
+                        if (kv.Key == "timeout" && TryFloat(kv.Value, out float t) && t >= 0) step.Timeout = t;
+                        else { error($"unknown option '{kv.Key}={kv.Value}' (timeout=seconds)"); return null; }
+                    }
+                    return step;
+                }
+
+                case "reward":
+                {
+                    if (!Args(2, 2, "reward <key> <number>") || !NoAttrs()) return null;
+                    string key = args[0].Text;
+                    if (!Blackboard.IsValidKey(key)) warn($"blackboard key '{key}' does not follow the naming rule (lowercase, digits, '_' or '.')");
+                    if (!double.TryParse(args[1].Text, NumberStyles.Float, CultureInfo.InvariantCulture, out double amount)) { error($"bad number '{args[1].Text}'"); return null; }
+                    return new RewardStep { Key = key, Amount = amount };
+                }
+
+                case "wait":
+                {
+                    if (!Args(1, 1, "wait <seconds>") || !NoAttrs()) return null;
+                    if (!TryFloat(args[0].Text, out float s) || s < 0) { error($"bad seconds '{args[0].Text}'"); return null; }
+                    return new WaitStep { Seconds = s };
+                }
+
+                case "wait_player":
+                {
+                    if (!Args(1, 1, "wait_player <distance> [timeout=s] [else=lineId] [nudges=n]")) return null;
+                    if (!TryFloat(args[0].Text, out float d) || d < 0) { error($"bad distance '{args[0].Text}'"); return null; }
+                    var step = new WaitPlayerStep { Distance = d };
+                    return ReadNudgeAttrs(step, attrs, error) ? step : null;
+                }
+
+                case "wait_signal":
+                {
+                    if (!Args(1, 1, "wait_signal <signal pattern> [timeout=s] [else=lineId] [nudges=n]")) return null;
+                    var step = new WaitSignalStep { Pattern = args[0].Text };
+                    return ReadNudgeAttrs(step, attrs, error) ? step : null;
+                }
+
+                case "anim":
+                    if (!Args(1, 1, "anim <tag>") || !NoAttrs()) return null;
+                    return new AnimStep { Tag = args[0].Text.Trim('[', ']') };
+
+                case "act":
+                {
+                    if (!Args(2, 2, "act <activity> <seconds>") || !NoAttrs()) return null;
+                    if (!TryFloat(args[1].Text, out float s) || s < 0) { error($"bad seconds '{args[1].Text}'"); return null; }
+                    return new ActStep { Activity = args[0].Text, Seconds = s };
+                }
+
+                case "follow":
+                    if (!Args(1, 1, "follow on|off") || !NoAttrs()) return null;
+                    if (args[0].Text == "on") return new FollowStep { On = true };
+                    if (args[0].Text == "off") return new FollowStep { On = false };
+                    error($"follow on|off (got '{args[0].Text}')");
+                    return null;
+
+                case "set":
+                {
+                    if (!Args(2, 2, "set <key> <value>") || !NoAttrs()) return null;
+                    string key = args[0].Text;
+                    if (!Blackboard.IsValidKey(key)) warn($"blackboard key '{key}' does not follow the naming rule (lowercase, digits, '_' or '.')");
+                    if (!TryValue(args[1], out var v, out bool bare)) { error($"bad value '{args[1].Text}'"); return null; }
+                    if (bare) warn($"unquoted string \"{args[1].Text}\" (write strings in quotes)");
+                    return new SetStep { Key = key, Value = v };
+                }
+
+                case "add":
+                {
+                    if (!Args(2, 2, "add <key> <number>") || !NoAttrs()) return null;
+                    string key = args[0].Text;
+                    if (!Blackboard.IsValidKey(key)) warn($"blackboard key '{key}' does not follow the naming rule (lowercase, digits, '_' or '.')");
+                    if (!double.TryParse(args[1].Text, NumberStyles.Float, CultureInfo.InvariantCulture, out double amount)) { error($"bad number '{args[1].Text}'"); return null; }
+                    return new AddStep { Key = key, Amount = amount };
+                }
+
+                case "emit":
+                    if (!Args(1, 1, "emit <signal>") || !NoAttrs()) return null;
+                    return new EmitStep { Signal = args[0].Text };
+
+                case "unlock":
+                    if (!Args(1, 1, "unlock <id>") || !NoAttrs()) return null;
+                    return new EmitStep { Signal = "unlock:" + args[0].Text };
+
+                case "hint":
+                {
+                    string text = args.Count == 1 && args[0].Quoted && attrs.Count == 0 ? args[0].Text : rest.Trim();
+                    if (text.Length == 0) { error("hint needs a text: hint \"...\""); return null; }
+                    return new EmitStep { Signal = "hint:" + text, LogMessage = "[Story] hint: " + text };
+                }
+
+                case "call":
+                    if (!Args(1, 1, "call <taskId>") || !NoAttrs()) return null;
+                    return new CallStep { TaskId = args[0].Text };
+
+                default:
+                    error($"unknown command '{keyword}'");
+                    return null;
+            }
+        }
+
+        // ------------------------------------------------------------------ P3a/P3b: say, inline lines
+
+        const string SayUsage = "say <lineId> [\"text\"] [nowait]  or  say \"text\" [nowait]";
+
+        /// <summary>
+        /// say &lt;lineId&gt; [nowait] | say &lt;lineId&gt; "text" [nowait] (inline) | say "text" [nowait] (draft).
+        /// Also the argument form of intro / praise / fail_soft.
+        /// </summary>
+        static SayStep ParseSay(List<Token> args, Action<string> error, string usage)
+        {
+            if (args.Count < 1 || args.Count > 3)
+            {
+                error($"{(args.Count < 1 ? "missing argument" : "too many arguments")} — usage: {usage}");
+                return null;
+            }
+            var step = new SayStep();
+            int i;
+            if (args[0].Quoted)
+            {
+                step.InlineText = args[0].Text;
+                step.Draft = true;
+                i = 1;
+            }
+            else
+            {
+                step.LineId = args[0].Text;
+                i = 1;
+                if (i < args.Count && args[i].Quoted)
+                {
+                    step.InlineText = args[i].Text;
+                    i++;
+                    if (!LineTable.IsValidId(step.LineId))
+                    {
+                        error($"bad line id '{step.LineId}' (letters, digits and '_', starting with a letter or '_'; it is also the voice file name)");
+                        return null;
+                    }
+                }
+            }
+            for (; i < args.Count; i++)
+            {
+                if (args[i].Text == "nowait" && !args[i].Quoted) step.NoWait = true;
+                else { error($"unexpected '{args[i].Text}' — usage: {usage}"); return null; }
+            }
+            if (step.InlineText != null && step.InlineText.Trim().Length == 0) { error("inline line text is empty"); return null; }
+            return step;
+        }
+
+        /// <summary>Record the inline line of a say step (and give drafts their generated id).</summary>
+        static void RegisterSay(SayStep say, string file, int line, string taskId, ParseResult result, Action<string> warn, Func<int> nextDraft)
+        {
+            if (say == null || say.InlineText == null) return;
+            if (say.Draft)
+            {
+                say.LineId = DraftId(file, taskId, nextDraft());
+                warn($"draft line without a stable id (auto id '{say.LineId}'), it cannot be voiced " +
+                     "(草稿台词无稳定 id，不能配音); write say L_<id> \"...\"");
+            }
+            AddInline(result, say.LineId, say.InlineText, file, line, say.Draft);
+        }
+
+        /// <summary>P3b: line &lt;lineId&gt; "text" — defines an inline line without playing it (for else= / hint= references).</summary>
+        static void ParseLineDef(List<Token> tokens, string file, int line, ParseResult result, Action<string> error)
+        {
+            const string usage = "line <lineId> \"text\" (defines a line without playing it)";
+            if (tokens.Count != 3 || tokens[1].Quoted || tokens[1].AttrKey != null || !tokens[2].Quoted) { error("usage: " + usage); return; }
+            string id = tokens[1].Text;
+            if (!LineTable.IsValidId(id)) { error($"bad line id '{id}' (letters, digits and '_', starting with a letter or '_')"); return; }
+            if (tokens[2].Text.Trim().Length == 0) { error("inline line text is empty"); return; }
+            AddInline(result, id, tokens[2].Text, file, line, false);
+        }
+
+        static void AddInline(ParseResult result, string id, string text, string file, int line, bool draft)
+        {
+            result.InlineLines.Add(new LineEntry
+            {
+                Id = id,
+                Speaker = LineTable.DefaultSpeaker,
+                Text = text,
+                Audio = "",
+                Note = draft ? "draft" : "inline",
+                File = file,
+                Line = line,
+                Inline = true,
+                Draft = draft,
+            });
+        }
+
+        // ------------------------------------------------------------------ P3b: lesson
+
+        static readonly HashSet<string> LessonDirectives = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "intro", "demo", "stay_near", "expect", "on_wrong", "praise", "fail_soft",
+        };
+
+        /// <summary>Collects the parts of a "lesson ... end" block; <see cref="AssembleLesson"/> compiles them into task steps.</summary>
+        sealed class LessonBuilder
+        {
+            public string Id;
+            public int Line;
+            /// <summary>Steps before the expect line (intro, demo and ordinary steps).</summary>
+            public readonly List<Step> Pre = new List<Step>();
+            /// <summary>Ordinary steps written after the expect line (run after the praise / fail_soft branch).</summary>
+            public readonly List<Step> Post = new List<Step>();
+            public LessonExpectStep Expect;
+            public SayStep Praise, FailSoft;
+            public bool HasDemo;
+            public string DemoActivity, DemoPoint;
+            public float DemoSeconds;
+            public int DemoLine;
+            public float StayNear = -1f;
+            public readonly List<WrongRule> Wrongs = new List<WrongRule>();
+
+            /// <summary>Where an ordinary step goes: before expect -> Pre, after -> Post.</summary>
+            public List<Step> Current => Expect == null ? Pre : Post;
+        }
+
+        static StoryTask ParseLessonHeader(string code, string file, int line, ParseResult result, Action<string> error, out LessonBuilder lesson)
+        {
+            var task = ParseTaskHeader(code, file, line, error);
+            task.IsLesson = true;
+            task.Once = true;   // a lesson is taught once; lesson.<id>.done also guards the 'when'
+            lesson = new LessonBuilder { Id = task.Id, Line = line };
+            if (!Blackboard.IsValidKey("lesson." + task.Id))
+                error($"lesson id '{task.Id}' must be lowercase letters, digits, '_' and '.' (it becomes the key lesson.{task.Id}.done)");
+
+            void Declare(string key, StoryValue value) =>
+                result.Vars.Add(new VarDecl { Key = key, Default = value, File = file, Line = line });
+            Declare(LessonKeys.Done(task.Id), StoryValue.From(false));
+            Declare(LessonKeys.Hints(task.Id), StoryValue.From(0));
+            Declare(LessonKeys.Wrong(task.Id), StoryValue.From(0));
+            Declare(LessonKeys.Seconds(task.Id), StoryValue.From(0.0));
+            Declare(LessonKeys.Helped(task.Id), StoryValue.From(false));
+            return task;
+        }
+
+        static void Stamp(Step step, string file, int line, string source, List<Step> into)
+        {
+            step.File = file;
+            step.Line = line;
+            step.Source = source;
+            if (into != null) into.Add(step);
+        }
+
+        static void SplitArgs(List<Token> tokens, Action<string> error, out List<Token> args, out Dictionary<string, string> attrs)
+        {
+            args = new List<Token>();
+            attrs = new Dictionary<string, string>(StringComparer.Ordinal);
+            for (int i = 1; i < tokens.Count; i++)
+            {
+                var t = tokens[i];
+                if (t.AttrKey != null)
+                {
+                    if (attrs.ContainsKey(t.AttrKey)) error($"option '{t.AttrKey}' given twice");
+                    attrs[t.AttrKey] = t.AttrValue;
+                }
+                else args.Add(t);
+            }
+        }
+
+        static void ParseLessonDirective(string keyword, List<Token> tokens, LessonBuilder lb, string file, int line, string code,
+            ParseResult result, Action<string> error, Action<string> warn, Func<int> nextDraft)
+        {
+            SplitArgs(tokens, error, out var args, out var attrs);
+
+            bool Args(int min, int max, string usage)
+            {
+                if (args.Count >= min && args.Count <= max) return true;
+                error($"{(args.Count < min ? "missing argument" : "too many arguments")} — usage: {usage}");
+                return false;
+            }
+
+            bool NoAttrs()
+            {
+                if (attrs.Count == 0) return true;
+                foreach (var k in attrs.Keys) error($"'{keyword}' has no option '{k}='");
+                return false;
+            }
+
+            bool BeforeExpect()
+            {
+                if (lb.Expect == null) return true;
+                error($"'{keyword}' must come before 'expect'");
+                return false;
+            }
+
+            switch (keyword)
+            {
+                case "intro":
+                {
+                    if (!BeforeExpect() || !NoAttrs()) return;
+                    var say = ParseSay(args, error, "intro <lineId> [\"text\"]");
+                    if (say == null) return;
+                    Stamp(say, file, line, code, lb.Pre);
+                    RegisterSay(say, file, line, lb.Id, result, warn, nextDraft);
+                    return;
+                }
+
+                case "demo":
+                {
+                    if (!BeforeExpect() || !Args(3, 3, "demo <activity> <pointId> <seconds>") || !NoAttrs()) return;
+                    if (!TryFloat(args[2].Text, out float seconds) || seconds < 0) { error($"bad seconds '{args[2].Text}'"); return; }
+                    if (lb.HasDemo) { error("a lesson has one 'demo'"); return; }
+                    lb.HasDemo = true;
+                    lb.DemoActivity = args[0].Text;
+                    lb.DemoPoint = args[1].Text;
+                    lb.DemoSeconds = seconds;
+                    lb.DemoLine = line;
+                    Stamp(new GotoStep { PointId = lb.DemoPoint }, file, line, $"goto {lb.DemoPoint}  [demo]", lb.Pre);
+                    Stamp(new ActStep { Activity = lb.DemoActivity, Seconds = seconds }, file, line, $"act {lb.DemoActivity} {seconds.ToString("0.##", CultureInfo.InvariantCulture)}  [demo]", lb.Pre);
+                    return;
+                }
+
+                case "stay_near":
+                {
+                    if (!Args(2, 2, "stay_near player <meters>") || !NoAttrs()) return;
+                    if (args[0].Text != TargetNames.Player) { error($"stay_near only supports 'player' (got '{args[0].Text}')"); return; }
+                    if (!TryFloat(args[1].Text, out float meters) || meters < 1f) { error($"bad distance '{args[1].Text}' (at least 1 m)"); return; }
+                    lb.StayNear = meters;
+                    return;
+                }
+
+                case "expect":
+                {
+                    if (!Args(1, 2, "expect <signal> [timeout=seconds] [hint=lineId [\"text\"]] [max_hints=n]")) return;
+                    if (lb.Expect != null) { error("a lesson has one 'expect'"); return; }
+                    var step = new LessonExpectStep { LessonId = lb.Id, Pattern = args[0].Text };
+                    bool ok = true;
+                    foreach (var kv in attrs)
+                    {
+                        switch (kv.Key)
+                        {
+                            case "timeout":
+                                if (TryFloat(kv.Value, out float t) && t >= 0) step.Timeout = t;
+                                else { error($"bad timeout '{kv.Value}'"); ok = false; }
+                                break;
+                            case "hint":
+                                if (string.IsNullOrEmpty(kv.Value)) { error("hint= needs a line id"); ok = false; }
+                                else step.HintLine = kv.Value;
+                                break;
+                            case "max_hints":
+                                if (int.TryParse(kv.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) && n >= 0) step.MaxHints = n;
+                                else { error($"bad max_hints '{kv.Value}'"); ok = false; }
+                                break;
+                            default:
+                                error($"unknown option '{kv.Key}=' (timeout=, hint=, max_hints=)");
+                                ok = false;
+                                break;
+                        }
+                    }
+                    if (args.Count == 2)
+                    {
+                        if (!args[1].Quoted || step.HintLine == null) { error("expect <signal> hint=<lineId> \"hint text\": the quoted text defines the hint line"); ok = false; }
+                        else if (!LineTable.IsValidId(step.HintLine)) { error($"bad line id '{step.HintLine}'"); ok = false; }
+                        else AddInline(result, step.HintLine, args[1].Text, file, line, false);
+                    }
+                    // Keep the lesson well formed even after an error, so one run reports every problem.
+                    Stamp(step, file, line, code, null);
+                    lb.Expect = step;
+                    return;
+                }
+
+                case "on_wrong":
+                {
+                    if (!Args(1, 2, "on_wrong <signal> say=<lineId> [\"text\"]")) return;
+                    attrs.TryGetValue("say", out string lineId);
+                    foreach (var k in attrs.Keys) if (k != "say") { error($"unknown option '{k}=' (say=)"); return; }
+                    if (string.IsNullOrEmpty(lineId)) { error("on_wrong needs say=<lineId>"); return; }
+                    if (args.Count == 2)
+                    {
+                        if (!args[1].Quoted) { error("on_wrong <signal> say=<lineId> \"text\": the second argument must be quoted text"); return; }
+                        if (!LineTable.IsValidId(lineId)) { error($"bad line id '{lineId}'"); return; }
+                        AddInline(result, lineId, args[1].Text, file, line, false);
+                    }
+                    lb.Wrongs.Add(new WrongRule { Pattern = args[0].Text, LineId = lineId, Line = line });
+                    return;
+                }
+
+                case "praise":
+                case "fail_soft":
+                {
+                    if (!NoAttrs()) return;
+                    var say = ParseSay(args, error, keyword + " <lineId> [\"text\"]");
+                    if (say == null) return;
+                    Stamp(say, file, line, code, null);
+                    RegisterSay(say, file, line, lb.Id, result, warn, nextDraft);
+                    if (keyword == "praise") lb.Praise = say;
+                    else lb.FailSoft = say;
+                    return;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Compile a lesson into an ordinary task:
+        ///   LessonBegin, intro / demo / other steps, expect, [if helped: fail_soft + demo again | else: praise],
+        ///   steps written after expect, LessonDone (lesson.&lt;id&gt;.done, emit lesson_done:&lt;id&gt;).
+        /// </summary>
+        static void AssembleLesson(StoryTask task, LessonBuilder lb, string file, ParseResult result)
+        {
+            if (lb.Expect == null)
+            {
+                result.Errors.Add(new StoryError(file, lb.Line, $"lesson '{lb.Id}' needs an 'expect <signal>' line"));
+                return;
+            }
+            var steps = task.Steps;
+            lb.Expect.StayNear = lb.StayNear;
+            lb.Expect.Wrongs.AddRange(lb.Wrongs);
+
+            Stamp(new LessonBeginStep { LessonId = lb.Id }, file, lb.Line, "lesson " + lb.Id, steps);
+            steps.AddRange(lb.Pre);
+            steps.Add(lb.Expect);
+
+            var helped = new List<Step>();
+            if (lb.FailSoft != null) helped.Add(lb.FailSoft);
+            if (lb.HasDemo)
+            {
+                string secs = lb.DemoSeconds.ToString("0.##", CultureInfo.InvariantCulture);
+                Stamp(new GotoStep { PointId = lb.DemoPoint }, file, lb.DemoLine, $"goto {lb.DemoPoint}  [demo, fail_soft]", helped);
+                Stamp(new ActStep { Activity = lb.DemoActivity, Seconds = lb.DemoSeconds }, file, lb.DemoLine,
+                    $"act {lb.DemoActivity} {secs}  [demo, fail_soft]", helped);
+            }
+            var good = new List<Step>();
+            if (lb.Praise != null) good.Add(lb.Praise);
+
+            if (helped.Count > 0 || good.Count > 0)
+            {
+                if (!Condition.TryParse(LessonKeys.Helped(lb.Id), out var helpedCondition, out _)) helpedCondition = Condition.Parse("false");
+                var branch = new IfStep { Condition = helpedCondition };
+                Stamp(branch, file, lb.Line, "if " + LessonKeys.Helped(lb.Id) + "  [lesson]", steps);
+                steps.AddRange(helped);
+                var jump = new JumpStep();
+                Stamp(jump, file, lb.Line, "else", steps);
+                branch.ElseIndex = steps.Count;
+                steps.AddRange(good);
+                jump.Target = steps.Count;
+            }
+
+            steps.AddRange(lb.Post);
+            Stamp(new LessonDoneStep { LessonId = lb.Id }, file, lb.Line, "lesson done " + lb.Id, steps);
+        }
+
+        static bool ReadNudgeAttrs(NudgeWaitStep step, Dictionary<string, string> attrs, Action<string> error)
+        {
+            bool ok = true;
+            foreach (var kv in attrs)
+            {
+                switch (kv.Key)
+                {
+                    case "timeout":
+                        if (TryFloat(kv.Value, out float t) && t >= 0) step.Timeout = t;
+                        else { error($"bad timeout '{kv.Value}'"); ok = false; }
+                        break;
+                    case "else":
+                        if (string.IsNullOrEmpty(kv.Value)) { error("else= needs a line id"); ok = false; }
+                        else step.ElseLine = kv.Value;
+                        break;
+                    case "nudges":
+                        if (int.TryParse(kv.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) && n >= 0) step.MaxNudges = n;
+                        else { error($"bad nudges '{kv.Value}'"); ok = false; }
+                        break;
+                    default:
+                        error($"unknown option '{kv.Key}=' (timeout=, else=, nudges=)");
+                        ok = false;
+                        break;
+                }
+            }
+            if (ok && step.ElseLine != null && step.Timeout <= 0)
+            {
+                error("else= needs timeout= as well");
+                ok = false;
+            }
+            return ok;
+        }
+
+        // ------------------------------------------------------------------ lexing helpers
+
+        /// <summary>Remove a '#' comment (only outside quotes and at the start of a word).</summary>
+        public static string StripComment(string line, out string error)
+        {
+            error = null;
+            bool inQuotes = false;
+            for (int i = 0; i < line.Length; i++)
+            {
+                char c = line[i];
+                if (inQuotes)
+                {
+                    if (c == '\\' && i + 1 < line.Length) { i++; continue; }
+                    if (c == '"') inQuotes = false;
+                    continue;
+                }
+                if (c == '"') { inQuotes = true; continue; }
+                if (c == '#' && (i == 0 || char.IsWhiteSpace(line[i - 1]))) return line.Substring(0, i);
+            }
+            if (inQuotes) error = "unterminated quote";
+            return line;
+        }
+
+        static int FirstWordLength(string code)
+        {
+            int i = 0;
+            while (i < code.Length && !char.IsWhiteSpace(code[i])) i++;
+            return i;
+        }
+
+        /// <summary>Split on whitespace; "quoted strings" (with \" escapes) stay one token; key=value and key="v w" become attributes.</summary>
+        static List<Token> Tokenize(string code)
+        {
+            var list = new List<Token>();
+            int i = 0;
+            while (i < code.Length)
+            {
+                if (char.IsWhiteSpace(code[i])) { i++; continue; }
+                var sb = new StringBuilder();
+                bool wholeQuoted = code[i] == '"';
+                bool anyQuote = false;
+                int eq = -1;
+                while (i < code.Length && !char.IsWhiteSpace(code[i]))
+                {
+                    char c = code[i];
+                    if (c == '"')
+                    {
+                        anyQuote = true;
+                        i++;
+                        while (i < code.Length && code[i] != '"')
+                        {
+                            if (code[i] == '\\' && i + 1 < code.Length) i++;
+                            sb.Append(code[i++]);
+                        }
+                        i++;   // closing quote (StripComment already rejected unterminated ones)
+                        continue;
+                    }
+                    if (c == '=' && eq < 0 && !anyQuote) eq = sb.Length;
+                    sb.Append(c);
+                    i++;
+                }
+
+                string text = sb.ToString();
+                var token = new Token { Text = text, Quoted = wholeQuoted };
+                if (!wholeQuoted && eq > 0)
+                {
+                    token.AttrKey = text.Substring(0, eq);
+                    token.AttrValue = text.Substring(eq + 1);
+                }
+                list.Add(token);
+            }
+            return list;
+        }
+
+        static bool TryFloat(string s, out float value) =>
+            float.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out value);
+
+        /// <summary>Hour 0-24 (24 = 0).</summary>
+        static bool TryHour(string s, out float hour)
+        {
+            if (!TryFloat(s, out hour) || hour < 0f || hour > 24f) return false;
+            if (hour >= 24f) hour = 0f;
+            return true;
+        }
+
+        /// <summary>P3a: id of a draft line: draft_&lt;file&gt;_&lt;task&gt;_&lt;n&gt; (only [A-Za-z0-9_]).</summary>
+        public static string DraftId(string fileName, string taskId, int index)
+        {
+            string file = fileName ?? "story";
+            int slash = Math.Max(file.LastIndexOf('/'), file.LastIndexOf('\\'));
+            if (slash >= 0) file = file.Substring(slash + 1);
+            if (file.EndsWith(".story", StringComparison.OrdinalIgnoreCase)) file = file.Substring(0, file.Length - 6);
+            return "draft_" + Sanitize(file) + "_" + Sanitize(taskId) + "_" + index.ToString(CultureInfo.InvariantCulture);
+        }
+
+        static string Sanitize(string s)
+        {
+            var sb = new StringBuilder();
+            foreach (char c in s ?? "")
+                sb.Append((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' ? c : '_');
+            return sb.ToString();
+        }
+
+        /// <summary>Literal value of a token: true/false/number/"string"; a bare word becomes a string (bare = true).</summary>
+        static bool TryValue(Token t, out StoryValue value, out bool bare)
+        {
+            bare = false;
+            if (t.Quoted) { value = StoryValue.From(t.Text); return true; }
+            if (StoryValue.TryParseLiteral(t.Text, out value)) return true;
+            if (t.Text.Length == 0) return false;
+            bare = true;
+            value = StoryValue.From(t.Text);
+            return true;
+        }
+
+        static bool IsIdentifier(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return false;
+            foreach (char c in s)
+                if (!(char.IsLetterOrDigit(c) || c == '_' || c == '.')) return false;
+            return true;
+        }
+    }
+}

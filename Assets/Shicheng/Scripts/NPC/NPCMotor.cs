@@ -113,6 +113,25 @@ public class NPCMotor : MonoBehaviour
              "player can never get stuck. Extra gap left after stepping aside (metres).")]
     public float pushOutMargin = 0.03f;
 
+    [Header("Walking around the player")]
+    [Tooltip("While she walks somewhere that is not the player, a standing player is cut out of the NavMesh " +
+             "(PlayerNavObstacle), so her path goes around them instead of into them.")]
+    public bool avoidPlayer = true;
+    [Tooltip("Minimum radius of the hole cut around the player (metres). The NavMesh adds the agent radius; the hole " +
+             "is made at least big enough that a path around it keeps personalSpace.")]
+    public float playerObstacleRadius = 0.3f;
+    [Tooltip("A goal farther than this from the player counts as 'not going to the player' (metres).")]
+    public float playerGoalRange = 1.5f;
+    [Tooltip("Blocked by the player this long (s): stop the walk cycle (no walking on the spot) until the way is clear.")]
+    public float blockedPause = 0.3f;
+
+    /// <summary>True while the player stands in her way and she is waiting (no detour yet, e.g. a blocked doorway).</summary>
+    public bool IsBlockedByPlayer { get; private set; }
+    float blockedTime, nextBlockedRepath;
+    int obstacleVersion;
+    Vector3 requestedGoal;
+    bool hasRequestedGoal;
+
     Transform playerHead;
     CharacterController playerBody;
     CapsuleCollider bodyCollider;
@@ -197,6 +216,8 @@ public class NPCMotor : MonoBehaviour
     {
         if (!IsReady || !Agent.isActiveAndEnabled) return false;
         if (!NavMesh.SamplePosition(worldPos, out var hit, 2.5f, NavMesh.AllAreas)) return false;
+        requestedGoal = worldPos;
+        hasRequestedGoal = true;
         Agent.stoppingDistance = stopDistance;
         Agent.isStopped = false;
         return Agent.SetDestination(hit.position);
@@ -219,6 +240,9 @@ public class NPCMotor : MonoBehaviour
     public void Stop()
     {
         AnimMoving = false;
+        hasRequestedGoal = false;
+        IsBlockedByPlayer = false;
+        blockedTime = 0f;
         if (!AgentUsable) return;   // e.g. called from OnDisable while the scene is unloading
         Agent.isStopped = true;
         Agent.ResetPath();
@@ -253,7 +277,8 @@ public class NPCMotor : MonoBehaviour
             return;
         }
 
-        UpdateMoveState();
+        UpdatePlayerObstacle();
+        UpdateMoveState(dt);
         UpdateRotation(dt);
         UpdateAnimator();
     }
@@ -282,11 +307,19 @@ public class NPCMotor : MonoBehaviour
         return d.magnitude;
     }
 
+    /// <summary>
+    /// Personal space, but never larger than the hole around the player while it is cut: a path that goes around
+    /// the hole edge must not count as walking into the player.
+    /// </summary>
+    float EffectivePersonalSpace => PlayerNavObstacle.Active
+        ? Mathf.Min(personalSpace, PlayerNavObstacle.Radius + Agent.radius - 0.03f)
+        : personalSpace;
+
     /// <summary>Drop a move that would bring her inside the player's personal space.</summary>
     bool BlockedByPlayer(Vector3 from, Vector3 to)
     {
         float next = HorizontalDistanceToPlayer(to);
-        return next < personalSpace && next < HorizontalDistanceToPlayer(from);
+        return next < EffectivePersonalSpace && next < HorizontalDistanceToPlayer(from);
     }
 
     // Her collider always stays on (the player cannot walk through her). If the two capsules overlap anyway
@@ -378,10 +411,52 @@ public class NPCMotor : MonoBehaviour
         GoalSpeed = goalVelocity.magnitude;
     }
 
-    void UpdateMoveState()
+    // Ask PlayerNavObstacle to cut the player out of the NavMesh while she walks to a spot that is not the player.
+    // The hole is sized so that walking around its edge keeps personal space, but shrunk so her own position
+    // always stays outside it (otherwise she would fall off the NavMesh).
+    void UpdatePlayerObstacle()
+    {
+        if (!avoidPlayer || !TryGetPlayerPoint(out var p)) return;
+        Vector3 toGoal = requestedGoal - p;
+        toGoal.y = 0f;
+        bool want = hasRequestedGoal && (Agent.hasPath || Agent.pathPending) && toGoal.magnitude > playerGoalRange;
+        float radius = Mathf.Max(playerObstacleRadius, personalSpace - Agent.radius + 0.05f);
+        float maxRadius = HorizontalDistanceToPlayer(transform.position) - Agent.radius - 0.08f;
+        float floorY = playerBody != null ? playerBody.transform.position.y : p.y - 1.5f;
+        PlayerNavObstacle.Vote(new Vector3(p.x, floorY, p.z), radius, maxRadius, want);
+
+        // The hole appeared / changed: plan again so the path goes around it (also retried while blocked,
+        // because the hole is only cut after the player has stood still for a moment).
+        bool repath = PlayerNavObstacle.Version != obstacleVersion ||
+                      (IsBlockedByPlayer && Time.time >= nextBlockedRepath);
+        obstacleVersion = PlayerNavObstacle.Version;
+        if (repath && hasRequestedGoal && AgentUsable && Agent.hasPath && !Agent.pathPending && !traversingLink)
+        {
+            nextBlockedRepath = Time.time + 0.5f;
+            Agent.SetDestination(Agent.destination);
+        }
+    }
+
+    void UpdateMoveState(float dt)
     {
         if (Agent.pathPending) return;   // keep the previous state while a new path is computed
         if (!Agent.hasPath || Agent.isStopped)
+        {
+            AnimMoving = false;
+            turningInPlace = false;
+            blockedTime = 0f;
+            IsBlockedByPlayer = false;
+            return;
+        }
+
+        // The player stands right in her way (the detour is not there yet, or a doorway is fully blocked):
+        // stop the walk cycle instead of walking on the spot; walk on as soon as the path turns away or they move.
+        Vector3 ahead = SteerDirection();
+        bool blockedAhead = ahead.sqrMagnitude > 0.0001f &&
+                            BlockedByPlayer(transform.position, transform.position + ahead.normalized * 0.2f);
+        blockedTime = blockedAhead ? blockedTime + dt : 0f;
+        IsBlockedByPlayer = blockedTime > blockedPause;
+        if (IsBlockedByPlayer)
         {
             AnimMoving = false;
             turningInPlace = false;
@@ -425,6 +500,7 @@ public class NPCMotor : MonoBehaviour
 
         // Standing: face the path (before setting off) or the face target / point direction.
         dir = turningInPlace ? SteerDirection()
+            : IsBlockedByPlayer && playerHead != null ? playerHead.position - transform.position   // waiting for them to step aside
             : faceTarget != null ? faceTarget.position - transform.position : faceDirection;
         dir.y = 0f;
         if (dir.sqrMagnitude < 0.0001f) { currentTurn = 0; return; }

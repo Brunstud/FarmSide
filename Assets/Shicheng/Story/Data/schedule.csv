@@ -1,0 +1,10 @@
+start_hour,end_hour,activity,point_or_route,loop
+6,7,wake,bed,false
+7,8,cook,kitchen_stove,false
+8,9,eat,dining_chair,false
+9,12,till,route:fields,true
+12,13,eat,dining_chair,false
+13,17,feed,coop,false
+17,19,sweep,route:yard,true
+19,22,read,dining_chair,false
+22,6,sleep,bed,false

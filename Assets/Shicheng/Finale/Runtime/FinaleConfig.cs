@@ -1,0 +1,453 @@
+using System;
+using System.Collections.Generic;
+using KuriSubtitle;
+using TMPro;
+using UnityEngine;
+using UnityEngine.Serialization;
+
+namespace FarmSide.Finale
+{
+    /// <summary>
+    /// Every tunable number and text of the finale (room layout, props, doors, darkness, flashlight, chasers, flow,
+    /// clues). Asset: Assets/Shicheng/Finale/Data/FinaleConfig.asset (created by the FarmSide/Finale menus when missing).
+    /// Room coordinates are local to Finale_Root: X -width/2..width/2, Z 0 (entrance wall)..length (exit wall), floor y = 0.
+    /// F1.5 note: fields whose default changed were renamed (darkFog*, characterNames, ...) so an F1 asset picks up the
+    /// new defaults instead of keeping the old serialized values.
+    /// </summary>
+    [CreateAssetMenu(fileName = "FinaleConfig", menuName = "FarmSide/Finale Config")]
+    public class FinaleConfig : ScriptableObject
+    {
+        /// <summary>One prop prefab instance placed by Build Finale Scene (prefab = file name under Finale/Props).</summary>
+        [Serializable]
+        public struct PropPlacement
+        {
+            public string prefab;
+            [Tooltip("Local to Finale_Root. y = height of the prefab pivot (0 = on the floor; ceiling props use the mount height).")]
+            public Vector3 position;
+            public Vector3 euler;
+            public float scale;
+
+            public PropPlacement(string p, float x, float y, float z, float yaw, float s = 1f, float pitch = 0f, float roll = 0f)
+            {
+                prefab = p;
+                position = new Vector3(x, y, z);
+                euler = new Vector3(pitch, yaw, roll);
+                scale = s;
+            }
+        }
+
+        /// <summary>A painted message (ordinary paint: visible under white light). Rendered as "text —signer".</summary>
+        [Serializable]
+        public struct WallMessage
+        {
+            [TextArea] public string text;
+            public string signer;
+            [Tooltip("Left end of the line, local to Finale_Root.")]
+            public Vector3 position;
+            [Tooltip("Text faces along its rotated -Z (it is read from the side its forward points away from).")]
+            public Vector3 euler;
+            public float fontSize;
+
+            public WallMessage(string t, string s, Vector3 p, Vector3 e, float size)
+            {
+                text = t;
+                signer = s;
+                position = p;
+                euler = e;
+                fontSize = size;
+            }
+        }
+
+        // ================================================================== room (Build Finale Scene)
+
+        [Header("Room (local to Finale_Root)")]
+        public float roomWidth = 15f;
+        public float roomLength = 27f;
+        public float ceilingHeight = 4f;
+        public float wallThickness = 0.3f;
+        [Tooltip("Entry doorway in the near wall (z = 0). Must match Yunfan's basement door.")]
+        public float entryDoorCenterX = -6f;
+        public float entryDoorWidth = 1.2f;
+        public float entryDoorHeight = 2.2f;
+        [Tooltip("The two light doors look the same except for their colour: the exit doorway uses the entry size.")]
+        public bool exitMatchesEntrySize = true;
+        [Tooltip("Exit doorway, centred in the far wall (z = length); only used when exitMatchesEntrySize is off.")]
+        public float exitDoorWidth = 1.4f;
+        public float exitDoorHeight = 2.4f;
+        public Vector3 entrancePoint = new Vector3(-6f, 0f, 1.5f);
+        public Vector3 exitPoint = new Vector3(0f, 0f, 26f);
+        [Tooltip("Depth of the entry trigger (Idle -> Running), from the doorway into the room.")]
+        public float entryTriggerDepth = 1.5f;
+        [Tooltip("Depth of the exit trigger, inside the exit doorway.")]
+        public float exitTriggerDepth = 1f;
+        [Tooltip("Depth of the return trigger (the warm door), from the doorway into the room.")]
+        public float returnTriggerDepth = 1f;
+
+        public float ExitDoorWidth => exitMatchesEntrySize ? entryDoorWidth : exitDoorWidth;
+        public float ExitDoorHeight => exitMatchesEntrySize ? entryDoorHeight : exitDoorHeight;
+
+        [Header("Layout: structure")]
+        [Tooltip("Free-standing pillars (x, z), the F1 positions. Keep two routes >= 1.5 m wide and 5 m around the entrance / exit clear.")]
+        public List<Vector2> pillarPositions = new List<Vector2>
+        {
+            new Vector2(-4.0f, 8.0f), new Vector2(3.0f, 8.0f), new Vector2(-5.0f, 14.0f),
+            new Vector2(4.5f, 14.0f), new Vector2(-1.0f, 20.0f), new Vector2(5.0f, 20.5f),
+        };
+        [Tooltip("Wall pilasters every this many metres (skipped at doorways, niches and the name wall).")]
+        public float pilasterSpacing = 3f;
+        [Tooltip("Ceiling I-beams across X every this many metres, starting at beamStartZ.")]
+        public float beamSpacing = 3f;
+        public float beamStartZ = 1.5f;
+        [Tooltip("Two ceiling pipe runs along Z (x of each run).")]
+        public List<float> ceilingPipeX = new List<float> { -5.8f, 3.8f };
+        public float ceilingPipeY = 3.55f;
+        [Tooltip("Hazard stripe band around the walls (bottom / top height).")]
+        public float stripeBottom = 0.9f;
+        public float stripeTop = 1.1f;
+        [Tooltip("Centres (z) of the display niches in the left wall; each holds a SpawnAnchor.")]
+        public List<float> nicheZ = new List<float> { 7.5f, 10.5f, 13.5f, 16.5f, 19.5f };
+        public Color concreteTint = new Color(0.78f, 0.78f, 0.76f);
+        public Color floorTint = new Color(0.55f, 0.55f, 0.53f);
+        [Tooltip("Validate Finale Layout: x of the straight routes (entrance to exit) that must stay >= routeCheckWidth wide.")]
+        public List<float> routeCheckX = new List<float> { -2.5f, 1.15f };
+        public float routeCheckWidth = 1.5f;
+
+        [Header("Layout: props and details (prefab name under Finale/Props)")]
+        public List<PropPlacement> props = new List<PropPlacement>
+        {
+            // right wall workshop (z 7-13) and the operating table (z ~14)
+            new PropPlacement("Workbench", 7.15f, 0f, 7.6f, -90f),
+            new PropPlacement("Pegboard", 7.5f, 0f, 7.6f, -90f),
+            new PropPlacement("Crate", 7.05f, 0f, 10.6f, -85f),
+            new PropPlacement("Crate", 7.0f, 0f, 11.35f, -95f),
+            new PropPlacement("Crate", 7.05f, 0.8f, 10.75f, -70f, 0.7f),
+            new PropPlacement("OperatingTable", 6.5f, 0f, 14.0f, 0f),
+            new PropPlacement("Crate", 6.7f, 0f, 18.6f, 30f),
+            // the four F1 shelves, replaced
+            new PropPlacement("CrateStack", -0.6f, 0f, 11.0f, 8f),
+            new PropPlacement("ConveyorSegment", -5.0f, 0f, 16.5f, 0f),
+            new PropPlacement("FallenCabinet", 3.4f, 0f, 17.0f, 0f),
+            new PropPlacement("Barrel", -4.6f, 0f, 20.2f, 10f),
+            new PropPlacement("Barrel", -5.3f, 0f, 20.5f, 75f),
+            new PropPlacement("Barrel", -4.8f, 0f, 21.0f, 140f),
+            // ceiling
+            new PropPlacement("HangingBulb", -4.5f, 4.10f, 3.2f, 0f),
+            new PropPlacement("HangingBulb", 1.5f, 4.00f, 4.8f, 40f),
+            new PropPlacement("HangingBulb", -2.0f, 4.15f, 8.6f, 80f),
+            new PropPlacement("HangingBulb", 4.2f, 4.00f, 10.4f, 10f),
+            new PropPlacement("HangingBulb", -5.6f, 4.05f, 12.2f, 60f),
+            new PropPlacement("HangingBulb", 0.8f, 4.10f, 14.6f, 20f),
+            new PropPlacement("HangingBulb", -3.0f, 4.00f, 18.0f, 70f),
+            new PropPlacement("HangingBulb", 3.0f, 4.15f, 21.4f, 30f),
+            new PropPlacement("HangingBulb", -0.8f, 4.05f, 24.6f, 50f),
+            new PropPlacement("HangingChain", -1.0f, 4.0f, 6.4f, 0f),
+            new PropPlacement("HangingChain", 5.2f, 4.0f, 12.6f, 35f),
+            new PropPlacement("HangingChain", -4.0f, 4.0f, 15.4f, 70f),
+            new PropPlacement("HangingChain", 2.4f, 4.0f, 18.8f, 15f),
+            new PropPlacement("HangingChain", -2.6f, 4.0f, 23.0f, 50f),
+            // pipes along the bottom of the walls
+            new PropPlacement("PipeRun", 7.42f, 0.25f, 15.5f, 0f),
+            new PropPlacement("PipeRun", 7.42f, 0.25f, 21.0f, 0f),
+            new PropPlacement("PipeRun", -7.42f, 0.30f, 21.0f, 0f),
+            new PropPlacement("PipeRun", -4.0f, 0.25f, 0.08f, 90f),
+            new PropPlacement("PipeRun", 2.0f, 0.30f, 26.92f, 90f),
+            // floor details: robot parts
+            new PropPlacement("RobotPart_Arm", -2.6f, 0f, 7.2f, 40f),
+            new PropPlacement("RobotPart_Head", 1.1f, 0f, 9.4f, 120f),
+            new PropPlacement("RobotPart_Torso", -3.9f, 0f, 10.5f, -30f),
+            new PropPlacement("RobotPart_Arm", 2.2f, 0f, 12.3f, 200f),
+            new PropPlacement("RobotPart_Head", -1.9f, 0f, 13.6f, 15f),
+            new PropPlacement("RobotPart_Arm", 5.6f, 0f, 11.8f, 75f),
+            new PropPlacement("RobotPart_Torso", 1.0f, 0f, 15.2f, 160f),
+            new PropPlacement("RobotPart_Head", -6.2f, 0f, 15.3f, 260f),
+            new PropPlacement("RobotPart_Arm", -3.1f, 0f, 18.4f, -110f),
+            new PropPlacement("RobotPart_Head", 3.9f, 0f, 19.0f, 30f),
+            new PropPlacement("RobotPart_Torso", 6.0f, 0f, 16.5f, 95f),
+            new PropPlacement("RobotPart_Arm", -1.8f, 0f, 21.4f, 10f),
+            new PropPlacement("RobotPart_Head", 2.6f, 0f, 22.6f, 300f),
+            // floor details: stains and drains
+            new PropPlacement("OilStain", -5.2f, 0f, 2.6f, 20f, 1.3f),
+            new PropPlacement("OilStain", 0.8f, 0f, 3.4f, 110f, 1.0f),
+            new PropPlacement("OilStain", -1.2f, 0f, 9.0f, 200f, 1.5f),
+            new PropPlacement("OilStain", 3.6f, 0f, 12.8f, 60f, 1.1f),
+            new PropPlacement("OilStain", 6.4f, 0f, 8.2f, 300f, 1.4f),
+            new PropPlacement("OilStain", -4.2f, 0f, 17.8f, 150f, 1.2f),
+            new PropPlacement("OilStain", 1.4f, 0f, 19.8f, 80f, 1.0f),
+            new PropPlacement("OilStain", -0.4f, 0f, 24.5f, 240f, 1.3f),
+            new PropPlacement("DrainGrate", -2.5f, 0f, 3.0f, 0f),
+            new PropPlacement("DrainGrate", 0.0f, 0f, 13.5f, 90f),
+            new PropPlacement("DrainGrate", 0.5f, 0f, 24.0f, 0f),
+            // standby LEDs next to the machines (tiny emissive dots, not lights)
+            new PropPlacement("StandbyLED", 6.95f, 0.91f, 8.2f, -90f, 1f, -90f),
+            new PropPlacement("StandbyLED", 6.34f, 0.35f, 14.3f, -90f),
+            new PropPlacement("StandbyLED", -4.6f, 0.55f, 15.6f, 90f),
+            new PropPlacement("StandbyLED", 3.9f, 0.51f, 16.9f, 0f, 1f, -90f),
+            new PropPlacement("StandbyLED", -6.9f, 1.6f, 12.95f, 90f),
+        };
+
+        // ================================================================== doors
+
+        [Header("Light doors (same size and brightness, only the colour differs)")]
+        [Tooltip("The warm door the entrance turns into (the way back).")]
+        public Color returnDoorColor = new Color32(0xFF, 0xB7, 0x66, 0xFF);
+        [Tooltip("The cold white exit at the far end.")]
+        public Color exitDoorColor = new Color32(0xE8, 0xF1, 0xFF, 0xFF);
+        [Tooltip("HDR multiplier of the door planes.")]
+        public float doorGlowIntensity = 3f;
+        public float doorLightIntensity = 1.2f;
+        [Tooltip("Point light range of each door (keep <= 3.5 m).")]
+        public float doorLightRange = 3f;
+        [Tooltip("The entrance lights up the first time the camera is deeper than this (local z).")]
+        public float returnDoorLightZ = 5f;
+        public float returnDoorLightSeconds = 1.5f;
+
+        // ================================================================== entry barrier
+
+        [Header("Entry barrier (no flashlight, no entry)")]
+        [Tooltip("Faint line shown when the player bumps into the dark doorway. Empty = no text.")]
+        public string tooDarkText = "……太黑了。";
+        [Tooltip("Shown when the camera is closer than this to the enabled barrier.")]
+        public float tooDarkDistance = 0.8f;
+        public float tooDarkSeconds = 2f;
+        public float tooDarkFadeSeconds = 0.6f;
+        public float tooDarkCooldown = 10f;
+        public Color tooDarkColor = new Color(0.62f, 0.62f, 0.66f, 0.55f);
+        public float tooDarkFontSize = 0.5f;
+        public float tooDarkTextDistance = 1.5f;
+        public float tooDarkHeightOffset = -0.2f;
+
+        // ================================================================== safe zone
+
+        [Header("Safe zone (in front of the entrance; not on the NavMesh)")]
+        [Tooltip("Depth from the entry wall; the whole room width.")]
+        public float safeZoneDepth = 4f;
+        [Tooltip("A chasing robot this close to the safe zone (while the player is inside) stops and waits.")]
+        public float waitEdgeDistance = 1.2f;
+        [Tooltip("Degrees per second a waiting robot turns to face the player.")]
+        public float waitTurnSpeed = 120f;
+        [Tooltip("Radius used to find the NavMesh point nearest to a player standing inside the safe zone.")]
+        public float safeZoneSampleRadius = 8f;
+
+        // ================================================================== flashlight
+
+        [Header("Flashlight")]
+        public float beamRange = 12f;
+        public float beamSpotAngle = 32f;
+        public float beamIntensity = 8f;
+        public Color beamWhiteColor = new Color(1f, 0.96f, 0.88f);
+        [Tooltip("Shadows keep the light and the light test consistent (needs additional light shadows in the URP asset).")]
+        public LightShadows beamShadows = LightShadows.Hard;
+        [Tooltip("URP shadow resolution tier: 0 Low, 1 Medium, 2 High.")]
+        [Range(0, 2)] public int beamShadowTier = 1;
+        public float beamShadowNearPlane = 0.1f;
+        [Tooltip("Focus (secondary button held): narrower and longer.")]
+        public float focusSpotAngle = 16f;
+        public float focusRange = 18f;
+        public float focusIntensityMultiplier = 1.4f;
+        [Tooltip("How fast the beam blends between normal and focus (per second, 0-1 lerp factor scale).")]
+        public float focusBlendSpeed = 8f;
+        public Color uvColor = new Color(0.55f, 0.25f, 1f);
+        public float uvIntensityMultiplier = 0.35f;
+        [Tooltip("UV light freezes chasers too (default false: reading messages in UV is a risk).")]
+        public bool uvFreezes = false;
+        [Tooltip("Layers that can block the beam. Player rig, flashlights and chasers are ignored in code as well.")]
+        public LayerMask beamBlockMask = ~0;
+        [Tooltip("Keyboard binding for the primary button while held (desktop / XR Device Simulator). Note: the simulator also uses Q/E for up/down.")]
+        public string keyboardPrimary = "<Keyboard>/q";
+        public string keyboardSecondary = "<Keyboard>/e";
+        [Tooltip("Keyboard on / off while held (simulator debugging). Note: the simulator also uses T (Toggle Manipulate Left).")]
+        public string keyboardToggle = "<Keyboard>/t";
+        [Tooltip("Attached mode: extra offset of the grip point relative to the controller.")]
+        public Vector3 attachLocalPosition = Vector3.zero;
+        public Vector3 attachLocalEuler = Vector3.zero;
+
+        // ================================================================== chasers
+
+        [Header("Chasers: movement")]
+        public float speedMin = 0.6f;
+        public float speedMax = 1.2f;
+        [Tooltip("Walk animation speed at Animator.speed = 1 (m/s). 0 = measure it from the clip.")]
+        public float walkAnimBaseSpeed = 0f;
+        [Tooltip("Initial facing: toward the entrance +- this many degrees.")]
+        public float initialYawSpread = 60f;
+        public float repathInterval = 0.25f;
+        [Tooltip("Speed of a robot stepping out of its niche onto the NavMesh when it wakes (m/s).")]
+        public float stepOutSpeed = 1f;
+
+        [Header("Chasers: waking, freezing, catching")]
+        public float wakeDistance = 3f;
+        public float noiseWakeDistance = 8f;
+        public float unfreezeDelay = 0.25f;
+        public float catchDistance = 0.7f;
+        public float catchHeight = 1.5f;
+        [Tooltip("Fallback light-check points above the root when the Humanoid bones are missing.")]
+        public float headFallbackHeight = 1.55f;
+        public float chestFallbackHeight = 1.2f;
+
+        [Header("Chasers: counts")]
+        public int baseCount = 6;
+        [Tooltip("One more chaser per death, up to this many extra.")]
+        public int maxExtra = 4;
+        [Tooltip("Hard cap of chasers alive at once (lower it on Quest if needed).")]
+        public int maxActive = 10;
+
+        [Header("Chasers: spawning")]
+        public float entranceClearRadius = 5f;
+        public float exitClearRadius = 5f;
+        public float minSpacing = 2.5f;
+        public float occluderClearance = 0.8f;
+        public int spawnAttempts = 200;
+        [Tooltip("Layers counted as occluders for the clearance check (walls, pillars, props).")]
+        public LayerMask occluderMask = ~0;
+        [Tooltip("Share of the round's dormant robots placed on free SpawnAnchors (niches) first.")]
+        [Range(0f, 1f)] public float anchorSpawnFraction = 0.4f;
+        [Tooltip("Step used to push the death-spot robot out of the excluded areas, toward the room.")]
+        public float deathSpotPushStep = 0.25f;
+
+        [Header("Chasers: spawning behind the player")]
+        public float respawnIntervalMin = 25f;
+        public float respawnIntervalMax = 40f;
+        [Tooltip("Spawn only where dot(camera forward, direction to spot) is below this.")]
+        public float behindDot = -0.3f;
+        public float behindDistanceMin = 6f;
+        public float behindDistanceMax = 10f;
+
+        // ================================================================== flow
+
+        [Header("Flow: fades and teleports")]
+        public float fadeToBlackSeconds = 0.5f;
+        public float fadeFromBlackSeconds = 0.5f;
+        [Tooltip("Both endings: fade into the door's colour, then back.")]
+        public float fadeToEndingSeconds = 1.5f;
+        public float fadeFromEndingSeconds = 1.5f;
+        public Color escapeFadeColor = new Color32(0xE8, 0xF1, 0xFF, 0xFF);
+        public Color returnFadeColor = new Color32(0xFF, 0xC4, 0x85, 0xFF);
+        [Tooltip("Distance of the fade quad in front of the camera (raised above the near clip plane if needed).")]
+        public float fadeDistance = 0.1f;
+        public string endingSpawnPointId = "ending_spawn";
+        [Tooltip("Return ending spawn; falls back to endingSpawnPointId (with a warning).")]
+        public string endingReturnSpawnPointId = "ending_return_spawn";
+        public string endingFlashlightPointId = "ending_flashlight";
+
+        // ================================================================== darkness
+
+        [Header("Darkness (RenderSettings while the camera is in the room or the doorway area)")]
+        public Color darkAmbientColor = Color.black;
+        public float darkAmbientIntensity = 0f;
+        [Tooltip("0 = porcelain does not reflect the skybox.")]
+        public float darkReflectionIntensity = 0f;
+        public Color darkFogColor = Color.black;
+        public float darkFogDensity = 0.07f;
+        public FogMode darkFogMode = FogMode.ExponentialSquared;
+        [Tooltip("The dark area also covers this deep a strip outside the entry door.")]
+        public float darkZoneDoorwayDepth = 4f;
+        [Tooltip("Half width of that strip, around the entry door centre.")]
+        public float darkZoneDoorwayHalfWidth = 2f;
+
+        // ================================================================== clues: wrist tag
+
+        [Header("Wrist tag (player, left controller)")]
+        [Tooltip("Show the tag from the start of the game (later the NPC story ties it on day 1 and raises wrist_tag:attach).")]
+        public bool wristTagShowFromStart = true;
+        [Tooltip("Ring centre relative to the left controller.")]
+        public Vector3 wristTagLocalPosition = new Vector3(0f, -0.03f, -0.11f);
+        public Vector3 wristTagLocalEuler = Vector3.zero;
+        public float tagRingRadius = 0.034f;
+        public float tagRingWidth = 0.014f;
+        public Vector3 tagPlateSize = new Vector3(0.056f, 0.028f, 0.003f);
+        [Tooltip("Name text size on the player's tag (world font size; 0.1 ~ 1 cm).")]
+        public float wristTagFontSize = 0.16f;
+        [Tooltip("Faint self-lit text colour on the player's tag.")]
+        public Color wristTagTextColor = new Color(0.55f, 0.52f, 0.46f);
+        [Tooltip("Faint glow of the plate itself (HDR-free, keep it very dark).")]
+        public Color wristTagPlateGlow = new Color(0.035f, 0.03f, 0.025f);
+        public float tagGlitchSeconds = 1f;
+        public string tagGlitchCharacters = "#%&@$*+=?/<>[]{}01";
+        public float tagRemoveSeconds = 1.2f;
+
+        [Header("Robot tags (not lit; readable under the flashlight within ~3 m)")]
+        public float robotTagFontSize = 0.16f;
+        public Color robotTagTextColor = new Color(0.08f, 0.07f, 0.06f);
+
+        // ================================================================== clues: name wall and messages
+
+        [Header("Name wall (left wall, inside the entrance)")]
+        [Tooltip("Surface of the name wall panel (x).")]
+        public float nameWallSurfaceX = -7.35f;
+        [Tooltip("Panel extent along the wall (z) - also the area where pilasters are skipped.")]
+        public float nameWallZMin = 2.4f;
+        public float nameWallZMax = 5.6f;
+        public float nameColumnStartZ = 2.6f;
+        public float nameColumnWidth = 0.6f;
+        public float nameTopY = 1.88f;
+        public float nameBottomY = 1.22f;
+        public float nameLineHeight = 0.066f;
+        public float nameFontSize = 0.42f;
+        [Tooltip("Carved text / strike / tally colour (dark, not lit: only visible under the flashlight).")]
+        public Color carveColor = new Color(0.07f, 0.065f, 0.06f);
+        public float strikeThickness = 0.006f;
+        public float strikeSeconds = 0.8f;
+        public float tallyStartZ = 4.25f;
+        public float tallyY = 1.84f;
+        public float tallyHeight = 0.075f;
+        public float tallySpacing = 0.028f;
+        public float tallyGroupGap = 0.05f;
+        [Tooltip("The one name that is NOT crossed out. Never a robot; must not be in characterNames.")]
+        public string returnedName = "Sora";
+        [Tooltip("Position of the returned name in the list on the wall.")]
+        public int returnedNameIndex = 2;
+
+        [Header("Messages (ordinary paint)")]
+        public string messageFormat = "{0} —{1}";
+        public Color paintColor = new Color(0.78f, 0.75f, 0.68f);
+        public List<WallMessage> messages = new List<WallMessage>
+        {
+            new WallMessage("光照着它们的时候，它们不会动。", "Aoi", new Vector3(-7.345f, 1.60f, 4.20f), new Vector3(0f, -90f, -1.5f), 0.30f),
+            new WallMessage("别在一个方向上照太久。", "Yuu", new Vector3(-7.345f, 1.42f, 4.30f), new Vector3(0f, -90f, 1.0f), 0.28f),
+            new WallMessage("我不跑了。", "Sora", new Vector3(-4.8f, 1.30f, 0.012f), new Vector3(0f, 180f, 0.8f), 0.18f),
+        };
+
+        // ================================================================== text, materials, audio
+
+        [Header("Text and runtime materials (assigned by Build Finale Scene)")]
+        [FormerlySerializedAs("cardFont")]
+        [Tooltip("Chinese TMP font. Empty = KuriSubtitle font set / runtime system font (Microsoft YaHei, Windows only).")]
+        public TMP_FontAsset textFont;
+        public SubtitleFontSet subtitleFontSet;
+        [Tooltip("TMP URP Lit shader graph (carved names, messages, robot tags). Referenced here so builds include it.")]
+        public Shader litTextShader;
+        public Material tagRibbonMaterial;
+        public Material tagPlateMaterial;
+        [Tooltip("Glow material for the player's tag plate (FarmSide/Finale/Glow).")]
+        public Material tagGlowMaterial;
+        [Tooltip("Lit dark material for strikes and tally marks.")]
+        public Material carveMaterial;
+
+        [Header("Audio placeholders (empty = silent)")]
+        public AudioClip returnHumClip;
+        public AudioClip tooDarkClip;
+        public AudioClip scrapeClip;
+        public AudioClip tagClickClip;
+
+        // ================================================================== names
+
+        [Header("Names (the characters, in order; the first baseCount are the initial robots)")]
+        public List<string> characterNames = new List<string>
+        {
+            "Ren", "Mika", "Aoi", "Yuu", "Haru", "Rin", "Kai", "Nao", "Emi", "Toma",
+            "Yuki", "Rui", "Sana", "Mei", "Riku", "Hana", "Shin", "Noa", "Kei", "Ayu",
+        };
+
+        void OnValidate()
+        {
+            speedMax = Mathf.Max(speedMin, speedMax);
+            respawnIntervalMax = Mathf.Max(respawnIntervalMin, respawnIntervalMax);
+            behindDistanceMax = Mathf.Max(behindDistanceMin, behindDistanceMax);
+            baseCount = Mathf.Max(0, baseCount);
+            maxExtra = Mathf.Max(0, maxExtra);
+            maxActive = Mathf.Max(1, maxActive);
+            doorLightRange = Mathf.Clamp(doorLightRange, 0f, 3.5f);
+            nameLineHeight = Mathf.Max(0.02f, nameLineHeight);
+        }
+    }
+}

@@ -1,0 +1,232 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using UnityEngine;
+
+namespace FarmSide.Story
+{
+    [Serializable]
+    public sealed class SaveValue
+    {
+        public string key;
+        /// <summary>bool | int | float | string</summary>
+        public string kind;
+        public string value;
+    }
+
+    [Serializable]
+    public sealed class SaveStat
+    {
+        public string name;
+        public float value;
+    }
+
+    [Serializable]
+    public sealed class SaveCooldown
+    {
+        public string id;
+        public float left;
+    }
+
+    /// <summary>
+    /// P3b: everything the story needs to continue in a new session (JSON, <see cref="StorySave.CurrentVersion"/>).
+    /// Every field has a default, so older / partial files still load.
+    /// </summary>
+    [Serializable]
+    public sealed class StorySaveData
+    {
+        public int version = StorySave.CurrentVersion;
+        public string savedAt = "";
+        /// <summary>Script keys only (the NPC state keys are saved in <see cref="stats"/>; flags are recomputed).</summary>
+        public List<SaveValue> blackboard = new List<SaveValue>();
+        public List<SaveStat> stats = new List<SaveStat>();
+        /// <summary>Finished once tasks (lessons included).</summary>
+        public List<string> completed = new List<string>();
+        public List<SaveCooldown> cooldowns = new List<SaveCooldown>();
+        /// <summary>RewardBook.OnceGiven: "pattern|signal".</summary>
+        public List<string> rewardOnce = new List<string>();
+        /// <summary>Story task that was running ("" = none); after loading it starts again from its first step.</summary>
+        public string currentStory = "";
+        public bool hasHour;
+        public float hour;
+        /// <summary>"fixed" | "flow" | "" (unknown: keep).</summary>
+        public string idleMode = "";
+        public float idleMinutesPerSecond;
+        public bool hasNpc;
+        public Vector3 npcPosition;
+        public float npcYaw;
+    }
+
+    /// <summary>
+    /// P3b: capture / restore of the story state. Pure data in and out (the file and the NavMesh warp are the
+    /// Runtime's job): blackboard, the 8 NPC stats, once / cooldown history, reward once-records, the running story
+    /// task, the GameClock hour and idle mode, and the NPC's pose.
+    /// </summary>
+    public static class StorySave
+    {
+        public const int CurrentVersion = 1;
+
+        public static StorySaveData Capture(Director director, Blackboard board, NpcStateModel state, RewardBook rewards,
+            StoryClock clock, bool hasNpc = false, Vector3 npcPosition = default, float npcYaw = 0f)
+        {
+            var data = new StorySaveData { version = CurrentVersion, savedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) };
+
+            foreach (var kv in board.Snapshot())
+            {
+                if (NpcKeys.IsOwned(kv.Key)) continue;
+                data.blackboard.Add(new SaveValue { key = kv.Key, kind = KindName(kv.Value.Kind), value = Encode(kv.Value) });
+            }
+
+            for (int i = 0; i < NpcStateModel.Count; i++)
+                data.stats.Add(new SaveStat { name = NpcKeys.Stats[i], value = state.Get((NpcStat)i) });
+
+            data.completed.AddRange(director.Completed);
+            data.completed.Sort(string.CompareOrdinal);
+            foreach (var kv in director.CooldownsLeft()) data.cooldowns.Add(new SaveCooldown { id = kv.Key, left = (float)kv.Value });
+            data.cooldowns.Sort((a, b) => string.CompareOrdinal(a.id, b.id));
+
+            if (rewards != null)
+            {
+                data.rewardOnce.AddRange(rewards.OnceGiven);
+                data.rewardOnce.Sort(string.CompareOrdinal);
+            }
+
+            if (director.Story.IsActive && director.Story.Task != null) data.currentStory = director.Story.Task.Id;
+
+            if (clock != null && clock.Available)
+            {
+                data.hasHour = true;
+                data.hour = clock.Hour;
+                data.idleMode = clock.IdleMode == IdleClockMode.Flow ? "flow" : "fixed";
+                data.idleMinutesPerSecond = clock.IdleMinutesPerSecond;
+            }
+
+            data.hasNpc = hasNpc;
+            data.npcPosition = npcPosition;
+            data.npcYaw = npcYaw;
+            return data;
+        }
+
+        public static string ToJson(StorySaveData data) => JsonUtility.ToJson(data, true);
+
+        /// <summary>Parse a save file. Null (with a warning) when the text is not a save; a newer version warns and is read as far as possible.</summary>
+        public static StorySaveData FromJson(string json)
+        {
+            if (string.IsNullOrWhiteSpace(json)) return null;
+            StorySaveData data;
+            try
+            {
+                data = JsonUtility.FromJson<StorySaveData>(json);
+            }
+            catch (Exception e)
+            {
+                StoryLog.Warn("[Story] save file is not valid JSON, ignored: " + e.Message);
+                return null;
+            }
+            if (data == null) return null;
+
+            if (data.blackboard == null) data.blackboard = new List<SaveValue>();
+            if (data.stats == null) data.stats = new List<SaveStat>();
+            if (data.completed == null) data.completed = new List<string>();
+            if (data.cooldowns == null) data.cooldowns = new List<SaveCooldown>();
+            if (data.rewardOnce == null) data.rewardOnce = new List<string>();
+            if (data.currentStory == null) data.currentStory = "";
+            if (data.idleMode == null) data.idleMode = "";
+            if (data.version > CurrentVersion)
+                StoryLog.Warn($"[Story] save file version {data.version} is newer than this build ({CurrentVersion}); reading what is known, the rest is ignored.");
+            return data;
+        }
+
+        /// <summary>
+        /// Restore the saved state into the running objects. Running tasks are aborted; the saved story task (if any)
+        /// starts again from its first step on the next Tick. Missing fields keep their defaults (var declarations
+        /// fill missing blackboard keys; no hour = the clock is left alone).
+        /// </summary>
+        public static void Apply(StorySaveData data, Director director, Blackboard board, NpcStateModel state, RewardBook rewards, StoryClock clock)
+        {
+            if (data == null) return;
+
+            var cooldowns = new Dictionary<string, double>(StringComparer.Ordinal);
+            if (data.cooldowns != null)
+                foreach (var c in data.cooldowns) if (c != null && !string.IsNullOrEmpty(c.id)) cooldowns[c.id] = c.left;
+            director.RestoreProgress(data.completed, cooldowns);
+
+            // Blackboard: script keys are replaced by the saved ones; the NPC state mirror stays under the state model.
+            var keys = new List<string>(board.Keys);
+            foreach (var k in keys)
+                if (!NpcKeys.IsOwned(k)) board.Remove(k);
+            if (data.blackboard != null)
+                foreach (var v in data.blackboard)
+                {
+                    if (v == null || string.IsNullOrEmpty(v.key) || NpcKeys.IsOwned(v.key)) continue;
+                    board.Set(v.key, Decode(v));
+                }
+            director.Library.ApplyDefaults(board);
+
+            if (data.stats != null)
+                foreach (var s in data.stats)
+                    if (s != null && NpcKeys.TryStat(s.name, out var stat)) state.Set(stat, s.value, true);
+            state.WriteTo(board);
+
+            if (rewards != null)
+            {
+                rewards.OnceGiven.Clear();
+                if (data.rewardOnce != null)
+                    foreach (var r in data.rewardOnce) if (!string.IsNullOrEmpty(r)) rewards.OnceGiven.Add(r);
+            }
+
+            if (clock != null)
+            {
+                if (data.idleMode == "flow") clock.SetIdleMode(IdleClockMode.Flow, data.idleMinutesPerSecond > 0f ? data.idleMinutesPerSecond : (float?)null);
+                else if (data.idleMode == "fixed") clock.SetIdleMode(IdleClockMode.Fixed);
+                if (data.hasHour && clock.Available) clock.Jump(Mathf.Repeat(data.hour, 24f), 0f);
+            }
+
+            if (!string.IsNullOrEmpty(data.currentStory))
+            {
+                if (director.Library.Find(data.currentStory) == null)
+                    StoryLog.Warn($"[Story] save: story task '{data.currentStory}' no longer exists; it is not restarted.");
+                else
+                    director.StartTaskById(data.currentStory);
+            }
+        }
+
+        // ------------------------------------------------------------------ values
+
+        static string KindName(StoryValueKind kind)
+        {
+            switch (kind)
+            {
+                case StoryValueKind.Bool: return "bool";
+                case StoryValueKind.Int: return "int";
+                case StoryValueKind.Float: return "float";
+                default: return "string";
+            }
+        }
+
+        static string Encode(StoryValue v)
+        {
+            switch (v.Kind)
+            {
+                case StoryValueKind.Bool: return v.AsBool ? "true" : "false";
+                case StoryValueKind.Int: return v.AsInt.ToString(CultureInfo.InvariantCulture);
+                case StoryValueKind.Float: return v.AsNumber.ToString("R", CultureInfo.InvariantCulture);
+                default: return v.AsString;
+            }
+        }
+
+        static StoryValue Decode(SaveValue v)
+        {
+            string text = v.value ?? "";
+            switch (v.kind)
+            {
+                case "bool": return StoryValue.From(text == "true");
+                case "int":
+                    return int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out int i) ? StoryValue.From(i) : StoryValue.From(text);
+                case "float":
+                    return double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double d) ? StoryValue.From(d) : StoryValue.From(text);
+                default: return StoryValue.From(text);
+            }
+        }
+    }
+}

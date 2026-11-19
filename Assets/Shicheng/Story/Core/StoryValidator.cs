@@ -1,0 +1,131 @@
+using System;
+using System.Collections.Generic;
+
+namespace FarmSide.Story
+{
+    /// <summary>
+    /// Static checks over a loaded <see cref="StoryLibrary"/>:
+    ///   errors   — parse errors, duplicate ids, unknown line ids, unknown NPCPoint ids, unknown call targets, call cycles
+    ///   warnings — blackboard keys that are read but never set / added / declared with var,
+    ///              missing audio clips, story tasks that would restart immediately, empty tasks
+    /// </summary>
+    public static class StoryValidator
+    {
+        /// <param name="pointIds">Known NPCPoint ids, or null to skip the point check.</param>
+        /// <param name="audioExists">Returns true if a Resources audio path exists, or null to skip the check.</param>
+        /// <param name="externalKeys">Keys written by code outside the scripts (P2 state mirrors etc.).</param>
+        public static List<StoryError> Validate(StoryLibrary lib, ICollection<string> pointIds = null,
+            Func<string, bool> audioExists = null, IEnumerable<string> externalKeys = null)
+        {
+            var issues = new List<StoryError>(lib.Issues);
+            var refs = new StoryRefs();
+            foreach (var task in lib.Tasks)
+            {
+                refs.Read(task.When, task.File, task.WhenLine > 0 ? task.WhenLine : task.Line);
+                foreach (var step in task.Steps) step.CollectRefs(refs);
+
+                if (task.Steps.Count == 0)
+                    issues.Add(new StoryError(task.File, task.Line, $"task '{task.Id}' has no steps", StorySeverity.Warning));
+                if (task.Priority == TaskPriority.Story && !task.Once && task.Cooldown <= 0)
+                    issues.Add(new StoryError(task.File, task.Line,
+                        $"story task '{task.Id}' has neither 'once' nor 'cooldown=': it restarts as soon as it ends while 'when' holds",
+                        StorySeverity.Warning));
+                if (task.Priority == TaskPriority.Reaction && !task.Once && task.Cooldown <= 0)
+                    issues.Add(new StoryError(task.File, task.Line,
+                        $"reaction '{task.Id}' has no 'cooldown=': it repeats as soon as it ends while its trigger holds",
+                        StorySeverity.Warning));
+                if (task.InterruptStory && task.Priority != TaskPriority.Reaction)
+                    issues.Add(new StoryError(task.File, task.Line, "'interrupt=story' only has an effect on priority=reaction tasks", StorySeverity.Warning));
+                if (task.OnSignal != null && task.Priority == TaskPriority.Routine)
+                    issues.Add(new StoryError(task.File, task.Line, "'on=' has no effect on routine tasks (they come from schedule.csv)", StorySeverity.Warning));
+            }
+
+            foreach (var r in refs.Lines)
+                if (!lib.Lines.Contains(r.Id))
+                    issues.Add(new StoryError(r.File, r.Line, $"unknown line id '{r.Id}' (not in the line table)"));
+
+            if (pointIds != null)
+                foreach (var r in refs.Points)
+                    if (!pointIds.Contains(r.Id))
+                        issues.Add(new StoryError(r.File, r.Line, $"unknown NPCPoint '{r.Id}' (not found in the open scenes)"));
+
+            foreach (var r in refs.Calls)
+                if (lib.Find(r.Id) == null)
+                    issues.Add(new StoryError(r.File, r.Line, $"call to undefined task '{r.Id}'"));
+
+            CheckCallCycles(lib, issues);
+
+            var known = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var r in refs.KeysWritten) known.Add(r.Id);
+            foreach (var v in lib.Vars) known.Add(v.Key);
+            foreach (var k in NpcKeys.All) known.Add(k);   // P2: mirrored NPC state, clock and activity
+            if (externalKeys != null) foreach (var k in externalKeys) known.Add(k);
+            var reported = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var r in refs.KeysRead)
+                if (!known.Contains(r.Id) && reported.Add(r.Id + "@" + r.File + ":" + r.Line))
+                    issues.Add(new StoryError(r.File, r.Line,
+                        $"blackboard key '{r.Id}' is never set, added or declared (var); it reads as false / 0 / \"\"",
+                        StorySeverity.Warning));
+
+            foreach (var r in refs.KeysWritten)
+                if (NpcKeys.IsOwned(r.Id) && !NpcKeys.IsScriptWritable(r.Id))
+                    issues.Add(new StoryError(r.File, r.Line, $"'{r.Id}' is read-only (NPC state); the write is ignored", StorySeverity.Warning));
+
+            if (audioExists != null)
+                foreach (var line in lib.Lines.All)
+                    if (!string.IsNullOrEmpty(line.Audio) && !audioExists(line.Audio))
+                        issues.Add(new StoryError(line.File, line.Line,
+                            $"audio '{line.Audio}' for line '{line.Id}' not found under Resources (subtitles only)",
+                            StorySeverity.Warning));
+
+            return issues;
+        }
+
+        static void CheckCallCycles(StoryLibrary lib, List<StoryError> issues)
+        {
+            // 0 = unvisited, 1 = on stack, 2 = done
+            var state = new Dictionary<string, int>(StringComparer.Ordinal);
+            var path = new List<string>();
+            var reported = new HashSet<string>(StringComparer.Ordinal);
+
+            void Visit(StoryTask t)
+            {
+                state[t.Id] = 1;
+                path.Add(t.Id);
+                foreach (var step in t.Steps)
+                {
+                    if (!(step is Steps.CallStep call)) continue;
+                    var target = lib.Find(call.TaskId);
+                    if (target == null) continue;
+                    state.TryGetValue(target.Id, out int s);
+                    if (s == 1)
+                    {
+                        int from = path.IndexOf(target.Id);
+                        string cycle = string.Join(" -> ", path.GetRange(from, path.Count - from)) + " -> " + target.Id;
+                        if (reported.Add(cycle))
+                            issues.Add(new StoryError(call.File, call.Line, "recursive call: " + cycle));
+                    }
+                    else if (s == 0)
+                    {
+                        Visit(target);
+                    }
+                }
+                path.RemoveAt(path.Count - 1);
+                state[t.Id] = 2;
+            }
+
+            foreach (var t in lib.Tasks)
+            {
+                state.TryGetValue(t.Id, out int s);
+                if (s == 0) Visit(t);
+            }
+        }
+
+        public static int CountErrors(IEnumerable<StoryError> issues)
+        {
+            int n = 0;
+            foreach (var e in issues) if (e.IsError) n++;
+            return n;
+        }
+    }
+}
