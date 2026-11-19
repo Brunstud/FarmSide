@@ -1,104 +1,124 @@
+﻿using System;
 using System.Collections.Generic;
 using UnityEngine;
 
 namespace FarmSide.Finale
 {
-    /// <summary>
-    /// Who the player is, and who the robots used to be.
-    /// Start of a run: the current character is name #(baseCount+1) of the pool; the first baseCount names are the
-    /// "previous" characters, one per initial robot. Every death: the current name goes to the new robot and the player
-    /// becomes the next name of the pool. Each round records the name and how long it lasted.
-    /// F1.5: nothing is shown as UI any more; the name wall, the wrist tag and the robots' tags read this data.
-    /// </summary>
     public class CopyRegistry : MonoBehaviour
     {
-        public struct Round
+        public enum DeathCause { None, Captured, GaveUp, Debug }
+
+        public readonly struct Round
         {
-            public string Name;
-            public float Seconds;
+            public readonly string Name;
+            public readonly float Seconds;
+            public readonly int UVNotesRead;
+            public readonly DeathCause Cause;
+            public readonly int DeathNumber;
+            public readonly Vector3 DeathFeet;
+            public readonly Vector3 DeathForward;
+
+            public Round(string name, float seconds, int uvNotesRead, DeathCause cause, int deathNumber,
+                Vector3 deathFeet, Vector3 deathForward)
+            {
+                Name = name;
+                Seconds = seconds;
+                UVNotesRead = uvNotesRead;
+                Cause = cause;
+                DeathNumber = deathNumber;
+                DeathFeet = deathFeet;
+                DeathForward = deathForward;
+            }
         }
+
+        public const string NoteReadSignalPrefix = "finale:note_read:";
 
         public FinaleConfig config;
 
         public string CurrentName { get; private set; } = "";
-        public int Deaths { get; private set; }
-        /// <summary>1-based number of the current character in the pool (baseCount + deaths + 1).</summary>
-        public int CopyNumber => BaseCount + Deaths + 1;
-        /// <summary>Characters that did not make it, oldest first (the initial robots, then every death).</summary>
-        public IReadOnlyList<string> PreviousNames => previous;
+        public int Deaths => deaths.Count;
+        public int CopyNumber => InitialNames.Count + Deaths + 1;
+        public int PoolCount => pool.Count;
+        public int PoolPosition => PoolCount == 0 ? 0 : (CopyNumber - 1) % PoolCount + 1;
+        public int UVNotesRead => readNotes.Count;
+        public IReadOnlyList<string> InitialNames => initialNames;
         public IReadOnlyList<Round> Rounds => rounds;
-        /// <summary>The round that ended last (empty before the first death).</summary>
-        public Round LastRound => rounds.Count > 0 ? rounds[rounds.Count - 1] : default;
+        public IReadOnlyList<Round> DeathRecords => deaths;
 
-        readonly List<string> previous = new List<string>();
+        readonly List<string> pool = new List<string>();
+        readonly List<string> initialNames = new List<string>();
         readonly List<Round> rounds = new List<Round>();
+        readonly List<Round> deaths = new List<Round>();
+        readonly HashSet<int> readNotes = new HashSet<int>();
         float roundStart;
-
-        int BaseCount => config != null ? config.baseCount : 6;
+        int roundNotesRead;
 
         void Awake() => ResetRun();
 
-        /// <summary>A fresh run: no deaths, the first baseCount names are the robots.</summary>
         public void ResetRun()
         {
-            Deaths = 0;
-            previous.Clear();
+            pool.Clear();
+            initialNames.Clear();
             rounds.Clear();
-            for (int i = 0; i < BaseCount; i++) previous.Add(NameAt(i));
-            CurrentName = NameAt(BaseCount);
+            deaths.Clear();
+            readNotes.Clear();
+            roundNotesRead = 0;
+
+            var unique = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (config != null)
+            {
+                foreach (string candidate in config.characterNames)
+                {
+                    string name = candidate?.Trim();
+                    if (!string.IsNullOrEmpty(name) && !IsReservedName(name) && unique.Add(name))
+                        pool.Add(name);
+                }
+            }
+
+            // Seed independently of the robot spawn RNG and preserve this order across deaths.
+            var rng = new System.Random(Guid.NewGuid().GetHashCode());
+            for (int i = pool.Count - 1; i > 0; i--)
+            {
+                int j = rng.Next(i + 1);
+                (pool[i], pool[j]) = (pool[j], pool[i]);
+            }
+
+            int count = config != null ? config.InitialRobotCount : 0;
+            for (int i = 0; i < count; i++) initialNames.Add(NameAt(i));
+            CurrentName = NameAt(count);
         }
 
-        public void BeginRound() => roundStart = Time.time;
-
-        /// <summary>Record the round that just ended (the current character died or escaped).</summary>
-        public Round EndRound()
+        public void BeginRound()
         {
-            var r = new Round { Name = CurrentName, Seconds = Mathf.Max(0f, Time.time - roundStart) };
-            rounds.Add(r);
-            return r;
+            roundStart = Time.time;
+            roundNotesRead = 0;
         }
 
-        /// <summary>The current character died: it becomes a robot, the player becomes the next name.</summary>
-        public void NextCharacter()
+        public bool MarkNoteRead(int index)
         {
-            previous.Add(CurrentName);
-            Deaths++;
-            CurrentName = NameAt(BaseCount + Deaths);
-            Debug.Log($"[Finale] copy #{CopyNumber}: you are {CurrentName} now ({Deaths} death(s)).");
+            if (!readNotes.Add(index)) return false;
+            roundNotesRead++;
+            GameEvents.Raise(NoteReadSignalPrefix + index.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            return true;
         }
 
-        /// <summary>
-        /// Names for a round of 'count' robots: the original ones (oldest first) plus the most recent deaths, so a
-        /// newly dead character always has its robot. When the cap is lower than that, the newest deaths win.
-        /// </summary>
-        public List<string> NamesForRound(int count)
+        public void EndRound() => rounds.Add(CreateRound(DeathCause.None, 0, default, default));
+
+        public Round RecordDeath(DeathCause cause, Vector3 feet, Vector3 forward)
         {
-            var result = new List<string>(count);
-            if (count <= 0) return result;
-            int deadSinceStart = previous.Count - BaseCount;   // == Deaths
-            int recent = Mathf.Clamp(deadSinceStart, 0, count);
-            int originals = Mathf.Min(count - recent, Mathf.Min(BaseCount, previous.Count));
-            for (int i = 0; i < originals; i++) result.Add(previous[i]);
-            for (int i = previous.Count - recent; i < previous.Count; i++) result.Add(previous[i]);
-            while (result.Count < count) result.Add(NameAt(result.Count));   // only if the pool is shorter than needed
-            return result;
+            var round = CreateRound(cause, Deaths + 1, feet, forward);
+            deaths.Add(round);
+            rounds.Add(round);
+            CurrentName = NameAt(CopyNumber - 1);
+            return round;
         }
 
-        /// <summary>A name for an extra robot spawned behind the player (one of the previous characters, at random).</summary>
-        public string RandomPreviousName(System.Random rng)
-        {
-            if (previous.Count == 0) return "?";
-            return previous[rng.Next(previous.Count)];
-        }
+        Round CreateRound(DeathCause cause, int number, Vector3 feet, Vector3 forward) =>
+            new Round(CurrentName, Mathf.Max(0f, Time.time - roundStart), roundNotesRead, cause, number, feet, forward);
 
-        /// <summary>Pool name i; past the end of the pool the names repeat with a number ("Ren 2").</summary>
-        public string NameAt(int i)
-        {
-            var pool = config != null ? config.characterNames : null;
-            if (pool == null || pool.Count == 0) return "#" + (i + 1);
-            string n = pool[i % pool.Count];
-            int lap = i / pool.Count;
-            return lap == 0 ? n : n + " " + (lap + 1);
-        }
+        public static bool IsReservedName(string name) =>
+            string.Equals(name, FinaleConfig.ReturnedName, StringComparison.OrdinalIgnoreCase);
+
+        string NameAt(int index) => pool.Count == 0 ? "?" : pool[index % pool.Count];
     }
 }

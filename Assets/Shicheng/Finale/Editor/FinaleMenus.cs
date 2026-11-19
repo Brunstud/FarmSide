@@ -418,6 +418,13 @@ namespace FarmSide.Finale.EditorTools
         {
             var cfg = GetOrCreateConfig();
             var warnings = ValidateConfig(cfg);
+            if (!FinaleHiddenClues.ValidPlacements(cfg))
+            {
+                Debug.LogError("[Finale] Configure six UV notes covering all four initial signers and one valid floor inscription.");
+                return;
+            }
+            if (!FinaleHiddenClues.BuildAssets(cfg, out var notePrefab, out var floorMaterial))
+                return;
 
             var scene = SceneManager.GetSceneByPath(ScenePath);
             if (!scene.isLoaded)
@@ -470,6 +477,7 @@ namespace FarmSide.Finale.EditorTools
             generated.transform.localRotation = Quaternion.identity;
             generated.transform.localScale = Vector3.one;
             var built = FinaleSceneBuilder.Build(generated.transform, cfg, mats, gatePrefab);
+            var notes = FinaleHiddenClues.Place(generated.transform.Find("Details"), cfg, notePrefab, floorMaterial);
 
             // ---- NavMeshSurface (bake by hand) ----
             var surface = GetOrAdd<NavMeshSurface>(rootGo);
@@ -549,6 +557,7 @@ namespace FarmSide.Finale.EditorTools
             controller.atmosphere = atmosphere;
             controller.fader = fader;
             controller.nameWall = built.NameWall;
+            controller.uvNotes = notes;
             controller.wristTag = wristTag;
             controller.roomRoot = root;
             controller.entryTrigger = entryTrigger;
@@ -621,23 +630,18 @@ namespace FarmSide.Finale.EditorTools
             AssetDatabase.SaveAssets();
         }
 
-        /// <summary>Design rules of the clues; fixes the one that is safe to fix (the returned name in the pool), warns about the rest.</summary>
+        /// <summary>Warn about edited names or counts that do not match the finale clues.</summary>
         static List<string> ValidateConfig(FinaleConfig cfg)
         {
             var warnings = new List<string>();
-            if (!string.IsNullOrEmpty(cfg.returnedName) && cfg.characterNames.RemoveAll(n => n == cfg.returnedName) > 0)
-            {
-                EditorUtility.SetDirty(cfg);
-                warnings.Add($"已从 characterNames 删除 {cfg.returnedName}（它不能是机器人）");
-            }
-            foreach (var m in cfg.messages)
-            {
-                if (string.IsNullOrEmpty(m.signer) || m.signer == cfg.returnedName) continue;
-                int i = cfg.characterNames.IndexOf(m.signer);
-                if (i < 0 || i >= cfg.baseCount) warnings.Add($"留言署名 {m.signer} 不是初始机器人（characterNames 前 {cfg.baseCount} 个）");
-            }
-            if (cfg.baseCount + cfg.maxExtra > cfg.maxActive)
-                warnings.Add($"baseCount + maxExtra > maxActive：死很多次后，初始机器人（含留言署名者）可能不再生成");
+            if (cfg.characterNames.Any(n => CopyRegistry.IsReservedName(n?.Trim())))
+                warnings.Add($"{FinaleConfig.ReturnedName} 是保留名字，运行时会从名字池排除");
+            if (cfg.characterNames.Any(n => !string.IsNullOrEmpty(n) && n.Any(c => !NameWall.SupportsCharacter(c))) ||
+                cfg.lastWords.Select(words => string.Format(cfg.messageFormat, words, FinaleConfig.ReturnedName))
+                    .Any(line => line.Any(c => !NameWall.SupportsCharacter(c))))
+                warnings.Add("名字池或遗言有名字墙笔画字库未覆盖的字符");
+            if (cfg.InitialRobotCount != FinaleConfig.InitialRobotDefault || cfg.DeathRobotCapacity != FinaleConfig.DeathRobotLimit)
+                warnings.Add("会话 B 的机器人配置为开局 4 台，加上前六次死亡的机器人");
             foreach (var w in warnings) Debug.LogWarning("[Finale] config: " + w);
             return warnings;
         }

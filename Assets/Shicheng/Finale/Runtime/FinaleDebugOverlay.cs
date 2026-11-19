@@ -10,7 +10,7 @@ namespace FarmSide.Finale
     /// Finale debug panel and keys (Editor and Development Builds only).
     ///   F11 show / hide the panel
     ///   Ctrl+1 caught now · Ctrl+2 escape now · Ctrl+3 respawn this round · Ctrl+4 freeze / unfreeze all · Ctrl+5 Raise "noise"
-    ///   Ctrl+6 light the return door now · Ctrl+7 return ending now
+    ///   Ctrl+6 light the return door now · Ctrl+7 return ending now · Ctrl+0 simulate one death
     /// Panel: finale state (incl. endings), current name, deaths, return door, safe zone, darkness, robots per state
     /// (incl. Waiting), next spawn-behind countdown, flashlight On / Mode / Focus / hold mode.
     /// </summary>
@@ -27,6 +27,7 @@ namespace FarmSide.Finale
         readonly StringBuilder sb = new StringBuilder();
         FinaleDevBootstrap bootstrap;
         string debugStatus = "";
+        bool IsDebugSession => bootstrap != null && (bootstrap.IsDevMode || bootstrap.StartedAtGate);
 
         void Awake()
         {
@@ -41,7 +42,9 @@ namespace FarmSide.Finale
             var d = controller.director;
 #if ENABLE_INPUT_SYSTEM
             var kb = Keyboard.current;
-            if (kb != null && bootstrap != null && bootstrap.IsDevMode)
+            if (kb != null && kb.ctrlKey.isPressed && kb[cfg.debugLiquidationKey].wasPressedThisFrame)
+                controller.SimulateDeath();
+            if (kb != null && IsDebugSession)
             {
                 if (kb[cfg.debugOverlayKey].wasPressedThisFrame) visible = !visible;
                 if (kb.ctrlKey.isPressed)
@@ -79,9 +82,8 @@ namespace FarmSide.Finale
 
         void OnGUI()
         {
-            // The overlay belongs to the standalone Finale test scene. Keeping it off in
-            // integrated Editor play prevents debug information from appearing in gameplay.
-            if (bootstrap == null || !bootstrap.IsDevMode || controller == null || controller.config == null
+            // Use the overlay in a standalone test or an explicitly configured gate test.
+            if (!IsDebugSession || controller == null || controller.config == null
                 || (!visible && debugStatus.Length == 0)) return;
             if (style == null || style.fontSize != fontSize)
             {
@@ -115,7 +117,12 @@ namespace FarmSide.Finale
             if (controller.State == FinaleController.FinaleState.Returned) sb.Append("  <color=#fc8>(ending: returned)</color>");
             sb.Append('\n');
             if (r != null)
+            {
                 sb.Append("You are: <b>").Append(r.CurrentName).Append("</b>  (copy #").Append(r.CopyNumber).Append(")  deaths ").Append(r.Deaths).Append('\n');
+                sb.Append(controller.config.debugUVNotesLabel).Append(": ").Append(r.UVNotesRead).Append(" / ").Append(controller.uvNotes.Length)
+                    .Append("   ").Append(controller.config.debugLastWordsLabel).Append(": ").Append(controller.nameWall != null ? controller.nameWall.LastWordsWritten : 0)
+                    .Append('\n').Append(controller.config.debugNamePoolLabel).Append(": ").Append(r.PoolPosition).Append(" / ").Append(r.PoolCount).Append('\n');
+            }
             if (controller.entryGate != null) sb.Append(controller.config.debugGateLabel).Append(": ").Append(controller.entryGate.State).Append('\n');
             var door = controller.returnDoor;
             sb.Append("Return door: ").Append(door == null ? "-" : door.IsLit ? "<color=#fc8>lit</color>" : door.IsLighting ? "lighting…" : "dark (open doorway)")

@@ -429,6 +429,12 @@ namespace FarmSide.Finale.EditorTools
             var layout = generated != null ? generated : root;
             Vector3 W(float x, float y, float z) => layout.TransformPoint(new Vector3(x, y, z));
 
+            var controller = root.GetComponentInChildren<FinaleController>(true);
+            bool hasClues = FinaleHiddenClues.ValidateScene(layout, controller, cfg);
+            ok &= hasClues;
+            sb.AppendLine(hasClues ? "✔ 六条 UV 留言和一条地面视角刻字已连接，且没有碰撞体"
+                                   : "✘ 隐藏刻字的数量、署名、材质或引用异常（重新执行 Build Finale Scene）");
+
             var threshold = root.GetComponentsInChildren<DarknessThreshold>(true);
             bool hasThreshold = threshold.Length == 1 && gate != null && threshold[0].gate == gate
                 && (threshold[0].transform.position - gate.transform.position).sqrMagnitude < 1e-6f

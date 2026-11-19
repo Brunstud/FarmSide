@@ -85,6 +85,15 @@ namespace FarmSide.Finale
         float flashReadyAt = float.NegativeInfinity;
         public bool IsFlashing => IsOn && Mode == BeamMode.White && Time.time < flashUntil;
         readonly RaycastHit[] hits = new RaycastHit[8];
+        static readonly int UVPositionId = Shader.PropertyToID("_FinaleUVPosition");
+        static readonly int UVDirectionId = Shader.PropertyToID("_FinaleUVDirection");
+        static readonly int UVConeId = Shader.PropertyToID("_FinaleUVCone");
+        static readonly int UVEnabledId = Shader.PropertyToID("_FinaleUVEnabled");
+        static bool uvPublished;
+        Vector3 uvPosition, uvDirection;
+        float uvCosInner, uvCosOuter, uvFadeStart;
+
+        float InnerAngleRatio => config != null ? Mathf.Clamp(config.beamInnerAngleRatio, 0.01f, 0.99f) : 0.6f;
 
         // ------------------------------------------------------------------ life cycle
 
@@ -419,7 +428,7 @@ namespace FarmSide.Finale
             spot.shadows = config != null ? config.beamShadows : LightShadows.Hard;
             spot.shadowNearPlane = config != null ? config.beamShadowNearPlane : 0.1f;
             spot.spotAngle = CurrentSpotAngle;
-            spot.innerSpotAngle = CurrentSpotAngle * 0.6f;
+            spot.innerSpotAngle = CurrentSpotAngle * InnerAngleRatio;
             spot.range = CurrentRange;
 
             float intensity = config != null ? config.beamIntensity : 8f;
@@ -445,6 +454,65 @@ namespace FarmSide.Finale
         public bool FlashIlluminates(Vector3 worldPoint) =>
             config != null && Illuminates(worldPoint, config.flashSpotAngle, config.flashRange);
 
+        /// <summary>Publish one beam, and use the same pose for the note ray tests during this frame.</summary>
+        internal static FlashlightBeam PublishUV(bool inFinale, FinaleConfig cfg)
+        {
+            FlashlightBeam beam = null;
+            if (inFinale)
+            {
+                beam = LastHeld != null && LastHeld.isActiveAndEnabled && LastHeld.IsHeld ? LastHeld : null;
+                for (int i = 0; beam == null && i < All.Count; i++)
+                    if (All[i] != null && All[i].IsHeld) beam = All[i];
+                for (int i = 0; beam == null && i < Active.Count; i++)
+                    if (Active[i] != null && Active[i].Mode == BeamMode.UV) beam = Active[i];
+            }
+
+            if (beam == null || !beam.IsOn || beam.Mode != BeamMode.UV || beam.spot == null || beam.CurrentRange <= 0f)
+            {
+                if (uvPublished) Shader.SetGlobalFloat(UVEnabledId, 0f);
+                uvPublished = false;
+                return null;
+            }
+
+            Transform lamp = beam.spot.transform;
+            float halfAngle = beam.CurrentSpotAngle * 0.5f * Mathf.Deg2Rad;
+            beam.uvPosition = lamp.position;
+            beam.uvDirection = lamp.forward;
+            beam.uvCosInner = Mathf.Cos(halfAngle * beam.InnerAngleRatio);
+            beam.uvCosOuter = Mathf.Cos(halfAngle);
+            beam.uvFadeStart = Mathf.Clamp(cfg.uvRangeFadeStart, 0.01f, 0.99f);
+            Shader.SetGlobalVector(UVPositionId, beam.uvPosition);
+            Shader.SetGlobalVector(UVDirectionId, beam.uvDirection);
+            Shader.SetGlobalVector(UVConeId, new Vector4(beam.uvCosInner, beam.uvCosOuter, beam.CurrentRange, beam.uvFadeStart));
+            if (!uvPublished) Shader.SetGlobalFloat(UVEnabledId, 1f);
+            uvPublished = true;
+            return beam;
+        }
+
+        internal bool UVCanReach(Vector3 centre, float radius)
+        {
+            Vector3 to = centre - uvPosition;
+            float distance = to.magnitude;
+            if (distance - radius >= CurrentRange) return false;
+            if (distance <= radius) return true;
+            float slack = Mathf.Asin(radius / distance) * Mathf.Rad2Deg;
+            return Vector3.Angle(uvDirection, to) <= CurrentSpotAngle * 0.5f + slack;
+        }
+
+        internal float UVExposure(Vector3 worldPoint)
+        {
+            Vector3 to = worldPoint - uvPosition;
+            float distance = to.magnitude;
+            float cosine = Vector3.Dot(uvDirection, to) / Mathf.Max(distance, 0.0001f);
+            float angle = Mathf.InverseLerp(uvCosOuter, uvCosInner, cosine);
+            float range = Mathf.InverseLerp(CurrentRange * uvFadeStart, CurrentRange, distance);
+            return Mathf.SmoothStep(0f, 1f, angle) * Mathf.SmoothStep(1f, 0f, range);
+        }
+
+        internal bool HasUVLineOfSight(Vector3 worldPoint) => HasClearPath(uvPosition, worldPoint - uvPosition);
+
+        internal bool HasReaderLineOfSight(Vector3 head, Vector3 worldPoint) => HasClearPath(head, worldPoint - head);
+
         bool Illuminates(Vector3 worldPoint, float angle, float range)
         {
             if (!IsOn || spot == null) return false;
@@ -455,7 +523,13 @@ namespace FarmSide.Finale
             if (distance < 1e-3f) return true;
             if (distance > range) return false;
             if (Vector3.Angle(lamp.forward, to) > angle * 0.5f) return false;
+            return HasClearPath(origin, to);
+        }
 
+        bool HasClearPath(Vector3 origin, Vector3 to)
+        {
+            float distance = to.magnitude;
+            if (distance < 1e-3f) return true;
             int mask = config != null ? config.beamBlockMask.value : ~0;
             int n = Physics.RaycastNonAlloc(origin, to / distance, hits, distance, mask, QueryTriggerInteraction.Ignore);
             var blockers = hits;

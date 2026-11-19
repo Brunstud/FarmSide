@@ -18,6 +18,13 @@ namespace FarmSide.Finale
     [CreateAssetMenu(fileName = "FinaleConfig", menuName = "FarmSide/Finale Config")]
     public class FinaleConfig : ScriptableObject
     {
+        public const int InitialRobotDefault = 4;
+        public const int DeathRobotLimit = 6;
+        public const int RobotLimit = 10;
+        public const int LastWordsLimit = 6;
+        public const int UVNoteCount = 6;
+        public const string ReturnedName = "Sora";
+
         /// <summary>One prop prefab instance placed by Build Finale Scene (prefab = file name under Finale/Props).</summary>
         [Serializable]
         public struct PropPlacement
@@ -56,6 +63,26 @@ namespace FarmSide.Finale
                 position = p;
                 euler = e;
                 fontSize = size;
+            }
+        }
+
+        [Serializable]
+        public struct UVNotePlacement
+        {
+            [TextArea] public string text;
+            [Min(0)] public int signerIndex;
+            [Tooltip("Centre in room layout coordinates. The rotated -Z axis faces the reader.")]
+            public Vector3 position;
+            public Vector3 euler;
+            [Min(0.01f)] public float width;
+
+            public UVNotePlacement(string text, int signerIndex, Vector3 position, Vector3 euler, float width)
+            {
+                this.text = text;
+                this.signerIndex = signerIndex;
+                this.position = position;
+                this.euler = euler;
+                this.width = width;
             }
         }
 
@@ -274,6 +301,7 @@ namespace FarmSide.Finale
         public string keyboardRestart = "<Keyboard>/home";
         public Key debugChaserKey = Key.Digit8;
         public Key debugInvincibleKey = Key.Digit9;
+        public Key debugLiquidationKey = Key.Digit0;
         public Key debugOverlayKey = Key.F11;
         public Key debugCaughtKey = Key.Digit1;
         public Key debugEscapeKey = Key.Digit2;
@@ -292,7 +320,10 @@ namespace FarmSide.Finale
         public string debugGateLabel = "Gate";
         public string debugFlashLabel = "Flash";
         public string debugStunnedLabel = "stunned";
-        public string debugControls = "F11 hide · Ctrl+1 caught · 2 escape · 3 respawn · 4 freeze all · 5 noise · 6 light return door · 7 return ending · 8 chaser mode · 9 invincible";
+        public string debugControls = "F11 hide · Ctrl+0 simulate death · 1 caught · 2 escape · 3 respawn · 4 freeze all · 5 noise · 6 light return door · 7 return ending · 8 chaser mode · 9 invincible";
+        public string debugUVNotesLabel = "UV notes read";
+        public string debugLastWordsLabel = "Last words written";
+        public string debugNamePoolLabel = "Name pool position";
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         public static bool DebugEnabled => true;
@@ -334,6 +365,7 @@ namespace FarmSide.Finale
         [Tooltip("How fast the beam blends between normal and focus (per second, 0-1 lerp factor scale).")]
         public float focusBlendSpeed = 8f;
         public Color uvColor = new Color(0.55f, 0.25f, 1f);
+        [Range(0.01f, 0.99f)] public float beamInnerAngleRatio = 0.6f;
         public float uvIntensityMultiplier = 0.35f;
         [Tooltip("UV light freezes chasers too (default false: reading messages in UV is a risk).")]
         public bool uvFreezes = false;
@@ -388,11 +420,14 @@ namespace FarmSide.Finale
         public float chestFallbackHeight = 1.2f;
 
         [Header("Chasers: counts")]
-        public int baseCount = 6;
+        public int baseCount = InitialRobotDefault;
         [Tooltip("One more chaser per death, up to this many extra.")]
-        public int maxExtra = 4;
+        public int maxExtra = DeathRobotLimit;
         [Tooltip("Hard cap of chasers alive at once (lower it on Quest if needed).")]
-        public int maxActive = 10;
+        [Range(1, RobotLimit)] public int maxActive = RobotLimit;
+        public int RobotCapacity => Mathf.Clamp(maxActive, 1, RobotLimit);
+        public int InitialRobotCount => Mathf.Clamp(baseCount, 0, RobotCapacity);
+        public int DeathRobotCapacity => Mathf.Clamp(maxExtra, 0, Mathf.Min(DeathRobotLimit, RobotCapacity - InitialRobotCount));
 
         [Header("Chasers: spawning")]
         public float entranceClearRadius = 5f;
@@ -406,6 +441,7 @@ namespace FarmSide.Finale
         [Range(0f, 1f)] public float anchorSpawnFraction = 0.4f;
         [Tooltip("Step used to push the death-spot robot out of the excluded areas, toward the room.")]
         public float deathSpotPushStep = 0.25f;
+        [Min(0f)] public float deathSpotMinSpacing = 0.9f;
 
         [Header("Chasers: spawning behind the player")]
         public float respawnIntervalMin = 25f;
@@ -483,22 +519,77 @@ namespace FarmSide.Finale
         public float nameColumnStartZ = 2.6f;
         public float nameColumnWidth = 0.6f;
         public float nameTopY = 1.88f;
-        public float nameBottomY = 1.22f;
+        public float nameBottomY = 1.18f;
         public float nameLineHeight = 0.066f;
-        public float nameFontSize = 0.42f;
+        [Min(0.01f)] public float nameLetterHeight = 0.043f;
+        [Min(0.001f)] public float nameStrokeWidth = 0.003f;
+        [Min(0.001f)] public float nameWallSurfaceOffset = 0.003f;
+        [Min(0f)] public float nameStrikeOverhang = 0.012f;
         [Tooltip("Carved text / strike / tally colour (dark, not lit: only visible under the flashlight).")]
         public Color carveColor = new Color(0.07f, 0.065f, 0.06f);
         public float strikeThickness = 0.006f;
-        public float strikeSeconds = 0.8f;
-        public float tallyStartZ = 4.25f;
-        public float tallyY = 1.84f;
-        public float tallyHeight = 0.075f;
-        public float tallySpacing = 0.028f;
+        public float strikeSeconds = 0.5f;
+        public float tallyY = 2.06f;
+        public float tallyHeight = 0.065f;
+        public float tallySpacing = 0.041f;
         public float tallyGroupGap = 0.05f;
-        [Tooltip("The one name that is NOT crossed out. Never a robot; must not be in characterNames.")]
-        public string returnedName = "Sora";
+        [Min(0.01f)] public float tallyRowSpacing = 0.075f;
         [Tooltip("Position of the returned name in the list on the wall.")]
         public int returnedNameIndex = 2;
+
+        public int LastWordsCount => Mathf.Min(lastWords.Length, LastWordsLimit);
+
+        [Header("Level liquidation")]
+        [Min(0f)] public float liquidationSeconds = 4f;
+        [Min(0f)] public float nameCarveSeconds = 1f;
+        [Min(0f)] public float tallyCarveSeconds = 0.3f;
+        [Min(0f)] public float lastWordsWriteSeconds = 2f;
+        [Min(0.005f)] public float lastWordsLetterHeight = 0.026f;
+        [Min(0.001f)] public float lastWordsStrokeWidth = 0.0025f;
+        [Min(0.001f)] public float lastWordsLineHeight = 0.035f;
+        [TextArea] public string[] lastWords =
+        {
+            "They can't move while the light is on them.",
+            "Don't walk too close. They wake up.",
+            "Don't trust the dark behind you.",
+            "Press A. The purple light shows what we wrote.",
+            "Hold B to see further. Flash if they get too close.",
+            "Why is the door behind us always warm?",
+        };
+
+        [Header("UV blacklight")]
+        [ColorUsage(true, true)] public Color uvInkColor = new Color(0.86f, 0.70f, 1.3f, 1f);
+        [Range(0.01f, 0.99f)] public float uvRangeFadeStart = 0.65f;
+        [Min(0.01f)] public float uvNoteFontSize = 0.42f;
+        [Min(0.01f)] public float uvNoteTextHeight = 0.35f;
+        [Min(0.01f)] public float uvReadDistance = 3f;
+        [Min(0f)] public float uvReadSeconds = 0.5f;
+        [Range(0.01f, 1f)] public float uvReadMinimumLight = 0.1f;
+        [Range(3, 9)] public int uvOcclusionSamplesAcross = 5;
+        public List<UVNotePlacement> uvNotes = new List<UVNotePlacement>
+        {
+            new UVNotePlacement("She calls all of us Sunshine.", 0, new Vector3(-7.342f, 2.26f, 5.08f), new Vector3(0f, -90f, 0f), 0.88f),
+            new UVNotePlacement("I counted the scratches. I stopped counting.", 1, new Vector3(-7.452f, 1.4f, 7.5f), new Vector3(0f, -90f, 0f), 0.98f),
+            new UVNotePlacement("The ribbon won't come off. I tried.", 2, new Vector3(-7.452f, 1.35f, 10.5f), new Vector3(0f, -90f, 0f), 0.98f),
+            new UVNotePlacement("It's cold out there. That's what she said.", 3, new Vector3(4.5f, 1.38f, 13.592f), Vector3.zero, 0.72f),
+            new UVNotePlacement("Don't stand still near the table. It never sleeps.", 0, new Vector3(7.492f, 1.32f, 14f), new Vector3(0f, 90f, 0f), 1.12f),
+            new UVNotePlacement("We all thought we were the first.", 1, new Vector3(1.5f, 1.4f, 26.992f), Vector3.zero, 1.05f),
+        };
+
+        [Header("Invisible writing (floor, independent of the flashlight)")]
+        public string floorWritingText = "Two doors. Only one is the way out.";
+        public Vector3 floorWritingPosition = new Vector3(-0.6f, 0.004f, 6.1f);
+        public Vector3 floorWritingEuler = new Vector3(90f, 0f, 0f);
+        [Min(0.01f)] public float floorWritingFontSize = 0.56f;
+        public Vector2 floorWritingRect = new Vector2(2f, 0.22f);
+        [Tooltip("From the inscription toward the intended viewer, in room layout space.")]
+        public Vector3 floorWritingViewDirection = new Vector3(0f, 0.55f, -0.83f);
+        [Range(0f, 89f)] public float floorWritingFadeStartDegrees = 12f;
+        [Range(1f, 89f)] public float floorWritingFadeEndDegrees = 29f;
+        [Range(0f, 1f)] public float floorWritingOpacity = 0.8f;
+        public Color floorWritingGroove = new Color(0.012f, 0.011f, 0.01f);
+        public Color floorWritingLip = new Color(0.19f, 0.17f, 0.15f);
+        [Range(0.1f, 2f)] public float floorWritingLipTexels = 0.85f;
 
         [Header("Messages (ordinary paint)")]
         public string messageFormat = "{0} —{1}";
@@ -534,15 +625,17 @@ namespace FarmSide.Finale
         public float gatePlaceholderVolume = 0.35f;
         public int gatePlaceholderSampleRate = 22050;
         public AudioClip scrapeClip;
+        public AudioClip writeClip;
         public AudioClip tagClickClip;
 
         // ================================================================== names
 
-        [Header("Names (the characters, in order; the first baseCount are the initial robots)")]
+        [Header("Names (shuffled once per run)")]
         public List<string> characterNames = new List<string>
         {
-            "Ren", "Mika", "Aoi", "Yuu", "Haru", "Rin", "Kai", "Nao", "Emi", "Toma",
-            "Yuki", "Rui", "Sana", "Mei", "Riku", "Hana", "Shin", "Noa", "Kei", "Ayu",
+            "Alex", "Sam", "Max", "Ben", "Finn", "Jude", "Jack", "Owen", "Theo", "Nate",
+            "Cole", "Luke", "Leo", "Kit", "Ned", "Rose", "Ivy", "June", "Lucy", "Nell",
+            "Grace", "Eve", "Mia", "Ada", "Lily", "Kate", "Ruth", "Jane", "Mae", "Wren",
         };
 
         void OnValidate()
@@ -552,7 +645,7 @@ namespace FarmSide.Finale
             behindDistanceMax = Mathf.Max(behindDistanceMin, behindDistanceMax);
             baseCount = Mathf.Max(0, baseCount);
             maxExtra = Mathf.Max(0, maxExtra);
-            maxActive = Mathf.Max(1, maxActive);
+            maxActive = RobotCapacity;
             doorLightRange = Mathf.Clamp(doorLightRange, 0f, 3.5f);
             gateSocketRadius = Mathf.Max(0.01f, gateSocketRadius);
             nameLineHeight = Mathf.Max(0.02f, nameLineHeight);

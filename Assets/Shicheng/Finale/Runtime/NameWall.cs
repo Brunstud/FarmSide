@@ -1,188 +1,260 @@
-using System.Collections;
+﻿using System.Collections;
 using System.Collections.Generic;
-using TMPro;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 namespace FarmSide.Finale
 {
-    /// <summary>
-    /// The name wall on the left wall inside the entrance (also the in-scene "level transition" record). Hand-carved:
-    /// dark, lit text (only visible under the flashlight), no explanation anywhere.
-    ///   - A column of names: every previous character (CopyRegistry.PreviousNames), each crossed out by a thin line.
-    ///   - One name that is NOT crossed out: FinaleConfig.returnedName ("Sora", inserted at returnedNameIndex) - the
-    ///     one who went back. There is no robot with that name.
-    ///   - A row of tally marks (groups of five), one per crossed-out name.
-    /// After a death the newest name appears at the end and is crossed out in strikeSeconds (scrape sound).
-    /// Layout (Finale_Root space, on the wall surface x = nameWallSurfaceX, facing +X): columns from nameColumnStartZ
-    /// toward +Z, lines from nameTopY down to nameBottomY; tallies at tallyStartZ / tallyY.
-    /// </summary>
+    /// <summary>The original names, the returning character, and all completed liquidations on one wall.</summary>
     public class NameWall : MonoBehaviour
     {
         public FinaleConfig config;
         public CopyRegistry registry;
-        [Tooltip("Finale_Root (room space).")]
+        [Tooltip("Room layout space (Finale_Root/Generated).")]
         public Transform roomRoot;
-        [Tooltip("Placeholder scrape when a name is crossed out (clip: FinaleConfig.scrapeClip).")]
         public AudioSource audioSource;
 
-        /// <summary>World position of the newest name (respawn: the player wakes facing it).</summary>
         public Vector3 NewestNamePosition { get; private set; }
-        public int CrossedCount { get; private set; }
+        public int LastWordsWritten { get; private set; }
 
+        public static bool SupportsCharacter(char character) => WallStrokes.Supports(character);
+
+        readonly List<Mesh> meshes = new List<Mesh>();
         Transform content;
-        static Mesh quadMesh;
+        WallStrokes activeName, activeStrike, activeTally, activeWords;
+        Mesh nameMesh, strikeMesh, tallyMesh, wordsMesh;
+        bool prepared;
 
-        void Start() => Rebuild(false);
+        void Start() => Rebuild();
+        void OnDestroy() => ClearContent();
 
-        /// <summary>Redraw the wall from the registry; animateNewest = cross out the last name with the animation.</summary>
-        public void Rebuild(bool animateNewest)
+        public void Rebuild(int animateDeath = 0)
         {
             if (config == null || registry == null) return;
-            StopAllCoroutines();
-            if (content != null) Destroy(content.gameObject);
+            ClearContent();
+            prepared = animateDeath > 0;
+            LastWordsWritten = 0;
             content = new GameObject("Carvings (runtime)").transform;
-            content.SetParent(Room, false);
+            content.SetParent(roomRoot != null ? roomRoot : transform, false);
+            content.SetLocalPositionAndRotation(
+                new Vector3(config.nameWallSurfaceX + config.nameWallSurfaceOffset, 0f, config.nameColumnStartZ),
+                Quaternion.Euler(0f, -90f, 0f));
 
-            var names = new List<string>(registry.PreviousNames);
-            int newestIndex = names.Count - 1;
-            string kept = config.returnedName;
-            int keptIndex = -1;
-            if (!string.IsNullOrEmpty(kept))
+            float margin = config.nameColumnStartZ - config.nameWallZMin;
+            float wallWidth = Mathf.Max(config.nameWallZMax - config.nameColumnStartZ - margin, 0.1f);
+            int columns = Mathf.Max(1, Mathf.CeilToInt(wallWidth / Mathf.Max(0.1f, config.nameColumnWidth)));
+            float columnWidth = wallWidth / columns;
+            int originalCount = registry.InitialNames.Count;
+            int crossedCount = originalCount + registry.Deaths;
+            int keptIndex = Mathf.Clamp(config.returnedNameIndex, 0, originalCount);
+            var entries = new Entry[crossedCount + 1];
+
+            int crossedIndex = 0;
+            for (int i = 0; i < entries.Length; i++)
             {
-                keptIndex = Mathf.Clamp(config.returnedNameIndex, 0, names.Count);
-                names.Insert(keptIndex, kept);
-                if (keptIndex <= newestIndex) newestIndex++;
+                if (i == keptIndex)
+                {
+                    entries[i].Name = FinaleConfig.ReturnedName;
+                    continue;
+                }
+
+                int deathNumber = crossedIndex - originalCount + 1;
+                entries[i].Crossed = true;
+                entries[i].Animate = prepared && deathNumber == animateDeath;
+                if (deathNumber <= 0)
+                    entries[i].Name = registry.InitialNames[crossedIndex];
+                else
+                {
+                    entries[i].Name = registry.DeathRecords[deathNumber - 1].Name;
+                    if (deathNumber <= config.LastWordsCount)
+                    {
+                        entries[i].Words = string.Format(config.messageFormat, config.lastWords[deathNumber - 1], entries[i].Name);
+                        if (!entries[i].Animate) LastWordsWritten++;
+                    }
+                }
+                crossedIndex++;
             }
 
-            int rows = Mathf.Max(1, Mathf.FloorToInt((config.nameTopY - config.nameBottomY) / config.nameLineHeight) + 1);
-            float x = config.nameWallSurfaceX + 0.002f;
-            Quaternion facing = Quaternion.Euler(0f, -90f, 0f);   // readable from +X, reading toward +Z
-            CrossedCount = 0;
+            float scale = 1f;
+            while (!Layout(entries, columns, columnWidth, scale)) scale *= 0.85f;
 
-            for (int i = 0; i < names.Count; i++)
+            var fixedCarvings = new WallStrokes();
+            var fixedWords = new WallStrokes();
+            activeName = new WallStrokes();
+            activeStrike = new WallStrokes();
+            activeTally = new WallStrokes();
+            activeWords = new WallStrokes();
+            foreach (var entry in entries)
             {
-                int col = i / rows, row = i % rows;
-                float z = config.nameColumnStartZ + col * config.nameColumnWidth;
-                float y = config.nameTopY - row * config.nameLineHeight;
-                var t = FinaleText.Create(content, "Name_" + names[i], config, names[i], config.nameFontSize, config.carveColor,
-                    true, TextAlignmentOptions.MidlineLeft, new Vector2(config.nameColumnWidth, config.nameLineHeight));
-                t.transform.localPosition = new Vector3(x, y, z);
-                t.transform.localRotation = facing * Quaternion.Euler(0f, 0f, Jitter(i, 1.2f));
-                if (i == newestIndex) NewestNamePosition = t.transform.position;
+                float overhang = Mathf.Min(config.nameStrikeOverhang, columnWidth * 0.1f);
+                float letterHeight = Mathf.Min(config.nameLetterHeight * scale,
+                    (columnWidth * 0.9f - overhang) / (WallStrokes.LetterAdvance * entry.Name.Length));
+                (entry.Animate ? activeName : fixedCarvings).AddText(entry.Name, entry.Position,
+                    letterHeight, config.nameStrokeWidth * scale);
+                if (!entry.Crossed) continue;
 
-                if (i == keptIndex) continue;   // the one name that is not crossed out
-                CrossedCount++;
-                float width = FinaleText.LineWidth(t);
-                var strike = Line(content, "Strike_" + names[i], width + 0.02f, config.strikeThickness);
-                strike.localPosition = new Vector3(x + 0.001f, y + Jitter(i + 31, 0.004f), z - 0.01f);
-                strike.localRotation = facing * Quaternion.Euler(0f, 0f, Jitter(i + 7, 3f));
-                if (animateNewest && i == newestIndex) StartCoroutine(StrikeRoutine(strike, width + 0.02f));
-                else SetLineLength(strike, width + 0.02f, 1f);
+                float width = entry.Name.Length * letterHeight * WallStrokes.LetterAdvance;
+                Vector2 strikeCentre = entry.Position - Vector2.up * (letterHeight * 0.12f);
+                (entry.Animate ? activeStrike : fixedCarvings).AddLine(
+                    strikeCentre - Vector2.right * overhang * 0.5f,
+                    strikeCentre + new Vector2(width + overhang * 0.5f, config.strikeThickness * scale),
+                    config.strikeThickness * scale, -config.nameWallSurfaceOffset * 0.5f);
+                NewestNamePosition = content.TransformPoint(entry.Position + Vector2.right * width * 0.5f);
+
+                if (entry.Lines == null) continue;
+                Vector2 paintOrigin = entry.Position - Vector2.up * (config.nameLineHeight * scale * 0.75f);
+                foreach (string line in entry.Lines)
+                {
+                    (entry.Animate ? activeWords : fixedWords).AddText(line, paintOrigin,
+                        config.lastWordsLetterHeight * scale, config.lastWordsStrokeWidth * scale);
+                    paintOrigin.y -= config.lastWordsLineHeight * scale;
+                }
             }
 
-            BuildTallies(x, facing, animateNewest);
-            if (names.Count == 0) NewestNamePosition = Room.TransformPoint(new Vector3(x, config.nameTopY, config.nameColumnStartZ));
+            AddTallies(fixedCarvings, crossedCount, wallWidth, prepared ? originalCount + animateDeath - 1 : -1);
+            AddMesh(fixedCarvings, "Carved names and tallies");
+            if (LastWordsWritten > 0) AddMesh(fixedWords, "Previous last words", pigment: config.paintColor);
+            if (!prepared) return;
+            nameMesh = AddMesh(activeName, "Carving name", true);
+            strikeMesh = AddMesh(activeStrike, "Carving strike", true);
+            tallyMesh = AddMesh(activeTally, "Carving tally", true);
+            wordsMesh = animateDeath <= config.LastWordsCount
+                ? AddMesh(activeWords, "Writing last words", true, config.paintColor) : null;
         }
 
-        void BuildTallies(float x, Quaternion facing, bool animateNewest)
+        struct Entry
         {
-            float z = config.tallyStartZ;
-            for (int i = 0; i < CrossedCount; i++)
+            public string Name, Words;
+            public string[] Lines;
+            public Vector2 Position;
+            public bool Crossed, Animate;
+        }
+
+        bool Layout(Entry[] entries, int columns, float columnWidth, float scale)
+        {
+            int column = 0;
+            float rowHeight = Mathf.Max(config.nameLineHeight, config.nameLetterHeight) * scale;
+            float paintHeight = config.lastWordsLineHeight * scale;
+            float y = config.nameTopY;
+            float bottom = Mathf.Min(config.nameBottomY, y - 0.1f);
+            int charactersPerLine = Mathf.Max(1, Mathf.FloorToInt(columnWidth * 0.9f /
+                (config.lastWordsLetterHeight * scale * WallStrokes.LetterAdvance)));
+            for (int i = 0; i < entries.Length; i++)
             {
-                int inGroup = i % 5;
-                if (i > 0 && inGroup == 0) z += config.tallyGroupGap;
-                Transform mark;
-                if (inGroup < 4)
+                ref Entry entry = ref entries[i];
+                entry.Lines = entry.Words != null ? Wrap(entry.Words, charactersPerLine) : null;
+                float space = rowHeight + (entry.Lines?.Length ?? 0) * paintHeight;
+                if (y - space < bottom)
                 {
-                    mark = Line(content, "Tally_" + i, config.tallyHeight, config.strikeThickness * 0.8f);
-                    mark.localPosition = new Vector3(x + 0.001f, config.tallyY - config.tallyHeight * 0.5f, z);
-                    mark.localRotation = facing * Quaternion.Euler(0f, 0f, 90f + Jitter(i, 4f));
-                    z += config.tallySpacing;
-                    SetLineLength(mark, config.tallyHeight, 1f);
+                    if (y == config.nameTopY || ++column >= columns) return false;
+                    y = config.nameTopY;
+                    if (y - space < bottom) return false;
+                }
+                entry.Position = new Vector2(column * columnWidth, y);
+                y -= space;
+            }
+            return true;
+        }
+
+        static string[] Wrap(string text, int width)
+        {
+            var lines = new List<string>();
+            while (text.Length > width)
+            {
+                int end = text.LastIndexOf(' ', width);
+                if (end <= 0) end = width;
+                lines.Add(text.Substring(0, end));
+                text = text.Substring(end).TrimStart();
+            }
+            lines.Add(text);
+            return lines.ToArray();
+        }
+
+        void AddTallies(WallStrokes fixedCarvings, int count, float width, int animatedIndex)
+        {
+            int rowCount = Mathf.Max(1, 1 + Mathf.FloorToInt(
+                (config.tallyY - config.nameTopY - config.nameLetterHeight - config.tallyHeight) / config.tallyRowSpacing));
+            int groups = (count + 4) / 5;
+            float groupAdvance = config.tallySpacing * 4f + config.tallyGroupGap;
+            int groupsPerRow = Mathf.Max(1, Mathf.FloorToInt(width / groupAdvance));
+            groupsPerRow = Mathf.Max(groupsPerRow, (groups + rowCount - 1) / rowCount);
+            float scale = Mathf.Min(1f, width / (groupsPerRow * groupAdvance));
+            float height = config.tallyHeight * scale;
+            float spacing = config.tallySpacing * scale;
+            for (int i = 0; i < count; i++)
+            {
+                int group = i / 5;
+                int mark = i % 5;
+                float x = (group % groupsPerRow) * groupAdvance * scale;
+                float y = config.tallyY - (group / groupsPerRow) * config.tallyRowSpacing;
+                Vector2 start, end;
+                if (mark == 4)
+                {
+                    start = new Vector2(x - spacing * 0.18f, y - height * 0.36f);
+                    end = new Vector2(x + spacing * 3.2f, y + height * 0.36f);
                 }
                 else
                 {
-                    // the fifth mark: a diagonal through the four before it
-                    float span = config.tallySpacing * 4f;
-                    float length = Mathf.Sqrt(span * span + config.tallyHeight * config.tallyHeight);
-                    mark = Line(content, "Tally_" + i, length, config.strikeThickness * 0.8f);
-                    float startZ = z - span - config.tallySpacing * 0.3f;
-                    mark.localPosition = new Vector3(x + 0.0015f, config.tallyY - config.tallyHeight * 0.5f, startZ);
-                    mark.localRotation = facing * Quaternion.Euler(0f, 0f, Mathf.Atan2(config.tallyHeight, span) * Mathf.Rad2Deg);
-                    SetLineLength(mark, length, 1f);
+                    x += mark * spacing;
+                    start = new Vector2(x, y - height * 0.5f);
+                    end = new Vector2(x + spacing * 0.12f, y + height * 0.5f);
                 }
-                if (animateNewest && i == CrossedCount - 1) mark.gameObject.SetActive(false);
-                if (animateNewest && i == CrossedCount - 1) StartCoroutine(ShowLater(mark.gameObject, config.strikeSeconds));
+                (i == animatedIndex ? activeTally : fixedCarvings).AddLine(start, end, config.strikeThickness * scale,
+                    mark == 4 ? -config.nameWallSurfaceOffset * 0.5f : 0f);
             }
         }
 
-        IEnumerator ShowLater(GameObject go, float seconds)
+        public IEnumerator PlayLiquidation()
         {
-            yield return new WaitForSeconds(seconds);
-            if (go != null) go.SetActive(true);
+            if (!prepared) yield break;
+            prepared = false;
+            float started = Time.unscaledTime;
+            PlayClip(config.scrapeClip);
+            yield return Animate(activeName, nameMesh, config.nameCarveSeconds);
+            yield return Animate(activeStrike, strikeMesh, config.strikeSeconds);
+            yield return Animate(activeTally, tallyMesh, config.tallyCarveSeconds);
+            if (wordsMesh != null)
+            {
+                PlayClip(config.writeClip);
+                yield return Animate(activeWords, wordsMesh, config.lastWordsWriteSeconds);
+                LastWordsWritten++;
+            }
+            while (Time.unscaledTime - started < config.liquidationSeconds) yield return null;
         }
 
-        IEnumerator StrikeRoutine(Transform strike, float length)
+        void PlayClip(AudioClip clip)
         {
-            SetLineLength(strike, length, 0f);
-            yield return new WaitForSeconds(0.3f);   // the fade-in has started; let the eye find it
-            if (audioSource != null && config.scrapeClip != null)
+            if (audioSource == null || clip == null) return;
+            audioSource.transform.position = NewestNamePosition;
+            audioSource.PlayOneShot(clip);
+        }
+
+        static IEnumerator Animate(WallStrokes strokes, Mesh mesh, float seconds)
+        {
+            float started = Time.unscaledTime;
+            while (Time.unscaledTime - started < seconds)
             {
-                audioSource.transform.position = strike.position;
-                audioSource.PlayOneShot(config.scrapeClip);
-            }
-            float seconds = Mathf.Max(0.05f, config.strikeSeconds);
-            for (float t = 0f; t < seconds; t += Time.deltaTime)
-            {
-                SetLineLength(strike, length, t / seconds);
+                strokes.Draw(mesh, (Time.unscaledTime - started) / seconds);
                 yield return null;
             }
-            SetLineLength(strike, length, 1f);
+            strokes.Draw(mesh, 1f);
         }
 
-        float Jitter(int seed, float amplitude)
+        Mesh AddMesh(WallStrokes strokes, string label, bool animated = false, Color? pigment = null)
         {
-            float n = Mathf.Sin(seed * 12.9898f + 78.233f) * 43758.5453f;
-            return (n - Mathf.Floor(n) - 0.5f) * 2f * amplitude;
+            var mesh = strokes.CreateMesh(content, label, config.carveMaterial, animated, pigment);
+            meshes.Add(mesh);
+            return mesh;
         }
 
-        Transform Room => roomRoot != null ? roomRoot : transform;
-
-        /// <summary>A thin carved line: a pivot at its start, the quad child stretched along the pivot's +X.</summary>
-        Transform Line(Transform parent, string objectName, float length, float thickness)
+        void ClearContent()
         {
-            var pivot = new GameObject(objectName).transform;
-            pivot.SetParent(parent, false);
-            var q = new GameObject("Quad");
-            q.transform.SetParent(pivot, false);
-            q.transform.localScale = new Vector3(length, thickness, 1f);
-            q.transform.localPosition = new Vector3(length * 0.5f, 0f, 0f);
-            q.AddComponent<MeshFilter>().sharedMesh = QuadMesh();
-            var r = q.AddComponent<MeshRenderer>();
-            r.sharedMaterial = config.carveMaterial;
-            r.shadowCastingMode = ShadowCastingMode.Off;
-            if (config.carveMaterial == null) Debug.LogWarning("[Finale] FinaleConfig.carveMaterial is empty (run Build Finale Scene).", this);
-            return pivot;
-        }
-
-        static void SetLineLength(Transform pivot, float length, float k)
-        {
-            if (pivot == null || pivot.childCount == 0) return;
-            var q = pivot.GetChild(0);
-            float l = Mathf.Max(0.0001f, length * Mathf.Clamp01(k));
-            q.localScale = new Vector3(l, q.localScale.y, 1f);
-            q.localPosition = new Vector3(l * 0.5f, 0f, 0f);
-            q.gameObject.SetActive(k > 0f);
-        }
-
-        static Mesh QuadMesh()
-        {
-            if (quadMesh != null) return quadMesh;
-            var tmp = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            quadMesh = tmp.GetComponent<MeshFilter>().sharedMesh;
-            Destroy(tmp);
-            return quadMesh;
+            if (content != null)
+            {
+                content.gameObject.SetActive(false);
+                Destroy(content.gameObject);
+            }
+            foreach (var mesh in meshes) Destroy(mesh);
+            meshes.Clear();
         }
     }
 }

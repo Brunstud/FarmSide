@@ -11,11 +11,8 @@ namespace FarmSide.Finale
     ///   Running         : the first time the camera is deeper than returnDoorLightZ, the entrance becomes the warm
     ///                     ReturnDoor (lights up in returnDoorLightSeconds, hum; the basement is closed from then on).
     ///                     Before that the doorway is an ordinary opening and the player may walk back (no ending).
-    ///   caught          : remember where the player died; fade to black, clear the robots, deaths + 1, next character;
-    ///                     the flashlight stays in the hand (attached) and on; the rig moves to EntrancePoint facing the
-    ///                     name wall (the newest name); the return door is lit; the next round spawns (the dead one at
-    ///                     the death spot); fade in; the newest name is crossed out and the wrist tag scrambles to the
-    ///                     new name; Raise finale:caught then finale:restart.
+    ///   caught          : record the death, fade and wake the next character at the name wall. Rebuild dormant robots
+    ///                     from the death records and keep them paused until the wall finishes the liquidation.
     ///   escape          : the camera enters ExitTrigger (cold white door) -> fade to white ... story:finale_escaped.
     ///   return          : the return door is lit and the camera enters ReturnTrigger -> fade to warm amber, clear the
     ///                     robots, darkness off, rig to NPCPoint ending_return_spawn (else ending_spawn, else stay),
@@ -30,6 +27,7 @@ namespace FarmSide.Finale
         public const string SignalCaught = "finale:caught";
         public const string SignalGiveUp = "finale:give_up";
         public const string SignalRestart = "finale:restart";
+        public const string SignalLiquidationDone = "finale:liquidation_done";
         public const string SignalEscaped = "story:finale_escaped";
         public const string SignalReturned = "story:finale_returned";
 
@@ -39,6 +37,7 @@ namespace FarmSide.Finale
         public FinaleAtmosphere atmosphere;
         public ScreenFader fader;
         public NameWall nameWall;
+        public UVNote[] uvNotes = System.Array.Empty<UVNote>();
         public WristTag wristTag;
         public EntryGate entryGate;
         public DarknessThreshold darknessThreshold;
@@ -88,6 +87,7 @@ namespace FarmSide.Finale
             restartHeldTime = 0f;
             restartRequiresRelease = true;
             if (wristTag != null) wristTag.SetRestartProgress(0f);
+            if (uvNotes.Length > 0) FlashlightBeam.PublishUV(false, config);
         }
 
         void OnDestroy()
@@ -118,6 +118,16 @@ namespace FarmSide.Finale
             }
         }
 
+        void LateUpdate()
+        {
+            if (uvNotes.Length == 0 || config == null || registry == null) return;
+            bool inPlay = State == FinaleState.Running || State == FinaleState.Resetting;
+            var beam = FlashlightBeam.PublishUV(inPlay, config);
+            var camera = State == FinaleState.Running && beam != null ? FinalePlayer.Camera : null;
+            foreach (var note in uvNotes)
+                if (note != null) note.Evaluate(beam, camera != null ? camera.transform : null, config, registry);
+        }
+
         bool UpdateRestart(bool hasCamera)
         {
             bool pressed = restartMenu.IsPressed() || restartKeyboard?.IsPressed() == true;
@@ -138,7 +148,7 @@ namespace FarmSide.Finale
             restartRequiresRelease = true;
             restartHeldTime = 0f;
             if (wristTag != null) wristTag.SetRestartProgress(0f);
-            StartCoroutine(CaughtRoutine(true));
+            StartCoroutine(CaughtRoutine(CopyRegistry.DeathCause.GaveUp));
             return true;
         }
 
@@ -148,12 +158,13 @@ namespace FarmSide.Finale
         {
             Debug.Log("[Finale] Idle -> Running (entered)", this);
             State = FinaleState.Running;
-            registry.ResetRun();
+            for (int i = 0; i < uvNotes.Length; i++)
+                if (uvNotes[i] != null) uvNotes[i].Initialize(config, registry, i);
             GameEvents.Raise(SignalEnter);
-            director.SpawnRound(registry.Deaths);
-            director.Running = true;
+            director.SpawnRound();
+            director.ResumeRound();
             registry.BeginRound();
-            if (nameWall != null) nameWall.Rebuild(false);
+            if (nameWall != null) nameWall.Rebuild();
             if (wristTag != null) wristTag.SetName(registry.CurrentName, false);
         }
 
@@ -171,22 +182,29 @@ namespace FarmSide.Finale
         void OnPlayerCaught(Chaser by)
         {
             if (State != FinaleState.Running) return;
-            StartCoroutine(CaughtRoutine());
+            StartCoroutine(CaughtRoutine(CopyRegistry.DeathCause.Captured));
         }
 
         /// <summary>Debug Ctrl+1 / external: the player is caught now (only while running).</summary>
         public void ForceCaught()
         {
-            if (State == FinaleState.Running) StartCoroutine(CaughtRoutine());
+            if (State == FinaleState.Running) StartCoroutine(CaughtRoutine(CopyRegistry.DeathCause.Captured));
             else Debug.Log($"[Finale] ForceCaught ignored in state {State}.", this);
         }
 
-        IEnumerator CaughtRoutine(bool gaveUp = false)
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        public void SimulateDeath()
+        {
+            if (State == FinaleState.Running) StartCoroutine(CaughtRoutine(CopyRegistry.DeathCause.Debug));
+        }
+#endif
+
+        IEnumerator CaughtRoutine(CopyRegistry.DeathCause cause)
         {
             State = FinaleState.Resetting;
             director.Running = false;
-            Vector3 deathFeet = FinalePlayer.Feet;
-            Vector3 deathForward = FinalePlayer.FlatForward;
+            var death = registry.RecordDeath(cause, FinalePlayer.Feet, FinalePlayer.FlatForward);
+            bool gaveUp = cause == CopyRegistry.DeathCause.GaveUp;
             if (wristTag != null) wristTag.SetRestartProgress(0f);
             if (gaveUp) GameEvents.Raise(SignalGiveUp);
             Debug.Log(gaveUp ? "[Finale] Running -> Resetting (gave up)" : "[Finale] Running -> Resetting (caught)", this);
@@ -194,9 +212,7 @@ namespace FarmSide.Finale
             if (fader != null) yield return fader.FadeOut(Color.black, config.fadeToBlackSeconds);
 
             director.ClearAll();
-            registry.EndRound();
-            registry.NextCharacter();
-            if (nameWall != null) nameWall.Rebuild(true);   // the newest name appears (crossed out after the fade-in)
+            if (nameWall != null) nameWall.Rebuild(death.DeathNumber);
 
             KeepFlashlightInHand();
             Vector3 face = nameWall != null ? nameWall.NewestNamePosition - (entrancePoint != null ? entrancePoint.position : FinalePlayer.Feet)
@@ -205,16 +221,20 @@ namespace FarmSide.Finale
             if (returnDoor != null) returnDoor.SetLitImmediate();
             yield return null;   // let the rig settle before spawning around it
 
-            director.SpawnRound(registry.Deaths, true, deathFeet, deathForward);
+            director.SpawnRound();
             if (wristTag != null) wristTag.SetName(registry.CurrentName, true);
             if (fader != null) yield return fader.FadeIn(config.fadeFromBlackSeconds);
 
-            State = FinaleState.Running;
-            director.Running = true;
             registry.BeginRound();
+            if (nameWall != null) yield return nameWall.PlayLiquidation();
+            else yield return new WaitForSecondsRealtime(config.liquidationSeconds);
+
+            State = FinaleState.Running;
+            director.ResumeRound();
             Debug.Log("[Finale] Resetting -> Running", this);
             if (!gaveUp) GameEvents.Raise(SignalCaught);
             GameEvents.Raise(SignalRestart);
+            GameEvents.Raise(SignalLiquidationDone);
         }
 
         /// <summary>The flashlight stays with the player: attached to the hand that held it (right by default), on.</summary>
@@ -333,7 +353,7 @@ namespace FarmSide.Finale
                 Debug.Log($"[Finale] respawn ignored in state {State}.", this);
                 return;
             }
-            director.SpawnRound(registry.Deaths);
+            director.SpawnRound();
         }
 
         static Quaternion Facing(Transform t) => t != null ? Quaternion.Euler(0f, t.eulerAngles.y, 0f) : Quaternion.identity;
