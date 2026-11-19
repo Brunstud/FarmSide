@@ -1,53 +1,37 @@
-using TMPro;
 using UnityEngine;
 
 namespace Yunfan
 {
-    // Writing that can only be read from one spot (e.g. lying on the bed).
-    // Fades in while the head is near the viewpoint and looking at it; counts as a clue once read.
+    // Something that is only found from one direction (the writing read from the pillow,
+    // the boarded doorway in the cellar). Hiding the writing is the HiddenInk shader's job;
+    // this only notices the player looking from the right angle and reports the find.
     public class ViewpointReveal : MonoBehaviour
     {
-        public Transform viewpoint;
-        public float radius = 0.55f;
-        public float maxAngle = 35f;
-        public TMP_Text text;
+        public Transform viewpoint;     // the eye has to be near the line from this object to here
+        public float maxAngle = 20f;
+        public float maxDistance;       // 0 = any
         public string taskGroup;
         public string taskId;
         public string foundMessage;
         public FeedbackPlayer foundFeedback;
 
-        Color color;
-        float alpha, readTime;
+        float readTime;
         bool found;
-
-        void Awake()
-        {
-            color = text.color;
-            Apply();
-        }
 
         void Update()
         {
             var cam = Camera.main;
-            bool view = cam != null
-                        && (cam.transform.position - viewpoint.position).magnitude < radius
-                        && Vector3.Angle(cam.transform.forward, transform.position - cam.transform.position) < maxAngle;
-            alpha = Mathf.MoveTowards(alpha, view ? 1f : 0f, Time.deltaTime * 1.5f);
-            Apply();
-            if (found || alpha < 1f) return;
-            readTime += Time.deltaTime;
+            if (found || cam == null) return;
+            Vector3 toEye = cam.transform.position - transform.position;
+            bool view = Vector3.Angle(toEye, viewpoint.position - transform.position) < maxAngle
+                        && Vector3.Angle(cam.transform.forward, -toEye) < 35f
+                        && (maxDistance <= 0f || toEye.magnitude < maxDistance);
+            readTime = view ? readTime + Time.deltaTime : 0f;
             if (readTime < 1f) return;
             found = true;
             if (foundFeedback != null) foundFeedback.Play();
             HintPanel.Toast(foundMessage, transform.position, false);
             TaskTracker.Report(taskGroup, taskId);
-        }
-
-        void Apply()
-        {
-            var c = color;
-            c.a *= alpha;
-            text.color = c;
         }
     }
 }

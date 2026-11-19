@@ -64,6 +64,7 @@ namespace Yunfan.EditorTools
             BuildLight();
             BuildUpperUnits();
 
+            Finish(kitchen.gameObject);
             PrefabUtility.SaveAsPrefabAssetAndConnect(kitchen.gameObject, PrefabPath, InteractionMode.AutomatedAction);
             var scene = indoor.scene;
             EditorSceneManager.MarkSceneDirty(scene);
@@ -268,6 +269,7 @@ namespace Yunfan.EditorTools
             spout.transform.localRotation = Quaternion.LookRotation(new Vector3(1f, 0.5f, 0f));
 
             Grabbable(root, 0.6f);
+            GripPose(root, new Vector3(0f, 0.195f, 0f), new Vector3(0f, 90f, 0f));     // by the top handle, spout forward
             var stream = Particles("PourStream", spout.transform, Vector3.zero, Quaternion.identity, psSoft, false,
                 70f, 0.5f, 0.35f, 0.016f, new Color(0.7f, 0.88f, 1f, 0.8f), 1f, 2f, 0.003f);
             var pour = root.AddComponent<PourSource>();
@@ -487,6 +489,7 @@ namespace Yunfan.EditorTools
             var knife = Root("Knife", kitchen, new Vector3(XB + 0.46f, y + 0.004f, bz), -90f);
             Visual(knife, Food, "cooking-knife", 0.38f, Vector3.zero, Vector3.zero, 2);
             Grabbable(knife, 0.15f);
+            GripPose(knife, new Vector3(-0.08f, 0.008f, 0f), new Vector3(0f, 90f, -90f));   // blade forward, edge down
             var tool = knife.AddComponent<Tool>();
             tool.toolId = "knife";
             tool.tip = Marker(knife.transform, "BladeTip", new Vector3(0.046f, 0.008f, 0.008f));
@@ -501,6 +504,7 @@ namespace Yunfan.EditorTools
             var salt = Root("SaltShaker", kitchen, new Vector3(XC + 0.11f, y + 0.004f, z + 0.12f), 0f);
             Visual(salt, Food, "shaker-salt", 0.5f, Vector3.zero, Vector3.zero, 2);
             Grabbable(salt, 0.1f);
+            GripPose(salt, new Vector3(0f, 0.05f, 0f), new Vector3(-45f, 0f, 0f));     // top tipped half way forward
             var top = Marker(salt.transform, "Holes", new Vector3(0f, 0.1f, 0f));
             top.localRotation = Quaternion.LookRotation(Vector3.up);
             var grains = Particles("SaltGrains", top, Vector3.zero, Quaternion.identity, psSoft, false,
@@ -515,6 +519,7 @@ namespace Yunfan.EditorTools
             var spoon = Root("CookingSpoon", kitchen, new Vector3(XC + 0.27f, y + 0.004f, z), -90f);
             Visual(spoon, Food, "cooking-spoon", 0.42f, Vector3.zero, Vector3.zero, 2);
             Grabbable(spoon, 0.1f);
+            GripPose(spoon, new Vector3(-0.09f, 0.005f, 0f), new Vector3(-45f, 90f, 0f));   // bowl forward and down
             var tool = spoon.AddComponent<Tool>();
             tool.toolId = "spoon";
             tool.tip = Marker(spoon.transform, "Bowl", new Vector3(0.105f, 0.004f, 0f));

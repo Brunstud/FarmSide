@@ -1,7 +1,10 @@
+using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using TMPro;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Audio;
 using UnityEngine.Rendering;
 using UnityEngine.XR.Interaction.Toolkit.Filtering;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
@@ -28,6 +31,7 @@ namespace Yunfan.EditorTools
             EnsureFolder("Assets/Yunfan", "Prefabs");
             EnsureFolder("Assets/Yunfan", "Audio");
             EnsureFolder("Assets/Yunfan", "Textures");
+            EnsureFolder("Assets/Yunfan", "Fonts");
             EnsureFolder("Assets/Yunfan", "Resources");
             EnsureFolder("Assets/Yunfan/Resources", "Yunfan");
             interactableLayer = LayerMask.NameToLayer("Interactable");
@@ -69,6 +73,72 @@ namespace Yunfan.EditorTools
             s.y = size.y > 0f ? size.y / b.size.y * own.y : (s.x + s.z) * 0.5f;
             report.AppendLine(Tag + " " + model + " native size " + b.size.ToString("F2") + " scale " + s.ToString("F3"));
             return Furniture(parent, name, model, minCorner, s, yaw);
+        }
+
+        // Call on a room just before it is saved as a prefab: mixer groups, handwriting font, task note backgrounds.
+        public static void Finish(GameObject root)
+        {
+            var mixer = AssetDatabase.LoadAssetAtPath<AudioMixer>("Assets/Yunfan/Audio/HouseMixer.mixer");
+            if (mixer == null) Debug.LogError(Tag + " HouseMixer.mixer not found");
+            else
+            {
+                var music = mixer.FindMatchingGroups("Music")[0];
+                var sfx = mixer.FindMatchingGroups("SFX")[0];
+                var ambience = mixer.FindMatchingGroups("Ambience")[0];
+                // anything that keeps sounding counts as ambience
+                var steady = new HashSet<AudioSource>();
+                foreach (var fb in root.GetComponentsInChildren<FeedbackPlayer>(true))
+                    if (fb.isLoop && fb.source != null) steady.Add(fb.source);
+                foreach (var r in root.GetComponentsInChildren<Radio>(true)) steady.Add(r.speaker);
+                int m = 0, s = 0, a = 0;
+                foreach (var src in root.GetComponentsInChildren<AudioSource>(true))
+                {
+                    if (src.spatialBlend == 0f || src.GetComponent<MusicBox>() != null) { src.outputAudioMixerGroup = music; m++; }
+                    else if (steady.Contains(src)) { src.outputAudioMixerGroup = ambience; a++; }
+                    else { src.outputAudioMixerGroup = sfx; s++; }
+                }
+                report.AppendLine(Tag + " audio sources: music=" + m + " sfx=" + s + " ambience=" + a);
+            }
+
+            var hand = HandFont();
+            int texts = 0;
+            foreach (var t in root.GetComponentsInChildren<TMP_Text>(true))
+            {
+                // hidden ink keeps the default font: its material is tied to that atlas
+                var mat = t.fontSharedMaterial;
+                if (hand == null || (mat != null && mat.shader.name == "Yunfan/HiddenInk")) continue;
+                t.font = hand;
+                texts++;
+            }
+            foreach (var tracker in root.GetComponentsInChildren<TaskTracker>(true))
+            {
+                var paper = tracker.transform.Find("Paper") ?? tracker.transform.Find("Cork");
+                if (paper != null) tracker.paper = paper.GetComponent<Renderer>();
+            }
+            report.AppendLine(Tag + " handwriting font on " + texts + " texts");
+        }
+
+        public static TMP_FontAsset HandFont()
+        {
+            const string path = "Assets/Yunfan/Fonts/PatrickHand SDF.asset";
+            var asset = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(path);
+            if (asset != null) return asset;
+            var ttf = AssetDatabase.LoadAssetAtPath<Font>("Assets/Yunfan/Fonts/PatrickHand-Regular.ttf");
+            if (ttf == null)
+            {
+                Debug.LogError(Tag + " PatrickHand-Regular.ttf not found");
+                return null;
+            }
+            asset = TMP_FontAsset.CreateFontAsset(ttf);
+            AssetDatabase.CreateAsset(asset, path);
+            asset.material.name = "PatrickHand Material";
+            asset.atlasTexture.name = "PatrickHand Atlas";
+            AssetDatabase.AddObjectToAsset(asset.material, asset);
+            AssetDatabase.AddObjectToAsset(asset.atlasTexture, asset);
+            asset.fallbackFontAssetTable = new List<TMP_FontAsset> { TMP_Settings.defaultFontAsset };
+            EditorUtility.SetDirty(asset);
+            AssetDatabase.SaveAssets();
+            return asset;
         }
 
         // ============================================================== helpers
@@ -172,6 +242,40 @@ namespace Yunfan.EditorTools
             return go;
         }
 
+        // world-space box from its two corners
+        public static GameObject Block(Transform parent, string name, Vector3 min, Vector3 max, Material mat, bool collider = true)
+        {
+            var go = Prim(PrimitiveType.Cube, name, parent, Vector3.zero, max - min, mat, collider ? 1 : 0);
+            go.transform.position = (min + max) * 0.5f;
+            return go;
+        }
+
+        public static Material Unlit(string name, Color color, Texture2D tex)
+        {
+            string path = MaterialFolder + "/" + name + ".mat";
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null)
+            {
+                mat = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            mat.SetColor("_BaseColor", color);
+            mat.SetTexture("_BaseMap", tex);
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        // Lit material whose emission a script switches through a property block.
+        public static Material Glowing(string name, Color color, Color emission)
+        {
+            var mat = Lit(name, color, 0.3f, 0f);
+            mat.EnableKeyword("_EMISSION");
+            mat.SetColor("_EmissionColor", emission);
+            mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
         public static Rigidbody Grabbable(GameObject root, float mass)
         {
             var rb = root.AddComponent<Rigidbody>();
@@ -183,6 +287,82 @@ namespace Yunfan.EditorTools
             grab.movementType = XRBaseInteractable.MovementType.VelocityTracking;
             SetLayer(root);
             return rb;
+        }
+
+        // The object jumps to this pose in the hand instead of staying where it was grabbed.
+        // The grip's forward ends up along the controller's pointing direction, its up along the controller's up.
+        public static void GripPose(GameObject root, Vector3 localPos, Vector3 euler)
+        {
+            var grip = Marker(root.transform, "Grip", localPos);
+            grip.localRotation = Quaternion.Euler(euler);
+            var grab = root.GetComponent<XRGrabInteractable>();
+            grab.useDynamicAttach = false;
+            grab.attachTransform = grip;
+        }
+
+        // Grabbable swinging door on a HingeJoint. A locked one stays put until KeyLock.Release() frees it.
+        public static Rigidbody HingedDoor(GameObject door, Vector3 anchor, Vector3 axis, float min, float max, float mass, bool locked, params Collider[] grabColliders)
+        {
+            var rb = door.AddComponent<Rigidbody>();
+            rb.mass = mass;
+            rb.useGravity = false;
+            rb.angularDamping = 2f;
+            rb.isKinematic = locked;
+            var hinge = door.AddComponent<HingeJoint>();
+            hinge.anchor = anchor;
+            hinge.axis = axis;
+            hinge.useLimits = true;
+            hinge.limits = new JointLimits { min = min, max = max };
+            var grab = door.AddComponent<XRGrabInteractable>();
+            grab.movementType = XRBaseInteractable.MovementType.VelocityTracking;
+            grab.trackRotation = false;
+            grab.throwOnDetach = false;
+            grab.useDynamicAttach = true;
+            // listed by hand so buttons and handles on the door keep their own colliders
+            foreach (var c in grabColliders) grab.colliders.Add(c);
+            grab.enabled = !locked;
+            return rb;
+        }
+
+        public static TextMeshPro Label(Transform parent, string name, Vector3 localPos, Quaternion localRot, Vector2 size, float fontSize, Color color, string content,
+            TextAlignmentOptions align = TextAlignmentOptions.TopLeft)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            go.transform.localRotation = localRot;
+            var text = go.AddComponent<TextMeshPro>();
+            text.rectTransform.sizeDelta = size;
+            text.fontSize = fontSize;
+            text.color = color;
+            text.alignment = align;
+            text.textWrappingMode = TextWrappingModes.Normal;
+            text.text = content;
+            return text;
+        }
+
+        // Material for text that only shows from one direction, or only under the blacklight.
+        public static Material InkMaterial(string name, Color color, bool blacklight, Vector3 viewDir, float inner, float outer)
+        {
+            string path = MaterialFolder + "/" + name + ".mat";
+            var shader = Shader.Find("Yunfan/HiddenInk");
+            if (shader == null) Debug.LogError(Tag + " shader Yunfan/HiddenInk not found");
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null)
+            {
+                mat = new Material(shader);
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            mat.shader = shader;
+            // TextMeshPro only keeps a material that uses the atlas of its font
+            mat.SetTexture("_MainTex", TMP_Settings.defaultFontAsset.atlasTexture);
+            mat.SetColor("_InkColor", color);
+            mat.SetFloat("_Blacklight", blacklight ? 1f : 0f);
+            mat.SetVector("_ViewDir", viewDir);
+            mat.SetFloat("_InnerAngle", inner);
+            mat.SetFloat("_OuterAngle", outer);
+            EditorUtility.SetDirty(mat);
+            return mat;
         }
 
         public static PressButton Button(Transform parent, string name, Vector3 worldPos, Quaternion rotation, bool round, Material capMat, string sfx)
