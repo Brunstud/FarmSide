@@ -550,6 +550,7 @@ GameObject:
   m_Component:
   - component: {fileID: 7286170882077202997}
   - component: {fileID: 2571722757448424982}
+  - component: {fileID: 3885309126871322330}
   m_Layer: 0
   m_Name: Tomato Plants
   m_TagString: Untagged
@@ -700,6 +701,43 @@ MonoBehaviour:
   m_StartingInteractionStrengthFilters: []
   m_AutoFindParentInteractableInHierarchy: 0
   m_ParentInteractableObject: {fileID: 0}
+--- !u!114 &3885309126871322330
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 876804612060977211}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 00bfbad20ecd8ef4da4a742c77c7b77d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FarmCropFoliage
+  leaves:
+  - {fileID: 2293330997789094052}
+  - {fileID: 6416590283463420138}
+  - {fileID: 1638487206197376258}
+  - {fileID: 5144330890404448422}
+  - {fileID: 1065723906598550777}
+  - {fileID: 1053301295964511830}
+  - {fileID: 8347043422788006857}
+  - {fileID: 2959600787302407044}
+  - {fileID: 727700871392318214}
+  - {fileID: 6242216132750982261}
+  - {fileID: 4872361856113051484}
+  - {fileID: 8971962453222902327}
+  - {fileID: 8057639673291825768}
+  - {fileID: 6333074231938063157}
+  - {fileID: 6594713350141706752}
+  - {fileID: 7198516111726982043}
+  - {fileID: 4271283515089875596}
+  - {fileID: 1077810443537638272}
+  - {fileID: 1852434122814121245}
+  - {fileID: 5971979029009061316}
+  - {fileID: 5126161646188679976}
+  - {fileID: 7648278396232579173}
+  - {fileID: 6265702050121189055}
+  - {fileID: 1631754494313274762}
 --- !u!1 &1238864181917320945
 GameObject:
   m_ObjectHideFlags: 0
