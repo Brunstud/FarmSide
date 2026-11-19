@@ -99,7 +99,7 @@ namespace FarmSide.Finale
             }
             key.SetParent(seatedPose != null ? seatedPose : transform, false);
             key.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
-            gate.Unlock();
+            gate.Unlock(transform);
         }
     }
 }

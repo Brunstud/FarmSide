@@ -55,6 +55,8 @@ namespace FarmSide.Finale
 
         /// <summary>A robot touched the player.</summary>
         public event Action<Chaser> PlayerCaught;
+        public event Action<Chaser, bool> RobotSpawned;
+        public FinaleAudio audioHub;
 
         static readonly List<Vector3> NoSpots = new List<Vector3>();
         System.Random rng = new System.Random();
@@ -82,7 +84,9 @@ namespace FarmSide.Finale
         }
 
         /// <summary>Re-create the current roster. The registry is the only source of new death robots.</summary>
-        public int SpawnRound()
+        public int SpawnRound() => SpawnRound(0);
+
+        internal int SpawnRound(int newDeathNumber)
         {
             ClearAll();
             if (config == null) return 0;
@@ -97,7 +101,8 @@ namespace FarmSide.Finale
             {
                 var death = registry.DeathRecords[i];
                 Vector3 spot = DeathSpot(death.DeathFeet);
-                var c = Spawn(spot, death.Name, RandomSpeed(), Chaser.ChaserState.Dormant, death.DeathForward, null);
+                var c = Spawn(spot, death.Name, RandomSpeed(), Chaser.ChaserState.Dormant, death.DeathForward, null,
+                    death.DeathNumber == newDeathNumber);
                 if (c != null && i == deathRobots - 1 && registry.Deaths == deathRobots)
                     Debug.Log($"[Finale] {c.name} stands {FinalePlayer.Flat(spot, death.DeathFeet):0.0} m from their death spot.", this);
             }
@@ -177,7 +182,8 @@ namespace FarmSide.Finale
         /// Instantiate a robot at a NavMesh position. forward = exact facing (else toward the entrance +- spread);
         /// offMeshPosition = stand there with the agent off (a niche) until it wakes.
         /// </summary>
-        Chaser Spawn(Vector3 position, string displayName, float speed, Chaser.ChaserState state, Vector3? forward, Vector3? offMeshPosition)
+        Chaser Spawn(Vector3 position, string displayName, float speed, Chaser.ChaserState state,
+            Vector3? forward, Vector3? offMeshPosition, bool landing = false)
         {
             if (Chasers.Count >= config.RobotCapacity) return null;
             if (chaserPrefab == null)
@@ -196,6 +202,8 @@ namespace FarmSide.Finale
             chaser.DebugFrozen = DebugFreezeAll;
             chaser.Caught += OnChaserCaught;
             Chasers.Add(chaser);
+            chaser.ConfigureAudio(audioHub);
+            RobotSpawned?.Invoke(chaser, landing);
             return chaser;
         }
 
@@ -407,7 +415,8 @@ namespace FarmSide.Finale
                     rosterIndex < initialCount ? registry.InitialNames[rosterIndex] : registry.DeathRecords[rosterIndex - initialCount].Name;
                 Vector3 look = feet - p;
                 look.y = 0f;
-                var c = Spawn(p, displayName, config.speedMin, Chaser.ChaserState.Chasing, look.sqrMagnitude > 1e-4f ? look : (Vector3?)null, null);
+                var c = Spawn(p, displayName, config.speedMin, Chaser.ChaserState.Chasing,
+                    look.sqrMagnitude > 1e-4f ? look : (Vector3?)null, null, true);
                 if (c != null) Debug.Log($"[Finale] spawned {c.name} behind the player ({FinalePlayer.Flat(p, feet):0.0} m).", this);
                 return;
             }

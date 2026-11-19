@@ -55,9 +55,10 @@ namespace FarmSide.Finale
         void OnDisable() => Restore();
 
         /// <summary>The camera is in the room or the doorway strip outside it.</summary>
-        public bool CameraInDarkZone()
+        public bool CameraInDarkZone() => CameraInDarkZone(FinalePlayer.Camera);
+
+        internal bool CameraInDarkZone(Camera cam)
         {
-            var cam = FinalePlayer.Camera;
             if (cam == null || config == null) return false;
             Vector3 p = roomRoot != null ? roomRoot.InverseTransformPoint(cam.transform.position) : cam.transform.position;
             if (p.y < -1f || p.y > config.ceilingHeight + 1f) return false;

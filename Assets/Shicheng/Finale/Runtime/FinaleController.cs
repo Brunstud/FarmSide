@@ -28,6 +28,8 @@ namespace FarmSide.Finale
         public const string SignalGiveUp = "finale:give_up";
         public const string SignalRestart = "finale:restart";
         public const string SignalLiquidationDone = "finale:liquidation_done";
+        public event System.Action CaughtStarted;
+        public event System.Action WokeAfterDeath;
         public const string SignalEscaped = "story:finale_escaped";
         public const string SignalReturned = "story:finale_returned";
 
@@ -203,6 +205,7 @@ namespace FarmSide.Finale
         {
             State = FinaleState.Resetting;
             director.Running = false;
+            if (cause != CopyRegistry.DeathCause.GaveUp) CaughtStarted?.Invoke();
             var death = registry.RecordDeath(cause, FinalePlayer.Feet, FinalePlayer.FlatForward);
             bool gaveUp = cause == CopyRegistry.DeathCause.GaveUp;
             if (wristTag != null) wristTag.SetRestartProgress(0f);
@@ -221,8 +224,9 @@ namespace FarmSide.Finale
             if (returnDoor != null) returnDoor.SetLitImmediate();
             yield return null;   // let the rig settle before spawning around it
 
-            director.SpawnRound();
+            director.SpawnRound(death.DeathNumber);
             if (wristTag != null) wristTag.SetName(registry.CurrentName, true);
+            WokeAfterDeath?.Invoke();
             if (fader != null) yield return fader.FadeIn(config.fadeFromBlackSeconds);
 
             registry.BeginRound();

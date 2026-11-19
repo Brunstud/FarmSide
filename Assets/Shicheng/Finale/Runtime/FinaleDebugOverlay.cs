@@ -42,6 +42,8 @@ namespace FarmSide.Finale
             var d = controller.director;
 #if ENABLE_INPUT_SYSTEM
             var kb = Keyboard.current;
+            if (kb != null && kb.ctrlKey.isPressed && kb.shiftKey.isPressed && kb.mKey.wasPressedThisFrame)
+                d?.audioHub?.ToggleMute();
             if (kb != null && kb.ctrlKey.isPressed && kb[cfg.debugLiquidationKey].wasPressedThisFrame)
                 controller.SimulateDeath();
             if (kb != null && IsDebugSession)
@@ -130,6 +132,12 @@ namespace FarmSide.Finale
             if (controller.atmosphere != null)
                 sb.Append("   Darkness: ").Append(controller.atmosphere.IsApplied ? "on" : "off").Append(controller.atmosphere.ForceOn ? " (dev)" : "");
             sb.Append('\n');
+            if (d != null && d.audioHub != null)
+            {
+                sb.Append("Active 3D Audio Sources: ").Append(d.audioHub.Active3DSources);
+                if (d.audioHub.IsMuted) sb.Append(" (muted)");
+                sb.Append(" · Ctrl+Shift+M\n");
+            }
             if (d != null)
             {
                 d.CountStates(out int dormant, out int frozen, out int chasing, out int waiting, out int caught, out int stunned);

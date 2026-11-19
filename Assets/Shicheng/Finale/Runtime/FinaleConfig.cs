@@ -627,6 +627,7 @@ namespace FarmSide.Finale
         public AudioClip scrapeClip;
         public AudioClip writeClip;
         public AudioClip tagClickClip;
+        public FinaleAudioConfig finaleAudio;
 
         // ================================================================== names
 

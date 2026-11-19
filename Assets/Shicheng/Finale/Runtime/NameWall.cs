@@ -12,6 +12,7 @@ namespace FarmSide.Finale
         [Tooltip("Room layout space (Finale_Root/Generated).")]
         public Transform roomRoot;
         public AudioSource audioSource;
+        internal FinaleAudio audioHub;
 
         public Vector3 NewestNamePosition { get; private set; }
         public int LastWordsWritten { get; private set; }
@@ -26,6 +27,11 @@ namespace FarmSide.Finale
 
         void Start() => Rebuild();
         void OnDestroy() => ClearContent();
+        void OnDisable()
+        {
+            if (audioHub != null) audioHub.StopWallSound();
+            if (audioSource != null) audioSource.Stop();
+        }
 
         public void Rebuild(int animateDeath = 0)
         {
@@ -205,25 +211,33 @@ namespace FarmSide.Finale
 
         public IEnumerator PlayLiquidation()
         {
-            if (!prepared) yield break;
+            if (!prepared || config == null) yield break;
             prepared = false;
             float started = Time.unscaledTime;
-            PlayClip(config.scrapeClip);
+            var sounds = audioHub != null ? audioHub.config : null;
+            if (sounds != null && isActiveAndEnabled) audioHub.StartWallSound(sounds.wallScrape, NewestNamePosition);
+            else PlayClip(config.scrapeClip);
             yield return Animate(activeName, nameMesh, config.nameCarveSeconds);
             yield return Animate(activeStrike, strikeMesh, config.strikeSeconds);
             yield return Animate(activeTally, tallyMesh, config.tallyCarveSeconds);
+            if (this == null || config == null) yield break;
+            if (sounds != null && audioHub != null) audioHub.StopWallSound();
             if (wordsMesh != null)
             {
-                PlayClip(config.writeClip);
+                if (sounds != null && audioHub != null && isActiveAndEnabled)
+                    audioHub.StartWallSound(sounds.wallWrite, NewestNamePosition);
+                else PlayClip(config.writeClip);
                 yield return Animate(activeWords, wordsMesh, config.lastWordsWriteSeconds);
+                if (sounds != null && audioHub != null) audioHub.StopWallSound();
                 LastWordsWritten++;
             }
+            if (this == null || config == null) yield break;
             while (Time.unscaledTime - started < config.liquidationSeconds) yield return null;
         }
 
         void PlayClip(AudioClip clip)
         {
-            if (audioSource == null || clip == null) return;
+            if (!isActiveAndEnabled || audioSource == null || clip == null) return;
             audioSource.transform.position = NewestNamePosition;
             audioSource.PlayOneShot(clip);
         }
@@ -233,10 +247,11 @@ namespace FarmSide.Finale
             float started = Time.unscaledTime;
             while (Time.unscaledTime - started < seconds)
             {
+                if (mesh == null) yield break;
                 strokes.Draw(mesh, (Time.unscaledTime - started) / seconds);
                 yield return null;
             }
-            strokes.Draw(mesh, 1f);
+            if (mesh != null) strokes.Draw(mesh, 1f);
         }
 
         Mesh AddMesh(WallStrokes strokes, string label, bool animated = false, Color? pigment = null)

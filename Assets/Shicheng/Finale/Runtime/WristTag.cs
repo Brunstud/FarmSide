@@ -23,6 +23,7 @@ namespace FarmSide.Finale
         public CopyRegistry registry;
         [Tooltip("Placeholder click when the name changes (clip: FinaleConfig.tagClickClip).")]
         public AudioSource audioSource;
+        internal FinaleAudio audioHub;
 
         public bool IsAttached => holder != null && !removing;
         public bool IsRemoved { get; private set; }
@@ -214,6 +215,11 @@ namespace FarmSide.Finale
 
         void PlayClick()
         {
+            if (audioHub != null && audioHub.config != null)
+            {
+                audioHub.Play(audioHub.config.tagClick, holder != null ? holder : transform);
+                return;
+            }
             if (audioSource == null || config == null || config.tagClickClip == null) return;
             if (holder != null) audioSource.transform.position = holder.position;
             audioSource.PlayOneShot(config.tagClickClip);

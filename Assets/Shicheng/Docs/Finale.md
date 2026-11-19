@@ -294,7 +294,7 @@ F1.5 起，默认值改变了的字段换了新名字（`darkFog*`、`characterN
 | 隐藏留言 | uvNotes（文本、零基署名索引、位置、朝向、宽度）、uvNoteFontSize、uvInkColor、uvRangeFadeStart 0.65、beamInnerAngleRatio 0.6、uvReadDistance 3、uvReadSeconds 0.5、uvReadMinimumLight、uvOcclusionSamplesAcross |
 | 地面刻字 | floorWritingText、floorWritingPosition、floorWritingEuler、floorWritingViewDirection、floorWritingFadeStartDegrees 12、floorWritingFadeEndDegrees 29、floorWritingOpacity、floorWritingGroove、floorWritingLip、floorWritingLipTexels |
 | 文本 / 材质 | textFont（原 cardFont）、subtitleFontSet；litTextShader、tagRibbonMaterial、tagPlateMaterial、tagGlowMaterial、carveMaterial（Build Finale Scene 自动填） |
-| 音效占位 | gateCreakClip 和 lockClickClip 留空使用程序占位音；returnHumClip、scrapeClip、writeClip、tagClickClip 留空时无声 |
+| 音效 | `FinaleAudioConfig` 控制 Clip、音量、音调、衰减距离、优先级、脚步间距、冻结冷却和低语并发。旧 Clip 会补到新配置的对应空字段 |
 | 名字 | characterNames 中的 30 个英文短名；Sora 为保留名 |
 
 每局启动洗牌一次。前四个是初始机器人，第五个是第一轮玩家。每次死亡取下一名，池尾循环回第一个名字。UV 署名索引 0–3 对应四位前任，六条留言覆盖这四位。Overlay 显示当前池位置和本局已读、已写数量。角色记录保留在当局的 `CopyRegistry.Rounds` 中，供调试查询。
@@ -352,12 +352,30 @@ pivot 约定：落地道具 y = 0 在地面；墙上道具（Niche、Pegboard、
 | Ctrl+8 | 循环切换 Normal → Peaceful → None → Normal |
 | Ctrl+9 | 切换 invincible |
 | Home | 长按主动重来 |
+| Ctrl+Shift+M | 在 Finale 音频区域内切换专用音源的静音，离开区域后自动解除。Overlay 的 `Active 3D Audio Sources` 统计当前正在播放的 3D AudioSource，静音时仍统计正在播放的音源 |
 
 生效的原有调试开关会在 Console 发黄色 Warning，面板顶部显示 `DEBUG: ...`。`Peaceful` 生成静止机器人，`None` 清空本轮机器人，`invincible` 保留追逐并取消接触捕获。`skipGateRequirements` 只跳过钥匙要求。Inspector 中的 `skipDarknessThreshold` 单独跳过手电门槛，默认关闭。`devStartAtGate` 会把玩家移到门外 2 m 朝门站立，右手临时生成已打开的手电，脚边生成钥匙。正式构建会忽略这些开关和桌面调试按键。
 
 单独打开 `Shicheng_Finale` 时，Editor 中由 FinaleDevBootstrap 生成 XR Origin 和模拟器。关闭 `devStartAtGate` 时从入口内侧 EntrancePoint 出生，EntryGate 已打开，适合测试房间、追逐和结局。开启 `devStartAtGate` 时从门外出生。`devStartWithKeyInserted` 关闭时门保持 Locked、钥匙在脚边，用于测试手动插锁；开启时钥匙会在开局永久插入并把门置为 Unlocked。`devStartFlashlightOn` 控制右手附着的测试手电开局是否点亮。将三个值设为 true、true、false，可直接测试“钥匙已插入、手电已持有但关闭”的门槛分支。测试时让 Game 窗接收键盘输入。FINALE 面板和 F11、Ctrl+1–9 在单场景测试或显式开启的入口测试中可用。Ctrl+0 在 Editor 或 Development Build 的 Running 阶段可用，也可在从 Main 进入 Finale 后使用。
 
 ### 计分演示
+
+#### Ambient Highlighting
+
+| 效果 | 触发与检查 |
+| --- | --- |
+| 机器人苏醒 | 让休眠机器人首次进入追逐，检查两个跟随头骨的微小眼点亮起约 1 s 后淡出，并听到苏醒声。 |
+| 机器人补刷 | 身后定时补刷和前六次死亡首次生成对应机器人时，各在实际生成位置发出一次落地声。死亡点离入口远时可在 Unity Audio Profiler 中确认发声位置。 |
+| 冷白出口 | 从入口沿通路靠近出口至 6 m 内，检查白门缓慢脉动且嗡鸣逐渐变响。 |
+| 追逐低语 | 让追逐机器人进入 6 m，等待 8–15 s，检查定向低语。当前占位是合成气声，语句 “Sunshine...” 由后续替换的 Clip 提供。 |
+| 暖光入口 | 走过 returnDoorLightZ，检查既有 1.5 s 亮起渐变并播放低沉门响。 |
+| 名字墙清算 | 在被抓后听取名字刻入、划线、刻痕和前六次遗言的逐段声音。 |
+
+#### 空间音频
+
+当前工作区的 `ProjectSettings/AudioManager.asset` 已选择 `Meta XR Audio`。3D 音源使用 `spatialBlend = 1`。所选 Spatializer 出现在当前运行平台的可用列表时启用 `spatialize`，否则使用 Unity 基础 3D 混音。团队需在 Quest 构建上确认插件实际可用，并戴耳机验证转头、前后定位和十机器人时的性能。
+
+退出 Play 后执行 **FarmSide → Finale → Generate Placeholder Sounds**，然后执行 **Build Finale Scene**。菜单沿用 `FinaleConfig` 已绑定的音频配置。首次没有绑定时使用 `Finale/Data/FinaleAudioConfig.asset`。生成菜单只写入 Shicheng 下的配置并只补空引用，保留已有 WAV 和真实素材引用。构建后按原流程烘焙 NavMesh 并保存 Finale 场景。眼点位置可用 `eyeOffset` 按当前 VRM 外观微调。
 
 | 操作 | Quest | 桌面（可配置） | 演示 |
 | --- | --- | --- | --- |

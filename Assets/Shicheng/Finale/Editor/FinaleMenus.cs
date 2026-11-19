@@ -413,10 +413,17 @@ namespace FarmSide.Finale.EditorTools
 
         // ================================================================== Build Finale Scene
 
+        [MenuItem("FarmSide/Finale/Build Finale Scene", true)]
+        static bool CanEditFinaleAssets() => !EditorApplication.isPlayingOrWillChangePlaymode;
+
         [MenuItem("FarmSide/Finale/Build Finale Scene")]
         public static void BuildFinaleScene()
         {
+            if (!CanEditFinaleAssets()) return;
             var cfg = GetOrCreateConfig();
+            var audioConfig = GetOrCreateFinaleAudioConfig(cfg);
+            if (audioConfig == null) return;
+            cfg.finaleAudio = audioConfig;
             var warnings = ValidateConfig(cfg);
             if (!FinaleHiddenClues.ValidPlacements(cfg))
             {
@@ -447,6 +454,7 @@ namespace FarmSide.Finale.EditorTools
                 return;
             }
             AssignRuntimeAssets(cfg, mats);
+            AssignFinaleAudioClips(cfg, audioConfig);
             FlashlightBodyMaterial();
             FlashlightLensMaterial();
             var fadeMat = FadeMaterial();
@@ -523,11 +531,16 @@ namespace FarmSide.Finale.EditorTools
             int removed = GameObjectUtility.RemoveMonoBehavioursWithMissingScript(controllerGo);
             if (removed > 0) Debug.Log($"[Finale] removed {removed} missing script(s) (F1 CopyCard) from FinaleController.");
             var director = GetOrAdd<ChaserDirector>(controllerGo);
+            var controller = GetOrAdd<FinaleController>(controllerGo);
+            var audioHub = GetOrAdd<FinaleAudio>(controllerGo);
+            audioHub.config = audioConfig;
+            audioHub.controller = controller;
+            audioHub.director = director;
+            audioHub.exitDoor = built.ExitDoor;
             var registry = GetOrAdd<CopyRegistry>(controllerGo);
             var atmosphere = GetOrAdd<FinaleAtmosphere>(controllerGo);
             var fader = GetOrAdd<ScreenFader>(controllerGo);
             var wristTag = GetOrAdd<WristTag>(controllerGo);
-            var controller = GetOrAdd<FinaleController>(controllerGo);
             var bootstrap = GetOrAdd<FinaleDevBootstrap>(controllerGo);
             var overlay = GetOrAdd<FinaleDebugOverlay>(controllerGo);
             var vignette = GetOrAdd<FinaleVignette>(controllerGo);
@@ -535,6 +548,7 @@ namespace FarmSide.Finale.EditorTools
             vignette.atmosphere = atmosphere;
 
             director.config = cfg;
+            director.audioHub = audioHub;
             director.chaserPrefab = chaserPrefab != null ? chaserPrefab.GetComponent<Chaser>() : null;
             director.registry = registry;
             director.roomRoot = generated.transform;
@@ -598,6 +612,155 @@ namespace FarmSide.Finale.EditorTools
                          (warnings.Count > 0 ? "\n\n注意：\n" + string.Join("\n", warnings) : "");
             Debug.Log("[Finale] " + msg.Replace("\n", " "));
             EditorUtility.DisplayDialog("Build Finale Scene", msg, "OK");
+        }
+
+        static FinaleAudioConfig GetOrCreateFinaleAudioConfig(FinaleConfig finale)
+        {
+            if (finale.finaleAudio != null) return finale.finaleAudio;
+            const string path = "Assets/Shicheng/Finale/Data/FinaleAudioConfig.asset";
+            var config = AssetDatabase.LoadAssetAtPath<FinaleAudioConfig>(path);
+            if (config != null) return config;
+            if (File.Exists(path) || AssetDatabase.LoadMainAssetAtPath(path) != null)
+            {
+                Debug.LogError($"[Finale] Cannot create the audio config because {path} is already occupied.");
+                return null;
+            }
+            config = ScriptableObject.CreateInstance<FinaleAudioConfig>();
+            EnsureFolder(DataFolder);
+            AssetDatabase.CreateAsset(config, path);
+            AssetDatabase.SaveAssetIfDirty(config);
+            return config;
+        }
+
+        static void AssignFinaleAudioClips(FinaleConfig finale, FinaleAudioConfig audio)
+        {
+            EditorUtility.SetDirty(finale);
+            AssetDatabase.SaveAssetIfDirty(finale);
+            if (!IsShichengAudioConfig(audio)) return;
+            if (audio.keyClick.clip == null) audio.keyClick.clip = finale.lockClickClip;
+            if (audio.gateCreak.clip == null) audio.gateCreak.clip = finale.gateCreakClip;
+            if (audio.wallScrape.clip == null) audio.wallScrape.clip = finale.scrapeClip;
+            if (audio.wallWrite.clip == null) audio.wallWrite.clip = finale.writeClip;
+            if (audio.returnDoor.clip == null) audio.returnDoor.clip = finale.returnHumClip;
+            if (audio.tagClick.clip == null) audio.tagClick.clip = finale.tagClickClip;
+            if (audio.coldDoorHum.clip == null) audio.coldDoorHum.clip = audio.exitHum.clip;
+            EditorUtility.SetDirty(audio);
+            AssetDatabase.SaveAssetIfDirty(audio);
+        }
+
+        static bool IsShichengAudioConfig(FinaleAudioConfig config) =>
+            AssetDatabase.GetAssetPath(config).StartsWith("Assets/Shicheng/", System.StringComparison.Ordinal);
+
+        [MenuItem("FarmSide/Finale/Generate Placeholder Sounds", true)]
+        static bool CanGeneratePlaceholderSounds() => CanEditFinaleAssets();
+
+        [MenuItem("FarmSide/Finale/Generate Placeholder Sounds")]
+        public static void GeneratePlaceholderSounds()
+        {
+            if (!CanGeneratePlaceholderSounds()) return;
+            var finale = GetOrCreateConfig();
+            var config = GetOrCreateFinaleAudioConfig(finale);
+            if (config == null) return;
+            if (!IsShichengAudioConfig(config))
+            {
+                Debug.LogError("[Finale] Assign an audio config under Assets/Shicheng before generating placeholder sounds.");
+                return;
+            }
+            finale.finaleAudio = config;
+            AssignFinaleAudioClips(finale, config);
+            const string folder = FinaleFolder + "/Audio/Placeholder";
+            EnsureFolder(folder);
+            int missing = 0;
+            void Fill(ref AudioClip clip, string name, float seconds, float start, float end, float texture, bool loop = false)
+            {
+                if (clip != null) return;
+                string path = $"{folder}/{name}.wav";
+                try
+                {
+                    if (!File.Exists(path)) WriteWav(path, seconds, start, end, texture, loop);
+                    clip = AssetDatabase.LoadAssetAtPath<AudioClip>(path);
+                    if (clip == null)
+                    {
+                        AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+                        clip = AssetDatabase.LoadAssetAtPath<AudioClip>(path);
+                    }
+                    if (clip == null) throw new System.IO.IOException("Unity did not import an AudioClip.");
+                }
+                catch (System.Exception error)
+                {
+                    missing++;
+                    Debug.LogError($"[Finale] Placeholder {path}: {error.Message}");
+                }
+            }
+
+            Fill(ref config.servo.clip, "ServoLoop", 1f, 95f, 95f, 0.2f, true);
+            Fill(ref config.footsteps.clip, "MetalFootstep", 0.20f, 155f, 68f, 0.65f);
+            Fill(ref config.wake.clip, "RobotWake", 0.85f, 135f, 490f, 0.25f);
+            Fill(ref config.freeze.clip, "FreezeClick", 0.12f, 780f, 260f, 0.48f);
+            Fill(ref config.stun.clip, "FlashStun", 0.45f, 550f, 105f, 0.45f);
+            Fill(ref config.landing.clip, "MetalLanding", 0.7f, 112f, 47f, 0.63f);
+            Fill(ref config.whisper.clip, "WhisperPlaceholder", 0.95f, 560f, 280f, 0.92f);
+            Fill(ref config.keyClick.clip, "KeyClick", 0.13f, 980f, 445f, 0.42f);
+            Fill(ref config.gateCreak.clip, "GateCreak", 1.2f, 72f, 180f, 0.48f);
+            Fill(ref config.flashlightToggle.clip, "LightToggle", 0.10f, 285f, 160f, 0.48f);
+            Fill(ref config.flashlightMode.clip, "ModeHum", 0.27f, 190f, 310f, 0.18f);
+            Fill(ref config.flash.clip, "Flash", 0.22f, 970f, 690f, 0.49f);
+            Fill(ref config.flashReady.clip, "FlashReady", 0.22f, 610f, 860f, 0.04f);
+            Fill(ref config.returnDoor.clip, "WarmDoor", 1.5f, 50f, 90f, 0.15f);
+            Fill(ref config.coldDoorHum.clip, "ColdDoor", 2f, 108f, 108f, 0.08f, true);
+            Fill(ref config.lockHum.clip, "WarmDoorLoop", 2f, 57f, 57f, 0.10f, true);
+            Fill(ref config.wallScrape.clip, "WallScrape", 0.8f, 158f, 158f, 0.90f, true);
+            Fill(ref config.wallWrite.clip, "WallWrite", 1f, 210f, 210f, 0.93f, true);
+            Fill(ref config.caught.clip, "Caught", 0.6f, 440f, 1320f, 0.64f);
+            Fill(ref config.restart.clip, "Restart", 0.6f, 120f, 210f, 0.09f);
+            Fill(ref config.tagClick.clip, "WristTagClick", 0.13f, 490f, 310f, 0.52f);
+            Fill(ref config.darkRoomAmbience.clip, "RoomAmbience", 4f, 43f, 43f, 0.18f, true);
+            EditorUtility.SetDirty(config);
+            AssetDatabase.SaveAssetIfDirty(config);
+            if (missing == 0) Debug.Log("[Finale] Placeholder sounds are ready. Existing clip assignments were preserved.");
+            else Debug.LogWarning($"[Finale] {missing} placeholder clip(s) could not be bound. See the errors above.");
+        }
+
+        static void WriteWav(string path, float seconds, float startFrequency, float endFrequency, float texture, bool loop)
+        {
+            const int rate = 22050;
+            int count = Mathf.RoundToInt(rate * seconds);
+            var noise = new System.Random(731);
+            using var bytes = new MemoryStream();
+            using var writer = new BinaryWriter(bytes, System.Text.Encoding.ASCII, true);
+            writer.Write(System.Text.Encoding.ASCII.GetBytes("RIFF"));
+            writer.Write(36 + count * 2);
+            writer.Write(System.Text.Encoding.ASCII.GetBytes("WAVEfmt "));
+            writer.Write(16);
+            writer.Write((short)1);
+            writer.Write((short)1);
+            writer.Write(rate);
+            writer.Write(rate * 2);
+            writer.Write((short)2);
+            writer.Write((short)16);
+            writer.Write(System.Text.Encoding.ASCII.GetBytes("data"));
+            writer.Write(count * 2);
+
+            float cycles = Mathf.Round(startFrequency * seconds);
+            float filteredNoise = 0f;
+            for (int i = 0; i < count; i++)
+            {
+                float fraction = i / (float)count;
+                float t = i / (float)rate;
+                float phase = 2f * Mathf.PI * (loop ? cycles * fraction :
+                    startFrequency * t + 0.5f * (endFrequency - startFrequency) * t * fraction);
+                filteredNoise = Mathf.Lerp(filteredNoise, (float)(noise.NextDouble() * 2d - 1d), 0.27f);
+                float seam = Mathf.Clamp01(Mathf.Min(t, seconds - t) / 0.035f);
+                float envelope = loop ? 0.85f + 0.15f * Mathf.Cos(2f * Mathf.PI * fraction) :
+                    Mathf.Clamp01(t / 0.012f) * (1f - fraction) * (1f - fraction);
+                float tone = 0.75f * Mathf.Sin(phase) + 0.25f * Mathf.Sin(phase * 3f);
+                float signal = Mathf.Lerp(tone, filteredNoise * seam, texture) * envelope * 0.55f;
+                writer.Write((short)(Mathf.Clamp(signal, -1f, 1f) * short.MaxValue));
+            }
+            writer.Flush();
+            using var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write);
+            bytes.Position = 0;
+            bytes.CopyTo(file);
         }
 
         static void RebaseAtDoor(Transform root, float offset)

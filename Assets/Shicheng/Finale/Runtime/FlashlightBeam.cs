@@ -49,6 +49,9 @@ namespace FarmSide.Finale
         }
 
         public static event Action<FlashlightBeam> Flashed;
+        internal enum SoundCue { Toggle, Mode, Flash, Ready }
+        internal static event Action<FlashlightBeam, SoundCue> AudioCue;
+        bool flashReadyPending;
 
         public FinaleConfig config;
         [Tooltip("Spot light child pointing forward (+Z).")]
@@ -218,6 +221,11 @@ namespace FarmSide.Finale
 
         void Update()
         {
+            if (flashReadyPending && Time.time >= flashReadyAt)
+            {
+                flashReadyPending = false;
+                if (IsHeld) AudioCue?.Invoke(this, SoundCue.Ready);
+            }
             if (!IsHeld)
             {
                 Focus = false;
@@ -266,6 +274,8 @@ namespace FarmSide.Finale
             if (!IsOn || Mode != BeamMode.White || Time.time < flashReadyAt) return;
             flashUntil = Time.time + config.flashSeconds;
             flashReadyAt = Time.time + config.flashCooldown;
+            flashReadyPending = true;
+            AudioCue?.Invoke(this, SoundCue.Flash);
             Flashed?.Invoke(this);
         }
 
@@ -381,6 +391,7 @@ namespace FarmSide.Finale
             if (!on) flashUntil = float.NegativeInfinity;
             RefreshActiveList();
             ApplyLight(true);
+            AudioCue?.Invoke(this, SoundCue.Toggle);
             Debug.Log($"[Finale] flashlight {(on ? "on" : "off")} ({Mode})", this);
         }
 
@@ -390,6 +401,7 @@ namespace FarmSide.Finale
             Mode = mode;
             if (mode == BeamMode.UV) flashUntil = float.NegativeInfinity;
             ApplyLight(true);
+            AudioCue?.Invoke(this, SoundCue.Mode);
             Debug.Log($"[Finale] flashlight mode {mode}", this);
         }
 

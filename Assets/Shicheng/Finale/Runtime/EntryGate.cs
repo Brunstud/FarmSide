@@ -16,6 +16,7 @@ namespace FarmSide.Finale
         public Transform hinge;
         public BoxCollider leaf;
         public AudioSource audioSource;
+        internal FinaleAudio audioHub;
 
         public GateState State { get; private set; }
         public bool CanUnlock => State == GateState.Locked && !opening;
@@ -57,7 +58,8 @@ namespace FarmSide.Finale
             }
 
             opening = true;
-            Play(config.gateCreakClip, ref creak, config.gateCreakFrequency, config.gateOpenSeconds, true);
+            if (audioHub != null && audioHub.config != null) audioHub.Play(audioHub.config.gateCreak, hinge);
+            else Play(config.gateCreakClip, ref creak, config.gateCreakFrequency, config.gateOpenSeconds, true);
         }
 
         bool PlayerIsPushing()
@@ -116,11 +118,15 @@ namespace FarmSide.Finale
             subtitles.FinishCurrent();
         }
 
-        public void Unlock()
+        public void Unlock() => Unlock(null);
+
+        internal void Unlock(Transform keyLock)
         {
             if (!CanUnlock || config == null) return;
             State = GateState.Unlocked;
-            Play(config.lockClickClip, ref click, config.lockClickFrequency, config.lockClickSeconds, false);
+            if (audioHub != null && audioHub.config != null)
+                audioHub.Play(audioHub.config.keyClick, keyLock != null ? keyLock : transform);
+            else Play(config.lockClickClip, ref click, config.lockClickFrequency, config.lockClickSeconds, false);
             GameEvents.Raise(SignalUnlocked);
         }
 
