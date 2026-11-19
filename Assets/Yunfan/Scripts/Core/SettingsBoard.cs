@@ -25,7 +25,7 @@ namespace Yunfan
         static bool simplified;
         static float heightOffset;
         static Transform offsetNode;
-        static float baseY;
+        static float baseY, lastY;
         // font size each text was built with
         static readonly Dictionary<TMP_Text, float> baseSizes = new Dictionary<TMP_Text, float>();
 
@@ -131,10 +131,12 @@ namespace Yunfan
                 var origin = FindFirstObjectByType<XROrigin>();
                 if (origin == null || origin.CameraFloorOffsetObject == null) return;
                 offsetNode = origin.CameraFloorOffsetObject.transform;
-                baseY = offsetNode.localPosition.y;
+                baseY = lastY = offsetNode.localPosition.y;
             }
             var p = offsetNode.localPosition;
-            p.y = baseY + heightOffset;
+            // the rig moves this node itself once tracking starts (to 0 on a headset); follow it
+            if (!Mathf.Approximately(p.y, lastY)) baseY = p.y;
+            lastY = p.y = baseY + heightOffset;
             offsetNode.localPosition = p;
         }
 
