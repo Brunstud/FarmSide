@@ -10,7 +10,7 @@ public sealed class FarmCare : MonoBehaviour
         public int carrotSeeds, tomatoSeeds, carrots, tomatoes, wood, stone, fertilizer;
     }
 
-    Stock stock = new Stock { carrotSeeds = 3, tomatoSeeds = 3, wood = 3, fertilizer = 6 };
+    Stock stock = new Stock { carrotSeeds = 3, tomatoSeeds = 3, fertilizer = 6 };
     Stock morning;
     public int CarrotSeeds => stock.carrotSeeds;
     public int TomatoSeeds => stock.tomatoSeeds;
@@ -73,6 +73,7 @@ public sealed class FarmCare : MonoBehaviour
         return true;
     }
 
+    internal void CollectWood() => stock.wood++;
     internal void CollectStone() => stock.stone++;
     internal void CollectCrop(bool tomato, int yield)
     {

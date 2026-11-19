@@ -45,6 +45,8 @@ public static class OutdoorNavMeshSetup
         // explicitly without changing the team's shared TagManager or XR bindings.
         foreach (var item in root.GetComponentsInChildren<XRBaseInteractable>(true))
         {
+            // The teleport area registers the static meadow floor colliders.
+            if (item is OutdoorTeleportArea) continue;
             var modifier = item.GetComponent<NavMeshModifier>();
             if (modifier == null) modifier = Undo.AddComponent<NavMeshModifier>(item.gameObject);
             Undo.RecordObject(modifier, "Exclude interactable from outdoor bake");
