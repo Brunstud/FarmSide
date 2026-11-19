@@ -1,0 +1,317 @@
+using System.Collections;
+using UnityEngine;
+using UnityEngine.XR.Interaction.Toolkit.Interactors;
+
+namespace FarmSide.Finale
+{
+    /// <summary>
+    /// Finale flow: Idle -> Running -> (caught) Resetting -> Running ... -> Escaped | Returned.
+    ///   Idle -> Running : the camera enters EntryTrigger. Raise story:finale_enter, spawn the round, refresh the name wall.
+    ///   Running         : the first time the camera is deeper than returnDoorLightZ, the entrance becomes the warm
+    ///                     ReturnDoor (lights up in returnDoorLightSeconds, hum; the basement is closed from then on).
+    ///                     Before that the doorway is an ordinary opening and the player may walk back (no ending).
+    ///   caught          : remember where the player died; fade to black, clear the robots, deaths + 1, next character;
+    ///                     the flashlight stays in the hand (attached) and on; the rig moves to EntrancePoint facing the
+    ///                     name wall (the newest name); the return door is lit; the next round spawns (the dead one at
+    ///                     the death spot); fade in; the newest name is crossed out and the wrist tag scrambles to the
+    ///                     new name; Raise finale:caught then finale:restart.
+    ///   escape          : the camera enters ExitTrigger (cold white door) -> fade to white ... story:finale_escaped.
+    ///   return          : the return door is lit and the camera enters ReturnTrigger -> fade to warm amber, clear the
+    ///                     robots, darkness off, rig to NPCPoint ending_return_spawn (else ending_spawn, else stay),
+    ///                     flashlight to ending_flashlight (else at the player's feet), story:finale_returned, fade back.
+    /// Triggers and zones are tested every frame against Camera.main's position (box bounds; no tags / physics events).
+    /// </summary>
+    public class FinaleController : MonoBehaviour
+    {
+        public enum FinaleState { Idle, Running, Resetting, Escaped, Returned }
+
+        public const string SignalEnter = "story:finale_enter";
+        public const string SignalCaught = "finale:caught";
+        public const string SignalRestart = "finale:restart";
+        public const string SignalEscaped = "story:finale_escaped";
+        public const string SignalReturned = "story:finale_returned";
+
+        public FinaleConfig config;
+        public ChaserDirector director;
+        public CopyRegistry registry;
+        public FinaleAtmosphere atmosphere;
+        public ScreenFader fader;
+        public NameWall nameWall;
+        public WristTag wristTag;
+        [Tooltip("Finale_Root (room space).")]
+        public Transform roomRoot;
+        public BoxCollider entryTrigger;
+        public BoxCollider exitTrigger;
+        public BoxCollider returnTrigger;
+        public BoxCollider safeZone;
+        [Tooltip("The entrance's warm light door.")]
+        public GlowDoor returnDoor;
+        public Transform entrancePoint;
+
+        public FinaleState State { get; private set; } = FinaleState.Idle;
+        public bool ReturnDoorLit => returnDoor != null && (returnDoor.IsLit || returnDoor.IsLighting);
+        public bool PlayerInSafeZone => safeZone != null && FinalePlayer.Exists && OutsideDistanceXZ(safeZone, FinalePlayer.Feet) <= 0f;
+
+        void Awake()
+        {
+            if (director == null) director = GetComponent<ChaserDirector>();
+            if (registry == null) registry = GetComponent<CopyRegistry>();
+            if (atmosphere == null) atmosphere = GetComponent<FinaleAtmosphere>();
+            if (fader == null) fader = GetComponent<ScreenFader>();
+            if (wristTag == null) wristTag = GetComponent<WristTag>();
+        }
+
+        void OnEnable()
+        {
+            if (director != null) director.PlayerCaught += OnPlayerCaught;
+        }
+
+        void OnDisable()
+        {
+            if (director != null) director.PlayerCaught -= OnPlayerCaught;
+        }
+
+        void Update()
+        {
+            var cam = FinalePlayer.Camera;
+            if (cam == null) return;
+            Vector3 head = cam.transform.position;
+
+            switch (State)
+            {
+                case FinaleState.Idle:
+                    if (Inside(entryTrigger, head)) Enter();
+                    break;
+
+                case FinaleState.Running:
+                    if (returnDoor != null && !ReturnDoorLit && LocalZ(head) > config.returnDoorLightZ)
+                        returnDoor.LightUp(config.returnDoorLightSeconds);
+                    if (Inside(exitTrigger, head)) StartCoroutine(EndingRoutine(false));
+                    else if (ReturnDoorLit && Inside(returnTrigger, head)) StartCoroutine(EndingRoutine(true));
+                    break;
+            }
+        }
+
+        // ------------------------------------------------------------------ enter
+
+        void Enter()
+        {
+            Debug.Log("[Finale] Idle -> Running (entered)", this);
+            State = FinaleState.Running;
+            registry.ResetRun();
+            GameEvents.Raise(SignalEnter);
+            director.SpawnRound(registry.Deaths);
+            director.Running = true;
+            registry.BeginRound();
+            if (nameWall != null) nameWall.Rebuild(false);
+            if (wristTag != null) wristTag.SetName(registry.CurrentName, false);
+        }
+
+        // ------------------------------------------------------------------ return door
+
+        /// <summary>Debug Ctrl+6 / external: light the return door now.</summary>
+        public void LightReturnDoorNow()
+        {
+            if (returnDoor == null || ReturnDoorLit) return;
+            returnDoor.LightUp(config.returnDoorLightSeconds);
+        }
+
+        // ------------------------------------------------------------------ caught
+
+        void OnPlayerCaught(Chaser by)
+        {
+            if (State != FinaleState.Running) return;
+            StartCoroutine(CaughtRoutine());
+        }
+
+        /// <summary>Debug Ctrl+1 / external: the player is caught now (only while running).</summary>
+        public void ForceCaught()
+        {
+            if (State == FinaleState.Running) StartCoroutine(CaughtRoutine());
+            else Debug.Log($"[Finale] ForceCaught ignored in state {State}.", this);
+        }
+
+        IEnumerator CaughtRoutine()
+        {
+            State = FinaleState.Resetting;
+            director.Running = false;
+            Vector3 deathFeet = FinalePlayer.Feet;
+            Vector3 deathForward = FinalePlayer.FlatForward;
+            Debug.Log("[Finale] Running -> Resetting (caught)", this);
+
+            if (fader != null) yield return fader.FadeOut(Color.black, config.fadeToBlackSeconds);
+
+            director.ClearAll();
+            registry.EndRound();
+            registry.NextCharacter();
+            if (nameWall != null) nameWall.Rebuild(true);   // the newest name appears (crossed out after the fade-in)
+
+            KeepFlashlightInHand();
+            Vector3 face = nameWall != null ? nameWall.NewestNamePosition - (entrancePoint != null ? entrancePoint.position : FinalePlayer.Feet)
+                                            : (roomRoot != null ? -roomRoot.right : Vector3.left);
+            if (entrancePoint != null) FinalePlayer.TeleportTo(entrancePoint.position, face);
+            if (returnDoor != null) returnDoor.SetLitImmediate();
+            yield return null;   // let the rig settle before spawning around it
+
+            director.SpawnRound(registry.Deaths, true, deathFeet, deathForward);
+            if (wristTag != null) wristTag.SetName(registry.CurrentName, true);
+            if (fader != null) yield return fader.FadeIn(config.fadeFromBlackSeconds);
+
+            State = FinaleState.Running;
+            director.Running = true;
+            registry.BeginRound();
+            Debug.Log("[Finale] Resetting -> Running", this);
+            GameEvents.Raise(SignalCaught);
+            GameEvents.Raise(SignalRestart);
+        }
+
+        /// <summary>The flashlight stays with the player: attached to the hand that held it (right by default), on.</summary>
+        static void KeepFlashlightInHand()
+        {
+            var lamp = HeldOrLastFlashlight();
+            if (lamp == null)
+            {
+                Debug.Log("[Finale] no flashlight to keep in hand.");
+                return;
+            }
+            var hand = lamp.HeldBy != InteractorHandedness.None ? lamp.HeldBy : InteractorHandedness.Right;
+            if (!lamp.IsAttached) lamp.AttachToHand(hand);
+            lamp.SetOn(true);
+        }
+
+        // ------------------------------------------------------------------ endings
+
+        /// <summary>Debug Ctrl+2 / external: escape now (from Idle or Running).</summary>
+        public void ForceEscape() => ForceEnding(false);
+
+        /// <summary>Debug Ctrl+7 / external: return ending now (from Idle or Running).</summary>
+        public void ForceReturn() => ForceEnding(true);
+
+        void ForceEnding(bool returned)
+        {
+            if (State == FinaleState.Idle || State == FinaleState.Running) StartCoroutine(EndingRoutine(returned));
+            else Debug.Log($"[Finale] Force{(returned ? "Return" : "Escape")} ignored in state {State}.", this);
+        }
+
+        IEnumerator EndingRoutine(bool returned)
+        {
+            var from = State;
+            State = FinaleState.Resetting;   // blocks the triggers while fading
+            director.Running = false;
+            Debug.Log($"[Finale] {from} -> {(returned ? "returning" : "escaping")}", this);
+
+            Color fadeColor = returned ? config.returnFadeColor : config.escapeFadeColor;
+            if (fader != null) yield return fader.FadeOut(fadeColor, config.fadeToEndingSeconds);
+
+            director.ClearAll();
+            if (from == FinaleState.Running) registry.EndRound();
+            if (atmosphere != null)
+            {
+                atmosphere.Suppressed = true;
+                atmosphere.Restore();
+            }
+
+            Vector3 spawnFeet = FinalePlayer.Feet;
+            Vector3 spawnForward = FinalePlayer.FlatForward;
+            var spawn = FindEndingSpawn(returned);
+            if (spawn != null)
+            {
+                spawnFeet = spawn.position;
+                spawnForward = spawn.forward;
+                FinalePlayer.TeleportTo(spawnFeet, spawnForward);
+            }
+
+            PlaceFlashlightForEnding(spawnFeet, spawnForward);
+            GameEvents.Raise(returned ? SignalReturned : SignalEscaped);
+            if (fader != null) yield return fader.FadeIn(config.fadeFromEndingSeconds);
+            State = returned ? FinaleState.Returned : FinaleState.Escaped;
+            Debug.Log($"[Finale] -> {State}", this);
+        }
+
+        Transform FindEndingSpawn(bool returned)
+        {
+            if (returned)
+            {
+                if (TryPoint(config.endingReturnSpawnPointId, out var r)) return r;
+                Debug.LogWarning($"[Finale] NPCPoint '{config.endingReturnSpawnPointId}' not found: using '{config.endingSpawnPointId}'.", this);
+            }
+            if (TryPoint(config.endingSpawnPointId, out var e)) return e;
+            Debug.LogWarning($"[Finale] NPCPoint '{config.endingSpawnPointId}' not found: the player stays where they are.", this);
+            return null;
+        }
+
+        static bool TryPoint(string id, out Transform point)
+        {
+            point = null;
+            if (string.IsNullOrEmpty(id)) return false;
+            if (NPCPoint.All.TryGetValue(id, out var p) && p != null) point = p.transform;
+            return point != null;
+        }
+
+        /// <summary>Detach the flashlight and put it at NPCPoint ending_flashlight (else lying at the player's feet), off.</summary>
+        void PlaceFlashlightForEnding(Vector3 feet, Vector3 forward)
+        {
+            var lamp = HeldOrLastFlashlight();
+            if (lamp == null)
+            {
+                Debug.Log("[Finale] no flashlight to put down.", this);
+                return;
+            }
+            if (TryPoint(config.endingFlashlightPointId, out var point))
+            {
+                lamp.PlaceAt(point.position + Vector3.up * 0.06f, Facing(point) * Quaternion.Euler(0f, 0f, 90f));
+                return;
+            }
+            forward.y = 0f;
+            if (forward.sqrMagnitude < 1e-4f) forward = Vector3.forward;
+            Vector3 side = Vector3.Cross(Vector3.up, forward).normalized;
+            lamp.PlaceAt(feet + forward.normalized * 0.4f + side * 0.3f + Vector3.up * 0.06f,
+                Quaternion.LookRotation(forward) * Quaternion.Euler(0f, 0f, 90f));
+        }
+
+        // ------------------------------------------------------------------ helpers
+
+        /// <summary>Debug Ctrl+3: spawn the current round again (same death count).</summary>
+        public void RespawnRound()
+        {
+            if (State != FinaleState.Running)
+            {
+                Debug.Log($"[Finale] respawn ignored in state {State}.", this);
+                return;
+            }
+            director.SpawnRound(registry.Deaths);
+        }
+
+        static Quaternion Facing(Transform t) => t != null ? Quaternion.Euler(0f, t.eulerAngles.y, 0f) : Quaternion.identity;
+
+        static FlashlightBeam HeldOrLastFlashlight()
+        {
+            foreach (var f in FlashlightBeam.All)
+                if (f != null && f.IsHeld) return f;
+            if (FlashlightBeam.LastHeld != null) return FlashlightBeam.LastHeld;
+            return FlashlightBeam.All.Count > 0 ? FlashlightBeam.All[0] : null;
+        }
+
+        float LocalZ(Vector3 world) => roomRoot != null ? roomRoot.InverseTransformPoint(world).z : world.z;
+
+        /// <summary>Point inside a box collider (its own rotated / scaled space), ignoring whether it is a trigger or enabled.</summary>
+        public static bool Inside(BoxCollider box, Vector3 world)
+        {
+            if (box == null) return false;
+            Vector3 p = box.transform.InverseTransformPoint(world) - box.center;
+            Vector3 h = box.size * 0.5f;
+            return Mathf.Abs(p.x) <= h.x && Mathf.Abs(p.y) <= h.y && Mathf.Abs(p.z) <= h.z;
+        }
+
+        /// <summary>Horizontal distance from a point to a box footprint (0 inside; the box's y extent is ignored).</summary>
+        public static float OutsideDistanceXZ(BoxCollider box, Vector3 world)
+        {
+            if (box == null) return float.PositiveInfinity;
+            Vector3 p = box.transform.InverseTransformPoint(world) - box.center;
+            Vector3 h = box.size * 0.5f;
+            float dx = Mathf.Max(0f, Mathf.Abs(p.x) - h.x);
+            float dz = Mathf.Max(0f, Mathf.Abs(p.z) - h.z);
+            return Mathf.Sqrt(dx * dx + dz * dz);
+        }
+    }
+}

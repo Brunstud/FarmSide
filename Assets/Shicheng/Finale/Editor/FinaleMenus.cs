@@ -1,0 +1,641 @@
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using KuriSubtitle;
+using Unity.AI.Navigation;
+using UnityEditor;
+using UnityEditor.Animations;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.Rendering;
+using UnityEngine.SceneManagement;
+using UnityEngine.XR.Interaction.Toolkit.Interactables;
+using UniVRM10;
+
+namespace FarmSide.Finale.EditorTools
+{
+    /// <summary>
+    /// FarmSide/Finale menus:
+    ///   Build Flashlight Prefab, Build Chaser Prefab, Build Finale Scene, Add Finale Loader To Active Scene
+    ///   (+ Generate Textures in FinaleAssets, Rebuild Prop Prefabs in FinaleProps, Validate Finale Layout in FinaleSceneBuilder).
+    /// Only writes under Assets/Shicheng/. Never touches Build Settings and never bakes the NavMesh (do it by hand on
+    /// Finale_Root). Rebuilding the scene only replaces Finale_Root/Generated; everything else is created when missing
+    /// and otherwise left where it is (only component references are re-wired).
+    /// </summary>
+    public static class FinaleMenus
+    {
+        internal const string FinaleFolder = "Assets/Shicheng/Finale";
+        const string DataFolder = FinaleFolder + "/Data";
+        const string MaterialsFolder = FinaleFolder + "/Materials";
+        const string AnimFolder = FinaleFolder + "/Animations";
+        const string ConfigPath = DataFolder + "/FinaleConfig.asset";
+        const string ControllerPath = AnimFolder + "/Chaser.controller";
+        const string PrefabFolder = "Assets/Shicheng/Prefabs";
+        const string FlashlightPrefabPath = PrefabFolder + "/Flashlight.prefab";
+        const string ChaserPrefabPath = PrefabFolder + "/Chaser.prefab";
+        const string SceneFolder = "Assets/Shicheng/Scenes";
+        const string ScenePath = SceneFolder + "/Shicheng_Finale.unity";
+        const string PlayerVrmPath = "Assets/Shicheng/Characters/Player.vrm";
+        const string WalkFbx = "Assets/Shicheng/Animations/X Bot@Female Walk.fbx";
+        const string SubtitleFontSetPath = "Assets/Shicheng/KuriSubtitle/Styles/SubtitleFontSet.asset";
+        const string NpcSceneName = "Shicheng_NPC";
+
+        internal const string LitShader = "Universal Render Pipeline/Lit";
+        internal const string UnlitShader = "Universal Render Pipeline/Unlit";
+
+        // ================================================================== config / assets
+
+        /// <summary>The FinaleConfig asset (created with defaults when missing).</summary>
+        public static FinaleConfig GetOrCreateConfig()
+        {
+            var cfg = AssetDatabase.LoadAssetAtPath<FinaleConfig>(ConfigPath);
+            if (cfg != null) return cfg;
+            EnsureFolder(DataFolder);
+            cfg = ScriptableObject.CreateInstance<FinaleConfig>();
+            cfg.subtitleFontSet = AssetDatabase.LoadAssetAtPath<SubtitleFontSet>(SubtitleFontSetPath);
+            AssetDatabase.CreateAsset(cfg, ConfigPath);
+            AssetDatabase.SaveAssets();
+            Debug.Log($"[Finale] created {ConfigPath} with default values.");
+            return cfg;
+        }
+
+        internal static void EnsureFolder(string path)
+        {
+            if (AssetDatabase.IsValidFolder(path)) return;
+            string parent = Path.GetDirectoryName(path).Replace('\\', '/');
+            EnsureFolder(parent);
+            AssetDatabase.CreateFolder(parent, Path.GetFileName(path));
+        }
+
+        /// <summary>Load or create a material asset under Finale/Materials, then (re)apply the settings.</summary>
+        internal static Material GetMaterial(string name, string shaderName, System.Action<Material> setup)
+        {
+            EnsureFolder(MaterialsFolder);
+            string path = $"{MaterialsFolder}/{name}.mat";
+            var shader = Shader.Find(shaderName);
+            if (shader == null) Debug.LogError($"[Finale] shader '{shaderName}' not found (is URP installed?).");
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null)
+            {
+                mat = new Material(shader);
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            else if (shader != null && mat.shader != shader)
+            {
+                mat.shader = shader;
+            }
+            setup?.Invoke(mat);
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        internal static void SetColor(Material m, string prop, Color c)
+        {
+            if (m.HasProperty(prop)) m.SetColor(prop, c);
+        }
+
+        internal static void SetFloat(Material m, string prop, float v)
+        {
+            if (m.HasProperty(prop)) m.SetFloat(prop, v);
+        }
+
+        static Material FadeMaterial() => GetMaterial("Finale_Fade", UnlitShader, ScreenFader.MakeTransparent);
+
+        static Material FlashlightBodyMaterial() => GetMaterial("Finale_FlashlightBody", LitShader, m =>
+        {
+            SetColor(m, "_BaseColor", new Color(0.12f, 0.12f, 0.14f));
+            SetFloat(m, "_Metallic", 0.6f);
+            SetFloat(m, "_Smoothness", 0.5f);
+        });
+
+        /// <summary>F1.5: the lens is Lit (not Unlit) - nothing but the doors, the wrist tag and the LEDs may glow in the dark.</summary>
+        static Material FlashlightLensMaterial() => GetMaterial("Finale_FlashlightLens", LitShader, m =>
+        {
+            SetColor(m, "_BaseColor", new Color(0.85f, 0.85f, 0.8f));
+            SetFloat(m, "_Smoothness", 0.9f);
+            SetFloat(m, "_Metallic", 0f);
+        });
+
+        /// <summary>Spot shadows: hard, URP tier from the config, near plane from the config (editor-safe: serialized field).</summary>
+        static void SetupBeamShadows(Light spot, FinaleConfig cfg)
+        {
+            spot.shadows = cfg.beamShadows;
+            spot.shadowNearPlane = cfg.beamShadowNearPlane;
+            var data = spot.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalLightData>();
+            if (data == null) data = spot.gameObject.AddComponent<UnityEngine.Rendering.Universal.UniversalAdditionalLightData>();
+            var so = new SerializedObject(data);
+            var tier = so.FindProperty("m_AdditionalLightsShadowResolutionTier");
+            if (tier != null)
+            {
+                tier.intValue = cfg.beamShadowTier;
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+            else
+            {
+                Debug.LogWarning("[Finale] UniversalAdditionalLightData has no m_AdditionalLightsShadowResolutionTier; the tier is set at runtime instead.");
+            }
+        }
+
+        static T GetOrAdd<T>(GameObject go) where T : Component
+        {
+            var c = go.GetComponent<T>();
+            return c != null ? c : go.AddComponent<T>();
+        }
+
+        static GameObject Child(Transform parent, string name)
+        {
+            var t = parent.Find(name);
+            if (t != null) return t.gameObject;
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            return go;
+        }
+
+        // ================================================================== Build Flashlight Prefab
+
+        [MenuItem("FarmSide/Finale/Build Flashlight Prefab")]
+        public static void BuildFlashlightPrefab()
+        {
+            var cfg = GetOrCreateConfig();
+            EnsureFolder(PrefabFolder);
+            var bodyMat = FlashlightBodyMaterial();
+            var lensMat = FlashlightLensMaterial();
+
+            var root = new GameObject("Flashlight");
+            try
+            {
+                var body = root.AddComponent<Rigidbody>();
+                body.mass = 0.3f;
+                body.interpolation = RigidbodyInterpolation.Interpolate;
+                body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+
+                // Total length 0.22 m along +Z: body 0.16 m (z -0.11..0.05) + head 0.06 m (z 0.05..0.11).
+                var col = root.AddComponent<CapsuleCollider>();
+                col.direction = 2;
+                col.radius = 0.028f;
+                col.height = 0.22f;
+                col.center = Vector3.zero;
+
+                Visual(root.transform, "Body", new Vector3(0f, 0f, -0.03f), new Vector3(0.04f, 0.08f, 0.04f), bodyMat);
+                Visual(root.transform, "Head", new Vector3(0f, 0f, 0.08f), new Vector3(0.056f, 0.03f, 0.056f), bodyMat);
+                Visual(root.transform, "Lens", new Vector3(0f, 0f, 0.111f), new Vector3(0.046f, 0.002f, 0.046f), lensMat);
+
+                var beamGo = new GameObject("Beam");
+                beamGo.transform.SetParent(root.transform, false);
+                beamGo.transform.localPosition = new Vector3(0f, 0f, 0.115f);
+                beamGo.transform.localRotation = Quaternion.identity;
+                var spot = beamGo.AddComponent<Light>();
+                spot.type = LightType.Spot;
+                spot.range = cfg.beamRange;
+                spot.spotAngle = cfg.beamSpotAngle;
+                spot.innerSpotAngle = cfg.beamSpotAngle * 0.6f;
+                spot.intensity = cfg.beamIntensity;
+                spot.color = cfg.beamWhiteColor;
+                SetupBeamShadows(spot, cfg);
+                spot.enabled = false;
+
+                // Held like a torch: the grip (back half) in the hand, the beam along the controller's forward.
+                var attach = new GameObject("Attach");
+                attach.transform.SetParent(root.transform, false);
+                attach.transform.localPosition = new Vector3(0f, 0f, -0.05f);
+                attach.transform.localRotation = Quaternion.identity;
+
+                var grab = root.AddComponent<XRGrabInteractable>();
+                grab.movementType = XRBaseInteractable.MovementType.Instantaneous;
+                grab.throwOnDetach = false;
+                grab.useDynamicAttach = false;
+                grab.attachTransform = attach.transform;
+
+                var beam = root.AddComponent<FlashlightBeam>();
+                beam.config = cfg;
+                beam.spot = spot;
+                beam.startOn = false;
+
+                PrefabUtility.SaveAsPrefabAsset(root, FlashlightPrefabPath);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+            AssetDatabase.SaveAssets();
+            Debug.Log($"[Finale] flashlight prefab saved: {FlashlightPrefabPath}");
+            EditorGUIUtility.PingObject(AssetDatabase.LoadMainAssetAtPath(FlashlightPrefabPath));
+        }
+
+        /// <summary>A cylinder visual (no collider) lying along +Z.</summary>
+        static void Visual(Transform parent, string name, Vector3 localPos, Vector3 scale, Material mat)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            go.name = name;
+            Object.DestroyImmediate(go.GetComponent<Collider>());
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            go.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            go.transform.localScale = scale;
+            var r = go.GetComponent<MeshRenderer>();
+            r.sharedMaterial = mat;
+            r.shadowCastingMode = ShadowCastingMode.Off;
+        }
+
+        // ================================================================== Build Chaser Prefab
+
+        [MenuItem("FarmSide/Finale/Build Chaser Prefab")]
+        public static void BuildChaserPrefab()
+        {
+            var cfg = GetOrCreateConfig();
+            var model = AssetDatabase.LoadAssetAtPath<GameObject>(PlayerVrmPath);
+            if (model == null)
+            {
+                EditorUtility.DisplayDialog("Finale",
+                    $"找不到 {PlayerVrmPath} 的导入模型。\n请先在 Unity 里导入 VRM（必要时在 Inspector 勾选 Migrate VRM0 并 Apply），再执行本菜单。", "OK");
+                return;
+            }
+            EnsureFolder(PrefabFolder);
+            var controller = BuildChaserController(out string clipInfo);
+            var porcelain = FinaleAssets.PorcelainMaterial();   // no skybox reflections
+
+            var root = new GameObject("Chaser");
+            string vrmInfo;
+            try
+            {
+                var agent = root.AddComponent<NavMeshAgent>();
+                agent.agentTypeID = NavMesh.GetSettingsByIndex(0).agentTypeID;   // Humanoid
+                agent.radius = 0.3f;
+                agent.height = 1.7f;
+                agent.angularSpeed = 240f;
+                agent.acceleration = 6f;
+                agent.stoppingDistance = 0f;
+                agent.speed = cfg.speedMin;
+                agent.autoBraking = false;
+
+                var chaser = root.AddComponent<Chaser>();
+                chaser.config = cfg;
+
+                var instance = (GameObject)PrefabUtility.InstantiatePrefab(model);
+                instance.transform.SetParent(root.transform, false);
+                instance.transform.localPosition = Vector3.zero;
+                instance.transform.localRotation = Quaternion.identity;
+
+                // Feet on the root origin.
+                var renderers = instance.GetComponentsInChildren<Renderer>(true);
+                if (renderers.Length > 0)
+                {
+                    var b = renderers[0].bounds;
+                    foreach (var r in renderers) b.Encapsulate(r.bounds);
+                    float minY = b.min.y - root.transform.position.y;
+                    if (Mathf.Abs(minY) > 0.02f) instance.transform.localPosition = new Vector3(0f, -minY, 0f);
+                }
+
+                // Porcelain look: one material on every slot (outline and hair shapes stay).
+                foreach (var r in renderers)
+                {
+                    var mats = new Material[r.sharedMaterials.Length];
+                    for (int i = 0; i < mats.Length; i++) mats[i] = porcelain;
+                    r.sharedMaterials = mats;
+                }
+
+                // VRM 1.0 runtime (spring bones, expressions, look-at) stays off: statues do not sway or blink.
+                var vrms = instance.GetComponentsInChildren<Vrm10Instance>(true);
+                foreach (var vrm in vrms)
+                {
+                    vrm.UpdateType = Vrm10Instance.UpdateTypes.None;   // Runtime.Process() never runs
+                    vrm.enabled = false;                               // and no Vrm10Runtime is created in Start
+                }
+                vrmInfo = vrms.Length > 0 ? $"{vrms.Length} Vrm10Instance disabled (UpdateType None)" : "no Vrm10Instance found";
+
+                var animator = instance.GetComponentInChildren<Animator>(true);
+                if (animator == null) animator = instance.AddComponent<Animator>();
+                if (animator.avatar == null)
+                {
+                    var avatar = AssetDatabase.LoadAllAssetsAtPath(PlayerVrmPath).OfType<Avatar>().FirstOrDefault();
+                    if (avatar != null) animator.avatar = avatar;
+                    else Debug.LogWarning("[Finale] no Humanoid Avatar in the Player.vrm import; head / chest light points fall back to fixed heights.");
+                }
+                animator.runtimeAnimatorController = controller;
+                animator.applyRootMotion = false;
+                animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                chaser.animator = animator;
+
+                PrefabUtility.SaveAsPrefabAsset(root, ChaserPrefabPath);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+            AssetDatabase.SaveAssets();
+            Debug.Log($"[Finale] chaser prefab saved: {ChaserPrefabPath} ({clipInfo}; {vrmInfo}).");
+            EditorGUIUtility.PingObject(AssetDatabase.LoadMainAssetAtPath(ChaserPrefabPath));
+        }
+
+        /// <summary>Chaser.controller: one looping "Walk" state with the Walking clip (empty when the clip is missing).</summary>
+        static AnimatorController BuildChaserController(out string info)
+        {
+            EnsureFolder(AnimFolder);
+            var clip = LoadWalkClip(out info);
+
+            var controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(ControllerPath);
+            if (controller == null) controller = AnimatorController.CreateAnimatorControllerAtPath(ControllerPath);
+            var sm = controller.layers[0].stateMachine;
+            foreach (var s in sm.states.ToArray()) sm.RemoveState(s.state);
+            var walk = sm.AddState("Walk");
+            walk.motion = clip;
+            walk.writeDefaultValues = true;
+            sm.defaultState = walk;
+            EditorUtility.SetDirty(controller);
+            AssetDatabase.SaveAssets();
+            return controller;
+        }
+
+        static AnimationClip LoadWalkClip(out string info)
+        {
+            var importer = AssetImporter.GetAtPath(WalkFbx) as ModelImporter;
+            if (importer == null)
+            {
+                info = "Walk clip NOT found (" + WalkFbx + "), Walk state left empty";
+                Debug.LogWarning("[Finale] " + info);
+                return null;
+            }
+
+            bool dirty = false;
+            if (importer.animationType != ModelImporterAnimationType.Human)
+            {
+                importer.animationType = ModelImporterAnimationType.Human;
+                importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+                dirty = true;
+            }
+            var clips = importer.clipAnimations;
+            if (clips == null || clips.Length == 0) clips = importer.defaultClipAnimations;
+            foreach (var c in clips)
+                if (!c.loopTime)
+                {
+                    c.loopTime = true;
+                    dirty = true;
+                }
+            if (dirty)
+            {
+                importer.clipAnimations = clips;
+                importer.SaveAndReimport();
+            }
+
+            var clip = AssetDatabase.LoadAllAssetsAtPath(WalkFbx).OfType<AnimationClip>().FirstOrDefault(c => !c.name.StartsWith("__preview__"));
+            info = clip != null ? $"Walk clip '{clip.name}' (loop)" : "Walk clip NOT found inside " + WalkFbx + ", Walk state left empty";
+            if (clip == null) Debug.LogWarning("[Finale] " + info);
+            return clip;
+        }
+
+        // ================================================================== Build Finale Scene
+
+        [MenuItem("FarmSide/Finale/Build Finale Scene")]
+        public static void BuildFinaleScene()
+        {
+            var cfg = GetOrCreateConfig();
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            var warnings = ValidateConfig(cfg);
+
+            Scene scene;
+            if (File.Exists(ScenePath))
+            {
+                scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            }
+            else
+            {
+                EnsureFolder(SceneFolder);
+                scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            }
+
+            // ---- assets: textures, materials, prop prefabs (missing ones only), runtime references in the config ----
+            var mats = FinaleAssets.Materials(cfg);
+            FinaleProps.BuildAll(cfg, false);
+            AssignRuntimeAssets(cfg, mats);
+            FlashlightBodyMaterial();
+            FlashlightLensMaterial();
+            var fadeMat = FadeMaterial();
+            var chaserPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(ChaserPrefabPath);
+            var flashlightPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(FlashlightPrefabPath);
+
+            // ---- Finale_Root ----
+            var rootGo = scene.GetRootGameObjects().FirstOrDefault(g => g.name == "Finale_Root");
+            if (rootGo == null)
+            {
+                rootGo = new GameObject("Finale_Root");
+                SceneManager.MoveGameObjectToScene(rootGo, scene);
+            }
+            var root = rootGo.transform;
+
+            // ---- Generated (always rebuilt; nothing else is deleted) ----
+            var generated = Child(root, "Generated");
+            for (int i = generated.transform.childCount - 1; i >= 0; i--)
+                Object.DestroyImmediate(generated.transform.GetChild(i).gameObject);
+            generated.transform.localPosition = Vector3.zero;
+            generated.transform.localRotation = Quaternion.identity;
+            generated.transform.localScale = Vector3.one;
+            var built = FinaleSceneBuilder.Build(root, generated.transform, cfg, mats);
+
+            // ---- NavMeshSurface (bake by hand) ----
+            var surface = GetOrAdd<NavMeshSurface>(rootGo);
+            surface.agentTypeID = NavMesh.GetSettingsByIndex(0).agentTypeID;   // Humanoid
+            surface.collectObjects = CollectObjects.Children;                 // "Current Object Hierarchy"
+            surface.useGeometry = NavMeshCollectGeometry.PhysicsColliders;
+
+            // ---- Points (created when missing, otherwise left where they are) ----
+            var points = Child(root, "Points").transform;
+            var entrance = Point(points, "EntrancePoint", cfg.entrancePoint);
+            var exitPoint = Point(points, "ExitPoint", cfg.exitPoint);
+            var oldDrop = points.Find("FlashlightDropPoint");   // F1: the flashlight no longer drops at the entrance
+            if (oldDrop != null) Object.DestroyImmediate(oldDrop.gameObject);
+
+            // ---- Triggers (created when missing) ----
+            var triggersGo = Child(root, "Triggers");
+            GetOrAdd<NavMeshModifier>(triggersGo).ignoreFromBuild = true;   // trigger volumes are not walkable geometry
+            float ew = cfg.ExitDoorWidth;
+            var entryTrigger = Trigger(triggersGo.transform, "EntryTrigger",
+                new Vector3(cfg.entryDoorCenterX, 1.5f, cfg.entryTriggerDepth * 0.5f),
+                new Vector3(cfg.entryDoorWidth + 0.8f, 3f, cfg.entryTriggerDepth));
+            var exitTrigger = Trigger(triggersGo.transform, "ExitTrigger",
+                new Vector3(0f, 1.5f, cfg.roomLength - cfg.exitTriggerDepth * 0.5f),
+                new Vector3(ew + 0.6f, 3f, cfg.exitTriggerDepth));
+            var returnTrigger = Trigger(triggersGo.transform, "ReturnTrigger",
+                new Vector3(cfg.entryDoorCenterX, 1.5f, cfg.returnTriggerDepth * 0.5f),
+                new Vector3(cfg.entryDoorWidth + 0.8f, 3f, cfg.returnTriggerDepth));
+            // Safe zone: in front of the entrance, the whole room width; NOT walkable for the robots.
+            var safeZone = Trigger(triggersGo.transform, "SafeZone",
+                new Vector3(0f, 1.25f, (cfg.safeZoneDepth - 0.5f) * 0.5f),
+                new Vector3(cfg.roomWidth + 1f, 3.5f, cfg.safeZoneDepth + 0.5f));
+            var volume = GetOrAdd<NavMeshModifierVolume>(safeZone.gameObject);
+            volume.center = safeZone.center;
+            volume.size = safeZone.size;
+            volume.area = 1;   // Not Walkable
+
+            // ---- Chasers container ----
+            var chasers = Child(root, "Chasers").transform;
+
+            // ---- FinaleController (the F1 CopyCard component is gone: remove the missing script) ----
+            var controllerGo = Child(root, "FinaleController");
+            int removed = GameObjectUtility.RemoveMonoBehavioursWithMissingScript(controllerGo);
+            if (removed > 0) Debug.Log($"[Finale] removed {removed} missing script(s) (F1 CopyCard) from FinaleController.");
+            var director = GetOrAdd<ChaserDirector>(controllerGo);
+            var registry = GetOrAdd<CopyRegistry>(controllerGo);
+            var atmosphere = GetOrAdd<FinaleAtmosphere>(controllerGo);
+            var fader = GetOrAdd<ScreenFader>(controllerGo);
+            var wristTag = GetOrAdd<WristTag>(controllerGo);
+            var controller = GetOrAdd<FinaleController>(controllerGo);
+            var bootstrap = GetOrAdd<FinaleDevBootstrap>(controllerGo);
+            var overlay = GetOrAdd<FinaleDebugOverlay>(controllerGo);
+
+            director.config = cfg;
+            director.chaserPrefab = chaserPrefab != null ? chaserPrefab.GetComponent<Chaser>() : null;
+            director.registry = registry;
+            director.roomRoot = root;
+            director.container = chasers;
+            director.entrancePoint = entrance;
+            director.exitPoint = exitPoint;
+            director.safeZone = safeZone;
+            director.anchorRoot = generated.transform;
+            registry.config = cfg;
+            atmosphere.config = cfg;
+            atmosphere.roomRoot = root;
+            fader.config = cfg;
+            fader.fadeMaterial = fadeMat;
+            wristTag.config = cfg;
+            wristTag.registry = registry;
+            wristTag.audioSource = FinaleSceneBuilder.Audio(controllerGo);
+            controller.config = cfg;
+            controller.director = director;
+            controller.registry = registry;
+            controller.atmosphere = atmosphere;
+            controller.fader = fader;
+            controller.nameWall = built.NameWall;
+            controller.wristTag = wristTag;
+            controller.roomRoot = root;
+            controller.entryTrigger = entryTrigger;
+            controller.exitTrigger = exitTrigger;
+            controller.returnTrigger = returnTrigger;
+            controller.safeZone = safeZone;
+            controller.returnDoor = built.ReturnDoor;
+            controller.entrancePoint = entrance;
+            if (built.NameWall != null) built.NameWall.registry = registry;
+            if (built.Barrier != null) built.Barrier.roomRoot = root;
+            bootstrap.config = cfg;
+            bootstrap.roomRoot = root;
+            bootstrap.entrancePoint = entrance;
+            bootstrap.atmosphere = atmosphere;
+            bootstrap.flashlightPrefab = flashlightPrefab;
+            overlay.controller = controller;
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene, ScenePath);
+            Selection.activeGameObject = rootGo;
+
+            string stats = FinaleSceneBuilder.Stats(scene, generated.transform, out int objects, out int triangles);
+            var missing = new List<string>();
+            if (chaserPrefab == null) missing.Add("Chaser.prefab（先执行 Build Chaser Prefab，再重新执行本菜单）");
+            if (flashlightPrefab == null) missing.Add("Flashlight.prefab（先执行 Build Flashlight Prefab，再重新执行本菜单）");
+            foreach (var p in built.Missing) missing.Add($"Props/{p}.prefab");
+            if (objects >= 500) warnings.Add($"物体数 {objects} ≥ 500");
+            if (triangles >= 150000) warnings.Add($"三角形 {triangles:N0} ≥ 150k");
+            string msg = $"已保存 {ScenePath}。\n{stats}\n\n下一步：选中 Finale_Root，在 NavMeshSurface 上点 Bake，然后执行 FarmSide/Finale/Validate Finale Layout (after Bake)。\n" +
+                         "场景没有加入 Build Settings（需要时手动加）。" +
+                         (missing.Count > 0 ? "\n\n缺少：\n" + string.Join("\n", missing) : "") +
+                         (warnings.Count > 0 ? "\n\n注意：\n" + string.Join("\n", warnings) : "");
+            Debug.Log("[Finale] " + msg.Replace("\n", " "));
+            EditorUtility.DisplayDialog("Build Finale Scene", msg, "OK");
+        }
+
+        /// <summary>Shaders / materials the runtime builds tags and carvings from (referenced so builds include them).</summary>
+        static void AssignRuntimeAssets(FinaleConfig cfg, FinaleAssets.Set mats)
+        {
+            var litText = AssetDatabase.LoadAssetAtPath<Shader>(FinaleAssets.TmpLitShaderPath);
+            if (litText == null) litText = Shader.Find(FinaleText.LitShaderName);
+            if (litText == null) Debug.LogWarning($"[Finale] TMP URP Lit shader not found at {FinaleAssets.TmpLitShaderPath}: carved text will glow.");
+            cfg.litTextShader = litText;
+            cfg.tagRibbonMaterial = mats.Ribbon;
+            cfg.tagPlateMaterial = mats.TagPlate;
+            cfg.tagGlowMaterial = mats.TagGlow;
+            cfg.carveMaterial = mats.Carve;
+            if (cfg.subtitleFontSet == null) cfg.subtitleFontSet = AssetDatabase.LoadAssetAtPath<SubtitleFontSet>(SubtitleFontSetPath);
+            EditorUtility.SetDirty(cfg);
+            AssetDatabase.SaveAssets();
+        }
+
+        /// <summary>Design rules of the clues; fixes the one that is safe to fix (the returned name in the pool), warns about the rest.</summary>
+        static List<string> ValidateConfig(FinaleConfig cfg)
+        {
+            var warnings = new List<string>();
+            if (!string.IsNullOrEmpty(cfg.returnedName) && cfg.characterNames.RemoveAll(n => n == cfg.returnedName) > 0)
+            {
+                EditorUtility.SetDirty(cfg);
+                warnings.Add($"已从 characterNames 删除 {cfg.returnedName}（它不能是机器人）");
+            }
+            foreach (var m in cfg.messages)
+            {
+                if (string.IsNullOrEmpty(m.signer) || m.signer == cfg.returnedName) continue;
+                int i = cfg.characterNames.IndexOf(m.signer);
+                if (i < 0 || i >= cfg.baseCount) warnings.Add($"留言署名 {m.signer} 不是初始机器人（characterNames 前 {cfg.baseCount} 个）");
+            }
+            if (cfg.baseCount + cfg.maxExtra > cfg.maxActive)
+                warnings.Add($"baseCount + maxExtra > maxActive：死很多次后，初始机器人（含留言署名者）可能不再生成");
+            foreach (var w in warnings) Debug.LogWarning("[Finale] config: " + w);
+            return warnings;
+        }
+
+        static Transform Point(Transform parent, string name, Vector3 localPos)
+        {
+            var t = parent.Find(name);
+            if (t != null) return t;
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            go.transform.localRotation = Quaternion.identity;   // facing +Z
+            return go.transform;
+        }
+
+        static BoxCollider Trigger(Transform parent, string name, Vector3 localCenter, Vector3 size)
+        {
+            var t = parent.Find(name);
+            if (t != null)
+            {
+                var existing = GetOrAdd<BoxCollider>(t.gameObject);
+                existing.isTrigger = true;
+                return existing;
+            }
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localCenter;
+            go.transform.localRotation = Quaternion.identity;
+            var box = go.AddComponent<BoxCollider>();
+            box.isTrigger = true;
+            box.size = size;
+            return box;
+        }
+
+        // ================================================================== Add Finale Loader To Active Scene
+
+        [MenuItem("FarmSide/Finale/Add Finale Loader To Active Scene")]
+        public static void AddFinaleLoader()
+        {
+            var scene = SceneManager.GetActiveScene();
+            if (scene.name != NpcSceneName)
+            {
+                EditorUtility.DisplayDialog("Finale", $"活动场景是 '{scene.name}'。\n这个菜单只能在 {NpcSceneName} 为活动场景时使用。", "OK");
+                return;
+            }
+            foreach (var g in scene.GetRootGameObjects())
+            {
+                var existing = g.GetComponentInChildren<FinaleSceneLoader>(true);
+                if (existing == null) continue;
+                Selection.activeGameObject = existing.gameObject;
+                EditorUtility.DisplayDialog("Finale", "场景里已经有 FinaleSceneLoader（已选中）。", "OK");
+                return;
+            }
+
+            var go = new GameObject("FinaleSceneLoader");
+            Undo.RegisterCreatedObjectUndo(go, "Add Finale Loader");
+            SceneManager.MoveGameObjectToScene(go, scene);
+            Undo.AddComponent<FinaleSceneLoader>(go);
+            EditorSceneManager.MarkSceneDirty(scene);
+            Selection.activeGameObject = go;
+            Debug.Log($"[Finale] FinaleSceneLoader added to {scene.name} (not saved). Shicheng_Finale must be in Build Settings to load.");
+        }
+    }
+}

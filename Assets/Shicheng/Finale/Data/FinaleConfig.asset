@@ -1,0 +1,476 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a039544a52ee3ed4487e38371fcae671, type: 3}
+  m_Name: FinaleConfig
+  m_EditorClassIdentifier: Assembly-CSharp::FarmSide.Finale.FinaleConfig
+  roomWidth: 15
+  roomLength: 27
+  ceilingHeight: 4
+  wallThickness: 0.3
+  entryDoorCenterX: -6
+  entryDoorWidth: 1.2
+  entryDoorHeight: 2.2
+  exitMatchesEntrySize: 1
+  exitDoorWidth: 1.4
+  exitDoorHeight: 2.4
+  entrancePoint: {x: -6, y: 0, z: 1.5}
+  exitPoint: {x: 0, y: 0, z: 26}
+  entryTriggerDepth: 1.5
+  exitTriggerDepth: 1
+  returnTriggerDepth: 1
+  pillarPositions:
+  - {x: -4, y: 8}
+  - {x: 3, y: 8}
+  - {x: -5, y: 14}
+  - {x: 4.5, y: 14}
+  - {x: -1, y: 20}
+  - {x: 5, y: 20.5}
+  pilasterSpacing: 3
+  beamSpacing: 3
+  beamStartZ: 1.5
+  ceilingPipeX:
+  - -5.8
+  - 3.8
+  ceilingPipeY: 3.55
+  stripeBottom: 0.9
+  stripeTop: 1.1
+  nicheZ:
+  - 7.5
+  - 10.5
+  - 13.5
+  - 16.5
+  - 19.5
+  concreteTint: {r: 0.78, g: 0.78, b: 0.76, a: 1}
+  floorTint: {r: 0.55, g: 0.55, b: 0.53, a: 1}
+  routeCheckX:
+  - -2.5
+  - 1.15
+  routeCheckWidth: 1.5
+  props:
+  - prefab: Workbench
+    position: {x: 7.15, y: 0, z: 7.6}
+    euler: {x: 0, y: -90, z: 0}
+    scale: 1
+  - prefab: Pegboard
+    position: {x: 7.5, y: 0, z: 7.6}
+    euler: {x: 0, y: -90, z: 0}
+    scale: 1
+  - prefab: Crate
+    position: {x: 7.05, y: 0, z: 10.6}
+    euler: {x: 0, y: -85, z: 0}
+    scale: 1
+  - prefab: Crate
+    position: {x: 7, y: 0, z: 11.35}
+    euler: {x: 0, y: -95, z: 0}
+    scale: 1
+  - prefab: Crate
+    position: {x: 7.05, y: 0.8, z: 10.75}
+    euler: {x: 0, y: -70, z: 0}
+    scale: 0.7
+  - prefab: OperatingTable
+    position: {x: 6.5, y: 0, z: 14}
+    euler: {x: 0, y: 0, z: 0}
+    scale: 1
+  - prefab: Crate
+    position: {x: 6.7, y: 0, z: 18.6}
+    euler: {x: 0, y: 30, z: 0}
+    scale: 1
+  - prefab: CrateStack
+    position: {x: -0.6, y: 0, z: 11}
+    euler: {x: 0, y: 8, z: 0}
+    scale: 1
+  - prefab: ConveyorSegment
+    position: {x: -5, y: 0, z: 16.5}
+    euler: {x: 0, y: 0, z: 0}
+    scale: 1
+  - prefab: FallenCabinet
+    position: {x: 3.4, y: 0, z: 17}
+    euler: {x: 0, y: 0, z: 0}
+    scale: 1
+  - prefab: Barrel
+    position: {x: -4.6, y: 0, z: 20.2}
+    euler: {x: 0, y: 10, z: 0}
+    scale: 1
+  - prefab: Barrel
+    position: {x: -5.3, y: 0, z: 20.5}
+    euler: {x: 0, y: 75, z: 0}
+    scale: 1
+  - prefab: Barrel
+    position: {x: -4.8, y: 0, z: 21}
+    euler: {x: 0, y: 140, z: 0}
+    scale: 1
+  - prefab: HangingBulb
+    position: {x: -4.5, y: 4.1, z: 3.2}
+    euler: {x: 0, y: 0, z: 0}
+    scale: 1
+  - prefab: HangingBulb
+    position: {x: 1.5, y: 4, z: 4.8}
+    euler: {x: 0, y: 40, z: 0}
+    scale: 1
+  - prefab: HangingBulb
+    position: {x: -2, y: 4.15, z: 8.6}
+    euler: {x: 0, y: 80, z: 0}
+    scale: 1
+  - prefab: HangingBulb
+    position: {x: 4.2, y: 4, z: 10.4}
+    euler: {x: 0, y: 10, z: 0}
+    scale: 1
+  - prefab: HangingBulb
+    position: {x: -5.6, y: 4.05, z: 12.2}
+    euler: {x: 0, y: 60, z: 0}
+    scale: 1
+  - prefab: HangingBulb
+    position: {x: 0.8, y: 4.1, z: 14.6}
+    euler: {x: 0, y: 20, z: 0}
+    scale: 1
+  - prefab: HangingBulb
+    position: {x: -3, y: 4, z: 18}
+    euler: {x: 0, y: 70, z: 0}
+    scale: 1
+  - prefab: HangingBulb
+    position: {x: 3, y: 4.15, z: 21.4}
+    euler: {x: 0, y: 30, z: 0}
+    scale: 1
+  - prefab: HangingBulb
+    position: {x: -0.8, y: 4.05, z: 24.6}
+    euler: {x: 0, y: 50, z: 0}
+    scale: 1
+  - prefab: HangingChain
+    position: {x: -1, y: 4, z: 6.4}
+    euler: {x: 0, y: 0, z: 0}
+    scale: 1
+  - prefab: HangingChain
+    position: {x: 5.2, y: 4, z: 12.6}
+    euler: {x: 0, y: 35, z: 0}
+    scale: 1
+  - prefab: HangingChain
+    position: {x: -4, y: 4, z: 15.4}
+    euler: {x: 0, y: 70, z: 0}
+    scale: 1
+  - prefab: HangingChain
+    position: {x: 2.4, y: 4, z: 18.8}
+    euler: {x: 0, y: 15, z: 0}
+    scale: 1
+  - prefab: HangingChain
+    position: {x: -2.6, y: 4, z: 23}
+    euler: {x: 0, y: 50, z: 0}
+    scale: 1
+  - prefab: PipeRun
+    position: {x: 7.42, y: 0.25, z: 15.5}
+    euler: {x: 0, y: 0, z: 0}
+    scale: 1
+  - prefab: PipeRun
+    position: {x: 7.42, y: 0.25, z: 21}
+    euler: {x: 0, y: 0, z: 0}
+    scale: 1
+  - prefab: PipeRun
+    position: {x: -7.42, y: 0.3, z: 21}
+    euler: {x: 0, y: 0, z: 0}
+    scale: 1
+  - prefab: PipeRun
+    position: {x: -4, y: 0.25, z: 0.08}
+    euler: {x: 0, y: 90, z: 0}
+    scale: 1
+  - prefab: PipeRun
+    position: {x: 2, y: 0.3, z: 26.92}
+    euler: {x: 0, y: 90, z: 0}
+    scale: 1
+  - prefab: RobotPart_Arm
+    position: {x: -2.6, y: 0, z: 7.2}
+    euler: {x: 0, y: 40, z: 0}
+    scale: 1
+  - prefab: RobotPart_Head
+    position: {x: 1.1, y: 0, z: 9.4}
+    euler: {x: 0, y: 120, z: 0}
+    scale: 1
+  - prefab: RobotPart_Torso
+    position: {x: -3.9, y: 0, z: 10.5}
+    euler: {x: 0, y: -30, z: 0}
+    scale: 1
+  - prefab: RobotPart_Arm
+    position: {x: 2.2, y: 0, z: 12.3}
+    euler: {x: 0, y: 200, z: 0}
+    scale: 1
+  - prefab: RobotPart_Head
+    position: {x: -1.9, y: 0, z: 13.6}
+    euler: {x: 0, y: 15, z: 0}
+    scale: 1
+  - prefab: RobotPart_Arm
+    position: {x: 5.6, y: 0, z: 11.8}
+    euler: {x: 0, y: 75, z: 0}
+    scale: 1
+  - prefab: RobotPart_Torso
+    position: {x: 1, y: 0, z: 15.2}
+    euler: {x: 0, y: 160, z: 0}
+    scale: 1
+  - prefab: RobotPart_Head
+    position: {x: -6.2, y: 0, z: 15.3}
+    euler: {x: 0, y: 260, z: 0}
+    scale: 1
+  - prefab: RobotPart_Arm
+    position: {x: -3.1, y: 0, z: 18.4}
+    euler: {x: 0, y: -110, z: 0}
+    scale: 1
+  - prefab: RobotPart_Head
+    position: {x: 3.9, y: 0, z: 19}
+    euler: {x: 0, y: 30, z: 0}
+    scale: 1
+  - prefab: RobotPart_Torso
+    position: {x: 6, y: 0, z: 16.5}
+    euler: {x: 0, y: 95, z: 0}
+    scale: 1
+  - prefab: RobotPart_Arm
+    position: {x: -1.8, y: 0, z: 21.4}
+    euler: {x: 0, y: 10, z: 0}
+    scale: 1
+  - prefab: RobotPart_Head
+    position: {x: 2.6, y: 0, z: 22.6}
+    euler: {x: 0, y: 300, z: 0}
+    scale: 1
+  - prefab: OilStain
+    position: {x: -5.2, y: 0, z: 2.6}
+    euler: {x: 0, y: 20, z: 0}
+    scale: 1.3
+  - prefab: OilStain
+    position: {x: 0.8, y: 0, z: 3.4}
+    euler: {x: 0, y: 110, z: 0}
+    scale: 1
+  - prefab: OilStain
+    position: {x: -1.2, y: 0, z: 9}
+    euler: {x: 0, y: 200, z: 0}
+    scale: 1.5
+  - prefab: OilStain
+    position: {x: 3.6, y: 0, z: 12.8}
+    euler: {x: 0, y: 60, z: 0}
+    scale: 1.1
+  - prefab: OilStain
+    position: {x: 6.4, y: 0, z: 8.2}
+    euler: {x: 0, y: 300, z: 0}
+    scale: 1.4
+  - prefab: OilStain
+    position: {x: -4.2, y: 0, z: 17.8}
+    euler: {x: 0, y: 150, z: 0}
+    scale: 1.2
+  - prefab: OilStain
+    position: {x: 1.4, y: 0, z: 19.8}
+    euler: {x: 0, y: 80, z: 0}
+    scale: 1
+  - prefab: OilStain
+    position: {x: -0.4, y: 0, z: 24.5}
+    euler: {x: 0, y: 240, z: 0}
+    scale: 1.3
+  - prefab: DrainGrate
+    position: {x: -2.5, y: 0, z: 3}
+    euler: {x: 0, y: 0, z: 0}
+    scale: 1
+  - prefab: DrainGrate
+    position: {x: 0, y: 0, z: 13.5}
+    euler: {x: 0, y: 90, z: 0}
+    scale: 1
+  - prefab: DrainGrate
+    position: {x: 0.5, y: 0, z: 24}
+    euler: {x: 0, y: 0, z: 0}
+    scale: 1
+  - prefab: StandbyLED
+    position: {x: 6.95, y: 0.91, z: 8.2}
+    euler: {x: -90, y: -90, z: 0}
+    scale: 1
+  - prefab: StandbyLED
+    position: {x: 6.34, y: 0.35, z: 14.3}
+    euler: {x: 0, y: -90, z: 0}
+    scale: 1
+  - prefab: StandbyLED
+    position: {x: -4.6, y: 0.55, z: 15.6}
+    euler: {x: 0, y: 90, z: 0}
+    scale: 1
+  - prefab: StandbyLED
+    position: {x: 3.9, y: 0.51, z: 16.9}
+    euler: {x: -90, y: 0, z: 0}
+    scale: 1
+  - prefab: StandbyLED
+    position: {x: -6.9, y: 1.6, z: 12.95}
+    euler: {x: 0, y: 90, z: 0}
+    scale: 1
+  returnDoorColor: {r: 1, g: 0.7176471, b: 0.4, a: 1}
+  exitDoorColor: {r: 0.9098039, g: 0.94509804, b: 1, a: 1}
+  doorGlowIntensity: 3
+  doorLightIntensity: 1.2
+  doorLightRange: 3
+  returnDoorLightZ: 5
+  returnDoorLightSeconds: 1.5
+  tooDarkText: "\u2026\u2026\u592A\u9ED1\u4E86\u3002"
+  tooDarkDistance: 0.8
+  tooDarkSeconds: 2
+  tooDarkFadeSeconds: 0.6
+  tooDarkCooldown: 10
+  tooDarkColor: {r: 0.62, g: 0.62, b: 0.66, a: 0.55}
+  tooDarkFontSize: 0.5
+  tooDarkTextDistance: 1.5
+  tooDarkHeightOffset: -0.2
+  safeZoneDepth: 4
+  waitEdgeDistance: 1.2
+  waitTurnSpeed: 120
+  safeZoneSampleRadius: 8
+  beamRange: 12
+  beamSpotAngle: 32
+  beamIntensity: 8
+  beamWhiteColor: {r: 1, g: 0.96, b: 0.88, a: 1}
+  beamShadows: 1
+  beamShadowTier: 1
+  beamShadowNearPlane: 0.1
+  focusSpotAngle: 16
+  focusRange: 18
+  focusIntensityMultiplier: 1.4
+  focusBlendSpeed: 8
+  uvColor: {r: 0.55, g: 0.25, b: 1, a: 1}
+  uvIntensityMultiplier: 0.35
+  uvFreezes: 0
+  beamBlockMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  keyboardPrimary: <Keyboard>/q
+  keyboardSecondary: <Keyboard>/e
+  keyboardToggle: <Keyboard>/t
+  attachLocalPosition: {x: 0, y: 0, z: 0}
+  attachLocalEuler: {x: 0, y: 0, z: 0}
+  speedMin: 0.6
+  speedMax: 1.2
+  walkAnimBaseSpeed: 0
+  initialYawSpread: 60
+  repathInterval: 0.25
+  stepOutSpeed: 1
+  wakeDistance: 3
+  noiseWakeDistance: 8
+  unfreezeDelay: 0.25
+  catchDistance: 0.7
+  catchHeight: 1.5
+  headFallbackHeight: 1.55
+  chestFallbackHeight: 1.2
+  baseCount: 6
+  maxExtra: 4
+  maxActive: 10
+  entranceClearRadius: 5
+  exitClearRadius: 5
+  minSpacing: 2.5
+  occluderClearance: 0.8
+  spawnAttempts: 200
+  occluderMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  anchorSpawnFraction: 0.4
+  deathSpotPushStep: 0.25
+  respawnIntervalMin: 25
+  respawnIntervalMax: 40
+  behindDot: -0.3
+  behindDistanceMin: 6
+  behindDistanceMax: 10
+  fadeToBlackSeconds: 0.5
+  fadeFromBlackSeconds: 0.5
+  fadeToEndingSeconds: 1.5
+  fadeFromEndingSeconds: 1.5
+  escapeFadeColor: {r: 0.9098039, g: 0.94509804, b: 1, a: 1}
+  returnFadeColor: {r: 1, g: 0.76862746, b: 0.52156866, a: 1}
+  fadeDistance: 0.1
+  endingSpawnPointId: ending_spawn
+  endingReturnSpawnPointId: ending_return_spawn
+  endingFlashlightPointId: ending_flashlight
+  darkAmbientColor: {r: 0, g: 0, b: 0, a: 1}
+  darkAmbientIntensity: 0
+  darkReflectionIntensity: 0
+  darkFogColor: {r: 0, g: 0, b: 0, a: 1}
+  darkFogDensity: 0.07
+  darkFogMode: 3
+  darkZoneDoorwayDepth: 4
+  darkZoneDoorwayHalfWidth: 2
+  wristTagShowFromStart: 1
+  wristTagLocalPosition: {x: 0, y: -0.03, z: -0.11}
+  wristTagLocalEuler: {x: 0, y: 0, z: 0}
+  tagRingRadius: 0.034
+  tagRingWidth: 0.014
+  tagPlateSize: {x: 0.056, y: 0.028, z: 0.003}
+  wristTagFontSize: 0.16
+  wristTagTextColor: {r: 0.55, g: 0.52, b: 0.46, a: 1}
+  wristTagPlateGlow: {r: 0.035, g: 0.03, b: 0.025, a: 1}
+  tagGlitchSeconds: 1
+  tagGlitchCharacters: '#%&@$*+=?/<>[]{}01'
+  tagRemoveSeconds: 1.2
+  robotTagFontSize: 0.16
+  robotTagTextColor: {r: 0.08, g: 0.07, b: 0.06, a: 1}
+  nameWallSurfaceX: -7.35
+  nameWallZMin: 2.4
+  nameWallZMax: 5.6
+  nameColumnStartZ: 2.6
+  nameColumnWidth: 0.6
+  nameTopY: 1.88
+  nameBottomY: 1.22
+  nameLineHeight: 0.066
+  nameFontSize: 0.42
+  carveColor: {r: 0.07, g: 0.065, b: 0.06, a: 1}
+  strikeThickness: 0.006
+  strikeSeconds: 0.8
+  tallyStartZ: 4.25
+  tallyY: 1.84
+  tallyHeight: 0.075
+  tallySpacing: 0.028
+  tallyGroupGap: 0.05
+  returnedName: Sora
+  returnedNameIndex: 2
+  messageFormat: "{0} \u2014{1}"
+  paintColor: {r: 0.78, g: 0.75, b: 0.68, a: 1}
+  messages:
+  - text: "\u5149\u7167\u7740\u5B83\u4EEC\u7684\u65F6\u5019\uFF0C\u5B83\u4EEC\u4E0D\u4F1A\u52A8\u3002"
+    signer: Aoi
+    position: {x: -7.345, y: 1.6, z: 4.2}
+    euler: {x: 0, y: -90, z: -1.5}
+    fontSize: 0.3
+  - text: "\u522B\u5728\u4E00\u4E2A\u65B9\u5411\u4E0A\u7167\u592A\u4E45\u3002"
+    signer: Yuu
+    position: {x: -7.345, y: 1.42, z: 4.3}
+    euler: {x: 0, y: -90, z: 1}
+    fontSize: 0.28
+  - text: "\u6211\u4E0D\u8DD1\u4E86\u3002"
+    signer: Sora
+    position: {x: -4.8, y: 1.3, z: 0.012}
+    euler: {x: 0, y: 180, z: 0.8}
+    fontSize: 0.18
+  textFont: {fileID: 0}
+  subtitleFontSet: {fileID: 11400000, guid: 85de56b619010dc41aa5a19914479a3c, type: 2}
+  litTextShader: {fileID: -6465566751694194690, guid: a3d800b099a06e0478fb790c5e79057a, type: 3}
+  tagRibbonMaterial: {fileID: 2100000, guid: 3a1a00fa14e2bcf4f992435b220df532, type: 2}
+  tagPlateMaterial: {fileID: 2100000, guid: e0a4918d1bf3fc04bab9815f534bb876, type: 2}
+  tagGlowMaterial: {fileID: 2100000, guid: 0dc8a3b01f500cb4f8975322fddc1939, type: 2}
+  carveMaterial: {fileID: 2100000, guid: c6a88ddd28929fe42b7a9ad3b0b26843, type: 2}
+  returnHumClip: {fileID: 0}
+  tooDarkClip: {fileID: 0}
+  scrapeClip: {fileID: 0}
+  tagClickClip: {fileID: 0}
+  characterNames:
+  - Ren
+  - Mika
+  - Aoi
+  - Yuu
+  - Haru
+  - Rin
+  - Kai
+  - Nao
+  - Emi
+  - Toma
+  - Yuki
+  - Rui
+  - Sana
+  - Mei
+  - Riku
+  - Hana
+  - Shin
+  - Noa
+  - Kei
+  - Ayu
