@@ -64,7 +64,7 @@ namespace FarmSide.Finale
         [Header("Room layout (local to Generated)")]
         public float roomWidth = 15f;
         public float roomLength = 27f;
-        public float ceilingHeight = 4f;
+        public float ceilingHeight = 2.6f;
         public float wallThickness = 0.3f;
         [Tooltip("Entry doorway in the near wall (z = 0). Must match Yunfan's basement door.")]
         public float entryDoorCenterX = -6f;
@@ -101,7 +101,9 @@ namespace FarmSide.Finale
         public float beamStartZ = 1.5f;
         [Tooltip("Two ceiling pipe runs along Z (x of each run).")]
         public List<float> ceilingPipeX = new List<float> { -5.8f, 3.8f };
-        public float ceilingPipeY = 3.55f;
+        public float ceilingPipeY = 2.45f;
+        [Tooltip("Minimum clearance below decorative hanging bulbs and chains.")]
+        public float ceilingHangingClearance = 2.3f;
         [Tooltip("Hazard stripe band around the walls (bottom / top height).")]
         public float stripeBottom = 0.9f;
         public float stripeTop = 1.1f;
@@ -210,7 +212,8 @@ namespace FarmSide.Finale
         public Vector3 gateLockSize = new Vector3(0.10f, 0.15f, 0.04f);
         public float gateLockHeight = 1.05f;
         public float gateLockInset = 0.15f;
-        public float gateSocketRadius = 0.07f;
+        [Tooltip("Key detection and hover-snap radius around the lock seat.")]
+        public float gateSocketRadius = 0.18f;
         public string gateKeyId = "basement";
         public float gateHandDistance = 0.15f;
         public float gateHeadDistance = 0.6f;
@@ -221,10 +224,13 @@ namespace FarmSide.Finale
         public float basementOpeningClearance = 0.02f;
         public Vector2 BasementOpeningSize => GateFrameOuterSize + Vector2.one * (2f * basementOpeningClearance);
         public string gateLockedText = "It's locked.";
-        public string gateNoFlashlightText = "It's too dark in there. I need a flashlight.";
-        public string gateFlashlightOffText = "I should turn the flashlight on first.";
         public float gateVoiceCooldown = 6f;
-        public float gateVoiceSeconds = InnerVoice.DefaultDuration;
+
+        [Header("Darkness threshold")]
+        [Tooltip("Stop this far outside the entry gate plane until the held flashlight is on.")]
+        [Min(0.01f)] public float darknessThresholdSetback = 0.05f;
+        public string darknessThresholdNoFlashlightText = "It's too dark. I need a flashlight.";
+        public string darknessThresholdFlashlightOffText = "I should turn on the flashlight first.";
 
         [Header("Key")]
         public Vector3 keyBowSize = new Vector3(0.055f, 0.008f, 0.035f);
@@ -233,14 +239,10 @@ namespace FarmSide.Finale
         public float keyMass = 0.06f;
 
         [Header("Inner voice")]
-        public Shader innerVoiceShader;
+        public SubtitleStyle innerVoiceSubtitleStyle;
         public Color innerVoiceColor = new Color32(0xBF, 0xD8, 0xFF, 0xFF);
-        public float innerVoiceDistance = 1.4f;
+        [Min(0.1f)] public float innerVoiceDistance = 1.4f;
         public float innerVoiceHeightOffset = -0.15f;
-        public float innerVoiceFadeIn = 0.2f;
-        public float innerVoiceFadeOut = 0.4f;
-        public float innerVoiceFontSize = 0.55f;
-        public Vector2 innerVoiceTextSize = new Vector2(1.35f, 0.30f);
 
         [Header("Tunneling vignette")]
         public GameObject tunnelingVignettePrefab;
@@ -262,7 +264,10 @@ namespace FarmSide.Finale
         public ChaserMode chaserMode;
         public bool invincible;
         public bool skipGateRequirements;
+        public bool skipDarknessThreshold;
         public bool devStartAtGate;
+        public bool devStartWithKeyInserted;
+        public bool devStartFlashlightOn = true;
         public float devGateStartDistance = 2f;
         public Vector3 devKeyAtFeetOffset = new Vector3(0.25f, 0.12f, 0.35f);
         public Vector3 devApronSize = new Vector3(3f, 0.3f, 3f);
@@ -295,6 +300,7 @@ namespace FarmSide.Finale
         public static bool DebugEnabled => false;
 #endif
         public bool SkipGateRequirements => DebugEnabled && skipGateRequirements;
+        public bool SkipDarknessThreshold => DebugEnabled && skipDarknessThreshold;
 
         [HideInInspector] public int sessionAConfigVersion;
 
@@ -548,6 +554,7 @@ namespace FarmSide.Finale
             maxExtra = Mathf.Max(0, maxExtra);
             maxActive = Mathf.Max(1, maxActive);
             doorLightRange = Mathf.Clamp(doorLightRange, 0f, 3.5f);
+            gateSocketRadius = Mathf.Max(0.01f, gateSocketRadius);
             nameLineHeight = Mathf.Max(0.02f, nameLineHeight);
         }
     }

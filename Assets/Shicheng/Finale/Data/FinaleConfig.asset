@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::FarmSide.Finale.FinaleConfig
   roomWidth: 15
   roomLength: 27
-  ceilingHeight: 4
+  ceilingHeight: 2.6
   wallThickness: 0.3
   entryDoorCenterX: -6
   entryDoorWidth: 1.2
@@ -40,7 +40,8 @@ MonoBehaviour:
   ceilingPipeX:
   - -5.8
   - 3.8
-  ceilingPipeY: 3.55
+  ceilingPipeY: 2.45
+  ceilingHangingClearance: 2.3
   stripeBottom: 0.9
   stripeTop: 1.1
   nicheZ:
@@ -314,7 +315,7 @@ MonoBehaviour:
   gateLockSize: {x: 0.1, y: 0.15, z: 0.04}
   gateLockHeight: 1.05
   gateLockInset: 0.15
-  gateSocketRadius: 0.07
+  gateSocketRadius: 0.18
   gateKeyId: basement
   gateHandDistance: 0.15
   gateHeadDistance: 0.6
@@ -323,22 +324,18 @@ MonoBehaviour:
   gateOpenAngle: 100
   basementOpeningClearance: 0.02
   gateLockedText: It's locked.
-  gateNoFlashlightText: It's too dark in there. I need a flashlight.
-  gateFlashlightOffText: I should turn the flashlight on first.
   gateVoiceCooldown: 6
-  gateVoiceSeconds: 2.5
+  darknessThresholdSetback: 0.05
+  darknessThresholdNoFlashlightText: It's too dark. I need a flashlight.
+  darknessThresholdFlashlightOffText: I should turn on the flashlight first.
   keyBowSize: {x: 0.055, y: 0.008, z: 0.035}
   keyStemSize: {x: 0.014, y: 0.008, z: 0.065}
   keyToothSize: {x: 0.02, y: 0.008, z: 0.012}
   keyMass: 0.06
-  innerVoiceShader: {fileID: 4800000, guid: a02a7d8c237544f1962732b55a9aebf1, type: 3}
+  innerVoiceSubtitleStyle: {fileID: 11400000, guid: 25052cdd1bcd3944897ceb8dad8a5f97, type: 2}
   innerVoiceColor: {r: 0.7490196, g: 0.84705883, b: 1, a: 1}
   innerVoiceDistance: 1.4
   innerVoiceHeightOffset: -0.15
-  innerVoiceFadeIn: 0.2
-  innerVoiceFadeOut: 0.4
-  innerVoiceFontSize: 0.55
-  innerVoiceTextSize: {x: 1.35, y: 0.3}
   tunnelingVignettePrefab: {fileID: 8429981633443581377, guid: 6c8af5c8012f01440af6cb2bc3eb987c, type: 3}
   vignetteAperture: 0.7
   vignetteFeathering: 0.2
@@ -351,8 +348,11 @@ MonoBehaviour:
   restartRingSegments: 32
   chaserMode: 0
   invincible: 0
-  skipGateRequirements: 0
+  skipGateRequirements: 1
+  skipDarknessThreshold: 0
   devStartAtGate: 0
+  devStartWithKeyInserted: 0
+  devStartFlashlightOn: 0
   devGateStartDistance: 2
   devKeyAtFeetOffset: {x: 0.25, y: 0.12, z: 0.35}
   devApronSize: {x: 3, y: 0.3, z: 3}

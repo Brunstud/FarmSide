@@ -6,7 +6,7 @@ using UnityEngine.Rendering;
 namespace FarmSide.Finale.EditorTools
 {
     /// <summary>
-    /// Procedural textures (FarmSide/Finale/Generate Textures -> Finale/Textures/*.png, tileable, mipmapped) and the
+    /// Procedural textures (Finale/Textures/*.png, tileable, mipmapped) and the
     /// finale materials (Finale/Materials). Lit materials: URP Lit, GPU instancing on, no emission, environment
     /// reflections off (nothing should mirror the skybox in the dark). Glow materials (doors, LEDs, wrist tag plate):
     /// FarmSide/Finale/Glow - the only self-lit surfaces of the finale.
@@ -29,13 +29,6 @@ namespace FarmSide.Finale.EditorTools
         }
 
         // ================================================================== textures
-
-        [MenuItem("FarmSide/Finale/Generate Textures")]
-        public static void GenerateTexturesMenu()
-        {
-            GenerateTextures();
-            EditorUtility.DisplayDialog("Generate Textures", $"已生成 {TextureNames.Length} 张贴图到 {TextureFolder}。", "OK");
-        }
 
         public static bool TexturesMissing()
         {

@@ -75,6 +75,8 @@ namespace FarmSide.Finale.EditorTools
                 var socket = lockObject.gameObject.AddComponent<XRSocketInteractor>();
                 socket.attachTransform = FinaleSceneBuilder.Child(lockObject, "Key Seat");
                 socket.showInteractableHoverMeshes = false;
+                socket.hoverSocketSnapping = true;
+                socket.socketSnappingRadius = config.gateSocketRadius;
                 var keyLock = lockObject.gameObject.AddComponent<KeyLock>();
                 keyLock.seatedPose = socket.attachTransform;
                 keyLock.gate = gate;

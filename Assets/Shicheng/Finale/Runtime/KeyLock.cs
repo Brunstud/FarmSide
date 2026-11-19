@@ -19,7 +19,15 @@ namespace FarmSide.Finale
 
         public bool canProcess => isActiveAndEnabled;
 
-        void Awake() => socket = GetComponent<XRSocketInteractor>();
+        void Awake()
+        {
+            socket = GetComponent<XRSocketInteractor>();
+            if (gate == null || gate.config == null) return;
+            float radius = Mathf.Max(0.01f, gate.config.gateSocketRadius);
+            socket.hoverSocketSnapping = true;
+            socket.socketSnappingRadius = radius;
+            if (TryGetComponent<SphereCollider>(out var trigger)) trigger.radius = radius;
+        }
 
         void OnEnable()
         {
@@ -57,9 +65,22 @@ namespace FarmSide.Finale
             pending = null;
             if (grab == null || !ReferenceEquals(grab.firstInteractorSelecting, socket) || !Accepts(grab.transform)) return;
 
+            Seat(grab);
+        }
+
+        public bool TrySeatImmediately(XRGrabInteractable grab)
+        {
+            if (grab == null || !Accepts(grab.transform)) return false;
+            pending = null;
+            Seat(grab);
+            return true;
+        }
+
+        void Seat(XRGrabInteractable grab)
+        {
             // Finish XRI's selection transaction before releasing the socket and permanently seating the key.
             occupied = true;
-            if (socket.interactionManager != null)
+            if (socket.interactionManager != null && grab.isSelected)
                 socket.interactionManager.CancelInteractableSelection((IXRSelectInteractable)grab);
             grab.enabled = false;
             socket.socketActive = false;

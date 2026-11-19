@@ -58,6 +58,14 @@ namespace KuriSubtitle
         /// <summary>有一段话正停在那里（还没开始往下掉）。</summary>
         public bool HasCurrent => _current != null;
 
+        public Color? SpeakerTintOverride { get; set; }
+
+        public void ConfigureEnglish(SubtitleStyle style, SubtitleFontSet fonts)
+        {
+            styleEn = style;
+            fontSet = fonts;
+        }
+
         public SubtitleStyle StyleFor(SubtitleLanguage language)
         {
             if (language == SubtitleLanguage.Zh)
@@ -223,7 +231,7 @@ namespace KuriSubtitle
             line.AppliedScale = Scale;
 
             tmp.fontSize = style.fontSize * Scale;
-            tmp.color = style.SpeakerTint(line.Speaker);
+            tmp.color = SpeakerTintOverride ?? style.SpeakerTint(line.Speaker);
             tmp.colorGradient = new VertexGradient(style.topColor, style.topColor, style.bottomColor, style.bottomColor);
             tmp.characterSpacing = style.characterSpacing;
             tmp.alignment = style.alignment == SubtitleAlign.Left ? TextAlignmentOptions.BottomLeft

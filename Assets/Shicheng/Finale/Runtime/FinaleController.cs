@@ -41,6 +41,7 @@ namespace FarmSide.Finale
         public NameWall nameWall;
         public WristTag wristTag;
         public EntryGate entryGate;
+        public DarknessThreshold darknessThreshold;
         public FinaleVignette vignette;
         [Tooltip("Finale_Root (room space).")]
         public Transform roomRoot;
@@ -104,7 +105,8 @@ namespace FarmSide.Finale
             switch (State)
             {
                 case FinaleState.Idle:
-                    if ((entryGate == null || entryGate.State == EntryGate.GateState.Open) && Inside(entryTrigger, head)) Enter();
+                    if ((entryGate == null || entryGate.State == EntryGate.GateState.Open) && Inside(entryTrigger, head)
+                        && (darknessThreshold == null || darknessThreshold.AllowsEntry())) Enter();
                     break;
 
                 case FinaleState.Running:

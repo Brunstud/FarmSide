@@ -41,7 +41,7 @@ namespace FarmSide.Finale
             var d = controller.director;
 #if ENABLE_INPUT_SYSTEM
             var kb = Keyboard.current;
-            if (kb != null)
+            if (kb != null && bootstrap != null && bootstrap.IsDevMode)
             {
                 if (kb[cfg.debugOverlayKey].wasPressedThisFrame) visible = !visible;
                 if (kb.ctrlKey.isPressed)
@@ -79,7 +79,10 @@ namespace FarmSide.Finale
 
         void OnGUI()
         {
-            if (controller == null || controller.config == null || (!visible && debugStatus.Length == 0)) return;
+            // The overlay belongs to the standalone Finale test scene. Keeping it off in
+            // integrated Editor play prevents debug information from appearing in gameplay.
+            if (bootstrap == null || !bootstrap.IsDevMode || controller == null || controller.config == null
+                || (!visible && debugStatus.Length == 0)) return;
             if (style == null || style.fontSize != fontSize)
             {
                 style = new GUIStyle(GUI.skin.label) { fontSize = fontSize, richText = true, wordWrap = true };

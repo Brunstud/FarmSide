@@ -1,8 +1,8 @@
 # FarmSide 终局（Finale）
 
-负责人：Shicheng。代码在 `Assets/Shicheng/Finale/`。本文件每个阶段结束时更新。最后更新：会话 A。
+负责人为 Shicheng。代码在 `Assets/Shicheng/Finale/`。最后更新为会话 A.1。
 
-终局是庄园地下一个 15 m × 27 m 的废弃机器人地下室，入口连着 Yunfan 地下室的一扇门（直接走进来，不传送）。房间里的瓷白机器人是前几个没能逃出去的角色
+终局是庄园地下一个 15 m × 27 m、净高 2.6 m 的废弃机器人地下室，玩家经 Yunfan 地下室墙洞和 Finale 的入口门步行进入。房间里的瓷白机器人是前几个没能逃出去的角色
 （每一轮玩家操纵的角色名字都不同；她永远只叫主角 "Sunshine"）。被手电照亮时它们冻结，光移开就慢慢追来，碰到玩家 = 被抓，玩家以"下一个角色"从入口重来。
 
 两个结局：
@@ -11,7 +11,7 @@
   两扇门都只有光、看不到门后；一冷一暖，一眼就知道哪扇是来的路、哪扇是要去的地方。
 
 **不用任何 UI 文字**告诉玩家"你是谁、上一个坚持了多久、你是第几个"。这些都藏在场景里（名牌、名字墙、留言、死亡地点的机器人）。
-推门条件尚未满足时，入口会出现简短的英文内心独白。
+推上锁的门或未经照明尝试跨过门槛时，入口会出现简短的英文内心独白。
 
 ---
 
@@ -43,8 +43,8 @@ Assets/Shicheng/Finale/
 │   └─ FinaleSceneLoader   放在 Shicheng_NPC 里：Start 时 Additive 加载 Shicheng_Finale
 ├─ Editor/
 │   ├─ FinaleGatePrefabs   用 Unity Editor API 生成 EntryGate、Key
-│   ├─ FinaleMenus         菜单入口：Build Flashlight / Chaser Prefab、Build Finale Scene、Add Finale Loader
-│   ├─ FinaleAssets        Generate Textures（程序贴图）+ 全部材质
+│   ├─ FinaleMenus         菜单入口：Build Flashlight / Chaser Prefab、Build Finale Scene
+│   ├─ FinaleAssets        程序贴图和材质，构建时补齐缺失资源
 │   ├─ FinaleProps         道具 prefab 定义；Rebuild Prop Prefabs (overwrite)
 │   ├─ FinaleSceneBuilder  Generated 层级、统计、Validate Finale Layout (after Bake)
 │   └─ FinaleMeshKit       把盒子 / 圆柱 / 球拼成一个多材质网格（UV 按米计）
@@ -56,7 +56,6 @@ Assets/Shicheng/Finale/
 ├─ Data/FinaleConfig.asset
 └─ Animations/Chaser.controller
 Assets/Shicheng/Prefabs/EntryGate.prefab、Key.prefab、Flashlight.prefab、Chaser.prefab
-Assets/Shicheng/UI/InnerVoice/InnerVoice.cs
 Assets/Shicheng/Scenes/Shicheng_Finale.unity
 ```
 
@@ -73,10 +72,10 @@ Finale_Root            原点在入口门洞底边中点，局部 +Z 指向房�
 │   ├── Props/Walls      Niche_1..5（各带 SpawnAnchor）、Pegboard
 │   ├── Props/Workshop   Workbench、OperatingTable、ConveyorSegment
 │   ├── Props/Storage    Crate ×4、CrateStack、Barrel ×3、FallenCabinet
-│   ├── Props/Ceiling    HangingBulb ×9、HangingChain ×5（最低点 ≥ 2.6 m）
+│   ├── Props/Ceiling    HangingBulb ×9、HangingChain ×5（默认最低点 ≥ 2.30 m，纯视觉）
 │   ├── Props/Pipes      墙脚管道 ×5
 │   ├── Details          RobotParts（13 个零件）、Floor（污渍 ×8、排水沟 ×3）、LEDs（待机灯 ×5）、NameWall、Messages
-│   └── Doors            EntryDoorway：EntryGate（Frame / Hinge / Key Lock）、ReturnDoor（Glow / Light / Blocker）
+│   └── Doors            EntryDoorway：EntryGate（Frame / Hinge / Key Lock）、DarknessThreshold、ReturnDoor（Glow / Light / Blocker）
 │                        ExitDoorway：DoorFrame_Exit、ExitDoor（Glow / Light / Blocker）
 ├── Points             EntrancePoint (0,0,1.5)、ExitPoint (6,0,26)，数值相对 Finale_Root
 ├── Triggers           EntryTrigger、ExitTrigger、ReturnTrigger（入口门洞内侧 1 m）、SafeZone（NavMeshModifierVolume = Not Walkable）
@@ -84,17 +83,18 @@ Finale_Root            原点在入口门洞底边中点，局部 +Z 指向房�
 └── Chasers            运行时生成的机器人
 ```
 
-重建时更新 Generated 和触发器，保留已摆好的点位。房间、门、锁、触发器和点位都随 Finale_Root 移动和旋转。配置中的布局坐标继续以房间中央为 X = 0，默认 Generated 偏移 (+6, 0, 0)，因此在 Finale_Root 坐标中房间横跨 X = −1.5 至 13.5，Z = 0 至 27。入口净空 1.20 m × 2.20 m，出口默认同尺寸。
+房间、门、锁、触发器和点位都随 Finale_Root 移动和旋转。配置以房间中央为 X = 0，默认 Generated 偏移 (+6, 0, 0)，因此在 Finale_Root 坐标中房间横跨 X = −1.5 至 13.5，Z = 0 至 27。入口净空 1.20 m × 2.20 m，出口默认同尺寸。地板上表面为 Y = 0，墙体从 Y = 0 到 2.60。`Generated/Architecture/Ceiling` 的 Transform 局部 Y = 2.60，位于顶板下表面。顶板网格和碰撞体向上延伸至 Y = 2.90，中心在 Y = 2.75。验证菜单分别报告可见网格和碰撞体的内表面净高。工字梁底在 Y = 2.30，顶管附件最低在 Y = 2.33，均为纯视觉。
 
 ### 地下室对齐
 
-先执行一次 **FarmSide → Finale → Build Finale Scene**。随后按以下顺序操作：
+1. 在 `Assets/Shicheng/Finale/Data/FinaleConfig.asset` 的 Inspector 确认 **Ceiling Height = 2.6**、**Ceiling Pipe Y = 2.45**、**Ceiling Hanging Clearance = 2.30**、**Darkness Threshold Setback = 0.05**、**Gate Voice Cooldown = 6**。正常验收时关闭 **Skip Gate Requirements** 和 **Skip Darkness Threshold**。
+2. 需要生成场景或更新生成布局时，执行 **FarmSide → Finale → Build Finale Scene**。该菜单会重建 `Generated` 并保存 `Shicheng_Finale`。
+3. 用 **FarmSide → Open All Scenes** 加载对接场景，在 `Shicheng_Finale` 选中 `Finale_Root`，按下方约定对齐后仅保存该场景。
+4. 在 `Finale_Root` 的 **NavMeshSurface → Bake** 重新烘焙，保存 `Shicheng_Finale`，再执行 **FarmSide → Finale → Validate Finale Layout (after Bake)**。烘焙范围是 Finale 的节点层级。
 
-**FarmSide → Open All Scenes → 选中 Finale_Root → 对齐地下室洞口 → 只保存 Shicheng_Finale → 重新 Bake NavMesh → Validate**
-
-- 将 Finale_Root 的原点对准洞底中点，让蓝色 +Z 轴指向终局房间。根节点缩放保持 (1, 1, 1)，用 Y 轴旋转对齐。
-- 给 Yunfan 的尺寸以生成门框网格为准。外宽 1.20 + 2 × 0.15 = **1.50 m**，外高 2.20 + 0.15 = **2.35 m**。横竖各给两边 2 cm 的名义洞口是 **1.54 m × 2.39 m**。洞底与地下室地面齐平时，竖向 4 cm 余量都在门框上方。
-- 在 Finale_Root 的 NavMeshSurface 点 **Bake**，再执行 **FarmSide → Finale → Validate Finale Layout (after Bake)**。烘焙完成后保存 Shicheng_Finale。
+- 将 Finale_Root 原点对准墙洞底边中点，蓝色 +Z 轴指向终局房间。根节点保持单位缩放，用 Y 轴旋转对齐。门平面为局部 Z = 0，地下室在 −Z，洞底、地下室地板和 Finale 地板均对齐到局部 Y = 0。
+- 现有门框两侧立柱各宽 0.15 m，横梁厚 0.15 m，外宽 **1.50 m**、外高 **2.35 m**，框深 0.12 m。给 Yunfan 的墙洞尺寸为**宽 1.54 m、高 2.39 m，洞底齐地**。左右各留 0.02 m。门框落地，名义竖向 0.04 m 余量集中在上方，保持地面连续。
+- 墙洞贯穿地下室墙体和碰撞体的全厚，沿门洞 X 居中。地下室墙与 Finale 入口墙可以在 −Z 一侧并存。门洞通行范围保持贯通，地面接缝无台阶，+Z 一侧给向内翻开的门扇留出约 1.20 m 的扫掠空间。入口使用 Finale 的 EntryGate 一扇门。
 - `Key.prefab` 和 `Flashlight.prefab` 由队友在关卡放置。场景构建保存开发测试用的 Prefab 引用。
 
 ### 1.2 布局要点
@@ -155,15 +155,19 @@ Idle ──(相机进入 EntryTrigger)──► Running ──(被碰到或主�
                                     └─(ReturnDoor 已亮 且 相机进入 ReturnTrigger)──► Returned （回头）
 ```
 
-**进门条件**。带有匹配 `keyId`（默认 `basement`）的钥匙靠近锁座并放手后吸附，之后留在门扇上。门依次进入 Locked、Unlocked、Open。用任一控制器靠近门扇表面 0.15 m 内，或头部在门扇表面 0.6 m 内且面向门（点积 > 0.5），即可尝试推门。优先检查锁、手电是否在手、手电是否开启。条件齐备后门扇 1.2 秒缓动打开约 100°，只停用门扇自己的通行碰撞，暖光平面继续填满入口。
+**EntryGate**。匹配 `keyId`（默认 `basement`）的钥匙进入锁座周围 0.18 m 后会向正确插入姿态吸附预览，放开握持后永久插入门锁，播放咔哒声并发出 `finale:gate_unlocked`。其他物体和错误钥匙不会触发预览。门依次进入 Locked、Unlocked、Open。任一控制器靠近门扇表面 0.15 m 内，或头部距门扇 0.6 m 内且面向门（点积 > 0.5），即可尝试推门。解锁后即可推门，门扇约 1.2 秒旋入房间约 100°，停用门扇自己的通行碰撞并发出 `finale:gate_open`。ReturnDoor 按原流程点亮。
+
+**DarknessThreshold**。门打开后，地下室侧可走到距门平面 0.05 m 处观察。入口有效宽度取门洞净宽。跨向 +Z 前须持有并开启手电，沿 −Z 返回可直接通过。通过后熄灯仍处于室内，退回门外后再次进门会重新检查。入口内侧出生视为已通过。
+
+门槛通过 XRI 的 `XRBodyTransformer` 和已有 CharacterController 限制向内的移动分量。实际头显跨线时暂时偏移 XR Camera Floor Offset 下的头手追踪空间，并使胶囊水平中心跟随头部。进入流程同时检查门槛状态。门槛节点没有 Collider。需要在 Quest 上验证实际跨步、转头、侧移，以及跨线时打开手电解除追踪偏移的观感。自定义移动提供器如果跳过 XRI 的约束移动，也需要单独验收。
 
 | 条件 | 内心独白 |
 | --- | --- |
 | 门仍上锁 | It's locked. |
-| 没有握持手电 | It's too dark in there. I need a flashlight. |
-| 握持的手电尚未打开 | I should turn the flashlight on first. |
+| 打开门后尝试进入，手上没有手电 | It's too dark. I need a flashlight. |
+| 打开门后尝试进入，手电尚未开启 | I should turn on the flashlight first. |
 
-同一句间隔至少 6 秒。`InnerVoice.Say(string text, float duration = 2.5f)` 按需创建世界空间 TMP，默认淡蓝 `#BFD8FF`，出现在头部水平前方 1.4 m、低 0.15 m，固定在出现的位置。淡入 0.2 s，停留指定时间，淡出 0.4 s。新句替换当前句。以后用 DeskSide 的逐字字幕核心替换内部实现，保留 `InnerVoice.Say` 接口。
+同一句间隔至少 6 秒。门锁和黑暗门槛调用 NPC 使用的 `KuriSubtitle.SubtitlePlayer`，沿用英文样式的逐字出现、停留和落字动画。独白使用独立的世界空间字幕实例，默认采用淡蓝 `#BFD8FF` 的字幕色调。
 
 **暗角**。进入黑暗区域时使用 XR Origin 上已有的 XRI 暗角，缺失时在 XR 相机下实例化 Starter Assets 的 `TunnelingVignette`。连续移动和连续转向 provider 驱动暗角。离开区域或触发任一结局时恢复配置。
 
@@ -259,10 +263,11 @@ F1.5 起，默认值改变了的字段换了新名字（`darkFog*`、`characterN
 
 | 分组 | 参数（默认值） |
 | --- | --- |
-| 房间 | roomWidth 15、roomLength 27、ceilingHeight 4、wallThickness 0.3；entryDoorCenterX −6、entryDoorWidth 1.2、entryDoorHeight 2.2；**exitMatchesEntrySize true**（exitDoorWidth / Height 只在关掉时用）；entrancePoint (−6,0,1.5)、exitPoint (0,0,26)；entryTriggerDepth 1.5、exitTriggerDepth 1、returnTriggerDepth 1 |
-| 布局 | pillarPositions（F1 的 6 根柱子）；pilasterSpacing 3；beamSpacing 3、beamStartZ 1.5；ceilingPipeX (−5.8, 3.8)、ceilingPipeY 3.55；stripeBottom 0.9、stripeTop 1.1；nicheZ (7.5, 10.5, 13.5, 16.5, 19.5)；concreteTint、floorTint；routeCheckX (−2.5, 1.15)、routeCheckWidth 1.5；**props**（所有摆放的道具：prefab 名、位置、角度、缩放） |
+| 房间 | roomWidth 15、roomLength 27、ceilingHeight 2.6、wallThickness 0.3；entryDoorCenterX −6、entryDoorWidth 1.2、entryDoorHeight 2.2；**exitMatchesEntrySize true**（exitDoorWidth / Height 只在关掉时用）；entrancePoint (−6,0,1.5)、exitPoint (0,0,26)；entryTriggerDepth 1.5、exitTriggerDepth 1、returnTriggerDepth 1 |
+| 布局 | pillarPositions（F1 的 6 根柱子）；pilasterSpacing 3；beamSpacing 3、beamStartZ 1.5；ceilingPipeX (−5.8, 3.8)、ceilingPipeY 2.45、ceilingHangingClearance 2.30；stripeBottom 0.9、stripeTop 1.1；nicheZ (7.5, 10.5, 13.5, 16.5, 19.5)；concreteTint、floorTint；routeCheckX (−2.5, 1.15)、routeCheckWidth 1.5；**props**（所有摆放的道具：prefab 名、位置、角度、缩放） |
 | 光门 | returnDoorColor #FFB766、exitDoorColor #E8F1FF、doorGlowIntensity 3、doorLightIntensity 1.2、doorLightRange 3（≤ 3.5）；returnDoorLightZ 5、returnDoorLightSeconds 1.5 |
-| 入口门与独白 | gateFrameWidth 0.15、gateFrameDepth 0.12、gateOpenSeconds 1.2、gateOpenAngle 100、gateHandDistance 0.15、gateHeadDistance 0.6、gateHeadFacingDot 0.5、gateVoiceCooldown 6、gateKeyId `basement`；钥匙几何由 key* 配置；独白文本、位置与淡入淡出由 gate*Text、innerVoice* 配置 |
+| 入口门与独白 | gateFrameWidth 0.15、gateFrameDepth 0.12、gateSocketRadius 0.18（检测与悬停吸附预览）、gateOpenSeconds 1.2、gateOpenAngle 100、gateHandDistance 0.15、gateHeadDistance 0.6、gateHeadFacingDot 0.5、gateVoiceCooldown 6、gateKeyId `basement`；钥匙几何由 key* 配置，锁门提示用 gateLockedText |
+| 黑暗门槛 | darknessThresholdSetback 0.05、darknessThresholdNoFlashlightText、darknessThresholdFlashlightOffText，提示共用 gateVoiceCooldown |
 | 暗角 | tunnelingVignettePrefab 由菜单指向 XRI Starter Assets；vignetteAperture 0.7、vignetteFeathering 0.2、vignetteEaseIn / Out 0.3 s |
 | 主动重来 | restartHoldSeconds 2、keyboardRestart `<Keyboard>/home`、restartRing* 可调 |
 | SafeZone | safeZoneDepth 4、waitEdgeDistance 1.2、waitTurnSpeed 120、safeZoneSampleRadius 8 |
@@ -284,7 +289,7 @@ F1.5 起，默认值改变了的字段换了新名字（`darkFog*`、`characterN
 
 ## 8. 美术：道具 prefab 与替换方法
 
-**贴图**（菜单 `Generate Textures`，可平铺、开 mipmap）：Concrete 512、Rust 512、GreenPaint 512、Wood 512、Hazard 256、OilStain 256（带透明）。
+**贴图**由构建流程补齐。Concrete 512、Rust 512、GreenPaint 512、Wood 512、Hazard 256、OilStain 256（带透明），可平铺并开启 mipmap。
 **材质**（URP Lit，GPU Instancing，无 Emission，关 Environment Reflections）：Finale_Concrete、Finale_ConcreteFloor、Finale_RustMetal、Finale_GreenPaint、Finale_Wood、
 Finale_Hazard、Finale_DarkMetal、Finale_Rubber、Finale_BulbGlass、Finale_OilStain（透明）、Chaser_Porcelain、Finale_Ribbon、Finale_TagPlate、Finale_Carve。
 **发光材质**（FarmSide/Finale/Glow）：Finale_DoorReturn、Finale_DoorExit、Finale_StandbyLED、Finale_TagGlow。F1 的 Finale_Wall、Finale_ExitWhite 已不再使用，可以删除。
@@ -310,14 +315,12 @@ pivot 约定：落地道具 y = 0 在地面；墙上道具（Niche、Pegboard、
 
 | 菜单 | 作用 |
 | --- | --- |
-| Generate Textures | 生成 6 张程序贴图到 `Finale/Textures/` |
 | Build Flashlight Prefab | 生成 `Prefabs/Flashlight.prefab`（Spot：Hard Shadows、Medium、Near 0.1；镜片改为 Lit） |
 | Build Entry Gate and Key Prefabs | 重新生成 EntryGate.prefab 和 Key.prefab；修改门框、锁或钥匙几何后执行，再重建场景 |
 | Build Chaser Prefab | 生成 `Prefabs/Chaser.prefab`（瓷白 VRM，关反射） |
 | Build Finale Scene | 补齐缺失的资源和 Prefab、迁移旧配置、重建 Generated、连接引用并保存 Shicheng_Finale，保持其他已打开的场景；之后手动 Bake |
 | Rebuild Prop Prefabs (overwrite) | 重新生成全部道具 prefab 和网格（覆盖你的替换） |
 | Validate Finale Layout (after Bake) | 烘焙后检查：入口区到出口连通、两条通路宽 ≥ 1.5 m、SafeZone 不在 NavMesh 上、入口 / 出口 5 m 内没有独立障碍物；附统计 |
-| Add Finale Loader To Active Scene | 活动场景是 Shicheng_NPC 时，加一个 FinaleSceneLoader |
 
 ### 按键（FinaleDebugOverlay，Play 中，仅 Editor / Development Build）
 
@@ -335,9 +338,9 @@ pivot 约定：落地道具 y = 0 在地面；墙上道具（Niche、Pegboard、
 | Ctrl+9 | 切换 invincible |
 | Home | 长按主动重来 |
 
-生效的调试开关会在 Console 发黄色 Warning，面板顶部显示 `DEBUG: ...`。`Peaceful` 生成静止机器人，`None` 清空本轮机器人，`invincible` 保留追逐并取消接触捕获。`skipGateRequirements` 允许直接推门。`devStartAtGate` 在已有 XR Origin 的完整游戏里把玩家移到门外 2 m 朝门站立，右手临时生成已打开的手电，脚边生成钥匙；默认照常插锁。正式构建会忽略这些开关和桌面调试按键。
+生效的原有调试开关会在 Console 发黄色 Warning，面板顶部显示 `DEBUG: ...`。`Peaceful` 生成静止机器人，`None` 清空本轮机器人，`invincible` 保留追逐并取消接触捕获。`skipGateRequirements` 只跳过钥匙要求。Inspector 中的 `skipDarknessThreshold` 单独跳过手电门槛，默认关闭。`devStartAtGate` 会把玩家移到门外 2 m 朝门站立，右手临时生成已打开的手电，脚边生成钥匙。正式构建会忽略这些开关和桌面调试按键。
 
-单独打开 Shicheng_Finale，Editor 中由 FinaleDevBootstrap 生成 XR Origin 和模拟器。从入口内侧 EntrancePoint 出生，EntryGate 已打开，右手手电已打开。测试时用 Game 窗接收键盘输入。F11 和 Ctrl+1–6 与现有剧情调试键重叠。
+单独打开 `Shicheng_Finale` 时，Editor 中由 FinaleDevBootstrap 生成 XR Origin 和模拟器。关闭 `devStartAtGate` 时从入口内侧 EntrancePoint 出生，EntryGate 已打开，适合测试房间、追逐和结局。开启 `devStartAtGate` 时从门外出生。`devStartWithKeyInserted` 关闭时门保持 Locked、钥匙在脚边，用于测试手动插锁；开启时钥匙会在开局永久插入并把门置为 Unlocked。`devStartFlashlightOn` 控制右手附着的测试手电开局是否点亮。将三个值设为 true、true、false，可直接测试“钥匙已插入、手电已持有但关闭”的门槛分支。测试时让 Game 窗接收键盘输入。FINALE 参数面板和 F11、Ctrl+1–9 仅在这种单场景测试模式中启用；把 Finale 加载到完整游戏时，即使在 Editor Play，面板也不会显示。
 
 ### 计分演示
 
@@ -389,4 +392,5 @@ pivot 约定：落地道具 y = 0 在地面；墙上道具（Niche、Pegboard、
 | F1 | 已完成 | 场景生成、手电、机器人、流程（进入 / 被抓 / 逃脱）、复制体卡片、氛围、开发出生器、Loader、调试面板 |
 | F1.5 | 已完成（待验收） | 真正的黑暗；手电 Grabbed / Attached + 硬阴影；进门条件；双结局（暖色回头门 / 冷白出口）；SafeZone + Waiting；隐含线索（手腕名牌、机器人名牌、名字墙、死亡地点的机器人、留言）取代卡片；废弃机器人地下室美术（程序贴图、22 个道具 prefab）；Validate 菜单；调试 Ctrl+6 / 7 |
 | 会话 A | 代码完成，待 Unity 验收 | 入口门与钥匙、独白、手电五项操作、暗角、主动重来与测试开关 |
+| 会话 A.1 | 代码完成，待 Unity 应用与验收 | 2.6 m 净高、地下室墙洞对齐、钥匙开门和单向手电门槛 |
 | F2 | 未开始 | UV 留言系统 |

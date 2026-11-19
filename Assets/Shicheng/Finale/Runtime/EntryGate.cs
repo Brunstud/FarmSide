@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using KuriSubtitle;
 using UnityEngine;
 using UnityEngine.XR.Interaction.Toolkit.Interactors;
 
@@ -23,6 +24,7 @@ namespace FarmSide.Finale
         Transform leftHand, rightHand;
         Quaternion closedRotation;
         AudioClip creak, click;
+        SubtitlePlayer subtitles;
         bool opening;
         float elapsed;
 
@@ -48,11 +50,10 @@ namespace FarmSide.Finale
             }
 
             if (!PlayerIsPushing()) return;
-            if (!config.SkipGateRequirements)
+            if (State == GateState.Locked)
             {
-                if (State == GateState.Locked) { Speak(config.gateLockedText); return; }
-                if (!FlashlightBeam.HeldAny) { Speak(config.gateNoFlashlightText); return; }
-                if (!FlashlightBeam.HeldOnAny) { Speak(config.gateFlashlightOffText); return; }
+                if (!config.SkipGateRequirements) { Speak(config.gateLockedText); return; }
+                State = GateState.Unlocked;
             }
 
             opening = true;
@@ -81,13 +82,38 @@ namespace FarmSide.Finale
                 && Vector3.Distance(hand.position, leaf.ClosestPoint(hand.position)) < config.gateHandDistance;
         }
 
-        void Speak(string line)
+        internal void Speak(string line)
         {
-            if (string.IsNullOrEmpty(line)) return;
+            var camera = FinalePlayer.Camera;
+            if (camera == null || string.IsNullOrWhiteSpace(line)) return;
             float now = Time.unscaledTime;
             if (voiceReadyAt.TryGetValue(line, out float readyAt) && now < readyAt) return;
             voiceReadyAt[line] = now + config.gateVoiceCooldown;
-            InnerVoice.Say(line, config.gateVoiceSeconds);
+            if (subtitles == null)
+            {
+                var caption = new GameObject("Gate Subtitle", typeof(RectTransform), typeof(Canvas), typeof(SubtitlePlayer));
+                caption.transform.SetParent(transform, false);
+                caption.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
+                var rect = (RectTransform)caption.transform;
+                rect.pivot = new Vector2(0.5f, 0f);
+                rect.sizeDelta = new Vector2(800f, 400f);
+                subtitles = caption.GetComponent<SubtitlePlayer>();
+                subtitles.ConfigureEnglish(config.innerVoiceSubtitleStyle, config.subtitleFontSet);
+                subtitles.ForcedLanguage = SubtitleLanguage.En;
+                subtitles.SpeakerTintOverride = config.innerVoiceColor;
+            }
+
+            var view = camera.transform;
+            // Keep the shared world-space subtitles on the player's side of the closed door.
+            float distance = config.innerVoiceDistance;
+            if (leaf != null && leaf.enabled && leaf.Raycast(new Ray(view.position, view.forward), out var hit, distance))
+                distance = Mathf.Max(camera.nearClipPlane * 1.1f, hit.distance - camera.nearClipPlane);
+            subtitles.transform.SetPositionAndRotation(
+                view.position + view.forward * distance + view.up * (config.innerVoiceHeightOffset * distance / config.innerVoiceDistance),
+                view.rotation);
+            subtitles.transform.localScale = Vector3.one * (0.0015f * distance / config.innerVoiceDistance);
+            subtitles.Show(line, null, null);
+            subtitles.FinishCurrent();
         }
 
         public void Unlock()

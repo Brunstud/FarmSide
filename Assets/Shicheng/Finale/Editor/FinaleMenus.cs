@@ -1,3 +1,4 @@
+#if UNITY_EDITOR
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -17,8 +18,8 @@ namespace FarmSide.Finale.EditorTools
 {
     /// <summary>
     /// FarmSide/Finale menus:
-    ///   Build Flashlight Prefab, Build Chaser Prefab, Build Finale Scene, Add Finale Loader To Active Scene
-    ///   (+ Generate Textures in FinaleAssets, Rebuild Prop Prefabs in FinaleProps, Validate Finale Layout in FinaleSceneBuilder).
+    ///   Build Flashlight Prefab, Build Chaser Prefab, Build Finale Scene
+    ///   (+ Rebuild Prop Prefabs in FinaleProps, Validate Finale Layout in FinaleSceneBuilder).
     /// Only writes under Assets/Shicheng/. Never touches Build Settings and never bakes the NavMesh (do it by hand on
     /// Finale_Root). Rebuilding the scene only replaces Finale_Root/Generated; everything else is created when missing
     /// and otherwise retained. Trigger volumes are refreshed from the config.
@@ -39,8 +40,7 @@ namespace FarmSide.Finale.EditorTools
         const string PlayerVrmPath = "Assets/Shicheng/Characters/Player.vrm";
         const string WalkFbx = "Assets/Shicheng/Animations/X Bot@Female Walk.fbx";
         const string SubtitleFontSetPath = "Assets/Shicheng/KuriSubtitle/Styles/SubtitleFontSet.asset";
-        const string NpcSceneName = "Shicheng_NPC";
-        const string InnerVoiceShaderPath = "Assets/TextMesh Pro/Shaders/TMP_SDF-Mobile Overlay.shader";
+        const string SubtitleEnglishStylePath = "Assets/Shicheng/KuriSubtitle/Styles/Style_En.asset";
         const string VignettePath = "Assets/Samples/XR Interaction Toolkit/3.5.1/Starter Assets/TunnelingVignette/TunnelingVignette.prefab";
 
         internal const string LitShader = "Universal Render Pipeline/Lit";
@@ -490,22 +490,22 @@ namespace FarmSide.Finale.EditorTools
             float ew = cfg.ExitDoorWidth;
             Vector3 triggerOffset = layoutOffset - triggersGo.transform.localPosition;
             var entryTrigger = Trigger(triggersGo.transform, "EntryTrigger",
-                triggerOffset + new Vector3(cfg.entryDoorCenterX, 1.5f, cfg.entryTriggerDepth * 0.5f),
-                new Vector3(cfg.entryDoorWidth + 0.8f, 3f, cfg.entryTriggerDepth));
+                triggerOffset + new Vector3(cfg.entryDoorCenterX, 0f, cfg.entryTriggerDepth * 0.5f),
+                new Vector3(cfg.entryDoorWidth + 0.8f, cfg.ceilingHeight, cfg.entryTriggerDepth));
             var exitTrigger = Trigger(triggersGo.transform, "ExitTrigger",
-                triggerOffset + new Vector3(0f, 1.5f, cfg.roomLength - cfg.exitTriggerDepth * 0.5f),
-                new Vector3(ew + 0.6f, 3f, cfg.exitTriggerDepth));
+                triggerOffset + new Vector3(0f, 0f, cfg.roomLength - cfg.exitTriggerDepth * 0.5f),
+                new Vector3(ew + 0.6f, cfg.ceilingHeight, cfg.exitTriggerDepth));
             var returnTrigger = Trigger(triggersGo.transform, "ReturnTrigger",
-                triggerOffset + new Vector3(cfg.entryDoorCenterX, 1.5f, cfg.returnTriggerDepth * 0.5f),
-                new Vector3(cfg.entryDoorWidth + 0.8f, 3f, cfg.returnTriggerDepth));
+                triggerOffset + new Vector3(cfg.entryDoorCenterX, 0f, cfg.returnTriggerDepth * 0.5f),
+                new Vector3(cfg.entryDoorWidth + 0.8f, cfg.ceilingHeight, cfg.returnTriggerDepth));
+            SetTriggerHeadroom(entryTrigger, 0f, cfg.ceilingHeight);
+            SetTriggerHeadroom(exitTrigger, 0f, cfg.ceilingHeight);
+            SetTriggerHeadroom(returnTrigger, 0f, cfg.ceilingHeight);
             // Safe zone: in front of the entrance, the whole room width; NOT walkable for the robots.
             var safeZone = Trigger(triggersGo.transform, "SafeZone",
-                triggerOffset + new Vector3(0f, 1.25f, (cfg.safeZoneDepth - 0.5f) * 0.5f),
-                new Vector3(cfg.roomWidth + 1f, 3.5f, cfg.safeZoneDepth + 0.5f));
-            var volume = GetOrAdd<NavMeshModifierVolume>(safeZone.gameObject);
-            volume.center = safeZone.center;
-            volume.size = safeZone.size;
-            volume.area = 1;   // Not Walkable
+                triggerOffset + new Vector3(0f, 0f, (cfg.safeZoneDepth - 0.5f) * 0.5f),
+                new Vector3(cfg.roomWidth + 1f, cfg.ceilingHeight, cfg.safeZoneDepth + 0.5f));
+            SetSafeZoneHeadroom(safeZone, cfg.ceilingHeight);
 
             // ---- Chasers container ----
             var chasers = Child(root, "Chasers").transform;
@@ -557,6 +557,7 @@ namespace FarmSide.Finale.EditorTools
             controller.safeZone = safeZone;
             controller.returnDoor = built.ReturnDoor;
             controller.entryGate = built.Gate;
+            controller.darknessThreshold = FinaleSceneBuilder.EnsureDarknessThreshold(built.Gate);
             controller.vignette = vignette;
             controller.entrancePoint = entrance;
             if (built.NameWall != null) built.NameWall.registry = registry;
@@ -609,8 +610,8 @@ namespace FarmSide.Finale.EditorTools
             cfg.tagPlateMaterial = mats.TagPlate;
             cfg.tagGlowMaterial = mats.TagGlow;
             cfg.carveMaterial = mats.Carve;
-            if (cfg.innerVoiceShader == null)
-                cfg.innerVoiceShader = AssetDatabase.LoadAssetAtPath<Shader>(InnerVoiceShaderPath);
+            if (cfg.innerVoiceSubtitleStyle == null)
+                cfg.innerVoiceSubtitleStyle = AssetDatabase.LoadAssetAtPath<SubtitleStyle>(SubtitleEnglishStylePath);
             if (cfg.tunnelingVignettePrefab == null)
                 cfg.tunnelingVignettePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(VignettePath);
             if (cfg.tunnelingVignettePrefab == null)
@@ -663,33 +664,29 @@ namespace FarmSide.Finale.EditorTools
             return box;
         }
 
-        // ================================================================== Add Finale Loader To Active Scene
-
-        [MenuItem("FarmSide/Finale/Add Finale Loader To Active Scene")]
-        public static void AddFinaleLoader()
+        static void SetTriggerHeadroom(BoxCollider box, float bottom, float top)
         {
-            var scene = SceneManager.GetActiveScene();
-            if (scene.name != NpcSceneName)
-            {
-                EditorUtility.DisplayDialog("Finale", $"活动场景是 '{scene.name}'。\n这个菜单只能在 {NpcSceneName} 为活动场景时使用。", "OK");
-                return;
-            }
-            foreach (var g in scene.GetRootGameObjects())
-            {
-                var existing = g.GetComponentInChildren<FinaleSceneLoader>(true);
-                if (existing == null) continue;
-                Selection.activeGameObject = existing.gameObject;
-                EditorUtility.DisplayDialog("Finale", "场景里已经有 FinaleSceneLoader（已选中）。", "OK");
-                return;
-            }
-
-            var go = new GameObject("FinaleSceneLoader");
-            Undo.RegisterCreatedObjectUndo(go, "Add Finale Loader");
-            SceneManager.MoveGameObjectToScene(go, scene);
-            Undo.AddComponent<FinaleSceneLoader>(go);
-            EditorSceneManager.MarkSceneDirty(scene);
-            Selection.activeGameObject = go;
-            Debug.Log($"[Finale] FinaleSceneLoader added to {scene.name} (not saved). Shicheng_Finale must be in Build Settings to load.");
+            var position = box.transform.localPosition;
+            // Trigger transforms are relative to the Triggers container, whose origin may be offset.
+            position.y = (bottom + top) * 0.5f - box.transform.parent.localPosition.y;
+            box.transform.localPosition = position;
+            var center = box.center;
+            center.y = 0f;
+            box.center = center;
+            var size = box.size;
+            size.y = top - bottom;
+            box.size = size;
         }
+
+        static void SetSafeZoneHeadroom(BoxCollider safeZone, float ceilingHeight)
+        {
+            SetTriggerHeadroom(safeZone, -0.5f, ceilingHeight);
+            var volume = GetOrAdd<NavMeshModifierVolume>(safeZone.gameObject);
+            volume.center = safeZone.center;
+            volume.size = safeZone.size;
+            volume.area = 1;
+        }
+
     }
 }
+#endif

@@ -1,6 +1,7 @@
 using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.XR.Interaction.Toolkit.Interactables;
 using UnityEngine.XR.Interaction.Toolkit.Interactors;
 
 namespace FarmSide.Finale
@@ -54,17 +55,25 @@ namespace FarmSide.Finale
             // Let the origin, controllers, and tracking-space offset get their initial pose.
             yield return null;
             yield return null;
-            Vector3 start = IsDevMode && entrancePoint != null ? entrancePoint.position
-                : gate.transform.position - roomRoot.forward * config.devGateStartDistance;
+            Vector3 start = config.devStartAtGate
+                ? gate.transform.position - roomRoot.forward * config.devGateStartDistance
+                : entrancePoint != null ? entrancePoint.position : gate.transform.position;
 
             if (!FinalePlayer.TeleportTo(start, roomRoot.forward)) yield break;
-            if (!IsDevMode)
+            if (config.devStartAtGate)
             {
                 StartedAtGate = true;
                 if (keyPrefab != null)
                 {
                     debugKey = Instantiate(keyPrefab, start + roomRoot.TransformVector(config.devKeyAtFeetOffset), roomRoot.rotation);
                     SceneManager.MoveGameObjectToScene(debugKey, gameObject.scene);
+                    if (config.devStartWithKeyInserted)
+                    {
+                        var keyLock = gate.GetComponentInChildren<KeyLock>(true);
+                        var grab = debugKey.GetComponent<XRGrabInteractable>();
+                        if (keyLock == null || !keyLock.TrySeatImmediately(grab))
+                            Debug.LogWarning("[Finale] Could not seat the debug key in the entry lock.", this);
+                    }
                 }
                 else Debug.LogWarning("[Finale] Debug start has no Key prefab assigned.", this);
             }
@@ -78,7 +87,7 @@ namespace FarmSide.Finale
             SceneManager.MoveGameObjectToScene(debugLamp, gameObject.scene);
             var lamp = debugLamp.GetComponent<FlashlightBeam>();
             if (lamp != null && lamp.AttachToHand(InteractorHandedness.Right))
-                lamp.SetOn(true);
+                lamp.SetOn(config.devStartFlashlightOn);
             else
             {
                 Destroy(debugLamp);
@@ -99,7 +108,7 @@ namespace FarmSide.Finale
 
             IsDevMode = true;
             if (atmosphere != null) atmosphere.ForceOn = true;
-            gate.OpenImmediately();
+            if (!config.devStartAtGate) gate.OpenImmediately();
 
             var apron = GameObject.CreatePrimitive(PrimitiveType.Cube);
             apron.name = "Dev Apron";
@@ -107,7 +116,9 @@ namespace FarmSide.Finale
             apron.transform.localScale = config.devApronSize;
             apron.transform.localPosition = new Vector3(0f, -config.devApronSize.y * 0.5f, -config.wallThickness - config.devApronSize.z * 0.5f);
 
-            Vector3 start = entrancePoint != null ? entrancePoint.position : gate.transform.position;
+            Vector3 start = config.devStartAtGate
+                ? gate.transform.position - roomRoot.forward * config.devGateStartDistance
+                : entrancePoint != null ? entrancePoint.position : gate.transform.position;
             debugRig = Instantiate(originPrefab, start, roomRoot.rotation);
             debugRig.name = "XR Origin (dev)";
             var simulator = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(SimulatorPrefabPath);
