@@ -119,7 +119,7 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
---- !u!1 &79535941
+--- !u!1 &1617746047
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -127,7 +127,7 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 79535942}
+  - component: {fileID: 1617746048}
   m_Layer: 0
   m_Name: Indoor_Root
   m_TagString: Untagged
@@ -135,29 +135,29 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &79535942
+--- !u!4 &1617746048
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 79535941}
+  m_GameObject: {fileID: 1617746047}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 1004591045259809187}
+  - {fileID: 5480491840439153228}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1001 &1004591045259809186
+--- !u!1001 &5480491840439153227
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
   m_Modification:
     serializedVersion: 3
-    m_TransformParent: {fileID: 79535942}
+    m_TransformParent: {fileID: 1617746048}
     m_Modifications:
     - target: {fileID: 3959923627001191475, guid: 0618ce5492a7e8247af2e98b887b8bbe, type: 3}
       propertyPath: m_LocalPosition.x
@@ -216,64 +216,64 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 1988925860891394396, guid: 0618ce5492a7e8247af2e98b887b8bbe, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 1167601386105974237, guid: 0618ce5492a7e8247af2e98b887b8bbe, type: 3}
+    - targetCorrespondingSourceObject: {fileID: 7373388831063911782, guid: 0618ce5492a7e8247af2e98b887b8bbe, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
     - targetCorrespondingSourceObject: {fileID: 2390194350023083686, guid: 0618ce5492a7e8247af2e98b887b8bbe, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 2052440093219092346, guid: 0618ce5492a7e8247af2e98b887b8bbe, type: 3}
+    - targetCorrespondingSourceObject: {fileID: 2765381345459363507, guid: 0618ce5492a7e8247af2e98b887b8bbe, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 8499764897712462475, guid: 0618ce5492a7e8247af2e98b887b8bbe, type: 3}
+    - targetCorrespondingSourceObject: {fileID: 7304004515169009420, guid: 0618ce5492a7e8247af2e98b887b8bbe, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 1426353156946833040, guid: 0618ce5492a7e8247af2e98b887b8bbe, type: 3}
+    - targetCorrespondingSourceObject: {fileID: 3080670008839189899, guid: 0618ce5492a7e8247af2e98b887b8bbe, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 3289453630824557565, guid: 0618ce5492a7e8247af2e98b887b8bbe, type: 3}
+    - targetCorrespondingSourceObject: {fileID: 3151216233020670097, guid: 0618ce5492a7e8247af2e98b887b8bbe, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 256009649888268407, guid: 0618ce5492a7e8247af2e98b887b8bbe, type: 3}
+    - targetCorrespondingSourceObject: {fileID: 3547573533657093672, guid: 0618ce5492a7e8247af2e98b887b8bbe, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
     - targetCorrespondingSourceObject: {fileID: 3365256106027756783, guid: 0618ce5492a7e8247af2e98b887b8bbe, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 9238851540197539, guid: 0618ce5492a7e8247af2e98b887b8bbe, type: 3}
+    - targetCorrespondingSourceObject: {fileID: 3652877279979485577, guid: 0618ce5492a7e8247af2e98b887b8bbe, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 534583001659728318, guid: 0618ce5492a7e8247af2e98b887b8bbe, type: 3}
+    - targetCorrespondingSourceObject: {fileID: 1951210810183759821, guid: 0618ce5492a7e8247af2e98b887b8bbe, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 8502671908239725397, guid: 0618ce5492a7e8247af2e98b887b8bbe, type: 3}
+    - targetCorrespondingSourceObject: {fileID: 1635899928912625808, guid: 0618ce5492a7e8247af2e98b887b8bbe, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 9148638181968012035, guid: 0618ce5492a7e8247af2e98b887b8bbe, type: 3}
+    - targetCorrespondingSourceObject: {fileID: 6719657813552606900, guid: 0618ce5492a7e8247af2e98b887b8bbe, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 4897756736501144551, guid: 0618ce5492a7e8247af2e98b887b8bbe, type: 3}
+    - targetCorrespondingSourceObject: {fileID: 6707653667490834569, guid: 0618ce5492a7e8247af2e98b887b8bbe, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 3257099828304688838, guid: 0618ce5492a7e8247af2e98b887b8bbe, type: 3}
+    - targetCorrespondingSourceObject: {fileID: 5567692877726163692, guid: 0618ce5492a7e8247af2e98b887b8bbe, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 4570211895861541234, guid: 0618ce5492a7e8247af2e98b887b8bbe, type: 3}
+    - targetCorrespondingSourceObject: {fileID: 8891883087049173332, guid: 0618ce5492a7e8247af2e98b887b8bbe, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 7601658579013448843, guid: 0618ce5492a7e8247af2e98b887b8bbe, type: 3}
+    - targetCorrespondingSourceObject: {fileID: 6486234743335408121, guid: 0618ce5492a7e8247af2e98b887b8bbe, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 7366250045739812473, guid: 0618ce5492a7e8247af2e98b887b8bbe, type: 3}
+    - targetCorrespondingSourceObject: {fileID: 2060968078875130852, guid: 0618ce5492a7e8247af2e98b887b8bbe, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 4081922659050155703, guid: 0618ce5492a7e8247af2e98b887b8bbe, type: 3}
+    - targetCorrespondingSourceObject: {fileID: 4372888981367351986, guid: 0618ce5492a7e8247af2e98b887b8bbe, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 1656890504572357543, guid: 0618ce5492a7e8247af2e98b887b8bbe, type: 3}
+    - targetCorrespondingSourceObject: {fileID: 2650045840370856580, guid: 0618ce5492a7e8247af2e98b887b8bbe, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 3080670008839189899, guid: 0618ce5492a7e8247af2e98b887b8bbe, type: 3}
+    - targetCorrespondingSourceObject: {fileID: 7301166554446931248, guid: 0618ce5492a7e8247af2e98b887b8bbe, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
     - targetCorrespondingSourceObject: {fileID: 6292908353333976105, guid: 0618ce5492a7e8247af2e98b887b8bbe, type: 3}
@@ -292,13 +292,13 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 0}
   m_SourcePrefab: {fileID: 100100000, guid: 0618ce5492a7e8247af2e98b887b8bbe, type: 3}
---- !u!4 &1004591045259809187 stripped
+--- !u!4 &5480491840439153228 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 3959923627001191475, guid: 0618ce5492a7e8247af2e98b887b8bbe, type: 3}
-  m_PrefabInstance: {fileID: 1004591045259809186}
+  m_PrefabInstance: {fileID: 5480491840439153227}
   m_PrefabAsset: {fileID: 0}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
-  - {fileID: 79535942}
+  - {fileID: 1617746048}
