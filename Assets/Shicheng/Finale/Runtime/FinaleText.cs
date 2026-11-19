@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using KuriSubtitle;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -9,11 +8,10 @@ namespace FarmSide.Finale
     /// <summary>
     /// World-space text for the finale clues.
     ///   lit = false: the TMP default (unlit) material - the text shows its own colour even in total darkness (wrist tag,
-    ///                "too dark" line). Keep the colour faint.
+    ///                inner voice). Keep the colour faint.
     ///   lit = true : a copy of the font material on the TMP URP Lit shader graph (FinaleConfig.litTextShader) - dark
     ///                until a light reaches it (carved names, painted messages, robot tags).
-    /// Font: FinaleConfig.textFont, else the KuriSubtitle CJK font (font set slot or a runtime Microsoft YaHei
-    /// placeholder), else the TMP default font.
+    /// Font: FinaleConfig.textFont, else the assigned KuriSubtitle English font or the TMP default font.
     /// </summary>
     public static class FinaleText
     {
@@ -25,7 +23,7 @@ namespace FarmSide.Finale
         public static TMP_FontAsset Font(FinaleConfig cfg)
         {
             TMP_FontAsset font = cfg != null ? cfg.textFont : null;
-            if (font == null) font = SubtitleFontSet.Resolve(cfg != null ? cfg.subtitleFontSet : null, SubtitleLanguage.Zh);
+            if (font == null && cfg != null && cfg.subtitleFontSet != null) font = cfg.subtitleFontSet.latinFont;
             if (font == null) font = TMP_Settings.defaultFontAsset;
             if (font == null && !warnedFont)
             {

@@ -23,6 +23,7 @@ namespace FarmSide.Finale
         public CopyRegistry registry;
         [Tooltip("Placeholder click when the name changes (clip: FinaleConfig.tagClickClip).")]
         public AudioSource audioSource;
+        internal FinaleAudio audioHub;
 
         public bool IsAttached => holder != null && !removing;
         public bool IsRemoved { get; private set; }
@@ -32,9 +33,20 @@ namespace FarmSide.Finale
         NameTag visual;
         Coroutine attachRoutine, glitchRoutine;
         bool removing;
+        LineRenderer restartRing;
 
         void OnEnable() => GameEvents.OnEvent += OnGameEvent;
-        void OnDisable() => GameEvents.OnEvent -= OnGameEvent;
+        void OnDisable()
+        {
+            GameEvents.OnEvent -= OnGameEvent;
+            SetRestartProgress(0f);
+        }
+
+        void OnDestroy()
+        {
+            if (restartRing != null) Destroy(restartRing.gameObject);
+            if (holder != null) Destroy(holder.gameObject);
+        }
 
         void Start()
         {
@@ -161,8 +173,53 @@ namespace FarmSide.Finale
             IsRemoved = true;
         }
 
+        public void SetRestartProgress(float progress)
+        {
+            if (progress <= 0f)
+            {
+                if (restartRing != null) restartRing.enabled = false;
+                return;
+            }
+            if (config == null || config.tagGlowMaterial == null) return;
+            Transform parent = IsAttached ? holder : FinalePlayer.FindController(InteractorHandedness.Left);
+            if (parent == null) return;
+
+            if (restartRing == null)
+            {
+                restartRing = new GameObject("Restart Progress").AddComponent<LineRenderer>();
+                restartRing.useWorldSpace = false;
+                restartRing.sharedMaterial = config.tagGlowMaterial;
+                restartRing.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                restartRing.receiveShadows = false;
+                restartRing.widthMultiplier = config.restartRingWidth;
+            }
+            if (restartRing.transform.parent != parent)
+            {
+                restartRing.transform.SetParent(parent, false);
+                var offset = config.restartRingOffset;
+                var rotation = IsAttached ? Quaternion.identity : Quaternion.Euler(config.wristTagLocalEuler);
+                var position = IsAttached ? offset : config.wristTagLocalPosition + rotation * offset;
+                restartRing.transform.SetLocalPositionAndRotation(position, rotation);
+            }
+
+            int segments = Mathf.Max(3, config.restartRingSegments);
+            int count = Mathf.Max(2, Mathf.CeilToInt(segments * progress) + 1);
+            restartRing.positionCount = count;
+            for (int i = 0; i < count; i++)
+            {
+                float angle = 2f * Mathf.PI * Mathf.Min(i / (float)segments, progress);
+                restartRing.SetPosition(i, new Vector3(Mathf.Sin(angle), Mathf.Cos(angle), 0f) * config.restartRingRadius);
+            }
+            restartRing.enabled = true;
+        }
+
         void PlayClick()
         {
+            if (audioHub != null && audioHub.config != null)
+            {
+                audioHub.Play(audioHub.config.tagClick, holder != null ? holder : transform);
+                return;
+            }
             if (audioSource == null || config == null || config.tagClickClip == null) return;
             if (holder != null) audioSource.transform.position = holder.position;
             audioSource.PlayOneShot(config.tagClickClip);

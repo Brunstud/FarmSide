@@ -1,3 +1,4 @@
+#if UNITY_EDITOR
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -18,7 +19,7 @@ namespace FarmSide.Finale.EditorTools
     ///                   WallPilasters, IBeams and the two ceiling PipeRuns (prefab instances).
     ///   Props/&lt;cat&gt;    - Pillars, Niches (with SpawnAnchors) and every non-detail FinaleConfig.props placement.
     ///   Details       - floor details (robot parts, oil stains, drains), standby LEDs, NameWall, WallMessages.
-    ///   Doors         - door frames, ReturnDoor (warm, starts dark), ExitDoor (cold white), EntryBarrier.
+    ///   Doors         - door frames, ReturnDoor (warm, starts dark), ExitDoor (cold white), EntryGate.
     /// The only Lights are the two door point lights. Only the doors, the LEDs (and the runtime wrist tag) glow.
     /// Also: Validate Finale Layout (after baking the NavMesh) and scene statistics.
     /// </summary>
@@ -30,13 +31,13 @@ namespace FarmSide.Finale.EditorTools
         internal class Result
         {
             public GlowDoor ReturnDoor, ExitDoor;
-            public EntryBarrier Barrier;
+            public EntryGate Gate;
             public NameWall NameWall;
             public WallMessages Messages;
             public readonly List<string> Missing = new List<string>();
         }
 
-        public static Result Build(Transform root, Transform generated, FinaleConfig cfg, FinaleAssets.Set mats)
+        public static Result Build(Transform generated, FinaleConfig cfg, FinaleAssets.Set mats, GameObject gatePrefab)
         {
             var result = new Result();
             FinaleMenus.EnsureFolder(ArchMeshFolder);
@@ -78,20 +79,21 @@ namespace FarmSide.Finale.EditorTools
                 if (go == null) continue;
                 go.transform.localRotation = Quaternion.Euler(pl.euler);
                 go.transform.localScale = Vector3.one * (pl.scale > 0f ? pl.scale : 1f);
+                if (cat == "Ceiling") FitHangingProp(go.transform, pl.prefab, cfg);
             }
 
-            BuildDoors(doors, cfg, mats, result);
+            BuildDoors(doors, cfg, mats, gatePrefab, result);
 
             // clues
             var wallGo = Child(details, "NameWall").gameObject;
             result.NameWall = wallGo.AddComponent<NameWall>();
             result.NameWall.config = cfg;
-            result.NameWall.roomRoot = root;
+            result.NameWall.roomRoot = generated;
             result.NameWall.audioSource = Audio(wallGo);
             var msgGo = Child(details, "Messages").gameObject;
             result.Messages = msgGo.AddComponent<WallMessages>();
             result.Messages.config = cfg;
-            result.Messages.roomRoot = root;
+            result.Messages.roomRoot = generated;
             return result;
         }
 
@@ -105,9 +107,12 @@ namespace FarmSide.Finale.EditorTools
 
             // floor (walkable) and ceiling (never walkable)
             Slabs(arch, "Floor", mats.Floor, 2f, true, new[] { (new Vector3(-hw - t, -t, -t), new Vector3(hw + t, 0f, l + t)) });
-            var ceiling = Slabs(arch, "Ceiling", mats.Floor, 2f, true, new[] { (new Vector3(-hw - t, h, -t), new Vector3(hw + t, h + t, l + t)) });
+            // Keep the lower face at the object's pivot so the Inspector shows the clear height.
+            var ceiling = Slabs(arch, "Ceiling", mats.Floor, 2f, true, new[] { (new Vector3(-hw - t, 0f, -t), new Vector3(hw + t, t, l + t)) });
+            ceiling.transform.localPosition = Vector3.up * h;
             ceiling.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.TwoSided;
-            var mod = ceiling.AddComponent<NavMeshModifier>();
+            var mod = ceiling.GetComponent<NavMeshModifier>();
+            if (mod == null) mod = ceiling.AddComponent<NavMeshModifier>();
             mod.overrideArea = true;
             mod.area = NotWalkableArea;
 
@@ -151,22 +156,30 @@ namespace FarmSide.Finale.EditorTools
             var mb = new MeshBuilder();
             foreach (var b in boxes) mb.BoxMinMax(mat, b.min, b.max, tile);
             var mesh = MeshBuilder.Save(mb.Build("Arch_" + name, out var used), $"{ArchMeshFolder}/Arch_{name}.asset");
-            var go = new GameObject(name);
-            go.transform.SetParent(parent, false);
-            go.AddComponent<MeshFilter>().sharedMesh = mesh;
-            var r = go.AddComponent<MeshRenderer>();
+            bool isNew = parent.Find(name) == null;
+            var go = Child(parent, name).gameObject;
+            var filter = go.GetComponent<MeshFilter>();
+            if (filter == null) filter = go.AddComponent<MeshFilter>();
+            filter.sharedMesh = mesh;
+            var r = go.GetComponent<MeshRenderer>();
+            if (r == null) r = go.AddComponent<MeshRenderer>();
             r.sharedMaterials = used;
             r.shadowCastingMode = colliders ? ShadowCastingMode.On : ShadowCastingMode.Off;
             if (colliders)
-                foreach (var b in boxes)
+            {
+                var existing = go.GetComponents<BoxCollider>();
+                for (int i = 0; i < boxes.Length; i++)
                 {
-                    var bc = go.AddComponent<BoxCollider>();
+                    var b = boxes[i];
+                    var bc = i < existing.Length ? existing[i] : go.AddComponent<BoxCollider>();
                     bc.center = (b.min + b.max) * 0.5f;
                     bc.size = b.max - b.min;
                 }
+                for (int i = boxes.Length; i < existing.Length; i++) Object.DestroyImmediate(existing[i]);
+            }
             else
                 go.AddComponent<NavMeshModifier>().ignoreFromBuild = true;
-            FinaleProps.SetStatic(go, colliders);
+            if (isNew) FinaleProps.SetStatic(go, colliders);
             return go;
         }
 
@@ -217,35 +230,62 @@ namespace FarmSide.Finale.EditorTools
 
         static void Scaled(GameObject go, float yScale)
         {
-            if (go != null) go.transform.localScale = new Vector3(1f, yScale, 1f);
+            if (go == null) return;
+            var scale = go.transform.localScale;
+            go.transform.localScale = new Vector3(scale.x, yScale, scale.z);
+            if (PrefabUtility.IsPartOfPrefabInstance(go))
+                PrefabUtility.RecordPrefabInstancePropertyModifications(go.transform);
+        }
+
+        static void FitHangingProp(Transform item, string prefab, FinaleConfig cfg)
+        {
+            // Measure drop from the authored mount; only shorten props that would enter the headroom.
+            float drop = prefab switch
+            {
+                "HangingBulb" => 1.37f,
+                "HangingChain" => 1.07f,
+                _ => 0f,
+            };
+            if (drop <= 0f) return;
+            SetY(item, cfg.ceilingHeight);
+            float maxScale = Mathf.Max(0.01f, cfg.ceilingHeight - cfg.ceilingHangingClearance) / drop;
+            Scaled(item.gameObject, Mathf.Min(item.localScale.y, maxScale));
+        }
+
+        static void SetY(Transform item, float y)
+        {
+            var position = item.localPosition;
+            item.localPosition = new Vector3(position.x, y, position.z);
+            if (PrefabUtility.IsPartOfPrefabInstance(item))
+                PrefabUtility.RecordPrefabInstancePropertyModifications(item);
+        }
+
+        internal static DarknessThreshold EnsureDarknessThreshold(EntryGate gate)
+        {
+            var threshold = Child(gate.transform.parent, "DarknessThreshold");
+            threshold.SetLocalPositionAndRotation(gate.transform.localPosition, gate.transform.localRotation);
+            threshold.localScale = Vector3.one;
+            var component = threshold.GetComponent<DarknessThreshold>();
+            if (component == null) component = threshold.gameObject.AddComponent<DarknessThreshold>();
+            component.gate = gate;
+            return component;
         }
 
         // ================================================================== doors
 
-        static void BuildDoors(Transform doors, FinaleConfig cfg, FinaleAssets.Set mats, Result result)
+        static void BuildDoors(Transform doors, FinaleConfig cfg, FinaleAssets.Set mats, GameObject gatePrefab, Result result)
         {
             float l = cfg.roomLength, t = cfg.wallThickness;
             float ex = cfg.entryDoorCenterX, ew = cfg.entryDoorWidth, eh = cfg.entryDoorHeight;
             float xw = cfg.ExitDoorWidth, xh = cfg.ExitDoorHeight;
 
-            // ---- entry: frame, warm return door (dark until lit), barrier ----
             var entry = Child(doors, "EntryDoorway");
-            var frame = Instance("DoorFrame", entry, new Vector3(ex, 0f, 0f), 0f, result);
-            if (frame != null) { frame.name = "DoorFrame_Entry"; frame.transform.localScale = new Vector3(ew / 1.2f, eh / 2.2f, 1f); }
-            result.ReturnDoor = Door(entry, "ReturnDoor", true, new Vector3(ex, 0f, 0f), ew, eh, -t * 0.5f, 0.6f,
+            entry.localPosition = new Vector3(ex, 0f, 0f);
+            var gate = (GameObject)PrefabUtility.InstantiatePrefab(gatePrefab, entry);
+            gate.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+            result.Gate = gate.GetComponent<EntryGate>();
+            result.ReturnDoor = Door(entry, "ReturnDoor", true, Vector3.zero, ew, eh, -t * 0.5f, 0.6f,
                 new Vector3(0f, eh * 0.5f, -t * 0.5f), new Vector3(ew, eh, t * 0.5f), mats.DoorReturn, cfg);
-
-            var barrierGo = new GameObject("EntryBarrier");
-            barrierGo.transform.SetParent(entry, false);
-            barrierGo.transform.localPosition = new Vector3(ex, 0f, 0f);
-            var barrierBox = barrierGo.AddComponent<BoxCollider>();
-            barrierBox.center = new Vector3(0f, eh * 0.5f, -t * 0.5f);
-            barrierBox.size = new Vector3(ew, eh, t);
-            barrierGo.AddComponent<NavMeshModifier>().ignoreFromBuild = true;
-            result.Barrier = barrierGo.AddComponent<EntryBarrier>();
-            result.Barrier.config = cfg;
-            result.Barrier.barrier = barrierBox;
-            result.Barrier.audioSource = Audio(barrierGo);
 
             // ---- exit: frame, cold white door ----
             var exit = Child(doors, "ExitDoorway");
@@ -369,17 +409,72 @@ namespace FarmSide.Finale.EditorTools
         public static void Validate()
         {
             var cfg = FinaleMenus.GetOrCreateConfig();
-            var rootGo = SceneManager.GetActiveScene().GetRootGameObjects().FirstOrDefault(g => g.name == "Finale_Root");
+            var scene = SceneManager.GetSceneByPath(FinaleMenus.ScenePath);
+            var rootGo = scene.isLoaded ? scene.GetRootGameObjects().FirstOrDefault(g => g.name == "Finale_Root") : null;
             if (rootGo == null)
             {
-                EditorUtility.DisplayDialog("Validate Finale Layout", "活动场景里没有 Finale_Root（先打开 Shicheng_Finale）。", "OK");
+                EditorUtility.DisplayDialog("Validate Finale Layout", "Shicheng_Finale 中找不到 Finale_Root（先打开并构建场景）。", "OK");
                 return;
             }
             var root = rootGo.transform;
             Physics.SyncTransforms();
             var sb = new StringBuilder();
-            bool ok = true;
-            Vector3 W(float x, float y, float z) => root.TransformPoint(new Vector3(x, y, z));
+            var gate = root.GetComponentInChildren<EntryGate>(true);
+            bool ok = gate != null && gate.leaf != null && gate.GetComponentInChildren<KeyLock>(true) != null
+                && (gate.transform.position - root.position).sqrMagnitude < 1e-6f
+                && Vector3.Dot(gate.transform.forward, root.forward) > 0.999f;
+            sb.AppendLine(ok ? "✔ 入口门原点、朝向、门扇碰撞和锁有效"
+                             : "✘ 入口门层级、原点、朝向或引用异常（重新执行 Build Finale Scene）");
+            var generated = root.Find("Generated");
+            var layout = generated != null ? generated : root;
+            Vector3 W(float x, float y, float z) => layout.TransformPoint(new Vector3(x, y, z));
+
+            var controller = root.GetComponentInChildren<FinaleController>(true);
+            bool hasClues = FinaleHiddenClues.ValidateScene(layout, controller, cfg);
+            ok &= hasClues;
+            sb.AppendLine(hasClues ? "✔ 六条 UV 留言和一条地面视角刻字已连接，且没有碰撞体"
+                                   : "✘ 隐藏刻字的数量、署名、材质或引用异常（重新执行 Build Finale Scene）");
+
+            var threshold = root.GetComponentsInChildren<DarknessThreshold>(true);
+            bool hasThreshold = threshold.Length == 1 && gate != null && threshold[0].gate == gate
+                && (threshold[0].transform.position - gate.transform.position).sqrMagnitude < 1e-6f
+                && Vector3.Dot(threshold[0].transform.forward, gate.transform.forward) > 0.999f
+                && threshold[0].GetComponentInChildren<Collider>(true) == null;
+            ok &= hasThreshold;
+            sb.AppendLine(hasThreshold ? "✔ 单一门槛与入口门平面对齐，门槛无 Collider" : "✘ 门槛数量、位置或引用异常");
+
+            var floor = layout.Find("Architecture/Floor")?.GetComponent<BoxCollider>();
+            var ceiling = layout.Find("Architecture/Ceiling")?.GetComponent<BoxCollider>();
+            if (floor != null && ceiling != null)
+            {
+                float FaceY(BoxCollider box, float sign) => layout.InverseTransformPoint(
+                    box.transform.TransformPoint(box.center + Vector3.up * (sign * box.size.y * 0.5f))).y;
+                float floorY = FaceY(floor, 1f), ceilingY = FaceY(ceiling, -1f);
+                bool hasHeadroom = Mathf.Abs(floorY) < 0.001f && Mathf.Abs(ceilingY - cfg.ceilingHeight) < 0.001f
+                    && Mathf.Abs(root.lossyScale.y - 1f) < 0.001f;
+                ok &= hasHeadroom;
+                sb.AppendLine($"{(hasHeadroom ? "✔" : "✘")} 地板至顶板碰撞内表面净高 {ceilingY - floorY:0.00} m");
+
+                var ceilingMesh = ceiling.GetComponent<MeshFilter>()?.sharedMesh;
+                var ceilingRenderer = ceiling.GetComponent<MeshRenderer>();
+                if (ceilingMesh != null && ceilingRenderer != null && ceilingRenderer.enabled && ceiling.gameObject.activeInHierarchy)
+                {
+                    float visibleY = layout.InverseTransformPoint(ceiling.transform.TransformPoint(ceilingMesh.bounds.min)).y;
+                    bool matchesCollider = Mathf.Abs(visibleY - ceilingY) < 0.001f;
+                    ok &= matchesCollider;
+                    sb.AppendLine($"{(matchesCollider ? "✔" : "✘")} 地板至顶板可见内表面净高 {visibleY - floorY:0.00} m");
+                }
+                else
+                {
+                    ok = false;
+                    sb.AppendLine("✘ 缺少可见顶板网格");
+                }
+            }
+            else
+            {
+                ok = false;
+                sb.AppendLine("✘ 缺少地板或顶板 Collider");
+            }
 
             // 1. connected: from just outside the safe zone to the exit point
             Vector3 from = W(cfg.entryDoorCenterX, 0f, cfg.safeZoneDepth + 1.2f), to = W(cfg.exitPoint.x, 0f, cfg.exitPoint.z);
@@ -391,14 +486,16 @@ namespace FarmSide.Finale.EditorTools
             sb.AppendLine(connected ? "✔ 入口区到出口连通" : (hasFrom && hasTo ? "✘ 入口区到出口不连通" : "✘ 找不到 NavMesh（先 Bake）"));
 
             // 2. straight routes >= routeCheckWidth
-            var generated = root.Find("Generated");
+            float routeRadius = cfg.routeCheckWidth * 0.5f;
+            const float surfaceMargin = 0.02f;
+            float routeBottom = routeRadius + surfaceMargin;
+            float routeTop = Mathf.Max(routeBottom, Mathf.Min(1.9f, cfg.ceilingHeight - routeRadius - surfaceMargin));
             foreach (float x in cfg.routeCheckX)
             {
                 string blocker = null;
                 for (float z = cfg.safeZoneDepth + 0.8f; z <= cfg.roomLength - 1.5f && blocker == null; z += 0.5f)
                 {
-                    Vector3 p = W(x, 0f, z);
-                    foreach (var c in Physics.OverlapCapsule(p + Vector3.up * 0.3f, p + Vector3.up * 1.9f, cfg.routeCheckWidth * 0.5f, ~0, QueryTriggerInteraction.Ignore))
+                    foreach (var c in Physics.OverlapCapsule(W(x, routeBottom, z), W(x, routeTop, z), routeRadius, ~0, QueryTriggerInteraction.Ignore))
                         if (generated != null && c.transform.IsChildOf(generated)) { blocker = $"{c.name} @ z {z:0.0}"; break; }
                 }
                 bool clear = blocker == null && !NavMesh.Raycast(W(x, 0f, cfg.safeZoneDepth + 0.8f), W(x, 0f, cfg.roomLength - 1.5f), out _, NavMesh.AllAreas);
@@ -436,9 +533,10 @@ namespace FarmSide.Finale.EditorTools
             }
 
             sb.AppendLine();
-            sb.AppendLine(Stats(SceneManager.GetActiveScene(), generated, out _, out _));
+            sb.AppendLine(Stats(scene, generated, out _, out _));
             Debug.Log("[Finale] Validate Finale Layout\n" + sb);
             EditorUtility.DisplayDialog(ok ? "Validate Finale Layout：通过" : "Validate Finale Layout：有问题", sb.ToString(), "OK");
         }
     }
 }
+#endif

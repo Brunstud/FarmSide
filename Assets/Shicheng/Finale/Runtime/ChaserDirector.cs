@@ -7,10 +7,8 @@ namespace FarmSide.Finale
 {
     /// <summary>
     /// Spawns and drives the chasers.
-    ///   - Rounds: baseCount + min(deaths, maxExtra) robots (at most maxActive). After a death, the robot carrying the
-    ///     name of the character who just died stands where the player died (facing the way they faced). About
-    ///     anchorSpawnFraction of the others stand in free niches (SpawnAnchors, facing out); the rest at random NavMesh
-    ///     spots away from the excluded areas, from each other and from occluders. A new random seed every round.
+    ///   - Rounds: the original robots plus the first DeathRobotCapacity death records. Death robots keep their
+    ///     recorded location and facing. Other robots stand in niches or at free NavMesh positions.
     ///   - Excluded areas (spawns and the death-spot push): entranceClearRadius around the entrance, exitClearRadius
     ///     around the exit, and the safe zone.
     ///   - Every frame (while running): light test for each robot (head and chest against every switched-on
@@ -38,6 +36,13 @@ namespace FarmSide.Finale
 
         /// <summary>Light tests and state machines run only while true (FinaleController sets it).</summary>
         public bool Running { get; set; }
+        public FinaleConfig.ChaserMode ChaserMode => FinaleConfig.DebugEnabled
+            ? (chaserModeOverride ?? config?.chaserMode ?? FinaleConfig.ChaserMode.Normal) : FinaleConfig.ChaserMode.Normal;
+        public bool Invincible => FinaleConfig.DebugEnabled && (invincibleOverride ?? config?.invincible ?? false);
+        FinaleConfig.ChaserMode? chaserModeOverride;
+        bool? invincibleOverride;
+        bool roundSpawned;
+        FinaleConfig.ChaserMode spawnedMode;
 
         /// <summary>Debug Ctrl+4: hold every robot still.</summary>
         public bool DebugFreezeAll { get; private set; }
@@ -50,49 +55,61 @@ namespace FarmSide.Finale
 
         /// <summary>A robot touched the player.</summary>
         public event Action<Chaser> PlayerCaught;
+        public event Action<Chaser, bool> RobotSpawned;
+        public FinaleAudio audioHub;
 
         static readonly List<Vector3> NoSpots = new List<Vector3>();
         System.Random rng = new System.Random();
         float nextRespawnAt;
         int roundIndex;
 
-        void OnEnable() => GameEvents.OnEvent += OnGameEvent;
-        void OnDisable() => GameEvents.OnEvent -= OnGameEvent;
+        void OnEnable()
+        {
+            GameEvents.OnEvent += OnGameEvent;
+            FlashlightBeam.Flashed += OnFlash;
+        }
+        void OnDisable()
+        {
+            GameEvents.OnEvent -= OnGameEvent;
+            FlashlightBeam.Flashed -= OnFlash;
+        }
 
         // ------------------------------------------------------------------ rounds
 
-        /// <summary>Remove every robot and spawn the round for the given number of deaths (no death spot).</summary>
-        public int SpawnRound(int deaths) => SpawnRound(deaths, false, Vector3.zero, Vector3.forward);
+        public void ResumeRound()
+        {
+            Running = true;
+            RefreshDebugMode();
+            ScheduleRespawn();
+        }
 
-        /// <summary>
-        /// Remove every robot and spawn the round. With a death spot, the newest previous character (the one who just
-        /// died) stands there, dormant, facing deathForward - pushed out of the excluded areas when needed.
-        /// </summary>
-        public int SpawnRound(int deaths, bool hasDeathSpot, Vector3 deathFeet, Vector3 deathForward)
+        /// <summary>Re-create the current roster. The registry is the only source of new death robots.</summary>
+        public int SpawnRound() => SpawnRound(0);
+
+        internal int SpawnRound(int newDeathNumber)
         {
             ClearAll();
+            if (config == null) return 0;
+            roundSpawned = true;
+            spawnedMode = ChaserMode;
+            if (spawnedMode == FinaleConfig.ChaserMode.None) return 0;
             roundIndex++;
             rng = new System.Random(unchecked(Environment.TickCount * 31 + roundIndex * 7919));
 
-            int count = Mathf.Min(config.baseCount + Mathf.Min(deaths, config.maxExtra), config.maxActive);
-            var names = registry != null ? registry.NamesForRound(count) : new List<string>();
-            while (names.Count < count) names.Add("?");
-
-            // 1. the one who just died, where they died
-            if (hasDeathSpot && registry != null && registry.PreviousNames.Count > 0)
+            int deathRobots = Mathf.Min(registry != null ? registry.Deaths : 0, config.DeathRobotCapacity);
+            for (int i = deathRobots - 1; i >= 0; i--)
             {
-                string dead = registry.PreviousNames[registry.PreviousNames.Count - 1];
-                int index = names.LastIndexOf(dead);
-                if (index >= 0)
-                {
-                    Vector3 spot = DeathSpot(deathFeet);
-                    var c = Spawn(spot, dead, RandomSpeed(), Chaser.ChaserState.Dormant, deathForward, null);
-                    if (c != null) Debug.Log($"[Finale] {c.name} stands where the player died ({FinalePlayer.Flat(spot, deathFeet):0.0} m from it).", this);
-                    names.RemoveAt(index);
-                }
+                var death = registry.DeathRecords[i];
+                Vector3 spot = DeathSpot(death.DeathFeet);
+                var c = Spawn(spot, death.Name, RandomSpeed(), Chaser.ChaserState.Dormant, death.DeathForward, null,
+                    death.DeathNumber == newDeathNumber);
+                if (c != null && i == deathRobots - 1 && registry.Deaths == deathRobots)
+                    Debug.Log($"[Finale] {c.name} stands {FinalePlayer.Flat(spot, death.DeathFeet):0.0} m from their death spot.", this);
             }
 
-            // 2. niches first (shuffled names, so a different robot each time)
+            var names = registry != null ? new List<string>(registry.InitialNames) : new List<string>();
+            while (names.Count < config.InitialRobotCount) names.Add("?");
+            // Niches first, with the same four names distributed across the room.
             Shuffle(names);
             var anchors = FreeAnchors();
             int onAnchors = Mathf.Min(anchors.Count, Mathf.RoundToInt(names.Count * config.anchorSpawnFraction));
@@ -102,7 +119,7 @@ namespace FarmSide.Finale
                 Spawn(NearestOnMesh(a.position), names[i], RandomSpeed(), Chaser.ChaserState.Dormant, a.forward, a.position);
             }
 
-            // 3. the rest at random spots
+            // The rest at random spots.
             int rest = names.Count - onAnchors;
             var spots = PickSpots(rest);
             if (spots.Count < rest)
@@ -111,7 +128,7 @@ namespace FarmSide.Finale
                 Spawn(spots[i], names[onAnchors + i], RandomSpeed(), Chaser.ChaserState.Dormant, null, null);
 
             ScheduleRespawn();
-            Debug.Log($"[Finale] round {roundIndex}: {Chasers.Count} chaser(s) for {deaths} death(s) ({onAnchors} in niches).", this);
+            Debug.Log($"[Finale] round {roundIndex}: {Chasers.Count} chaser(s) for {registry?.Deaths ?? 0} death(s) ({onAnchors} in niches).", this);
             return Chasers.Count;
         }
 
@@ -142,10 +159,12 @@ namespace FarmSide.Finale
 
         public void ClearAll()
         {
+            roundSpawned = false;
             foreach (var c in Chasers)
                 if (c != null)
                 {
                     c.Caught -= OnChaserCaught;
+                    c.gameObject.SetActive(false);
                     Destroy(c.gameObject);
                 }
             Chasers.Clear();
@@ -163,8 +182,10 @@ namespace FarmSide.Finale
         /// Instantiate a robot at a NavMesh position. forward = exact facing (else toward the entrance +- spread);
         /// offMeshPosition = stand there with the agent off (a niche) until it wakes.
         /// </summary>
-        Chaser Spawn(Vector3 position, string displayName, float speed, Chaser.ChaserState state, Vector3? forward, Vector3? offMeshPosition)
+        Chaser Spawn(Vector3 position, string displayName, float speed, Chaser.ChaserState state,
+            Vector3? forward, Vector3? offMeshPosition, bool landing = false)
         {
+            if (Chasers.Count >= config.RobotCapacity) return null;
             if (chaserPrefab == null)
             {
                 Debug.LogError("[Finale] ChaserDirector has no Chaser prefab (run FarmSide/Finale/Build Chaser Prefab, then Build Finale Scene).", this);
@@ -181,6 +202,8 @@ namespace FarmSide.Finale
             chaser.DebugFrozen = DebugFreezeAll;
             chaser.Caught += OnChaserCaught;
             Chasers.Add(chaser);
+            chaser.ConfigureAudio(audioHub);
+            RobotSpawned?.Invoke(chaser, landing);
             return chaser;
         }
 
@@ -226,7 +249,7 @@ namespace FarmSide.Finale
 
         bool InExitArea(Vector3 p) => exitPoint != null && FinalePlayer.Flat(p, exitPoint.position) < config.exitClearRadius;
 
-        /// <summary>The player's death spot on the NavMesh, pushed toward the room (away from the entrance or the exit) out of the excluded areas.</summary>
+        /// <summary>The death spot on the NavMesh, with clearance for excluded areas and other death robots.</summary>
         Vector3 DeathSpot(Vector3 feet)
         {
             Vector3 p = NavMesh.SamplePosition(feet, out var first, 1.5f, NavMesh.AllAreas) ? first.position : feet;
@@ -235,7 +258,8 @@ namespace FarmSide.Finale
             float step = Mathf.Max(0.05f, config.deathSpotPushStep);
             for (int i = 0; i < 200; i++)
             {
-                if (!Excluded(p) && NavMesh.SamplePosition(p, out var hit, 0.6f, NavMesh.AllAreas) && !Excluded(hit.position) && InsideRoom(hit.position))
+                if (!Excluded(p) && NavMesh.SamplePosition(p, out var hit, 0.6f, NavMesh.AllAreas) &&
+                    !Excluded(hit.position) && InsideRoom(hit.position) && !TooClose(hit.position, NoSpots, config.deathSpotMinSpacing))
                     return hit.position;
                 p += inward * step;
             }
@@ -282,7 +306,8 @@ namespace FarmSide.Finale
 
         void Update()
         {
-            if (!Running) return;
+            RefreshDebugMode();
+            if (!Running || ChaserMode != FinaleConfig.ChaserMode.Normal) return;
             bool hasPlayer = FinalePlayer.Exists;
             Vector3 feet = FinalePlayer.Feet;
             float dt = Time.deltaTime;
@@ -296,11 +321,42 @@ namespace FarmSide.Finale
                 UpdateLight(c);
                 c.PlayerInSafeZone = PlayerInSafeZone;
                 c.NearSafeZone = safeZone != null && FinaleController.OutsideDistanceXZ(safeZone, c.transform.position) < waitDistance;
-                c.Tick(dt, hasPlayer, feet);
+                c.Tick(dt, hasPlayer, feet, Invincible);
                 if (!Running) return;   // a catch stopped the round
             }
 
             if (Time.time >= nextRespawnAt) TrySpawnBehind();
+        }
+
+        void OnFlash(FlashlightBeam beam)
+        {
+            if (!Running || ChaserMode != FinaleConfig.ChaserMode.Normal) return;
+            foreach (var chaser in Chasers)
+                if (chaser != null && (beam.FlashIlluminates(chaser.HeadPoint) || beam.FlashIlluminates(chaser.ChestPoint)))
+                    chaser.Stun(beam.config.flashStunSeconds);
+        }
+
+        public void CycleChaserMode()
+        {
+            if (!FinaleConfig.DebugEnabled) return;
+            chaserModeOverride = ChaserMode switch
+            {
+                FinaleConfig.ChaserMode.Normal => FinaleConfig.ChaserMode.Peaceful,
+                FinaleConfig.ChaserMode.Peaceful => FinaleConfig.ChaserMode.None,
+                _ => FinaleConfig.ChaserMode.Normal
+            };
+            RefreshDebugMode();
+        }
+
+        void RefreshDebugMode()
+        {
+            if (FinaleConfig.DebugEnabled && Running && roundSpawned && spawnedMode != ChaserMode)
+                SpawnRound();
+        }
+
+        public void ToggleInvincibility()
+        {
+            if (FinaleConfig.DebugEnabled) invincibleOverride = !Invincible;
         }
 
         void UpdateLight(Chaser c)
@@ -332,7 +388,7 @@ namespace FarmSide.Finale
         void TrySpawnBehind()
         {
             ScheduleRespawn();
-            if (Chasers.Count >= config.maxActive || !FinalePlayer.Exists) return;
+            if (Chasers.Count >= config.RobotCapacity || !FinalePlayer.Exists) return;
 
             Vector3 feet = FinalePlayer.Feet;
             Vector3 forward = FinalePlayer.FlatForward;
@@ -352,10 +408,15 @@ namespace FarmSide.Finale
                 if (NearOccluder(p)) continue;
                 if (AnyBeamLights(p)) continue;
 
-                string displayName = registry != null ? registry.RandomPreviousName(rng) : "?";
+                int initialCount = registry?.InitialNames.Count ?? 0;
+                int deathCount = Mathf.Min(registry?.Deaths ?? 0, config.DeathRobotCapacity);
+                int rosterIndex = rng.Next(initialCount + deathCount);
+                string displayName = initialCount + deathCount == 0 ? "?" :
+                    rosterIndex < initialCount ? registry.InitialNames[rosterIndex] : registry.DeathRecords[rosterIndex - initialCount].Name;
                 Vector3 look = feet - p;
                 look.y = 0f;
-                var c = Spawn(p, displayName, config.speedMin, Chaser.ChaserState.Chasing, look.sqrMagnitude > 1e-4f ? look : (Vector3?)null, null);
+                var c = Spawn(p, displayName, config.speedMin, Chaser.ChaserState.Chasing,
+                    look.sqrMagnitude > 1e-4f ? look : (Vector3?)null, null, true);
                 if (c != null) Debug.Log($"[Finale] spawned {c.name} behind the player ({FinalePlayer.Flat(p, feet):0.0} m).", this);
                 return;
             }
@@ -377,16 +438,16 @@ namespace FarmSide.Finale
 
         void OnGameEvent(string id)
         {
-            if (id != "noise" || !Running) return;
+            if (id != "noise" || !Running || ChaserMode != FinaleConfig.ChaserMode.Normal) return;
             bool hasPlayer = FinalePlayer.Exists;
             Vector3 feet = FinalePlayer.Feet;
             foreach (var c in Chasers) if (c != null) c.OnNoise(hasPlayer, feet);
         }
 
         /// <summary>Counts per state (debug overlay).</summary>
-        public void CountStates(out int dormant, out int frozen, out int chasing, out int waiting, out int caught)
+        public void CountStates(out int dormant, out int frozen, out int chasing, out int waiting, out int caught, out int stunned)
         {
-            dormant = frozen = chasing = waiting = caught = 0;
+            dormant = frozen = chasing = waiting = caught = stunned = 0;
             foreach (var c in Chasers)
             {
                 if (c == null) continue;
@@ -396,6 +457,7 @@ namespace FarmSide.Finale
                     case Chaser.ChaserState.Frozen: frozen++; break;
                     case Chaser.ChaserState.Chasing: chasing++; break;
                     case Chaser.ChaserState.Waiting: waiting++; break;
+                    case Chaser.ChaserState.Stunned: stunned++; break;
                     default: caught++; break;
                 }
             }

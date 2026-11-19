@@ -329,6 +329,11 @@ react_gift 反应保留），**待手部交互完成**后再加。
 | `noise`                                                                       | 制造噪音                         | 交互 / 物理（队友）                  | noise_made 2 s                                                           |
 | `watered:<plotId>` / `fed:<animalId>`                                         | 浇水 / 喂动物                    | 农田 / 动物（队友）                  | rewards.csv：trust +1                                                    |
 | `swept:<areaId>` / `chore:<id>`                                               | 其他家务                         | 清扫等（队友）                       | 目前无奖励（需要时在 rewards.csv 加行）                                  |
+| `finale:gate_unlocked` | 匹配钥匙固定到入口锁座 | EntryGate | 门进入 Unlocked |
+| `finale:gate_open` | 入口门完成打开 | EntryGate | 门进入 Open |
+| `finale:give_up` | 终局中长按菜单键主动放弃 | FinaleController | 计一次死亡，切换角色并重置 |
+| `finale:note_read:<index>` | 首次在 3 m 内持续用 UV 照亮对应留言 0.5 s，光源与玩家均有无遮挡视线。十进制索引从 0 开始，按 FinaleConfig.uvNotes 顺序 | CopyRegistry | 每局每条一次，增加本角色和本局的已读数 |
+| `finale:liquidation_done` | 一次死亡的名字、划线、刻痕和适用遗言全部写完，机器人恢复正常追逐流程 | FinaleController | 每次捕获、主动放弃或调试死亡的清算完成后发一次 |
 
 约定：前缀小写 + 冒号 + id；id 用小写下划线。新增信号请在此表登记。
 **FarmSide/Story/Integration Check** 会根据脚本和表格自动生成「需要队友 Raise 的信号」清单（第 9 节）。

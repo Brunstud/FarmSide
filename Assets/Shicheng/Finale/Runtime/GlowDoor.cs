@@ -22,6 +22,7 @@ namespace FarmSide.Finale
         public Collider blocker;
         [Tooltip("Placeholder hum when the return door lights up (clip: FinaleConfig.returnHumClip).")]
         public AudioSource audioSource;
+        internal FinaleAudio audioHub;
 
         public bool IsLit { get; private set; }
         public bool IsLighting { get; private set; }
@@ -64,6 +65,7 @@ namespace FarmSide.Finale
         public void SetLitImmediate()
         {
             if (IsLit) return;
+            if (!IsLighting && audioHub != null && audioHub.config != null) PlayActivation();
             StopAllCoroutines();
             IsLighting = false;
             IsLit = true;
@@ -76,7 +78,7 @@ namespace FarmSide.Finale
         {
             IsLighting = true;
             if (blocker != null) blocker.enabled = true;
-            if (audioSource != null && config != null && config.returnHumClip != null) audioSource.PlayOneShot(config.returnHumClip);
+            PlayActivation();
             Debug.Log($"[Finale] {name} lighting up ({seconds:0.0} s)", this);
             for (float t = 0f; t < seconds; t += Time.deltaTime)
             {
@@ -94,22 +96,10 @@ namespace FarmSide.Finale
         {
             Level = k;
             bool show = k > 0f || IsLighting;
-            float glowIntensity = config != null ? config.doorGlowIntensity : 3f;
             if (glow != null)
             {
                 glow.enabled = show || !isReturnDoor;
-                if (instance != null)
-                {
-                    if (instance.HasProperty(IntensityId))
-                    {
-                        instance.SetColor(BaseColorId, DoorColor);
-                        instance.SetFloat(IntensityId, k * glowIntensity);
-                    }
-                    else if (instance.HasProperty(BaseColorId))
-                    {
-                        instance.SetColor(BaseColorId, DoorColor * (k * glowIntensity));   // URP Unlit fallback
-                    }
-                }
+                SetGlowMultiplier(1f);
             }
             if (doorLight != null)
             {
@@ -119,6 +109,26 @@ namespace FarmSide.Finale
                 doorLight.enabled = k > 0.001f;
             }
             if (blocker != null && !IsLighting && !IsLit) blocker.enabled = !isReturnDoor;
+        }
+
+        internal void SetGlowMultiplier(float multiplier)
+        {
+            if (instance == null) return;
+            float intensity = Level * multiplier * (config != null ? config.doorGlowIntensity : 3f);
+            if (instance.HasProperty(IntensityId))
+            {
+                instance.SetColor(BaseColorId, DoorColor);
+                instance.SetFloat(IntensityId, intensity);
+            }
+            else if (instance.HasProperty(BaseColorId))
+                instance.SetColor(BaseColorId, DoorColor * intensity);
+        }
+
+        void PlayActivation()
+        {
+            if (audioHub != null && audioHub.config != null) audioHub.Play(audioHub.config.returnDoor, transform);
+            else if (audioSource != null && config != null && config.returnHumClip != null)
+                audioSource.PlayOneShot(config.returnHumClip);
         }
     }
 }

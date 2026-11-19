@@ -5,10 +5,8 @@ namespace FarmSide.Finale
 {
     /// <summary>
     /// Hand-painted messages left by previous characters (FinaleConfig.messages: text, signer, position, rotation, size).
-    /// Ordinary paint: lit text, visible under white light only (the UV message system is F2). Slight tilt + italic for a
+    /// Ordinary paint: lit text, readable under white light. Slight tilt + italic for a
     /// hand-written feel. Built at Start from the config, so editing the config needs no scene rebuild.
-    /// Design rule: every signer except FinaleConfig.returnedName must be one of the initial robots (they wear the
-    /// same name on their wrist); Build Finale Scene warns otherwise.
     /// </summary>
     public class WallMessages : MonoBehaviour
     {

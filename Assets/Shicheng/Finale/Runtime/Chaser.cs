@@ -23,7 +23,7 @@ namespace FarmSide.Finale
     [RequireComponent(typeof(NavMeshAgent))]
     public class Chaser : MonoBehaviour
     {
-        public enum ChaserState { Dormant, Frozen, Chasing, Waiting, Caught }
+        public enum ChaserState { Dormant, Frozen, Chasing, Waiting, Caught, Stunned }
 
         public FinaleConfig config;
         public Animator animator;
@@ -32,6 +32,9 @@ namespace FarmSide.Finale
 
         /// <summary>The character this robot used to be (assigned by CopyRegistry; shown on its wrist tag).</summary>
         public string characterName;
+
+        public float StunTimer { get; private set; }
+        ChaserState beforeStun;
 
         public ChaserState State { get; private set; } = ChaserState.Dormant;
 
@@ -61,6 +64,138 @@ namespace FarmSide.Finale
         NavMeshAgent agent;
         Transform head, chest;
         float unlitFor, nextRepath, animBaseSpeed = 1f;
+        float nextWhisper, nextFreeze, stepDistance, eyeStart = -1f;
+        Vector3 lastAudioPosition;
+        FinaleAudio audioHub;
+        Renderer[] eyes;
+        MaterialPropertyBlock eyeProperties;
+        bool woke;
+        internal AudioSource ServoSource { get; private set; }
+
+        internal void ConfigureAudio(FinaleAudio hub)
+        {
+            audioHub = hub;
+            ResetAudioMotion();
+            if (hub == null || hub.config == null) return;
+            if (State == ChaserState.Chasing) Wake();
+        }
+
+        internal void ResetAudioMotion()
+        {
+            lastAudioPosition = transform.position;
+            stepDistance = 0f;
+        }
+
+        void OnDisable()
+        {
+            if (ServoSource != null) ServoSource.Stop();
+            ResetAudioMotion();
+            HideWakeEyes();
+        }
+
+        internal void HideWakeEyes()
+        {
+            eyeStart = -1f;
+            if (eyes == null) return;
+            foreach (var eye in eyes)
+                if (eye != null) eye.enabled = false;
+        }
+
+        internal void UpdateAudio(bool running, Vector3 listener)
+        {
+            if (audioHub == null || audioHub.config == null) return;
+            var sounds = audioHub.config;
+            Vector3 movement = transform.position - lastAudioPosition;
+            lastAudioPosition = transform.position;
+            movement.y = 0f;
+            float distance = movement.magnitude;
+            bool chasing = running && State == ChaserState.Chasing && !DebugFrozen;
+            if (chasing && sounds.servo.clip != null)
+            {
+                if (ServoSource == null)
+                {
+                    ServoSource = audioHub.CreateSource("Servo loop", transform);
+                    audioHub.Configure(ServoSource, sounds.servo, true, true);
+                }
+                if (!ServoSource.isPlaying) ServoSource.Play();
+            }
+            else if (ServoSource != null && ServoSource.isPlaying) ServoSource.Stop();
+
+            if (chasing && distance > sounds.movementThreshold * Time.deltaTime)
+            {
+                stepDistance += distance;
+                float step = Mathf.Max(0.05f, sounds.stepLength);
+                if (stepDistance >= step)
+                {
+                    stepDistance %= step;
+                    audioHub.Play(sounds.footsteps, transform);
+                }
+            }
+            else if (!chasing) stepDistance = 0f;
+
+            if (chasing && Time.time >= nextWhisper &&
+                (HeadPoint - listener).sqrMagnitude <= sounds.whisperDistance * sounds.whisperDistance)
+            {
+                if (audioHub.PlayWhisper(head != null ? head : transform) || sounds.whisper.clip == null)
+                    ScheduleWhisper();
+                else nextWhisper = Time.time + 0.5f;
+            }
+
+            if (eyeStart < 0f || eyes == null) return;
+            float fade = Mathf.Max(0.01f, sounds.eyeFadeSeconds);
+            float intensity = 1f - Mathf.Clamp01((Time.time - eyeStart - sounds.eyeHoldSeconds) / fade);
+            eyeProperties.SetFloat("_Intensity", intensity);
+            foreach (var eye in eyes)
+            {
+                if (eye == null) continue;
+                eye.enabled = intensity > 0f;
+                eye.SetPropertyBlock(eyeProperties);
+            }
+            if (intensity <= 0f) eyeStart = -1f;
+        }
+
+        void ScheduleWhisper()
+        {
+            var interval = audioHub.config.whisperInterval;
+            float minimum = Mathf.Max(0.1f, interval.x);
+            nextWhisper = Time.time + UnityEngine.Random.Range(minimum, Mathf.Max(minimum, interval.y));
+        }
+
+        void Wake()
+        {
+            if (woke) return;
+            woke = true;
+            ScheduleWhisper();
+            audioHub.Play(audioHub.config.wake, head != null ? head : transform);
+            if (head == null || config == null || config.tagGlowMaterial == null) return;
+
+            var sounds = audioHub.config;
+            eyeStart = Time.time;
+            eyeProperties = new MaterialPropertyBlock();
+            eyeProperties.SetColor("_BaseColor", sounds.eyeColor);
+            eyeProperties.SetFloat("_Intensity", 1f);
+            eyes = new Renderer[2];
+            for (int i = 0; i < eyes.Length; i++)
+            {
+                var eye = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                eye.name = "Wake eye";
+                eye.transform.SetParent(transform, false);
+                Vector3 offset = sounds.eyeOffset;
+                if (i == 0) offset.x = -offset.x;
+                eye.transform.position = head.position + transform.TransformVector(offset);
+                eye.transform.localScale = Vector3.one * sounds.eyeDiameter;
+                eye.transform.SetParent(head, true);
+                var collider = eye.GetComponent<Collider>();
+                collider.enabled = false;
+                Destroy(collider);
+                var renderer = eye.GetComponent<Renderer>();
+                renderer.sharedMaterial = config.tagGlowMaterial;
+                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                renderer.SetPropertyBlock(eyeProperties);
+                eyes[i] = renderer;
+            }
+        }
+
         int walkHash;
         bool steppingOut;
         Vector3 stepOutTarget;
@@ -175,10 +310,16 @@ namespace FarmSide.Finale
         // ------------------------------------------------------------------ state machine
 
         /// <summary>Advance the state machine. The director has set the light and safe-zone flags for this frame.</summary>
-        public void Tick(float deltaTime, bool hasPlayer, Vector3 playerFeet)
+        public void Tick(float deltaTime, bool hasPlayer, Vector3 playerFeet, bool invincible)
         {
             if (State == ChaserState.Caught) return;
             bool lit = IsLitByFreezingBeam || DebugFrozen;
+            if (State == ChaserState.Stunned)
+            {
+                StunTimer = Mathf.Max(0f, StunTimer - deltaTime);
+                if (StunTimer > 0f) return;
+                SetState(lit ? ChaserState.Frozen : beforeStun);
+            }
 
             switch (State)
             {
@@ -223,7 +364,7 @@ namespace FarmSide.Finale
                         float v = agent.isOnNavMesh ? agent.velocity.magnitude : 0f;
                         animator.speed = animBaseSpeed > 0.01f ? v / animBaseSpeed : 1f;
                     }
-                    if (hasPlayer && !PlayerInSafeZone
+                    if (hasPlayer && !invincible && !PlayerInSafeZone
                         && FinalePlayer.Flat(transform.position, playerFeet) < Cfg(c => c.catchDistance, 0.7f)
                         && Mathf.Abs(playerFeet.y - transform.position.y) < Cfg(c => c.catchHeight, 1.5f))
                     {
@@ -247,6 +388,14 @@ namespace FarmSide.Finale
                     if (hasPlayer) TurnToward(playerFeet, deltaTime);
                     break;
             }
+        }
+
+        public void Stun(float seconds)
+        {
+            if (seconds <= 0f || State == ChaserState.Caught) return;
+            if (State != ChaserState.Stunned) beforeStun = State;
+            StunTimer = Mathf.Max(StunTimer, seconds);
+            SetState(ChaserState.Stunned);
         }
 
         /// <summary>A "noise" signal: wakes a dormant robot that is close enough to the player.</summary>
@@ -337,6 +486,7 @@ namespace FarmSide.Finale
                 case ChaserState.Frozen:
                 case ChaserState.Waiting:
                 case ChaserState.Caught:
+                case ChaserState.Stunned:
                     Hold();
                     break;
                 case ChaserState.Chasing:
@@ -345,6 +495,16 @@ namespace FarmSide.Finale
                     break;
             }
             if (!force) Debug.Log($"[Finale] {name}: {previous} -> {next}", this);
+            if (audioHub == null || audioHub.config == null) return;
+            if (next == ChaserState.Chasing) Wake();
+            if (next != ChaserState.Chasing && ServoSource != null) ServoSource.Stop();
+            if (woke && next == ChaserState.Frozen && IsLitByFreezingBeam && Time.time >= nextFreeze)
+            {
+                audioHub.Play(audioHub.config.freeze, transform);
+                nextFreeze = Time.time + audioHub.config.freezeCooldown;
+            }
+            if (next == ChaserState.Stunned && previous != ChaserState.Stunned)
+                audioHub.Play(audioHub.config.stun, transform);
         }
 
         float Cfg(Func<FinaleConfig, float> get, float fallback) => config != null ? get(config) : fallback;

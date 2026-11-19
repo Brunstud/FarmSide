@@ -4,7 +4,7 @@ using UnityEngine.SceneManagement;
 namespace FarmSide.Finale
 {
     /// <summary>
-    /// Put into Shicheng_NPC by FarmSide/Finale/Add Finale Loader To Active Scene: loads Shicheng_Finale additively on
+    /// Attach to a GameObject in Shicheng_NPC to load Shicheng_Finale additively on
     /// Start when it is not loaded yet. (The scene must be in Build Settings for LoadSceneAsync to find it.)
     /// </summary>
     public class FinaleSceneLoader : MonoBehaviour
