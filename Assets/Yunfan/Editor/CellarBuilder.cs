@@ -18,9 +18,9 @@ namespace Yunfan.EditorTools
         // Stair opening in the hallway floor.
         const float HoleMinX = 1.5f, HoleMaxX = 2.5f, HoleMinZ = 0.1f, HoleMaxZ = 4.6f;
         const float HatchMinZ = 1.2f;       // south of this the opening is boarded over (2 m headroom below)
-        // Boarded doorway, a stand-in until the tunnel's real place is agreed. On the east wall for now.
-        static readonly Vector3 TunnelCentre = new Vector3(MaxX, FloorY, -2.85f);
-        static readonly Vector3 TunnelOut = Vector3.left;       // from the wall into the room
+        // Open doorway in the south wall into the finale basement; the wall itself is cut by the shell builder.
+        static readonly Vector3 TunnelCentre = new Vector3(HouseGreyboxBuilder.TunnelX, FloorY, MinZ);
+        static readonly Vector3 TunnelOut = Vector3.forward;    // from the wall into the room
 
         static Transform cellar;
 
@@ -36,7 +36,7 @@ namespace Yunfan.EditorTools
 
             Finish(cellar.gameObject);
             PrefabUtility.SaveAsPrefabAssetAndConnect(cellar.gameObject, PrefabPath, InteractionMode.AutomatedAction);
-            report.AppendLine("[Cellar] prefab=" + PrefabPath + " tunnel stand-in at " + TunnelCentre);
+            report.AppendLine("[Cellar] prefab=" + PrefabPath + " tunnel doorway at " + TunnelCentre);
             return cellar;
         }
 
@@ -84,25 +84,13 @@ namespace Yunfan.EditorTools
         static void BuildStorage()
         {
             var g = Group(cellar, "Storage");
-            FurnitureSized(g, "ShelfA", "bookcaseOpen", new Vector3(3.2f, FloorY, MinZ + 0.02f), new Vector3(1.2f, 1.8f, 0.4f), 180f);
-            FurnitureSized(g, "ShelfB", "bookcaseOpen", new Vector3(4.5f, FloorY, MinZ + 0.02f), new Vector3(1.2f, 1.8f, 0.4f), 180f);
+            FurnitureSized(g, "ShelfA", "bookcaseOpen", new Vector3(2.5f, FloorY, MinZ + 0.02f), new Vector3(1.2f, 1.8f, 0.4f), 180f);
+            FurnitureSized(g, "ShelfB", "bookcaseOpen", new Vector3(3.8f, FloorY, MinZ + 0.02f), new Vector3(1.2f, 1.8f, 0.4f), 180f);
             FurnitureSized(g, "CrateA", "cardboardBoxClosed", new Vector3(5.6f, FloorY, -1.0f), new Vector3(0.7f, 0.6f, 0.7f));
             FurnitureSized(g, "CrateB", "cardboardBoxClosed", new Vector3(6.3f, FloorY, -0.9f), new Vector3(0.6f, 0.5f, 0.6f));
             FurnitureSized(g, "CrateC", "cardboardBoxOpen", new Vector3(1.6f, FloorY, MinZ + 0.1f), new Vector3(0.7f, 0.5f, 0.7f));
             FurnitureSized(g, "CrateD", "cardboardBoxClosed", new Vector3(3.6f, FloorY, -3.2f), new Vector3(0.8f, 0.7f, 0.8f));
-            FurnitureSized(g, "Barrel", "trashcan", new Vector3(6.3f, FloorY, MinZ + 0.1f), new Vector3(0.5f, 0.8f, 0.5f));
-
-            // the boarded doorway is always there; in the dark it is just hard to see
-            var door = new GameObject("TunnelEntrance_Placeholder").transform;
-            door.SetParent(cellar, false);
-            door.position = TunnelCentre;
-            door.rotation = Quaternion.LookRotation(TunnelOut);
-            Prim(PrimitiveType.Cube, "Opening", door, new Vector3(0f, 1.05f, 0.025f), new Vector3(1.2f, 2.1f, 0.05f), matSoot, 1);
-            float[] heights = { 0.35f, 0.8f, 1.25f, 1.7f };
-            for (int i = 0; i < heights.Length; i++)
-                Prim(PrimitiveType.Cube, "Board", door, new Vector3(0f, heights[i], 0.065f), new Vector3(1.4f, 0.16f, 0.03f), matPlank, 0,
-                    Quaternion.Euler(0f, 0f, i % 2 == 0 ? 4f : -5f));
-            SetStatic(door.gameObject);
+            FurnitureSized(g, "Barrel", "trashcan", new Vector3(6.4f, FloorY, -3.1f), new Vector3(0.5f, 0.8f, 0.5f));
         }
 
         // --------------------------------------------------- lights and tunnel
@@ -131,7 +119,7 @@ namespace Yunfan.EditorTools
             find.maxDistance = 2.5f;
             find.taskGroup = EscapeGroup;
             find.taskId = "find_tunnel";
-            find.foundMessage = "Boards nailed over a doorway... This must be the tunnel on the map.";
+            find.foundMessage = "A doorway in the cellar wall... This must be the tunnel on the map.";
             find.foundFeedback = Feedback(spot.transform, "FoundFeedback", Vector3.zero, "sfx_ding");
 
             on.SetActive(false);

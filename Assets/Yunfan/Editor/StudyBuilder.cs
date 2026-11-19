@@ -541,7 +541,7 @@ namespace Yunfan.EditorTools
             lens.noteRange = 0.35f;
             lens.taskGroup = EscapeGroup;
             lens.taskId = "read_map";
-            lens.foundMessage = "The small print: the gate key is under the barn trough, and a tunnel starts behind boards in the cellar.";
+            lens.foundMessage = "The small print: the gate key is under the barn trough, and a tunnel starts from a doorway in the cellar's south wall.";
             lens.foundFeedback = Feedback(mt, "FoundFeedback", Vector3.zero, "sfx_ding");
             Tutorial(glassGo, "magnifier", "A magnifying glass. Hold it over small print to read it.", new Vector3(0f, 0.3f, 0f));
 

@@ -56,6 +56,12 @@ namespace Yunfan.EditorTools
         const float CellarFloorY = -2.8f;
         const float CellarMinX = 1.5f, CellarMaxX = 7f, CellarMinZ = -5.6f, CellarMaxZ = -0.1f;
 
+        // Opening in the cellar's south wall into the finale basement (measured from its saved scene).
+        public const float TunnelX = 5.97f;
+        public const float TunnelW = 1.54f;
+        public const float TunnelH = 2.39f;
+        const float TunnelFarZ = -6.097f;    // near face of the finale's entrance wall; a short sleeve closes the gap
+
         static Material floorMat, wallMat, ceilingMat, stairMat;
 
         [MenuItem("Tools/Yunfan/Build House Greybox")]
@@ -171,7 +177,16 @@ namespace Yunfan.EditorTools
             float shaftNorth = StairTopZ + T; // outer face of the wall closing the stair shaft
 
             Box("Cellar_Floor", p, new Vector3(CellarMinX - T, y - T, CellarMinZ - T), new Vector3(CellarMaxX + T, y, CellarMaxZ + T), floorMat);
-            WallAlongX("Cellar_Wall_South", p, CellarMinZ - T * 0.5f, CellarMinX - T, CellarMaxX + T, y, top, null);
+            // south wall, open towards the finale basement
+            float tl = TunnelX - TunnelW * 0.5f, tr = TunnelX + TunnelW * 0.5f, tt = y + TunnelH;
+            float sIn = CellarMinZ, sOut = CellarMinZ - T;
+            Box("Cellar_Wall_South_0", p, new Vector3(CellarMinX - T, y, sOut), new Vector3(tl, top, sIn), wallMat);
+            Box("Cellar_Wall_South_1", p, new Vector3(tr, y, sOut), new Vector3(CellarMaxX + T, top, sIn), wallMat);
+            Box("Cellar_Wall_South_Lintel", p, new Vector3(tl, tt, sOut), new Vector3(tr, top, sIn), wallMat);
+            Box("Tunnel_Floor", p, new Vector3(tl - T, y - T, TunnelFarZ), new Vector3(tr + T, y, sOut), floorMat);
+            Box("Tunnel_Side_W", p, new Vector3(tl - T, y, TunnelFarZ), new Vector3(tl, tt, sOut), wallMat);
+            Box("Tunnel_Side_E", p, new Vector3(tr, y, TunnelFarZ), new Vector3(tr + T, tt, sOut), wallMat);
+            Box("Tunnel_Top", p, new Vector3(tl - T, tt, TunnelFarZ), new Vector3(tr + T, tt + T, sOut), wallMat);
             WallAlongZ("Cellar_Wall_East", p, CellarMaxX + T * 0.5f, CellarMinZ, CellarMaxZ + T, y, top, null);
             // West wall continues north as the west side of the stair shaft.
             WallAlongZ("Cellar_Wall_West", p, CellarMinX - T * 0.5f, CellarMinZ, shaftNorth, y, top, null);
