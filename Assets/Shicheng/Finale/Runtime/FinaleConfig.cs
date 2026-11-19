@@ -4,13 +4,14 @@ using KuriSubtitle;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Serialization;
+using UnityEngine.InputSystem;
 
 namespace FarmSide.Finale
 {
     /// <summary>
     /// Every tunable number and text of the finale (room layout, props, doors, darkness, flashlight, chasers, flow,
     /// clues). Asset: Assets/Shicheng/Finale/Data/FinaleConfig.asset (created by the FarmSide/Finale menus when missing).
-    /// Room coordinates are local to Finale_Root: X -width/2..width/2, Z 0 (entrance wall)..length (exit wall), floor y = 0.
+    /// Room layout coordinates are local to Generated: X -width/2..width/2, Z 0 (entrance wall)..length (exit wall), floor y = 0.
     /// F1.5 note: fields whose default changed were renamed (darkFog*, characterNames, ...) so an F1 asset picks up the
     /// new defaults instead of keeping the old serialized values.
     /// </summary>
@@ -22,7 +23,7 @@ namespace FarmSide.Finale
         public struct PropPlacement
         {
             public string prefab;
-            [Tooltip("Local to Finale_Root. y = height of the prefab pivot (0 = on the floor; ceiling props use the mount height).")]
+            [Tooltip("Room layout coordinates. y = height of the prefab pivot (0 = on the floor; ceiling props use the mount height).")]
             public Vector3 position;
             public Vector3 euler;
             public float scale;
@@ -42,7 +43,7 @@ namespace FarmSide.Finale
         {
             [TextArea] public string text;
             public string signer;
-            [Tooltip("Left end of the line, local to Finale_Root.")]
+            [Tooltip("Left end of the line in room layout coordinates.")]
             public Vector3 position;
             [Tooltip("Text faces along its rotated -Z (it is read from the side its forward points away from).")]
             public Vector3 euler;
@@ -60,7 +61,7 @@ namespace FarmSide.Finale
 
         // ================================================================== room (Build Finale Scene)
 
-        [Header("Room (local to Finale_Root)")]
+        [Header("Room layout (local to Generated)")]
         public float roomWidth = 15f;
         public float roomLength = 27f;
         public float ceilingHeight = 4f;
@@ -201,20 +202,101 @@ namespace FarmSide.Finale
         public float returnDoorLightZ = 5f;
         public float returnDoorLightSeconds = 1.5f;
 
-        // ================================================================== entry barrier
+        [Header("Entry gate")]
+        public float gateFrameWidth = 0.15f;
+        public float gateFrameDepth = 0.12f;
+        public float gateLeafDepth = 0.06f;
+        public float gateLeafClearance = 0.01f;
+        public Vector3 gateLockSize = new Vector3(0.10f, 0.15f, 0.04f);
+        public float gateLockHeight = 1.05f;
+        public float gateLockInset = 0.15f;
+        public float gateSocketRadius = 0.07f;
+        public string gateKeyId = "basement";
+        public float gateHandDistance = 0.15f;
+        public float gateHeadDistance = 0.6f;
+        public float gateHeadFacingDot = 0.5f;
+        public float gateOpenSeconds = 1.2f;
+        public float gateOpenAngle = 100f;
+        public Vector2 GateFrameOuterSize => new Vector2(entryDoorWidth + 2f * gateFrameWidth, entryDoorHeight + gateFrameWidth);
+        public float basementOpeningClearance = 0.02f;
+        public Vector2 BasementOpeningSize => GateFrameOuterSize + Vector2.one * (2f * basementOpeningClearance);
+        public string gateLockedText = "It's locked.";
+        public string gateNoFlashlightText = "It's too dark in there. I need a flashlight.";
+        public string gateFlashlightOffText = "I should turn the flashlight on first.";
+        public float gateVoiceCooldown = 6f;
+        public float gateVoiceSeconds = InnerVoice.DefaultDuration;
 
-        [Header("Entry barrier (no flashlight, no entry)")]
-        [Tooltip("Faint line shown when the player bumps into the dark doorway. Empty = no text.")]
-        public string tooDarkText = "……太黑了。";
-        [Tooltip("Shown when the camera is closer than this to the enabled barrier.")]
-        public float tooDarkDistance = 0.8f;
-        public float tooDarkSeconds = 2f;
-        public float tooDarkFadeSeconds = 0.6f;
-        public float tooDarkCooldown = 10f;
-        public Color tooDarkColor = new Color(0.62f, 0.62f, 0.66f, 0.55f);
-        public float tooDarkFontSize = 0.5f;
-        public float tooDarkTextDistance = 1.5f;
-        public float tooDarkHeightOffset = -0.2f;
+        [Header("Key")]
+        public Vector3 keyBowSize = new Vector3(0.055f, 0.008f, 0.035f);
+        public Vector3 keyStemSize = new Vector3(0.014f, 0.008f, 0.065f);
+        public Vector3 keyToothSize = new Vector3(0.020f, 0.008f, 0.012f);
+        public float keyMass = 0.06f;
+
+        [Header("Inner voice")]
+        public Shader innerVoiceShader;
+        public Color innerVoiceColor = new Color32(0xBF, 0xD8, 0xFF, 0xFF);
+        public float innerVoiceDistance = 1.4f;
+        public float innerVoiceHeightOffset = -0.15f;
+        public float innerVoiceFadeIn = 0.2f;
+        public float innerVoiceFadeOut = 0.4f;
+        public float innerVoiceFontSize = 0.55f;
+        public Vector2 innerVoiceTextSize = new Vector2(1.35f, 0.30f);
+
+        [Header("Tunneling vignette")]
+        public GameObject tunnelingVignettePrefab;
+        [Range(0f, 1f)] public float vignetteAperture = 0.7f;
+        [Range(0f, 1f)] public float vignetteFeathering = 0.2f;
+        public float vignetteEaseIn = 0.3f;
+        public float vignetteEaseOut = 0.3f;
+
+        [Header("Restart")]
+        public float restartHoldSeconds = 2f;
+        public Vector3 restartRingOffset = new Vector3(0.085f, 0.004f, 0f);
+        public float restartRingRadius = 0.017f;
+        public float restartRingWidth = 0.003f;
+        public int restartRingSegments = 32;
+
+        public enum ChaserMode { Normal, Peaceful, None }
+
+        [Header("Debug (Editor and Development Build only)")]
+        public ChaserMode chaserMode;
+        public bool invincible;
+        public bool skipGateRequirements;
+        public bool devStartAtGate;
+        public float devGateStartDistance = 2f;
+        public Vector3 devKeyAtFeetOffset = new Vector3(0.25f, 0.12f, 0.35f);
+        public Vector3 devApronSize = new Vector3(3f, 0.3f, 3f);
+        public string keyboardRestart = "<Keyboard>/home";
+        public Key debugChaserKey = Key.Digit8;
+        public Key debugInvincibleKey = Key.Digit9;
+        public Key debugOverlayKey = Key.F11;
+        public Key debugCaughtKey = Key.Digit1;
+        public Key debugEscapeKey = Key.Digit2;
+        public Key debugRespawnKey = Key.Digit3;
+        public Key debugFreezeKey = Key.Digit4;
+        public Key debugNoiseKey = Key.Digit5;
+        public Key debugReturnLightKey = Key.Digit6;
+        public Key debugReturnKey = Key.Digit7;
+        public string debugPrefix = "DEBUG: ";
+        public string debugSkipGateLabel = "Gate requirements skipped";
+        public string debugStartAtGateLabel = "Start at gate";
+        public string debugStandaloneLabel = "Standalone test";
+        public string debugFreezeLabel = "Freeze all";
+        public string debugInvincibleLabel = "Invincible";
+        public string debugChaserLabel = "Chasers";
+        public string debugGateLabel = "Gate";
+        public string debugFlashLabel = "Flash";
+        public string debugStunnedLabel = "stunned";
+        public string debugControls = "F11 hide · Ctrl+1 caught · 2 escape · 3 respawn · 4 freeze all · 5 noise · 6 light return door · 7 return ending · 8 chaser mode · 9 invincible";
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        public static bool DebugEnabled => true;
+#else
+        public static bool DebugEnabled => false;
+#endif
+        public bool SkipGateRequirements => DebugEnabled && skipGateRequirements;
+
+        [HideInInspector] public int sessionAConfigVersion;
 
         // ================================================================== safe zone
 
@@ -231,7 +313,6 @@ namespace FarmSide.Finale
         // ================================================================== flashlight
 
         [Header("Flashlight")]
-        public float beamRange = 12f;
         public float beamSpotAngle = 32f;
         public float beamIntensity = 8f;
         public Color beamWhiteColor = new Color(1f, 0.96f, 0.88f);
@@ -252,11 +333,27 @@ namespace FarmSide.Finale
         public bool uvFreezes = false;
         [Tooltip("Layers that can block the beam. Player rig, flashlights and chasers are ignored in code as well.")]
         public LayerMask beamBlockMask = ~0;
-        [Tooltip("Keyboard binding for the primary button while held (desktop / XR Device Simulator). Note: the simulator also uses Q/E for up/down.")]
-        public string keyboardPrimary = "<Keyboard>/q";
-        public string keyboardSecondary = "<Keyboard>/e";
-        [Tooltip("Keyboard on / off while held (simulator debugging). Note: the simulator also uses T (Toggle Manipulate Left).")]
-        public string keyboardToggle = "<Keyboard>/t";
+        public float beamNarrowAngle = 18f;
+        public float beamWideAngle = 45f;
+        public float beamNarrowRange = 18f;
+        public float beamWideRange = 9f;
+        public float DefaultBeamAngle => Mathf.Lerp(beamNarrowAngle, beamWideAngle, DefaultBeamWidth);
+        public float DefaultBeamRange => Mathf.Lerp(beamNarrowRange, beamWideRange, DefaultBeamWidth);
+        public float DefaultBeamWidth => Mathf.InverseLerp(beamNarrowAngle, beamWideAngle, beamSpotAngle);
+        [Range(0f, 1f)] public float beamWidthDeadzone = 0.15f;
+        public float beamWidthAdjustSpeed = 0.8f;
+        public float flashSeconds = 0.15f;
+        public float flashSpotAngle = 60f;
+        public float flashRange = 8f;
+        public float flashIntensityMultiplier = 4f;
+        public float flashStunSeconds = 2.5f;
+        public float flashCooldown = 8f;
+        public string keyboardPrimary = "<Keyboard>/rightBracket";
+        public string keyboardSecondary = "<Keyboard>/leftBracket";
+        public string keyboardToggle = "<Keyboard>/backquote";
+        public string keyboardFlash = "<Keyboard>/insert";
+        public string keyboardBeamNarrow = "<Keyboard>/minus";
+        public string keyboardBeamWiden = "<Keyboard>/equals";
         [Tooltip("Attached mode: extra offset of the grip point relative to the controller.")]
         public Vector3 attachLocalPosition = Vector3.zero;
         public Vector3 attachLocalEuler = Vector3.zero;
@@ -402,16 +499,14 @@ namespace FarmSide.Finale
         public Color paintColor = new Color(0.78f, 0.75f, 0.68f);
         public List<WallMessage> messages = new List<WallMessage>
         {
-            new WallMessage("光照着它们的时候，它们不会动。", "Aoi", new Vector3(-7.345f, 1.60f, 4.20f), new Vector3(0f, -90f, -1.5f), 0.30f),
-            new WallMessage("别在一个方向上照太久。", "Yuu", new Vector3(-7.345f, 1.42f, 4.30f), new Vector3(0f, -90f, 1.0f), 0.28f),
-            new WallMessage("我不跑了。", "Sora", new Vector3(-4.8f, 1.30f, 0.012f), new Vector3(0f, 180f, 0.8f), 0.18f),
+            new WallMessage("I'm not running anymore.", "Sora", new Vector3(-4.8f, 1.30f, 0.012f), new Vector3(0f, 180f, 0.8f), 0.18f),
         };
 
         // ================================================================== text, materials, audio
 
         [Header("Text and runtime materials (assigned by Build Finale Scene)")]
         [FormerlySerializedAs("cardFont")]
-        [Tooltip("Chinese TMP font. Empty = KuriSubtitle font set / runtime system font (Microsoft YaHei, Windows only).")]
+        [Tooltip("English TMP font. Empty uses the assigned KuriSubtitle English font or the project TMP default.")]
         public TMP_FontAsset textFont;
         public SubtitleFontSet subtitleFontSet;
         [Tooltip("TMP URP Lit shader graph (carved names, messages, robot tags). Referenced here so builds include it.")]
@@ -425,7 +520,13 @@ namespace FarmSide.Finale
 
         [Header("Audio placeholders (empty = silent)")]
         public AudioClip returnHumClip;
-        public AudioClip tooDarkClip;
+        public AudioClip gateCreakClip;
+        public AudioClip lockClickClip;
+        public float gateCreakFrequency = 85f;
+        public float lockClickFrequency = 320f;
+        public float lockClickSeconds = 0.12f;
+        public float gatePlaceholderVolume = 0.35f;
+        public int gatePlaceholderSampleRate = 22050;
         public AudioClip scrapeClip;
         public AudioClip tagClickClip;
 

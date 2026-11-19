@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Unity.XR.CoreUtils;
 using UnityEngine;
@@ -9,17 +10,8 @@ using UnityEngine.XR.Interaction.Toolkit.Interactors;
 
 namespace FarmSide.Finale
 {
-    /// <summary>
-    /// The hand-held flashlight (Flashlight.prefab). Two ways of holding it:
-    ///   Grabbed  - picked up with the XRGrabInteractable (trigger = XRI activate = on / off);
-    ///   Attached - <see cref="AttachToHand"/>: parented to that hand's controller, kinematic, grab disabled; the trigger
-    ///              of that hand toggles it. <see cref="Detach"/> goes back to Grabbed (free object).
-    /// While held (either way), only the holding hand counts:
-    ///   primary button (A / X) = White / UV; secondary button (B / Y) held = Focus (narrower, longer beam).
-    /// Keyboard (desktop / XR Device Simulator, while held): primary Q, secondary E, on / off T (FinaleConfig).
-    /// <see cref="Illuminates"/> is the light test used by the chasers (angle, range and a line-of-sight raycast);
-    /// the spot casts hard shadows so what you see matches that test (if the URP asset allows additional light shadows).
-    /// </summary>
+    /// <summary>A grabbed or attached flashlight. The holding hand controls the shared light and detection cone.</summary>
+    [DefaultExecutionOrder(-20)]
     [RequireComponent(typeof(XRGrabInteractable))]
     public class FlashlightBeam : MonoBehaviour
     {
@@ -46,6 +38,18 @@ namespace FarmSide.Finale
             }
         }
 
+        public static bool HeldOnAny
+        {
+            get
+            {
+                foreach (var beam in Active)
+                    if (beam != null && beam.IsHeld) return true;
+                return false;
+            }
+        }
+
+        public static event Action<FlashlightBeam> Flashed;
+
         public FinaleConfig config;
         [Tooltip("Spot light child pointing forward (+Z).")]
         public Light spot;
@@ -57,7 +61,7 @@ namespace FarmSide.Finale
         public HoldMode Holding { get; private set; } = HoldMode.Grabbed;
         public bool IsAttached => Holding == HoldMode.Attached;
         /// <summary>Held by the player: grabbed (selected) or attached to a hand.</summary>
-        public bool IsHeld => IsAttached || (grab != null && grab.isSelected);
+        public bool IsHeld => IsAttached || (grab != null && grab.isSelected && HeldBy != InteractorHandedness.None);
         /// <summary>Hand that holds it (None when not held or unknown).</summary>
         public InteractorHandedness HeldBy { get; private set; }
 
@@ -74,8 +78,12 @@ namespace FarmSide.Finale
         bool savedKinematic;
         RigidbodyInterpolation savedInterpolation;
         InputAction leftPrimary, rightPrimary, leftSecondary, rightSecondary, leftTrigger, rightTrigger;
-        InputAction keyPrimary, keySecondary, keyToggle;
-        float focusBlend;
+        InputAction leftFlash, rightFlash, leftAxis, rightAxis;
+        InputAction keyPrimary, keySecondary, keyToggle, keyFlash, keyNarrow, keyWiden;
+        float focusBlend, beamWidth;
+        float flashUntil = float.NegativeInfinity;
+        float flashReadyAt = float.NegativeInfinity;
+        public bool IsFlashing => IsOn && Mode == BeamMode.White && Time.time < flashUntil;
         readonly RaycastHit[] hits = new RaycastHit[8];
 
         // ------------------------------------------------------------------ life cycle
@@ -94,13 +102,23 @@ namespace FarmSide.Finale
             rightSecondary = Button("FlashlightRightSecondary", "<XRController>{RightHand}/secondaryButton");
             leftTrigger = Button("FlashlightLeftTrigger", "<XRController>{LeftHand}/triggerPressed");
             rightTrigger = Button("FlashlightRightTrigger", "<XRController>{RightHand}/triggerPressed");
-            keyPrimary = Button("FlashlightKeyPrimary", config != null ? config.keyboardPrimary : "<Keyboard>/q");
-            keySecondary = Button("FlashlightKeySecondary", config != null ? config.keyboardSecondary : "<Keyboard>/e");
-            keyToggle = Button("FlashlightKeyToggle", config != null ? config.keyboardToggle : "<Keyboard>/t");
+            leftFlash = Button("FlashlightLeftFlash", "<XRController>{LeftHand}/primary2DAxisClick");
+            rightFlash = Button("FlashlightRightFlash", "<XRController>{RightHand}/primary2DAxisClick");
+            leftAxis = new InputAction("FlashlightLeftAxis", InputActionType.Value, "<XRController>{LeftHand}/primary2DAxis");
+            rightAxis = new InputAction("FlashlightRightAxis", InputActionType.Value, "<XRController>{RightHand}/primary2DAxis");
+            if (FinaleConfig.DebugEnabled && config != null)
+            {
+                keyPrimary = Button("FlashlightKeyPrimary", config.keyboardPrimary);
+                keySecondary = Button("FlashlightKeySecondary", config.keyboardSecondary);
+                keyToggle = Button("FlashlightKeyToggle", config.keyboardToggle);
+                keyFlash = Button("FlashlightKeyFlash", config.keyboardFlash);
+                keyNarrow = Button("FlashlightKeyNarrow", config.keyboardBeamNarrow);
+                keyWiden = Button("FlashlightKeyWiden", config.keyboardBeamWiden);
+            }
 
             SetupShadowTier();
-            CurrentSpotAngle = BaseAngle;
-            CurrentRange = BaseRange;
+            if (config != null)
+                beamWidth = config.DefaultBeamWidth;
             IsOn = startOn;
             ApplyLight(true);
         }
@@ -120,9 +138,17 @@ namespace FarmSide.Finale
             yield return rightSecondary;
             yield return leftTrigger;
             yield return rightTrigger;
+            yield return leftFlash;
+            yield return rightFlash;
+            yield return leftAxis;
+            yield return rightAxis;
+            if (keyPrimary == null) yield break;
             yield return keyPrimary;
             yield return keySecondary;
             yield return keyToggle;
+            yield return keyFlash;
+            yield return keyNarrow;
+            yield return keyWiden;
         }
 
         void OnEnable()
@@ -161,7 +187,12 @@ namespace FarmSide.Finale
 
         // ------------------------------------------------------------------ input
 
-        void OnActivated(ActivateEventArgs args) => SetOn(!IsOn);
+        void OnActivated(ActivateEventArgs args)
+        {
+            if (!IsAttached && grab.firstInteractorSelecting == args.interactorObject
+                && HeldBy != InteractorHandedness.None)
+                SetOn(!IsOn);
+        }
 
         void OnGrabbed(SelectEnterEventArgs args)
         {
@@ -178,38 +209,55 @@ namespace FarmSide.Finale
 
         void Update()
         {
-            if (IsHeld)
-            {
-                var hand = HeldBy;
-                if (!IsAttached && grab.firstInteractorSelecting != null)
-                {
-                    hand = grab.firstInteractorSelecting.handedness;
-                    HeldBy = hand;
-                }
-                bool primary = keyPrimary.WasPressedThisFrame();
-                bool secondary = keySecondary.IsPressed();
-                bool toggle = keyToggle.WasPressedThisFrame();
-                if (hand != InteractorHandedness.Right)   // Left, or unknown: accept the left controller
-                {
-                    primary |= leftPrimary.WasPressedThisFrame();
-                    secondary |= leftSecondary.IsPressed();
-                    if (IsAttached) toggle |= leftTrigger.WasPressedThisFrame();
-                }
-                if (hand != InteractorHandedness.Left)
-                {
-                    primary |= rightPrimary.WasPressedThisFrame();
-                    secondary |= rightSecondary.IsPressed();
-                    if (IsAttached) toggle |= rightTrigger.WasPressedThisFrame();
-                }
-                if (toggle) SetOn(!IsOn);   // Grabbed: the trigger arrives through XRI activate instead
-                if (primary) SetMode(Mode == BeamMode.White ? BeamMode.UV : BeamMode.White);
-                Focus = secondary;
-            }
-            else
+            if (!IsHeld)
             {
                 Focus = false;
+                ApplyLight(false);
+                return;
+            }
+
+            bool primary = keyPrimary?.WasPressedThisFrame() == true;
+            bool secondary = keySecondary?.IsPressed() == true;
+            bool toggle = keyToggle?.WasPressedThisFrame() == true;
+            bool flash = keyFlash?.WasPressedThisFrame() == true;
+            float y = 0f;
+            if (HeldBy == InteractorHandedness.Left)
+            {
+                primary |= leftPrimary.WasPressedThisFrame();
+                secondary |= leftSecondary.IsPressed();
+                toggle |= IsAttached && leftTrigger.WasPressedThisFrame();
+                flash |= leftFlash.WasPressedThisFrame();
+                y = leftAxis.ReadValue<Vector2>().y;
+            }
+            else if (HeldBy == InteractorHandedness.Right)
+            {
+                primary |= rightPrimary.WasPressedThisFrame();
+                secondary |= rightSecondary.IsPressed();
+                toggle |= IsAttached && rightTrigger.WasPressedThisFrame();
+                flash |= rightFlash.WasPressedThisFrame();
+                y = rightAxis.ReadValue<Vector2>().y;
+            }
+
+            if (toggle) SetOn(!IsOn);
+            if (primary) SetMode(Mode == BeamMode.White ? BeamMode.UV : BeamMode.White);
+            Focus = secondary;
+            if (config != null)
+            {
+                if (Mathf.Abs(y) < config.beamWidthDeadzone) y = 0f;
+                if (keyWiden?.IsPressed() == true) y += 1f;
+                if (keyNarrow?.IsPressed() == true) y -= 1f;
+                beamWidth = Mathf.Clamp01(beamWidth + Mathf.Clamp(y, -1f, 1f) * config.beamWidthAdjustSpeed * Time.deltaTime);
+                if (flash) TryFlash();
             }
             ApplyLight(false);
+        }
+
+        void TryFlash()
+        {
+            if (!IsOn || Mode != BeamMode.White || Time.time < flashReadyAt) return;
+            flashUntil = Time.time + config.flashSeconds;
+            flashReadyAt = Time.time + config.flashCooldown;
+            Flashed?.Invoke(this);
         }
 
         // ------------------------------------------------------------------ holding
@@ -321,6 +369,7 @@ namespace FarmSide.Finale
         {
             if (IsOn == on) return;
             IsOn = on;
+            if (!on) flashUntil = float.NegativeInfinity;
             RefreshActiveList();
             ApplyLight(true);
             Debug.Log($"[Finale] flashlight {(on ? "on" : "off")} ({Mode})", this);
@@ -330,6 +379,7 @@ namespace FarmSide.Finale
         {
             if (Mode == mode) return;
             Mode = mode;
+            if (mode == BeamMode.UV) flashUntil = float.NegativeInfinity;
             ApplyLight(true);
             Debug.Log($"[Finale] flashlight mode {mode}", this);
         }
@@ -344,8 +394,8 @@ namespace FarmSide.Finale
 
         // ------------------------------------------------------------------ light
 
-        float BaseAngle => config != null ? config.beamSpotAngle : 32f;
-        float BaseRange => config != null ? config.beamRange : 12f;
+        float BaseAngle => config != null ? Mathf.Lerp(config.beamNarrowAngle, config.beamWideAngle, beamWidth) : 32f;
+        float BaseRange => config != null ? Mathf.Lerp(config.beamNarrowRange, config.beamWideRange, beamWidth) : 12f;
         float FocusAngle => config != null ? config.focusSpotAngle : 16f;
         float FocusRange => config != null ? config.focusRange : 18f;
 
@@ -356,6 +406,11 @@ namespace FarmSide.Finale
             focusBlend = immediate ? target : Mathf.MoveTowards(focusBlend, target, speed * Time.deltaTime);
             CurrentSpotAngle = Mathf.Lerp(BaseAngle, FocusAngle, focusBlend);
             CurrentRange = Mathf.Lerp(BaseRange, FocusRange, focusBlend);
+            if (IsFlashing)
+            {
+                CurrentSpotAngle = config.flashSpotAngle;
+                CurrentRange = config.flashRange;
+            }
 
             if (spot == null) return;
             spot.enabled = IsOn;
@@ -378,14 +433,19 @@ namespace FarmSide.Finale
             {
                 spot.color = config != null ? config.beamWhiteColor : Color.white;
             }
-            spot.intensity = intensity;
+            spot.intensity = IsFlashing ? intensity * config.flashIntensityMultiplier : intensity;
         }
 
         /// <summary>
         /// True when the beam is on and lights worldPoint: inside the current cone and range, with nothing between the
         /// lamp and the point (FinaleConfig.beamBlockMask; triggers, the player rig, flashlights and chasers are ignored).
         /// </summary>
-        public bool Illuminates(Vector3 worldPoint)
+        public bool Illuminates(Vector3 worldPoint) => Illuminates(worldPoint, CurrentSpotAngle, CurrentRange);
+
+        public bool FlashIlluminates(Vector3 worldPoint) =>
+            config != null && Illuminates(worldPoint, config.flashSpotAngle, config.flashRange);
+
+        bool Illuminates(Vector3 worldPoint, float angle, float range)
         {
             if (!IsOn || spot == null) return false;
             Transform lamp = spot.transform;
@@ -393,14 +453,20 @@ namespace FarmSide.Finale
             Vector3 to = worldPoint - origin;
             float distance = to.magnitude;
             if (distance < 1e-3f) return true;
-            if (distance > CurrentRange) return false;
-            if (Vector3.Angle(lamp.forward, to) > CurrentSpotAngle * 0.5f) return false;
+            if (distance > range) return false;
+            if (Vector3.Angle(lamp.forward, to) > angle * 0.5f) return false;
 
             int mask = config != null ? config.beamBlockMask.value : ~0;
-            int n = Physics.RaycastNonAlloc(origin, to / distance, hits, distance - 0.05f, mask, QueryTriggerInteraction.Ignore);
+            int n = Physics.RaycastNonAlloc(origin, to / distance, hits, distance, mask, QueryTriggerInteraction.Ignore);
+            var blockers = hits;
+            if (n == hits.Length)
+            {
+                blockers = Physics.RaycastAll(origin, to / distance, distance, mask, QueryTriggerInteraction.Ignore);
+                n = blockers.Length;
+            }
             for (int i = 0; i < n; i++)
             {
-                var col = hits[i].collider;
+                var col = blockers[i].collider;
                 if (col == null || IgnoredBlocker(col)) continue;
                 return false;
             }

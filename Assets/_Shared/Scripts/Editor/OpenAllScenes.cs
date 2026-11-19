@@ -3,7 +3,7 @@ using UnityEditor.SceneManagement;
 
 public static class OpenAllScenes
 {
-    static readonly string[] Names = { "Main", "Shicheng_NPC", "Yunfan_Indoor", "Zijian_Outdoor" };
+    static readonly string[] Names = { "Main", "Shicheng_NPC", "Yunfan_Indoor", "Zijian_Outdoor", "Shicheng_Finale" };
 
     [MenuItem("FarmSide/Open All Scenes")]
     static void Open()

@@ -23,7 +23,7 @@ namespace FarmSide.Finale
     [RequireComponent(typeof(NavMeshAgent))]
     public class Chaser : MonoBehaviour
     {
-        public enum ChaserState { Dormant, Frozen, Chasing, Waiting, Caught }
+        public enum ChaserState { Dormant, Frozen, Chasing, Waiting, Caught, Stunned }
 
         public FinaleConfig config;
         public Animator animator;
@@ -32,6 +32,9 @@ namespace FarmSide.Finale
 
         /// <summary>The character this robot used to be (assigned by CopyRegistry; shown on its wrist tag).</summary>
         public string characterName;
+
+        public float StunTimer { get; private set; }
+        ChaserState beforeStun;
 
         public ChaserState State { get; private set; } = ChaserState.Dormant;
 
@@ -175,10 +178,16 @@ namespace FarmSide.Finale
         // ------------------------------------------------------------------ state machine
 
         /// <summary>Advance the state machine. The director has set the light and safe-zone flags for this frame.</summary>
-        public void Tick(float deltaTime, bool hasPlayer, Vector3 playerFeet)
+        public void Tick(float deltaTime, bool hasPlayer, Vector3 playerFeet, bool invincible)
         {
             if (State == ChaserState.Caught) return;
             bool lit = IsLitByFreezingBeam || DebugFrozen;
+            if (State == ChaserState.Stunned)
+            {
+                StunTimer = Mathf.Max(0f, StunTimer - deltaTime);
+                if (StunTimer > 0f) return;
+                SetState(lit ? ChaserState.Frozen : beforeStun);
+            }
 
             switch (State)
             {
@@ -223,7 +232,7 @@ namespace FarmSide.Finale
                         float v = agent.isOnNavMesh ? agent.velocity.magnitude : 0f;
                         animator.speed = animBaseSpeed > 0.01f ? v / animBaseSpeed : 1f;
                     }
-                    if (hasPlayer && !PlayerInSafeZone
+                    if (hasPlayer && !invincible && !PlayerInSafeZone
                         && FinalePlayer.Flat(transform.position, playerFeet) < Cfg(c => c.catchDistance, 0.7f)
                         && Mathf.Abs(playerFeet.y - transform.position.y) < Cfg(c => c.catchHeight, 1.5f))
                     {
@@ -247,6 +256,14 @@ namespace FarmSide.Finale
                     if (hasPlayer) TurnToward(playerFeet, deltaTime);
                     break;
             }
+        }
+
+        public void Stun(float seconds)
+        {
+            if (seconds <= 0f || State == ChaserState.Caught) return;
+            if (State != ChaserState.Stunned) beforeStun = State;
+            StunTimer = Mathf.Max(StunTimer, seconds);
+            SetState(ChaserState.Stunned);
         }
 
         /// <summary>A "noise" signal: wakes a dormant robot that is close enough to the player.</summary>
@@ -337,6 +354,7 @@ namespace FarmSide.Finale
                 case ChaserState.Frozen:
                 case ChaserState.Waiting:
                 case ChaserState.Caught:
+                case ChaserState.Stunned:
                     Hold();
                     break;
                 case ChaserState.Chasing:

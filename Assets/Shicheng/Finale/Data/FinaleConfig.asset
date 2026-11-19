@@ -307,20 +307,84 @@ MonoBehaviour:
   doorLightRange: 3
   returnDoorLightZ: 5
   returnDoorLightSeconds: 1.5
-  tooDarkText: "\u2026\u2026\u592A\u9ED1\u4E86\u3002"
-  tooDarkDistance: 0.8
-  tooDarkSeconds: 2
-  tooDarkFadeSeconds: 0.6
-  tooDarkCooldown: 10
-  tooDarkColor: {r: 0.62, g: 0.62, b: 0.66, a: 0.55}
-  tooDarkFontSize: 0.5
-  tooDarkTextDistance: 1.5
-  tooDarkHeightOffset: -0.2
+  gateFrameWidth: 0.15
+  gateFrameDepth: 0.12
+  gateLeafDepth: 0.06
+  gateLeafClearance: 0.01
+  gateLockSize: {x: 0.1, y: 0.15, z: 0.04}
+  gateLockHeight: 1.05
+  gateLockInset: 0.15
+  gateSocketRadius: 0.07
+  gateKeyId: basement
+  gateHandDistance: 0.15
+  gateHeadDistance: 0.6
+  gateHeadFacingDot: 0.5
+  gateOpenSeconds: 1.2
+  gateOpenAngle: 100
+  basementOpeningClearance: 0.02
+  gateLockedText: It's locked.
+  gateNoFlashlightText: It's too dark in there. I need a flashlight.
+  gateFlashlightOffText: I should turn the flashlight on first.
+  gateVoiceCooldown: 6
+  gateVoiceSeconds: 2.5
+  keyBowSize: {x: 0.055, y: 0.008, z: 0.035}
+  keyStemSize: {x: 0.014, y: 0.008, z: 0.065}
+  keyToothSize: {x: 0.02, y: 0.008, z: 0.012}
+  keyMass: 0.06
+  innerVoiceShader: {fileID: 4800000, guid: a02a7d8c237544f1962732b55a9aebf1, type: 3}
+  innerVoiceColor: {r: 0.7490196, g: 0.84705883, b: 1, a: 1}
+  innerVoiceDistance: 1.4
+  innerVoiceHeightOffset: -0.15
+  innerVoiceFadeIn: 0.2
+  innerVoiceFadeOut: 0.4
+  innerVoiceFontSize: 0.55
+  innerVoiceTextSize: {x: 1.35, y: 0.3}
+  tunnelingVignettePrefab: {fileID: 8429981633443581377, guid: 6c8af5c8012f01440af6cb2bc3eb987c, type: 3}
+  vignetteAperture: 0.7
+  vignetteFeathering: 0.2
+  vignetteEaseIn: 0.3
+  vignetteEaseOut: 0.3
+  restartHoldSeconds: 2
+  restartRingOffset: {x: 0.085, y: 0.004, z: 0}
+  restartRingRadius: 0.017
+  restartRingWidth: 0.003
+  restartRingSegments: 32
+  chaserMode: 0
+  invincible: 0
+  skipGateRequirements: 0
+  devStartAtGate: 0
+  devGateStartDistance: 2
+  devKeyAtFeetOffset: {x: 0.25, y: 0.12, z: 0.35}
+  devApronSize: {x: 3, y: 0.3, z: 3}
+  keyboardRestart: <Keyboard>/home
+  debugChaserKey: 48
+  debugInvincibleKey: 49
+  debugOverlayKey: 104
+  debugCaughtKey: 41
+  debugEscapeKey: 42
+  debugRespawnKey: 43
+  debugFreezeKey: 44
+  debugNoiseKey: 45
+  debugReturnLightKey: 46
+  debugReturnKey: 47
+  debugPrefix: 'DEBUG: '
+  debugSkipGateLabel: Gate requirements skipped
+  debugStartAtGateLabel: Start at gate
+  debugStandaloneLabel: Standalone test
+  debugFreezeLabel: Freeze all
+  debugInvincibleLabel: Invincible
+  debugChaserLabel: Chasers
+  debugGateLabel: Gate
+  debugFlashLabel: Flash
+  debugStunnedLabel: stunned
+  debugControls: "F11 hide \xB7 Ctrl+1 caught \xB7 2 escape \xB7 3 respawn \xB7 4
+    freeze all \xB7 5 noise \xB7 6 light return door \xB7 7 return ending \xB7 8
+    chaser mode \xB7 9 invincible"
+  sessionAConfigVersion: 1
   safeZoneDepth: 4
   waitEdgeDistance: 1.2
   waitTurnSpeed: 120
   safeZoneSampleRadius: 8
-  beamRange: 12
   beamSpotAngle: 32
   beamIntensity: 8
   beamWhiteColor: {r: 1, g: 0.96, b: 0.88, a: 1}
@@ -337,9 +401,24 @@ MonoBehaviour:
   beamBlockMask:
     serializedVersion: 2
     m_Bits: 4294967295
-  keyboardPrimary: <Keyboard>/q
-  keyboardSecondary: <Keyboard>/e
-  keyboardToggle: <Keyboard>/t
+  beamNarrowAngle: 18
+  beamWideAngle: 45
+  beamNarrowRange: 18
+  beamWideRange: 9
+  beamWidthDeadzone: 0.15
+  beamWidthAdjustSpeed: 0.8
+  flashSeconds: 0.15
+  flashSpotAngle: 60
+  flashRange: 8
+  flashIntensityMultiplier: 4
+  flashStunSeconds: 2.5
+  flashCooldown: 8
+  keyboardPrimary: <Keyboard>/rightBracket
+  keyboardSecondary: <Keyboard>/leftBracket
+  keyboardToggle: <Keyboard>/backquote
+  keyboardFlash: <Keyboard>/insert
+  keyboardBeamNarrow: <Keyboard>/minus
+  keyboardBeamWiden: <Keyboard>/equals
   attachLocalPosition: {x: 0, y: 0, z: 0}
   attachLocalEuler: {x: 0, y: 0, z: 0}
   speedMin: 0.6
@@ -427,17 +506,7 @@ MonoBehaviour:
   messageFormat: "{0} \u2014{1}"
   paintColor: {r: 0.78, g: 0.75, b: 0.68, a: 1}
   messages:
-  - text: "\u5149\u7167\u7740\u5B83\u4EEC\u7684\u65F6\u5019\uFF0C\u5B83\u4EEC\u4E0D\u4F1A\u52A8\u3002"
-    signer: Aoi
-    position: {x: -7.345, y: 1.6, z: 4.2}
-    euler: {x: 0, y: -90, z: -1.5}
-    fontSize: 0.3
-  - text: "\u522B\u5728\u4E00\u4E2A\u65B9\u5411\u4E0A\u7167\u592A\u4E45\u3002"
-    signer: Yuu
-    position: {x: -7.345, y: 1.42, z: 4.3}
-    euler: {x: 0, y: -90, z: 1}
-    fontSize: 0.28
-  - text: "\u6211\u4E0D\u8DD1\u4E86\u3002"
+  - text: I'm not running anymore.
     signer: Sora
     position: {x: -4.8, y: 1.3, z: 0.012}
     euler: {x: 0, y: 180, z: 0.8}
@@ -450,7 +519,13 @@ MonoBehaviour:
   tagGlowMaterial: {fileID: 2100000, guid: 0dc8a3b01f500cb4f8975322fddc1939, type: 2}
   carveMaterial: {fileID: 2100000, guid: c6a88ddd28929fe42b7a9ad3b0b26843, type: 2}
   returnHumClip: {fileID: 0}
-  tooDarkClip: {fileID: 0}
+  gateCreakClip: {fileID: 0}
+  lockClickClip: {fileID: 0}
+  gateCreakFrequency: 85
+  lockClickFrequency: 320
+  lockClickSeconds: 0.12
+  gatePlaceholderVolume: 0.35
+  gatePlaceholderSampleRate: 22050
   scrapeClip: {fileID: 0}
   tagClickClip: {fileID: 0}
   characterNames:

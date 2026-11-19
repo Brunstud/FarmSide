@@ -38,6 +38,13 @@ namespace FarmSide.Finale
 
         /// <summary>Light tests and state machines run only while true (FinaleController sets it).</summary>
         public bool Running { get; set; }
+        public FinaleConfig.ChaserMode ChaserMode => FinaleConfig.DebugEnabled
+            ? (chaserModeOverride ?? config?.chaserMode ?? FinaleConfig.ChaserMode.Normal) : FinaleConfig.ChaserMode.Normal;
+        public bool Invincible => FinaleConfig.DebugEnabled && (invincibleOverride ?? config?.invincible ?? false);
+        FinaleConfig.ChaserMode? chaserModeOverride;
+        bool? invincibleOverride;
+        bool roundSpawned;
+        FinaleConfig.ChaserMode spawnedMode;
 
         /// <summary>Debug Ctrl+4: hold every robot still.</summary>
         public bool DebugFreezeAll { get; private set; }
@@ -56,8 +63,16 @@ namespace FarmSide.Finale
         float nextRespawnAt;
         int roundIndex;
 
-        void OnEnable() => GameEvents.OnEvent += OnGameEvent;
-        void OnDisable() => GameEvents.OnEvent -= OnGameEvent;
+        void OnEnable()
+        {
+            GameEvents.OnEvent += OnGameEvent;
+            FlashlightBeam.Flashed += OnFlash;
+        }
+        void OnDisable()
+        {
+            GameEvents.OnEvent -= OnGameEvent;
+            FlashlightBeam.Flashed -= OnFlash;
+        }
 
         // ------------------------------------------------------------------ rounds
 
@@ -71,6 +86,10 @@ namespace FarmSide.Finale
         public int SpawnRound(int deaths, bool hasDeathSpot, Vector3 deathFeet, Vector3 deathForward)
         {
             ClearAll();
+            if (config == null) return 0;
+            roundSpawned = true;
+            spawnedMode = ChaserMode;
+            if (spawnedMode == FinaleConfig.ChaserMode.None) return 0;
             roundIndex++;
             rng = new System.Random(unchecked(Environment.TickCount * 31 + roundIndex * 7919));
 
@@ -142,6 +161,7 @@ namespace FarmSide.Finale
 
         public void ClearAll()
         {
+            roundSpawned = false;
             foreach (var c in Chasers)
                 if (c != null)
                 {
@@ -282,7 +302,8 @@ namespace FarmSide.Finale
 
         void Update()
         {
-            if (!Running) return;
+            RefreshDebugMode();
+            if (!Running || ChaserMode != FinaleConfig.ChaserMode.Normal) return;
             bool hasPlayer = FinalePlayer.Exists;
             Vector3 feet = FinalePlayer.Feet;
             float dt = Time.deltaTime;
@@ -296,11 +317,42 @@ namespace FarmSide.Finale
                 UpdateLight(c);
                 c.PlayerInSafeZone = PlayerInSafeZone;
                 c.NearSafeZone = safeZone != null && FinaleController.OutsideDistanceXZ(safeZone, c.transform.position) < waitDistance;
-                c.Tick(dt, hasPlayer, feet);
+                c.Tick(dt, hasPlayer, feet, Invincible);
                 if (!Running) return;   // a catch stopped the round
             }
 
             if (Time.time >= nextRespawnAt) TrySpawnBehind();
+        }
+
+        void OnFlash(FlashlightBeam beam)
+        {
+            if (!Running || ChaserMode != FinaleConfig.ChaserMode.Normal) return;
+            foreach (var chaser in Chasers)
+                if (chaser != null && (beam.FlashIlluminates(chaser.HeadPoint) || beam.FlashIlluminates(chaser.ChestPoint)))
+                    chaser.Stun(beam.config.flashStunSeconds);
+        }
+
+        public void CycleChaserMode()
+        {
+            if (!FinaleConfig.DebugEnabled) return;
+            chaserModeOverride = ChaserMode switch
+            {
+                FinaleConfig.ChaserMode.Normal => FinaleConfig.ChaserMode.Peaceful,
+                FinaleConfig.ChaserMode.Peaceful => FinaleConfig.ChaserMode.None,
+                _ => FinaleConfig.ChaserMode.Normal
+            };
+            RefreshDebugMode();
+        }
+
+        void RefreshDebugMode()
+        {
+            if (FinaleConfig.DebugEnabled && roundSpawned && spawnedMode != ChaserMode)
+                SpawnRound(registry != null ? registry.Deaths : 0);
+        }
+
+        public void ToggleInvincibility()
+        {
+            if (FinaleConfig.DebugEnabled) invincibleOverride = !Invincible;
         }
 
         void UpdateLight(Chaser c)
@@ -377,16 +429,16 @@ namespace FarmSide.Finale
 
         void OnGameEvent(string id)
         {
-            if (id != "noise" || !Running) return;
+            if (id != "noise" || !Running || ChaserMode != FinaleConfig.ChaserMode.Normal) return;
             bool hasPlayer = FinalePlayer.Exists;
             Vector3 feet = FinalePlayer.Feet;
             foreach (var c in Chasers) if (c != null) c.OnNoise(hasPlayer, feet);
         }
 
         /// <summary>Counts per state (debug overlay).</summary>
-        public void CountStates(out int dormant, out int frozen, out int chasing, out int waiting, out int caught)
+        public void CountStates(out int dormant, out int frozen, out int chasing, out int waiting, out int caught, out int stunned)
         {
-            dormant = frozen = chasing = waiting = caught = 0;
+            dormant = frozen = chasing = waiting = caught = stunned = 0;
             foreach (var c in Chasers)
             {
                 if (c == null) continue;
@@ -396,6 +448,7 @@ namespace FarmSide.Finale
                     case Chaser.ChaserState.Frozen: frozen++; break;
                     case Chaser.ChaserState.Chasing: chasing++; break;
                     case Chaser.ChaserState.Waiting: waiting++; break;
+                    case Chaser.ChaserState.Stunned: stunned++; break;
                     default: caught++; break;
                 }
             }

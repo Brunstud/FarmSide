@@ -25,32 +25,61 @@ namespace FarmSide.Finale
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         GUIStyle style;
         readonly StringBuilder sb = new StringBuilder();
+        FinaleDevBootstrap bootstrap;
+        string debugStatus = "";
 
         void Awake()
         {
             if (controller == null) controller = GetComponent<FinaleController>();
+            bootstrap = GetComponent<FinaleDevBootstrap>();
         }
 
         void Update()
         {
+            if (controller == null || controller.config == null) return;
+            var cfg = controller.config;
+            var d = controller.director;
 #if ENABLE_INPUT_SYSTEM
             var kb = Keyboard.current;
-            if (kb == null || controller == null) return;
-            if (kb.f11Key.wasPressedThisFrame) visible = !visible;
-            if (!kb.ctrlKey.isPressed) return;
-            if (kb.digit1Key.wasPressedThisFrame) controller.ForceCaught();
-            if (kb.digit2Key.wasPressedThisFrame) controller.ForceEscape();
-            if (kb.digit3Key.wasPressedThisFrame) controller.RespawnRound();
-            if (kb.digit4Key.wasPressedThisFrame && controller.director != null) controller.director.ToggleFreezeAll();
-            if (kb.digit5Key.wasPressedThisFrame) GameEvents.Raise("noise");
-            if (kb.digit6Key.wasPressedThisFrame) controller.LightReturnDoorNow();
-            if (kb.digit7Key.wasPressedThisFrame) controller.ForceReturn();
+            if (kb != null)
+            {
+                if (kb[cfg.debugOverlayKey].wasPressedThisFrame) visible = !visible;
+                if (kb.ctrlKey.isPressed)
+                {
+                    if (kb[cfg.debugCaughtKey].wasPressedThisFrame) controller.ForceCaught();
+                    if (kb[cfg.debugEscapeKey].wasPressedThisFrame) controller.ForceEscape();
+                    if (kb[cfg.debugRespawnKey].wasPressedThisFrame) controller.RespawnRound();
+                    if (kb[cfg.debugFreezeKey].wasPressedThisFrame && d != null) d.ToggleFreezeAll();
+                    if (kb[cfg.debugNoiseKey].wasPressedThisFrame) GameEvents.Raise("noise");
+                    if (kb[cfg.debugReturnLightKey].wasPressedThisFrame) controller.LightReturnDoorNow();
+                    if (kb[cfg.debugReturnKey].wasPressedThisFrame) controller.ForceReturn();
+                    if (kb[cfg.debugChaserKey].wasPressedThisFrame && d != null) d.CycleChaserMode();
+                    if (kb[cfg.debugInvincibleKey].wasPressedThisFrame && d != null) d.ToggleInvincibility();
+                }
+            }
 #endif
+            sb.Clear();
+            if (d != null && d.ChaserMode != FinaleConfig.ChaserMode.Normal)
+                AppendDebug(cfg, cfg.debugChaserLabel + " " + d.ChaserMode);
+            if (d != null && d.Invincible) AppendDebug(cfg, cfg.debugInvincibleLabel);
+            if (d != null && d.DebugFreezeAll) AppendDebug(cfg, cfg.debugFreezeLabel);
+            if (cfg.SkipGateRequirements) AppendDebug(cfg, cfg.debugSkipGateLabel);
+            if (bootstrap != null && bootstrap.StartedAtGate) AppendDebug(cfg, cfg.debugStartAtGateLabel);
+            if (bootstrap != null && bootstrap.IsDevMode) AppendDebug(cfg, cfg.debugStandaloneLabel);
+            string status = sb.ToString();
+            if (status == debugStatus) return;
+            debugStatus = status;
+            if (debugStatus.Length > 0) Debug.LogWarning("[Finale] " + debugStatus, this);
+        }
+
+        void AppendDebug(FinaleConfig config, string label)
+        {
+            sb.Append(sb.Length == 0 ? config.debugPrefix : " · ").Append(label);
         }
 
         void OnGUI()
         {
-            if (!visible || controller == null) return;
+            if (controller == null || controller.config == null || (!visible && debugStatus.Length == 0)) return;
             if (style == null || style.fontSize != fontSize)
             {
                 style = new GUIStyle(GUI.skin.label) { fontSize = fontSize, richText = true, wordWrap = true };
@@ -60,13 +89,31 @@ namespace FarmSide.Finale
             var d = controller.director;
             var r = controller.registry;
             sb.Clear();
-            sb.Append("<b>FINALE</b>  <color=#aaa>F11 hide · Ctrl+1 caught · 2 escape · 3 respawn · 4 freeze all · 5 noise · 6 light return door · 7 return ending</color>\n");
+            if (debugStatus.Length > 0) sb.Append("<color=#fc6><b>").Append(debugStatus).Append("</b></color>\n");
+            if (visible)
+            {
+                sb.Append("<b>FINALE</b>  <color=#aaa>").Append(controller.config.debugControls).Append("</color>\n");
+                AppendDetails(d, r);
+            }
+
+            var content = new GUIContent(sb.ToString());
+            float h = style.CalcHeight(content, width - 16f) + 12f;
+            var rect = new Rect(position.x, position.y, width, h);
+            GUI.color = new Color(0f, 0f, 0f, 0.7f);
+            GUI.DrawTexture(rect, Texture2D.whiteTexture);
+            GUI.color = Color.white;
+            GUI.Label(new Rect(rect.x + 8f, rect.y + 6f, rect.width - 16f, rect.height - 12f), content, style);
+        }
+
+        void AppendDetails(ChaserDirector d, CopyRegistry r)
+        {
             sb.Append("State: <b>").Append(controller.State).Append("</b>");
             if (controller.State == FinaleController.FinaleState.Escaped) sb.Append("  <color=#cde>(ending: escaped)</color>");
             if (controller.State == FinaleController.FinaleState.Returned) sb.Append("  <color=#fc8>(ending: returned)</color>");
             sb.Append('\n');
             if (r != null)
                 sb.Append("You are: <b>").Append(r.CurrentName).Append("</b>  (copy #").Append(r.CopyNumber).Append(")  deaths ").Append(r.Deaths).Append('\n');
+            if (controller.entryGate != null) sb.Append(controller.config.debugGateLabel).Append(": ").Append(controller.entryGate.State).Append('\n');
             var door = controller.returnDoor;
             sb.Append("Return door: ").Append(door == null ? "-" : door.IsLit ? "<color=#fc8>lit</color>" : door.IsLighting ? "lighting…" : "dark (open doorway)")
               .Append("   Safe zone: ").Append(controller.PlayerInSafeZone ? "<color=#8f8>player inside</color>" : "outside");
@@ -75,10 +122,10 @@ namespace FarmSide.Finale
             sb.Append('\n');
             if (d != null)
             {
-                d.CountStates(out int dormant, out int frozen, out int chasing, out int waiting, out int caught);
+                d.CountStates(out int dormant, out int frozen, out int chasing, out int waiting, out int caught, out int stunned);
                 sb.Append("Chasers: ").Append(d.Chasers.Count)
                   .Append("  dormant ").Append(dormant).Append(" · frozen ").Append(frozen)
-                  .Append(" · chasing ").Append(chasing).Append(" · waiting ").Append(waiting).Append(" · caught ").Append(caught);
+                  .Append(" · ").Append(controller.config.debugStunnedLabel).Append(' ').Append(stunned).Append(" · chasing ").Append(chasing).Append(" · waiting ").Append(waiting).Append(" · caught ").Append(caught);
                 if (d.DebugFreezeAll) sb.Append("  <color=#fc6>(freeze all)</color>");
                 sb.Append('\n');
                 float next = d.RespawnCountdown;
@@ -91,18 +138,11 @@ namespace FarmSide.Finale
             {
                 if (f == null) continue;
                 sb.Append("Flashlight: ").Append(f.IsOn ? "<color=#8f8>On</color>" : "<color=#888>Off</color>")
-                  .Append(" · ").Append(f.Mode).Append(f.Focus ? " · <b>Focus</b>" : "")
+                  .Append(" · ").Append(f.Mode).Append(f.Focus ? " · <b>Focus</b>" : "").Append(f.IsFlashing ? " · " + controller.config.debugFlashLabel : "")
                   .Append(f.IsHeld ? " · " + f.Holding + " (" + f.HeldBy + ")" : " · not held")
                   .Append(" · ").Append(f.CurrentSpotAngle.ToString("0")).Append("° ").Append(f.CurrentRange.ToString("0.0")).Append(" m\n");
             }
 
-            var content = new GUIContent(sb.ToString());
-            float h = style.CalcHeight(content, width - 16f) + 12f;
-            var rect = new Rect(position.x, position.y, width, h);
-            GUI.color = new Color(0f, 0f, 0f, 0.7f);
-            GUI.DrawTexture(rect, Texture2D.whiteTexture);
-            GUI.color = Color.white;
-            GUI.Label(new Rect(rect.x + 8f, rect.y + 6f, rect.width - 16f, rect.height - 12f), content, style);
         }
 #endif
     }

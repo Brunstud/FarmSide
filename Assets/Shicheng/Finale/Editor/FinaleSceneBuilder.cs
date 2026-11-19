@@ -18,7 +18,7 @@ namespace FarmSide.Finale.EditorTools
     ///                   WallPilasters, IBeams and the two ceiling PipeRuns (prefab instances).
     ///   Props/&lt;cat&gt;    - Pillars, Niches (with SpawnAnchors) and every non-detail FinaleConfig.props placement.
     ///   Details       - floor details (robot parts, oil stains, drains), standby LEDs, NameWall, WallMessages.
-    ///   Doors         - door frames, ReturnDoor (warm, starts dark), ExitDoor (cold white), EntryBarrier.
+    ///   Doors         - door frames, ReturnDoor (warm, starts dark), ExitDoor (cold white), EntryGate.
     /// The only Lights are the two door point lights. Only the doors, the LEDs (and the runtime wrist tag) glow.
     /// Also: Validate Finale Layout (after baking the NavMesh) and scene statistics.
     /// </summary>
@@ -30,13 +30,13 @@ namespace FarmSide.Finale.EditorTools
         internal class Result
         {
             public GlowDoor ReturnDoor, ExitDoor;
-            public EntryBarrier Barrier;
+            public EntryGate Gate;
             public NameWall NameWall;
             public WallMessages Messages;
             public readonly List<string> Missing = new List<string>();
         }
 
-        public static Result Build(Transform root, Transform generated, FinaleConfig cfg, FinaleAssets.Set mats)
+        public static Result Build(Transform generated, FinaleConfig cfg, FinaleAssets.Set mats, GameObject gatePrefab)
         {
             var result = new Result();
             FinaleMenus.EnsureFolder(ArchMeshFolder);
@@ -80,18 +80,18 @@ namespace FarmSide.Finale.EditorTools
                 go.transform.localScale = Vector3.one * (pl.scale > 0f ? pl.scale : 1f);
             }
 
-            BuildDoors(doors, cfg, mats, result);
+            BuildDoors(doors, cfg, mats, gatePrefab, result);
 
             // clues
             var wallGo = Child(details, "NameWall").gameObject;
             result.NameWall = wallGo.AddComponent<NameWall>();
             result.NameWall.config = cfg;
-            result.NameWall.roomRoot = root;
+            result.NameWall.roomRoot = generated;
             result.NameWall.audioSource = Audio(wallGo);
             var msgGo = Child(details, "Messages").gameObject;
             result.Messages = msgGo.AddComponent<WallMessages>();
             result.Messages.config = cfg;
-            result.Messages.roomRoot = root;
+            result.Messages.roomRoot = generated;
             return result;
         }
 
@@ -222,30 +222,19 @@ namespace FarmSide.Finale.EditorTools
 
         // ================================================================== doors
 
-        static void BuildDoors(Transform doors, FinaleConfig cfg, FinaleAssets.Set mats, Result result)
+        static void BuildDoors(Transform doors, FinaleConfig cfg, FinaleAssets.Set mats, GameObject gatePrefab, Result result)
         {
             float l = cfg.roomLength, t = cfg.wallThickness;
             float ex = cfg.entryDoorCenterX, ew = cfg.entryDoorWidth, eh = cfg.entryDoorHeight;
             float xw = cfg.ExitDoorWidth, xh = cfg.ExitDoorHeight;
 
-            // ---- entry: frame, warm return door (dark until lit), barrier ----
             var entry = Child(doors, "EntryDoorway");
-            var frame = Instance("DoorFrame", entry, new Vector3(ex, 0f, 0f), 0f, result);
-            if (frame != null) { frame.name = "DoorFrame_Entry"; frame.transform.localScale = new Vector3(ew / 1.2f, eh / 2.2f, 1f); }
-            result.ReturnDoor = Door(entry, "ReturnDoor", true, new Vector3(ex, 0f, 0f), ew, eh, -t * 0.5f, 0.6f,
+            entry.localPosition = new Vector3(ex, 0f, 0f);
+            var gate = (GameObject)PrefabUtility.InstantiatePrefab(gatePrefab, entry);
+            gate.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+            result.Gate = gate.GetComponent<EntryGate>();
+            result.ReturnDoor = Door(entry, "ReturnDoor", true, Vector3.zero, ew, eh, -t * 0.5f, 0.6f,
                 new Vector3(0f, eh * 0.5f, -t * 0.5f), new Vector3(ew, eh, t * 0.5f), mats.DoorReturn, cfg);
-
-            var barrierGo = new GameObject("EntryBarrier");
-            barrierGo.transform.SetParent(entry, false);
-            barrierGo.transform.localPosition = new Vector3(ex, 0f, 0f);
-            var barrierBox = barrierGo.AddComponent<BoxCollider>();
-            barrierBox.center = new Vector3(0f, eh * 0.5f, -t * 0.5f);
-            barrierBox.size = new Vector3(ew, eh, t);
-            barrierGo.AddComponent<NavMeshModifier>().ignoreFromBuild = true;
-            result.Barrier = barrierGo.AddComponent<EntryBarrier>();
-            result.Barrier.config = cfg;
-            result.Barrier.barrier = barrierBox;
-            result.Barrier.audioSource = Audio(barrierGo);
 
             // ---- exit: frame, cold white door ----
             var exit = Child(doors, "ExitDoorway");
@@ -369,17 +358,25 @@ namespace FarmSide.Finale.EditorTools
         public static void Validate()
         {
             var cfg = FinaleMenus.GetOrCreateConfig();
-            var rootGo = SceneManager.GetActiveScene().GetRootGameObjects().FirstOrDefault(g => g.name == "Finale_Root");
+            var scene = SceneManager.GetSceneByPath(FinaleMenus.ScenePath);
+            var rootGo = scene.isLoaded ? scene.GetRootGameObjects().FirstOrDefault(g => g.name == "Finale_Root") : null;
             if (rootGo == null)
             {
-                EditorUtility.DisplayDialog("Validate Finale Layout", "活动场景里没有 Finale_Root（先打开 Shicheng_Finale）。", "OK");
+                EditorUtility.DisplayDialog("Validate Finale Layout", "Shicheng_Finale 中找不到 Finale_Root（先打开并构建场景）。", "OK");
                 return;
             }
             var root = rootGo.transform;
             Physics.SyncTransforms();
             var sb = new StringBuilder();
-            bool ok = true;
-            Vector3 W(float x, float y, float z) => root.TransformPoint(new Vector3(x, y, z));
+            var gate = root.GetComponentInChildren<EntryGate>(true);
+            bool ok = gate != null && gate.leaf != null && gate.GetComponentInChildren<KeyLock>(true) != null
+                && (gate.transform.position - root.position).sqrMagnitude < 1e-6f
+                && Vector3.Dot(gate.transform.forward, root.forward) > 0.999f;
+            sb.AppendLine(ok ? "✔ 入口门原点、朝向、门扇碰撞和锁有效"
+                             : "✘ 入口门层级、原点、朝向或引用异常（重新执行 Build Finale Scene）");
+            var generated = root.Find("Generated");
+            var layout = generated != null ? generated : root;
+            Vector3 W(float x, float y, float z) => layout.TransformPoint(new Vector3(x, y, z));
 
             // 1. connected: from just outside the safe zone to the exit point
             Vector3 from = W(cfg.entryDoorCenterX, 0f, cfg.safeZoneDepth + 1.2f), to = W(cfg.exitPoint.x, 0f, cfg.exitPoint.z);
@@ -391,7 +388,6 @@ namespace FarmSide.Finale.EditorTools
             sb.AppendLine(connected ? "✔ 入口区到出口连通" : (hasFrom && hasTo ? "✘ 入口区到出口不连通" : "✘ 找不到 NavMesh（先 Bake）"));
 
             // 2. straight routes >= routeCheckWidth
-            var generated = root.Find("Generated");
             foreach (float x in cfg.routeCheckX)
             {
                 string blocker = null;
@@ -436,7 +432,7 @@ namespace FarmSide.Finale.EditorTools
             }
 
             sb.AppendLine();
-            sb.AppendLine(Stats(SceneManager.GetActiveScene(), generated, out _, out _));
+            sb.AppendLine(Stats(scene, generated, out _, out _));
             Debug.Log("[Finale] Validate Finale Layout\n" + sb);
             EditorUtility.DisplayDialog(ok ? "Validate Finale Layout：通过" : "Validate Finale Layout：有问题", sb.ToString(), "OK");
         }

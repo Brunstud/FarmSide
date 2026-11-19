@@ -21,7 +21,7 @@ namespace FarmSide.Finale.EditorTools
     ///   (+ Generate Textures in FinaleAssets, Rebuild Prop Prefabs in FinaleProps, Validate Finale Layout in FinaleSceneBuilder).
     /// Only writes under Assets/Shicheng/. Never touches Build Settings and never bakes the NavMesh (do it by hand on
     /// Finale_Root). Rebuilding the scene only replaces Finale_Root/Generated; everything else is created when missing
-    /// and otherwise left where it is (only component references are re-wired).
+    /// and otherwise retained. Trigger volumes are refreshed from the config.
     /// </summary>
     public static class FinaleMenus
     {
@@ -35,11 +35,13 @@ namespace FarmSide.Finale.EditorTools
         const string FlashlightPrefabPath = PrefabFolder + "/Flashlight.prefab";
         const string ChaserPrefabPath = PrefabFolder + "/Chaser.prefab";
         const string SceneFolder = "Assets/Shicheng/Scenes";
-        const string ScenePath = SceneFolder + "/Shicheng_Finale.unity";
+        internal const string ScenePath = SceneFolder + "/Shicheng_Finale.unity";
         const string PlayerVrmPath = "Assets/Shicheng/Characters/Player.vrm";
         const string WalkFbx = "Assets/Shicheng/Animations/X Bot@Female Walk.fbx";
         const string SubtitleFontSetPath = "Assets/Shicheng/KuriSubtitle/Styles/SubtitleFontSet.asset";
         const string NpcSceneName = "Shicheng_NPC";
+        const string InnerVoiceShaderPath = "Assets/TextMesh Pro/Shaders/TMP_SDF-Mobile Overlay.shader";
+        const string VignettePath = "Assets/Samples/XR Interaction Toolkit/3.5.1/Starter Assets/TunnelingVignette/TunnelingVignette.prefab";
 
         internal const string LitShader = "Universal Render Pipeline/Lit";
         internal const string UnlitShader = "Universal Render Pipeline/Unlit";
@@ -50,14 +52,39 @@ namespace FarmSide.Finale.EditorTools
         public static FinaleConfig GetOrCreateConfig()
         {
             var cfg = AssetDatabase.LoadAssetAtPath<FinaleConfig>(ConfigPath);
-            if (cfg != null) return cfg;
+            if (cfg != null)
+            {
+                UpgradeSessionAConfig(cfg);
+                return cfg;
+            }
             EnsureFolder(DataFolder);
             cfg = ScriptableObject.CreateInstance<FinaleConfig>();
+            cfg.sessionAConfigVersion = 1;
             cfg.subtitleFontSet = AssetDatabase.LoadAssetAtPath<SubtitleFontSet>(SubtitleFontSetPath);
             AssetDatabase.CreateAsset(cfg, ConfigPath);
             AssetDatabase.SaveAssets();
             Debug.Log($"[Finale] created {ConfigPath} with default values.");
             return cfg;
+        }
+
+        static void UpgradeSessionAConfig(FinaleConfig cfg)
+        {
+            if (cfg.sessionAConfigVersion >= 1) return;
+            cfg.messages.RemoveAll(message =>
+                (message.signer == "Aoi" && message.text == "\u5149\u7167\u7740\u5b83\u4eec\u7684\u65f6\u5019\uff0c\u5b83\u4eec\u4e0d\u4f1a\u52a8\u3002")
+                || (message.signer == "Yuu" && message.text == "\u522b\u5728\u4e00\u4e2a\u65b9\u5411\u4e0a\u7167\u592a\u4e45\u3002"));
+            for (int i = 0; i < cfg.messages.Count; i++)
+            {
+                var message = cfg.messages[i];
+                if (message.signer != "Sora" || message.text != "\u6211\u4e0d\u8dd1\u4e86\u3002") continue;
+                message.text = "I'm not running anymore.";
+                cfg.messages[i] = message;
+            }
+            if (cfg.keyboardPrimary == "<Keyboard>/q") cfg.keyboardPrimary = "<Keyboard>/rightBracket";
+            if (cfg.keyboardSecondary == "<Keyboard>/e") cfg.keyboardSecondary = "<Keyboard>/leftBracket";
+            if (cfg.keyboardToggle == "<Keyboard>/t") cfg.keyboardToggle = "<Keyboard>/backquote";
+            cfg.sessionAConfigVersion = 1;
+            EditorUtility.SetDirty(cfg);
         }
 
         internal static void EnsureFolder(string path)
@@ -187,9 +214,9 @@ namespace FarmSide.Finale.EditorTools
                 beamGo.transform.localRotation = Quaternion.identity;
                 var spot = beamGo.AddComponent<Light>();
                 spot.type = LightType.Spot;
-                spot.range = cfg.beamRange;
-                spot.spotAngle = cfg.beamSpotAngle;
-                spot.innerSpotAngle = cfg.beamSpotAngle * 0.6f;
+                spot.range = cfg.DefaultBeamRange;
+                spot.spotAngle = cfg.DefaultBeamAngle;
+                spot.innerSpotAngle = cfg.DefaultBeamAngle * 0.6f;
                 spot.intensity = cfg.beamIntensity;
                 spot.color = cfg.beamWhiteColor;
                 SetupBeamShadows(spot, cfg);
@@ -390,23 +417,28 @@ namespace FarmSide.Finale.EditorTools
         public static void BuildFinaleScene()
         {
             var cfg = GetOrCreateConfig();
-            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
             var warnings = ValidateConfig(cfg);
 
-            Scene scene;
-            if (File.Exists(ScenePath))
+            var scene = SceneManager.GetSceneByPath(ScenePath);
+            if (!scene.isLoaded)
             {
-                scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
-            }
-            else
-            {
-                EnsureFolder(SceneFolder);
-                scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+                if (File.Exists(ScenePath)) scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Additive);
+                else
+                {
+                    EnsureFolder(SceneFolder);
+                    scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
+                }
             }
 
             // ---- assets: textures, materials, prop prefabs (missing ones only), runtime references in the config ----
             var mats = FinaleAssets.Materials(cfg);
             FinaleProps.BuildAll(cfg, false);
+            var (gatePrefab, keyPrefab) = FinaleGatePrefabs.Build(cfg, mats.Rust, false);
+            if (gatePrefab == null || keyPrefab == null)
+            {
+                Debug.LogError("[Finale] Could not generate the entry gate and key prefabs.");
+                return;
+            }
             AssignRuntimeAssets(cfg, mats);
             FlashlightBodyMaterial();
             FlashlightLensMaterial();
@@ -416,6 +448,7 @@ namespace FarmSide.Finale.EditorTools
 
             // ---- Finale_Root ----
             var rootGo = scene.GetRootGameObjects().FirstOrDefault(g => g.name == "Finale_Root");
+            bool existingRoot = rootGo != null;
             if (rootGo == null)
             {
                 rootGo = new GameObject("Finale_Root");
@@ -425,12 +458,18 @@ namespace FarmSide.Finale.EditorTools
 
             // ---- Generated (always rebuilt; nothing else is deleted) ----
             var generated = Child(root, "Generated");
+            var layoutOffset = Vector3.left * cfg.entryDoorCenterX;
+            if (existingRoot)
+            {
+                float pivotShift = generated.transform.localPosition.x + cfg.entryDoorCenterX;
+                RebaseAtDoor(root, pivotShift);
+            }
             for (int i = generated.transform.childCount - 1; i >= 0; i--)
                 Object.DestroyImmediate(generated.transform.GetChild(i).gameObject);
-            generated.transform.localPosition = Vector3.zero;
+            generated.transform.localPosition = layoutOffset;
             generated.transform.localRotation = Quaternion.identity;
             generated.transform.localScale = Vector3.one;
-            var built = FinaleSceneBuilder.Build(root, generated.transform, cfg, mats);
+            var built = FinaleSceneBuilder.Build(generated.transform, cfg, mats, gatePrefab);
 
             // ---- NavMeshSurface (bake by hand) ----
             var surface = GetOrAdd<NavMeshSurface>(rootGo);
@@ -440,8 +479,8 @@ namespace FarmSide.Finale.EditorTools
 
             // ---- Points (created when missing, otherwise left where they are) ----
             var points = Child(root, "Points").transform;
-            var entrance = Point(points, "EntrancePoint", cfg.entrancePoint);
-            var exitPoint = Point(points, "ExitPoint", cfg.exitPoint);
+            var entrance = Point(points, "EntrancePoint", cfg.entrancePoint + layoutOffset - points.localPosition);
+            var exitPoint = Point(points, "ExitPoint", cfg.exitPoint + layoutOffset - points.localPosition);
             var oldDrop = points.Find("FlashlightDropPoint");   // F1: the flashlight no longer drops at the entrance
             if (oldDrop != null) Object.DestroyImmediate(oldDrop.gameObject);
 
@@ -449,18 +488,19 @@ namespace FarmSide.Finale.EditorTools
             var triggersGo = Child(root, "Triggers");
             GetOrAdd<NavMeshModifier>(triggersGo).ignoreFromBuild = true;   // trigger volumes are not walkable geometry
             float ew = cfg.ExitDoorWidth;
+            Vector3 triggerOffset = layoutOffset - triggersGo.transform.localPosition;
             var entryTrigger = Trigger(triggersGo.transform, "EntryTrigger",
-                new Vector3(cfg.entryDoorCenterX, 1.5f, cfg.entryTriggerDepth * 0.5f),
+                triggerOffset + new Vector3(cfg.entryDoorCenterX, 1.5f, cfg.entryTriggerDepth * 0.5f),
                 new Vector3(cfg.entryDoorWidth + 0.8f, 3f, cfg.entryTriggerDepth));
             var exitTrigger = Trigger(triggersGo.transform, "ExitTrigger",
-                new Vector3(0f, 1.5f, cfg.roomLength - cfg.exitTriggerDepth * 0.5f),
+                triggerOffset + new Vector3(0f, 1.5f, cfg.roomLength - cfg.exitTriggerDepth * 0.5f),
                 new Vector3(ew + 0.6f, 3f, cfg.exitTriggerDepth));
             var returnTrigger = Trigger(triggersGo.transform, "ReturnTrigger",
-                new Vector3(cfg.entryDoorCenterX, 1.5f, cfg.returnTriggerDepth * 0.5f),
+                triggerOffset + new Vector3(cfg.entryDoorCenterX, 1.5f, cfg.returnTriggerDepth * 0.5f),
                 new Vector3(cfg.entryDoorWidth + 0.8f, 3f, cfg.returnTriggerDepth));
             // Safe zone: in front of the entrance, the whole room width; NOT walkable for the robots.
             var safeZone = Trigger(triggersGo.transform, "SafeZone",
-                new Vector3(0f, 1.25f, (cfg.safeZoneDepth - 0.5f) * 0.5f),
+                triggerOffset + new Vector3(0f, 1.25f, (cfg.safeZoneDepth - 0.5f) * 0.5f),
                 new Vector3(cfg.roomWidth + 1f, 3.5f, cfg.safeZoneDepth + 0.5f));
             var volume = GetOrAdd<NavMeshModifierVolume>(safeZone.gameObject);
             volume.center = safeZone.center;
@@ -482,11 +522,14 @@ namespace FarmSide.Finale.EditorTools
             var controller = GetOrAdd<FinaleController>(controllerGo);
             var bootstrap = GetOrAdd<FinaleDevBootstrap>(controllerGo);
             var overlay = GetOrAdd<FinaleDebugOverlay>(controllerGo);
+            var vignette = GetOrAdd<FinaleVignette>(controllerGo);
+            vignette.config = cfg;
+            vignette.atmosphere = atmosphere;
 
             director.config = cfg;
             director.chaserPrefab = chaserPrefab != null ? chaserPrefab.GetComponent<Chaser>() : null;
             director.registry = registry;
-            director.roomRoot = root;
+            director.roomRoot = generated.transform;
             director.container = chasers;
             director.entrancePoint = entrance;
             director.exitPoint = exitPoint;
@@ -494,7 +537,7 @@ namespace FarmSide.Finale.EditorTools
             director.anchorRoot = generated.transform;
             registry.config = cfg;
             atmosphere.config = cfg;
-            atmosphere.roomRoot = root;
+            atmosphere.roomRoot = generated.transform;
             fader.config = cfg;
             fader.fadeMaterial = fadeMat;
             wristTag.config = cfg;
@@ -513,18 +556,21 @@ namespace FarmSide.Finale.EditorTools
             controller.returnTrigger = returnTrigger;
             controller.safeZone = safeZone;
             controller.returnDoor = built.ReturnDoor;
+            controller.entryGate = built.Gate;
+            controller.vignette = vignette;
             controller.entrancePoint = entrance;
             if (built.NameWall != null) built.NameWall.registry = registry;
-            if (built.Barrier != null) built.Barrier.roomRoot = root;
             bootstrap.config = cfg;
             bootstrap.roomRoot = root;
             bootstrap.entrancePoint = entrance;
             bootstrap.atmosphere = atmosphere;
             bootstrap.flashlightPrefab = flashlightPrefab;
+            bootstrap.keyPrefab = keyPrefab;
+            bootstrap.gate = built.Gate;
             overlay.controller = controller;
 
             EditorSceneManager.MarkSceneDirty(scene);
-            EditorSceneManager.SaveScene(scene, ScenePath);
+            if (!EditorSceneManager.SaveScene(scene, ScenePath)) return;
             Selection.activeGameObject = rootGo;
 
             string stats = FinaleSceneBuilder.Stats(scene, generated.transform, out int objects, out int triangles);
@@ -534,12 +580,22 @@ namespace FarmSide.Finale.EditorTools
             foreach (var p in built.Missing) missing.Add($"Props/{p}.prefab");
             if (objects >= 500) warnings.Add($"物体数 {objects} ≥ 500");
             if (triangles >= 150000) warnings.Add($"三角形 {triangles:N0} ≥ 150k");
-            string msg = $"已保存 {ScenePath}。\n{stats}\n\n下一步：选中 Finale_Root，在 NavMeshSurface 上点 Bake，然后执行 FarmSide/Finale/Validate Finale Layout (after Bake)。\n" +
+            Vector2 frame = cfg.GateFrameOuterSize, opening = cfg.BasementOpeningSize;
+            string dimensions = $"入口门框外宽 {frame.x:0.00} m、外高 {frame.y:0.00} m。墙洞 {opening.x:0.00} × {opening.y:0.00} m，洞底齐地。";
+            string msg = $"已保存 {ScenePath}。\n{stats}\n{dimensions}\n\n下一步：选中 Finale_Root，在 NavMeshSurface 上点 Bake，然后执行 FarmSide/Finale/Validate Finale Layout (after Bake)。\n" +
                          "场景没有加入 Build Settings（需要时手动加）。" +
                          (missing.Count > 0 ? "\n\n缺少：\n" + string.Join("\n", missing) : "") +
                          (warnings.Count > 0 ? "\n\n注意：\n" + string.Join("\n", warnings) : "");
             Debug.Log("[Finale] " + msg.Replace("\n", " "));
             EditorUtility.DisplayDialog("Build Finale Scene", msg, "OK");
+        }
+
+        static void RebaseAtDoor(Transform root, float offset)
+        {
+            if (Mathf.Approximately(offset, 0f)) return;
+            Vector3 shift = root.TransformVector(Vector3.right * offset);
+            root.position += shift;
+            foreach (Transform child in root) child.position -= shift;
         }
 
         /// <summary>Shaders / materials the runtime builds tags and carvings from (referenced so builds include them).</summary>
@@ -553,6 +609,12 @@ namespace FarmSide.Finale.EditorTools
             cfg.tagPlateMaterial = mats.TagPlate;
             cfg.tagGlowMaterial = mats.TagGlow;
             cfg.carveMaterial = mats.Carve;
+            if (cfg.innerVoiceShader == null)
+                cfg.innerVoiceShader = AssetDatabase.LoadAssetAtPath<Shader>(InnerVoiceShaderPath);
+            if (cfg.tunnelingVignettePrefab == null)
+                cfg.tunnelingVignettePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(VignettePath);
+            if (cfg.tunnelingVignettePrefab == null)
+                Debug.LogWarning("[Finale] Missing the XRI Starter Assets tunneling vignette prefab at " + VignettePath);
             if (cfg.subtitleFontSet == null) cfg.subtitleFontSet = AssetDatabase.LoadAssetAtPath<SubtitleFontSet>(SubtitleFontSetPath);
             EditorUtility.SetDirty(cfg);
             AssetDatabase.SaveAssets();
@@ -592,19 +654,11 @@ namespace FarmSide.Finale.EditorTools
 
         static BoxCollider Trigger(Transform parent, string name, Vector3 localCenter, Vector3 size)
         {
-            var t = parent.Find(name);
-            if (t != null)
-            {
-                var existing = GetOrAdd<BoxCollider>(t.gameObject);
-                existing.isTrigger = true;
-                return existing;
-            }
-            var go = new GameObject(name);
-            go.transform.SetParent(parent, false);
-            go.transform.localPosition = localCenter;
-            go.transform.localRotation = Quaternion.identity;
-            var box = go.AddComponent<BoxCollider>();
+            var go = Child(parent, name);
+            go.transform.SetLocalPositionAndRotation(localCenter, Quaternion.identity);
+            var box = GetOrAdd<BoxCollider>(go);
             box.isTrigger = true;
+            box.center = Vector3.zero;
             box.size = size;
             return box;
         }

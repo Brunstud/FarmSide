@@ -1,5 +1,6 @@
 using System.Collections;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.XR.Interaction.Toolkit.Interactors;
 
 namespace FarmSide.Finale
@@ -27,6 +28,7 @@ namespace FarmSide.Finale
 
         public const string SignalEnter = "story:finale_enter";
         public const string SignalCaught = "finale:caught";
+        public const string SignalGiveUp = "finale:give_up";
         public const string SignalRestart = "finale:restart";
         public const string SignalEscaped = "story:finale_escaped";
         public const string SignalReturned = "story:finale_returned";
@@ -38,6 +40,8 @@ namespace FarmSide.Finale
         public ScreenFader fader;
         public NameWall nameWall;
         public WristTag wristTag;
+        public EntryGate entryGate;
+        public FinaleVignette vignette;
         [Tooltip("Finale_Root (room space).")]
         public Transform roomRoot;
         public BoxCollider entryTrigger;
@@ -52,6 +56,10 @@ namespace FarmSide.Finale
         public bool ReturnDoorLit => returnDoor != null && (returnDoor.IsLit || returnDoor.IsLighting);
         public bool PlayerInSafeZone => safeZone != null && FinalePlayer.Exists && OutsideDistanceXZ(safeZone, FinalePlayer.Feet) <= 0f;
 
+        InputAction restartMenu, restartKeyboard;
+        float restartHeldTime;
+        bool restartRequiresRelease;
+
         void Awake()
         {
             if (director == null) director = GetComponent<ChaserDirector>();
@@ -59,28 +67,44 @@ namespace FarmSide.Finale
             if (atmosphere == null) atmosphere = GetComponent<FinaleAtmosphere>();
             if (fader == null) fader = GetComponent<ScreenFader>();
             if (wristTag == null) wristTag = GetComponent<WristTag>();
+            restartMenu = new InputAction("Finale Restart", InputActionType.Button, "<XRController>{LeftHand}/menuButton");
+            if (FinaleConfig.DebugEnabled && config != null && !string.IsNullOrEmpty(config.keyboardRestart))
+                restartKeyboard = new InputAction("Finale Restart (desktop)", InputActionType.Button, config.keyboardRestart);
         }
 
         void OnEnable()
         {
             if (director != null) director.PlayerCaught += OnPlayerCaught;
+            restartMenu.Enable();
+            restartKeyboard?.Enable();
         }
 
         void OnDisable()
         {
             if (director != null) director.PlayerCaught -= OnPlayerCaught;
+            restartMenu.Disable();
+            restartKeyboard?.Disable();
+            restartHeldTime = 0f;
+            restartRequiresRelease = true;
+            if (wristTag != null) wristTag.SetRestartProgress(0f);
+        }
+
+        void OnDestroy()
+        {
+            restartMenu?.Dispose();
+            restartKeyboard?.Dispose();
         }
 
         void Update()
         {
             var cam = FinalePlayer.Camera;
-            if (cam == null) return;
+            if (UpdateRestart(cam != null) || cam == null || config == null) return;
             Vector3 head = cam.transform.position;
 
             switch (State)
             {
                 case FinaleState.Idle:
-                    if (Inside(entryTrigger, head)) Enter();
+                    if ((entryGate == null || entryGate.State == EntryGate.GateState.Open) && Inside(entryTrigger, head)) Enter();
                     break;
 
                 case FinaleState.Running:
@@ -90,6 +114,30 @@ namespace FarmSide.Finale
                     else if (ReturnDoorLit && Inside(returnTrigger, head)) StartCoroutine(EndingRoutine(true));
                     break;
             }
+        }
+
+        bool UpdateRestart(bool hasCamera)
+        {
+            bool pressed = restartMenu.IsPressed() || restartKeyboard?.IsPressed() == true;
+            bool running = State == FinaleState.Running && hasCamera && config != null;
+            if (!pressed || !running || restartRequiresRelease)
+            {
+                if (!pressed || !running) restartRequiresRelease = pressed;
+                restartHeldTime = 0f;
+                if (wristTag != null) wristTag.SetRestartProgress(0f);
+                return false;
+            }
+
+            restartHeldTime += Time.unscaledDeltaTime;
+            float progress = config.restartHoldSeconds > 0f ? Mathf.Clamp01(restartHeldTime / config.restartHoldSeconds) : 1f;
+            if (wristTag != null) wristTag.SetRestartProgress(progress);
+            if (progress < 1f) return false;
+
+            restartRequiresRelease = true;
+            restartHeldTime = 0f;
+            if (wristTag != null) wristTag.SetRestartProgress(0f);
+            StartCoroutine(CaughtRoutine(true));
+            return true;
         }
 
         // ------------------------------------------------------------------ enter
@@ -131,13 +179,15 @@ namespace FarmSide.Finale
             else Debug.Log($"[Finale] ForceCaught ignored in state {State}.", this);
         }
 
-        IEnumerator CaughtRoutine()
+        IEnumerator CaughtRoutine(bool gaveUp = false)
         {
             State = FinaleState.Resetting;
             director.Running = false;
             Vector3 deathFeet = FinalePlayer.Feet;
             Vector3 deathForward = FinalePlayer.FlatForward;
-            Debug.Log("[Finale] Running -> Resetting (caught)", this);
+            if (wristTag != null) wristTag.SetRestartProgress(0f);
+            if (gaveUp) GameEvents.Raise(SignalGiveUp);
+            Debug.Log(gaveUp ? "[Finale] Running -> Resetting (gave up)" : "[Finale] Running -> Resetting (caught)", this);
 
             if (fader != null) yield return fader.FadeOut(Color.black, config.fadeToBlackSeconds);
 
@@ -161,7 +211,7 @@ namespace FarmSide.Finale
             director.Running = true;
             registry.BeginRound();
             Debug.Log("[Finale] Resetting -> Running", this);
-            GameEvents.Raise(SignalCaught);
+            if (!gaveUp) GameEvents.Raise(SignalCaught);
             GameEvents.Raise(SignalRestart);
         }
 
@@ -197,6 +247,8 @@ namespace FarmSide.Finale
         {
             var from = State;
             State = FinaleState.Resetting;   // blocks the triggers while fading
+            if (wristTag != null) wristTag.SetRestartProgress(0f);
+            if (vignette != null) vignette.Suppress();
             director.Running = false;
             Debug.Log($"[Finale] {from} -> {(returned ? "returning" : "escaping")}", this);
 

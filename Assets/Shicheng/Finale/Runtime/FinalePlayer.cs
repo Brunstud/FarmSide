@@ -6,7 +6,7 @@ namespace FarmSide.Finale
 {
     /// <summary>
     /// Where the player is. Player = Camera.main (the XR head); feet = the bottom of the CharacterController above it
-    /// (horizontal position of the head), or the head minus 1.6 m when there is no CharacterController.
+    /// at the XR Origin, or the head minus 1.6 m when there is no CharacterController.
     /// </summary>
     public static class FinalePlayer
     {
@@ -24,6 +24,7 @@ namespace FarmSide.Finale
                 if (cam != cachedCamera)
                 {
                     cachedCamera = cam;
+                    cachedOrigin = cam != null ? cam.GetComponentInParent<XROrigin>() : null;
                     cachedController = cam != null ? cam.GetComponentInParent<CharacterController>() : null;
                 }
                 return cam;
@@ -54,7 +55,10 @@ namespace FarmSide.Finale
                 if (cam == null) return Vector3.zero;
                 Vector3 head = cam.transform.position;
                 if (cachedController != null && cachedController.enabled)
-                    return new Vector3(head.x, cachedController.bounds.min.y, head.z);
+                {
+                    Bounds capsule = cachedController.bounds;
+                    return new Vector3(capsule.center.x, capsule.min.y, capsule.center.z);
+                }
                 return head - Vector3.up * FallbackEyeHeight;
             }
         }
@@ -64,6 +68,7 @@ namespace FarmSide.Finale
         {
             get
             {
+                _ = Camera;
                 if (cachedOrigin == null) cachedOrigin = Object.FindAnyObjectByType<XROrigin>();
                 return cachedOrigin;
             }
@@ -118,15 +123,20 @@ namespace FarmSide.Finale
             forward.y = 0f;
             if (forward.sqrMagnitude < 1e-4f) forward = Vector3.forward;
 
-            var cc = origin.GetComponentInChildren<CharacterController>();
+            var cc = origin.Camera.GetComponentInParent<CharacterController>();
             bool ccWasEnabled = cc != null && cc.enabled;
-            if (cc != null) cc.enabled = false;
-
-            origin.MatchOriginUpCameraForward(Vector3.up, forward.normalized);
-            float eyeHeight = origin.Camera.transform.position.y - origin.Origin.transform.position.y;
-            origin.MoveCameraToWorldLocation(feetPosition + Vector3.up * eyeHeight);
-
-            if (cc != null) cc.enabled = ccWasEnabled;
+            float capsuleOffset = ccWasEnabled ? cc.bounds.min.y - origin.Origin.transform.position.y : 0f;
+            if (ccWasEnabled) cc.enabled = false;
+            try
+            {
+                origin.MatchOriginUpCameraForward(Vector3.up, forward.normalized);
+                float eyeHeight = origin.Camera.transform.position.y - origin.Origin.transform.position.y;
+                origin.MoveCameraToWorldLocation(feetPosition + Vector3.up * (eyeHeight - capsuleOffset));
+            }
+            finally
+            {
+                if (ccWasEnabled) cc.enabled = true;
+            }
             Physics.SyncTransforms();
             return true;
         }
