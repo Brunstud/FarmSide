@@ -7,11 +7,14 @@ namespace Yunfan.EditorTools
     public static class IndoorSceneBuilder
     {
         const string ScenePath = "Assets/Yunfan/Scenes/Yunfan_Indoor.unity";
+        const string HousePrefab = "Assets/Yunfan/Prefabs/House.prefab";
         static readonly string[] RoomPrefabs =
         {
             "Assets/Yunfan/Prefabs/Kitchen.prefab",
             "Assets/Yunfan/Prefabs/Bedroom.prefab",
             "Assets/Yunfan/Prefabs/LivingRoom.prefab",
+            "Assets/Yunfan/Prefabs/Study.prefab",
+            "Assets/Yunfan/Prefabs/Cellar.prefab",
         };
 
         // Regenerates every room and then this scene, in one Unity run.
@@ -21,6 +24,7 @@ namespace Yunfan.EditorTools
             KitchenBuilder.Build();
             BedroomBuilder.Build();
             LivingRoomBuilder.Build();
+            StudyBuilder.Build();
             Build();
         }
 
@@ -46,13 +50,15 @@ namespace Yunfan.EditorTools
                 else kept++;
             }
 
-            var root = HouseGreyboxBuilder.BuildShellInActiveScene();
+            // The whole house is one prefab; the scene holds a single instance of it under Indoor_Root.
+            var house = HouseGreyboxBuilder.BuildShellInActiveScene();
+            house.name = "House";
             var lights = GameObject.Find("Temp_Lights");
             if (lights != null)
             {
-                lights.transform.SetParent(root.transform, false);
+                lights.transform.SetParent(house.transform, false);
                 // these rooms bring their own switched lights
-                foreach (var n in new[] { "Light_Kitchen", "Light_Bedroom", "Light_Living_West", "Light_Living_East" })
+                foreach (var n in new[] { "Light_Kitchen", "Light_Bedroom", "Light_Living_West", "Light_Living_East", "Light_Study", "Light_Cellar" })
                 {
                     var l = lights.transform.Find(n);
                     if (l != null) Object.DestroyImmediate(l.gameObject);
@@ -69,20 +75,35 @@ namespace Yunfan.EditorTools
                     continue;
                 }
                 var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, scene);
-                instance.transform.SetParent(root.transform, false);
+                instance.transform.SetParent(house.transform, false);
                 rooms++;
             }
+            HouseExteriorBuilder.Build(house.transform);
+            PrefabUtility.SaveAsPrefabAssetAndConnect(house, HousePrefab, InteractionMode.AutomatedAction);
 
+            var root = new GameObject("Indoor_Root");
+            house.transform.SetParent(root.transform, false);
             root.transform.SetPositionAndRotation(position, rotation);
 
             EditorSceneManager.MarkSceneDirty(scene);
             bool saved = EditorSceneManager.SaveScene(scene, ScenePath);
             AssetDatabase.SaveAssets();
+            var saved2 = AssetDatabase.LoadAssetAtPath<GameObject>(HousePrefab);
+            Debug.Log("[Indoor] house prefab saved=" + (saved2 != null) + " path=" + HousePrefab
+                      + " missing meshes=" + MissingMeshes(root));
             Debug.Log("[Indoor] scene saved=" + saved + " path=" + ScenePath + " rooms=" + rooms
                       + " other root objects kept=" + kept + " house position=" + position
                       + " colliders=" + root.GetComponentsInChildren<Collider>(true).Length
                       + " cameras=" + root.GetComponentsInChildren<Camera>(true).Length
                       + " directional lights=" + CountDirectional(root));
+        }
+
+        static int MissingMeshes(GameObject root)
+        {
+            int n = 0;
+            foreach (var f in root.GetComponentsInChildren<MeshFilter>(true))
+                if (f.sharedMesh == null) n++;
+            return n;
         }
 
         static int CountDirectional(GameObject root)

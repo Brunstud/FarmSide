@@ -5,7 +5,9 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
+using UnityEngine.XR.Interaction.Toolkit.UI;
 using static Yunfan.EditorTools.BuildKit;
+using UI = UnityEngine.UI;
 
 namespace Yunfan.EditorTools
 {
@@ -53,9 +55,12 @@ namespace Yunfan.EditorTools
             BuildDresser();
             BuildWardrobe();
             BuildClueBoard();
+            BuildMusicBox();
             BuildLights();
             BuildDoor();
+            BuildSettingsBoard();
 
+            Finish(bedroom.gameObject);
             PrefabUtility.SaveAsPrefabAssetAndConnect(bedroom.gameObject, PrefabPath, InteractionMode.AutomatedAction);
 
             // Stands in for Main's clock and the outdoor part: indoor done -> night, sleep -> morning.
@@ -146,9 +151,12 @@ namespace Yunfan.EditorTools
             text.textWrappingMode = TextWrappingModes.NoWrap;
             text.color = new Color(0.22f, 0.16f, 0.12f, 0.85f);
             text.text = "DON'T DRINK THE TEA";
+            // hidden by the shader unless seen along the line from the writing to the pillow
+            Vector3 readable = (view.position - writing.transform.position).normalized;
+            text.fontSharedMaterial = InkMaterial("Bedroom_HiddenInk", Color.white, false, readable, 25f, 35f);
             var reveal = writing.AddComponent<ViewpointReveal>();
             reveal.viewpoint = view;
-            reveal.text = text;
+            reveal.maxAngle = 25f;
             reveal.taskGroup = ClueGroup;
             reveal.taskId = "clue_tea_warning";
             reveal.foundMessage = "Something is scratched into the wall... You found a clue.";
@@ -357,6 +365,45 @@ namespace Yunfan.EditorTools
             tracker.tick = Feedback(board.transform, "PinFeedback", Vector3.zero, "sfx_ding");
         }
 
+        // ------------------------------------------------------------ music box
+
+        static void BuildMusicBox()
+        {
+            // On the dresser. The button is on the front; the study key pops out of it.
+            var box = Root("MusicBox", bedroom, new Vector3(-3.95f, 0.80f, 5.56f), 0f);
+            var t = box.transform;
+            Prim(PrimitiveType.Cube, "Body", t, new Vector3(0f, 0.035f, 0f), new Vector3(0.18f, 0.07f, 0.13f), matWoodDark, 1);
+            Prim(PrimitiveType.Cube, "Band", t, new Vector3(0f, 0.035f, -0.0655f), new Vector3(0.18f, 0.012f, 0.002f), matBrass, 0);
+            var lid = Marker(t, "Lid", new Vector3(0f, 0.07f, 0.065f));
+            Prim(PrimitiveType.Cube, "LidBoard", lid, new Vector3(0f, 0.006f, -0.065f), new Vector3(0.18f, 0.012f, 0.13f), matWood, 0);
+            Prim(PrimitiveType.Cylinder, "Drum", t, new Vector3(0f, 0.074f, 0.01f), new Vector3(0.03f, 0.05f, 0.03f), matBrass, 0, Quaternion.Euler(0f, 0f, 90f));
+
+            var key = Root("StudyKey", bedroom, new Vector3(-3.95f, 0.90f, 5.55f), 0f);
+            var kt = key.transform;
+            Prim(PrimitiveType.Cylinder, "Bow", kt, new Vector3(0f, 0f, -0.035f), new Vector3(0.03f, 0.003f, 0.03f), matBrass, 0);
+            Prim(PrimitiveType.Cube, "Shaft", kt, new Vector3(0f, 0f, 0.01f), new Vector3(0.006f, 0.006f, 0.07f), matBrass, 0);
+            Prim(PrimitiveType.Cube, "Bit", kt, new Vector3(0.008f, 0f, 0.038f), new Vector3(0.014f, 0.004f, 0.012f), matBrass, 0);
+            key.AddComponent<BoxCollider>().size = new Vector3(0.035f, 0.012f, 0.1f);
+            Grabbable(key, 0.05f);
+            GripPose(key, new Vector3(0f, 0f, -0.035f), Vector3.zero);     // held by the bow, bit forward
+            var tool = key.AddComponent<Tool>();
+            tool.toolId = "study_key";
+            tool.tip = Marker(kt, "Tip", new Vector3(0f, 0f, 0.045f));
+            key.SetActive(false);
+
+            var button = Button(t, "PlayButton", new Vector3(-3.95f, 0.835f, 5.495f), Quaternion.FromToRotation(Vector3.up, Vector3.back), true, matRed, "sfx_click");
+            var mb = box.AddComponent<MusicBox>();
+            mb.button = button;
+            mb.lid = lid;
+            mb.music = Source(box);
+            mb.music.clip = PlaceholderSfx.Get("music_box");
+            mb.music.volume = 0.6f;
+            mb.key = key;
+            mb.keyMessage = "A key jumped out of the music box.";
+            mb.popFeedback = Feedback(t, "PopFeedback", new Vector3(0f, 0.1f, 0f), "sfx_ding");
+            Tutorial(button.gameObject, "music_box", "A music box. Push the button on the front to play it.", new Vector3(0f, 0.22f, -0.05f));
+        }
+
         // --------------------------------------------------------------- lights
 
         static void BuildLights()
@@ -418,6 +465,14 @@ namespace Yunfan.EditorTools
             Prim(PrimitiveType.Cube, "Leaf", t, new Vector3(0f, height * 0.5f, width * 0.5f), new Vector3(0.04f, height, width), matDoor, 1);
             foreach (float side in new[] { -1f, 1f })
                 Prim(PrimitiveType.Sphere, "Knob", t, new Vector3(side * 0.045f, 1.0f, width - 0.08f), Vector3.one * 0.055f, matBrass, 0);
+            // Frame strips that close the gaps around the leaf. No colliders: they only block the view.
+            var frame = Group("DoorFrame");
+            float wx0 = EastX, wx1 = EastX + 0.2f;
+            Block(frame, "HingeSide", new Vector3(wx0, 0f, 2.4f), new Vector3(wx1, 2.1f, 2.445f), matWoodDark, false);
+            Block(frame, "LatchSide", new Vector3(wx0, 0f, 3.548f), new Vector3(wx1, 2.1f, 3.6f), matWoodDark, false);
+            Block(frame, "Head", new Vector3(wx0, 2.078f, 2.4f), new Vector3(wx1, 2.1f, 3.6f), matWoodDark, false);
+            SetStatic(frame.gameObject);
+
             var rb = door.AddComponent<Rigidbody>();
             rb.mass = 12f;
             rb.useGravity = false;
@@ -438,6 +493,143 @@ namespace Yunfan.EditorTools
             obstacle.size = new Vector3(0.1f, height, width);
             obstacle.carving = true;
             Tutorial(door, "room_door", "Grab the door and pull or push it open.", new Vector3(-0.2f, 1.45f, width - 0.1f), true);
+        }
+
+        // ------------------------------------------------------- settings board
+
+        static readonly Color UiPanel = new Color(0.93f, 0.89f, 0.78f), UiInk = new Color(0.16f, 0.12f, 0.09f),
+            UiAccent = new Color(0.12f, 0.45f, 0.42f), UiTrack = new Color(0.5f, 0.5f, 0.5f);
+        static readonly List<UI.Graphic> uiPanels = new List<UI.Graphic>(), uiAccents = new List<UI.Graphic>(), uiLabels = new List<UI.Graphic>();
+
+        static void BuildSettingsBoard()
+        {
+            // North wall, between the dresser and the east wall. A world-space canvas: 1 unit = 1 mm.
+            // Worked by poking it or pointing the ray at it.
+            const float w = 1100f, h = 860f;
+            var centre = new Vector3(-2.8f, 1.38f, NorthZ - 0.025f);
+            Block(bedroom, "SettingsFrame", new Vector3(centre.x - 0.58f, centre.y - 0.46f, NorthZ - 0.02f),
+                new Vector3(centre.x + 0.58f, centre.y + 0.46f, NorthZ), matWoodDark, false).isStatic = true;
+
+            var go = new GameObject("SettingsBoard");
+            go.transform.SetParent(bedroom, false);
+            var canvas = go.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            go.AddComponent<TrackedDeviceGraphicRaycaster>();
+            var rt = (RectTransform)go.transform;
+            rt.sizeDelta = new Vector2(w, h);
+            rt.position = centre;
+            rt.localScale = Vector3.one * 0.001f;
+
+            uiPanels.Clear();
+            uiAccents.Clear();
+            uiLabels.Clear();
+            uiPanels.Add(UiImage(UiRect(rt, "Panel", 0f, 0f, w, h), UiPanel));
+            UiText(rt, "Title", 50f, 25f, 1000f, 90f, 70f, "<b>Settings</b>");
+
+            var board = go.AddComponent<SettingsBoard>();
+            board.mixer = AssetDatabase.LoadAssetAtPath<UnityEngine.Audio.AudioMixer>("Assets/Yunfan/Audio/HouseMixer.mixer");
+            board.handFont = HandFont();
+            board.simpleFont = TMP_Settings.defaultFontAsset;
+            board.music = UiSlider(rt, "Music", 0, 0f, 1f, 1f);
+            board.sfx = UiSlider(rt, "Sound effects", 1, 0f, 1f, 1f);
+            board.ambience = UiSlider(rt, "Ambience", 2, 0f, 1f, 1f);
+            board.plainFont = UiToggle(rt, "Plain font", 3);
+            board.textSize = UiSlider(rt, "Text size", 4, 0.8f, 1.5f, 1f);
+            board.height = UiSlider(rt, "Player height", 5, -0.5f, 0.5f, 0f);
+            board.highContrast = UiToggle(rt, "High contrast", 6);
+            board.panels = uiPanels.ToArray();
+            board.accents = uiAccents.ToArray();
+            board.labels = uiLabels.ToArray();
+            board.click = Feedback(go.transform, "ClickFeedback", Vector3.zero, "sfx_click");
+        }
+
+        // x, y from the top left corner of the parent
+        static RectTransform UiRect(Transform parent, string name, float x, float y, float w, float h)
+        {
+            var r = (RectTransform)new GameObject(name, typeof(RectTransform)).transform;
+            r.SetParent(parent, false);
+            r.anchorMin = r.anchorMax = r.pivot = new Vector2(0f, 1f);
+            r.anchoredPosition = new Vector2(x, -y);
+            r.sizeDelta = new Vector2(w, h);
+            return r;
+        }
+
+        static RectTransform UiFill(Transform parent, string name, float inset = 0f)
+        {
+            var r = (RectTransform)new GameObject(name, typeof(RectTransform)).transform;
+            r.SetParent(parent, false);
+            r.anchorMin = Vector2.zero;
+            r.anchorMax = Vector2.one;
+            r.offsetMin = Vector2.one * inset;
+            r.offsetMax = Vector2.one * -inset;
+            return r;
+        }
+
+        static UI.Image UiImage(RectTransform r, Color color)
+        {
+            var image = r.gameObject.AddComponent<UI.Image>();
+            image.color = color;
+            return image;
+        }
+
+        static void UiText(Transform parent, string name, float x, float y, float w, float h, float size, string content)
+        {
+            var text = UiRect(parent, name, x, y, w, h).gameObject.AddComponent<TextMeshProUGUI>();
+            text.fontSize = size;
+            text.color = UiInk;
+            text.alignment = TextAlignmentOptions.MidlineLeft;
+            text.raycastTarget = false;
+            text.text = content;
+            uiLabels.Add(text);
+        }
+
+        static float UiRow(Transform parent, string label, int row)
+        {
+            float y = 130f + row * 100f;
+            UiText(parent, label + " Label", 50f, y, 440f, 100f, 52f, label);
+            return y;
+        }
+
+        static UI.Slider UiSlider(Transform parent, string label, int row, float min, float max, float value)
+        {
+            var r = UiRect(parent, label, 520f, UiRow(parent, label, row) + 28f, 520f, 44f);
+            UiImage(UiFill(r, "Background"), UiTrack);
+            var fill = UiFill(UiFill(r, "Fill Area"), "Fill");
+            uiAccents.Add(UiImage(fill, UiAccent));
+            var area = UiFill(r, "Handle Slide Area");
+            area.offsetMin = new Vector2(22f, 0f);
+            area.offsetMax = new Vector2(-22f, 0f);
+            var handle = UiFill(area, "Handle");
+            handle.sizeDelta = new Vector2(44f, 30f);
+            var knob = UiImage(handle, UiInk);
+            uiLabels.Add(knob);
+
+            var slider = r.gameObject.AddComponent<UI.Slider>();
+            slider.fillRect = fill;
+            slider.handleRect = handle;
+            slider.targetGraphic = knob;
+            slider.transition = UI.Selectable.Transition.None;
+            slider.navigation = new UI.Navigation { mode = UI.Navigation.Mode.None };
+            slider.minValue = min;
+            slider.maxValue = max;
+            slider.value = value;
+            return slider;
+        }
+
+        static UI.Toggle UiToggle(Transform parent, string label, int row)
+        {
+            var r = UiRect(parent, label, 520f, UiRow(parent, label, row) + 10f, 80f, 80f);
+            var box = UiImage(r, UiInk);
+            uiLabels.Add(box);
+            var check = UiImage(UiFill(r, "Checkmark", 14f), UiPanel);
+            uiPanels.Add(check);
+            var toggle = r.gameObject.AddComponent<UI.Toggle>();
+            toggle.targetGraphic = box;
+            toggle.graphic = check;
+            toggle.transition = UI.Selectable.Transition.None;
+            toggle.navigation = new UI.Navigation { mode = UI.Navigation.Mode.None };
+            toggle.isOn = false;
+            return toggle;
         }
 
         // ============================================================== helpers

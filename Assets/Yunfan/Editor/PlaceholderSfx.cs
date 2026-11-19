@@ -66,6 +66,14 @@ namespace Yunfan.EditorTools
                 case "radio_tune_b": return Melody(0.45f, 330f, 262f, 294f, 247f, 262f, 220f);
                 case "radio_static": return Mix(Loop(Noise(4.4f, 0f, 0.25f, 0.9f)), Concat(new float[Rate / 2],
                     Morse(0.1f), Morse(0.1f), Morse(0.1f), Morse(0.3f), Morse(0.3f), Morse(0.3f), Morse(0.1f), Morse(0.1f), Morse(0.1f)));
+                case "sfx_unlock": return Concat(Mix(Tone(0.08f, 300f, 40f, 0.7f), Noise(0.05f, 60f, 0.5f, 0.8f)), new float[Rate / 12], Mix(Tone(0.2f, 120f, 18f, 0.9f), Noise(0.08f, 40f, 0.4f, 0.3f)));
+                case "sfx_beep": return Buzz(0.08f, 1200f, 0.3f);
+                case "sfx_creak": return Mix(Buzz(0.5f, 83f, 0.35f), Buzz(0.5f, 131f, 0.2f), Noise(0.5f, 3f, 0.25f, 0.05f));
+                case "sfx_power": return Mix(Buzz(0.9f, 100f, 0.3f), Tone(0.9f, 200f, 2f, 0.2f), Noise(0.06f, 60f, 0.6f, 0.8f));
+                case "music_box": return Melody(0.42f, 1047f, 1319f, 1568f, 1319f, 1175f, 1397f, 1760f, 1397f, 1047f, 1319f, 1568f, 2093f, 1760f, 1568f, 1319f, 1047f);
+                case "music_calm": return Loop(Melody(0.6f, 262f, 330f, 392f, 330f, 349f, 440f, 392f, 330f, 294f, 349f, 330f, 262f, 247f, 294f, 262f, 262f, 262f));
+                case "music_tense": return Loop(Mix(Buzz(9.8f, 55f, 0.3f), Buzz(9.8f, 58.3f, 0.25f),
+                    Concat(new float[Rate], Tone(2f, 466f, 2f, 0.14f), new float[Rate], Tone(2f, 440f, 2f, 0.14f), new float[Rate / 2], Tone(2.2f, 311f, 1.5f, 0.14f))));
                 default: return null;
             }
         }
