@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using DeskSide.Avatar;
 using UniVRM10;
@@ -49,6 +49,9 @@ namespace FarmSide.Menu
             shiftClip = shift;
         }
 
+        bool deferWelcome;
+        internal void DeferArrivalWelcome() { deferWelcome = true; StopMenuSpeech(); }
+
         void Start()
         {
             expressions.Bind(model);
@@ -56,7 +59,7 @@ namespace FarmSide.Menu
             ready = true;
             ApplyHover();
             ScheduleShift();
-            if (speech != null && welcome == null)
+            if (speech != null && welcome == null && (!deferWelcome || endingRequested))
                 welcome = StartCoroutine(WelcomeSequence(endingRequested));
         }
 
@@ -120,7 +123,7 @@ namespace FarmSide.Menu
             if (ending)
             {
                 Present(KuriMenuReaction.EndingCongratulations, config.congratulationsSmile, new Vector2(0f, 0.06f));
-                foreach (var line in config.endingAWelcome)
+                foreach (var line in config.EndingWelcomeLines)
                     yield return PlayLineAndWait(line);
             }
             else if (mode == MenuTitleMode.Initial || config.playRevealedWelcome)

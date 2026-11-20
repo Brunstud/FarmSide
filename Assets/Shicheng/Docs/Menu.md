@@ -145,15 +145,16 @@ Settings 复用 Main 的相机与 XRI EventSystem。World Space Canvas 使用 `T
 
 `CreditsPlayer` 通过世界空间 Canvas、`RectMask2D` 和单份 TMP 内容滚动，使用 unscaled delta time。Initial 手动模式显示 Cozy Farm Simulator 与课程项目，Revealed 手动和两个自动模式显示 FarmSide 与致敬文字。它们共用成员名单，也不改变 Menu 的标题状态。
 
-- 菜单端调用 `MenuController.PlayCredits(CreditsMode, Action onComplete)`，返回值表示是否开始。自然结束或允许的 Skip 会调用一次 `onComplete`，并发出 `CreditsFinished(CreditsMode)`。页面销毁、中止或手动 Back 会取消当前播放。自动完成后保留尾页供查看，Back 或调用方接管下一步。
-- M5 处理 Ending A 时，可先订阅 `MenuController.EndingAWelcomeFinished`，再调用 `PlayEndingAWelcome()`，完成后调用 `PlayCredits(CreditsMode.EndingA, onComplete)`。欢迎演出期间禁用 Home 交互，自动 Credits 请求须等欢迎演出结束。
-- Ending B 在其他场景可以直接复用 `CreditsPlayer` 和当前 `CreditsConfig`。复制生成场景中 `Credits Display` 的世界空间 Canvas 布局，或在目标展示板上绑定 `CreditsPlayer` 的 Config、Viewport、Text，再调用 `PlayCredits(CreditsMode.EndingB, onComplete)`。独立视口不依赖 MenuController 或 XR Rig。目标场景的按钮和后续行为由宿主接线。
+- 菜单端调用 `MenuController.PlayCredits(CreditsMode, Action onComplete)`，返回值表示是否开始。自然结束或允许的 Skip 会调用一次 `onComplete`，并发出 `CreditsFinished(CreditsMode)`。页面销毁、中止或手动 Back 会取消当前播放。Ending A 自然结束或 Skip 后显示 Home。
 
-## 当前限制与 M5 接口
+## M5 双结局与菜单
 
-- `MenuSceneFlow.ReturnToMenu(Action<MenuController> onReady)` 从当前 Gameplay 加载 Menu，卸载 Finale 与三个农场子场景，保留 Main XR Origin、会话设置和现有存档。由能在场景卸载后继续运行的宿主执行。调用方先覆盖 Main 相机，处理 Gameplay 进度，再在 `onReady` 接收新菜单。Finale 自己的 ScreenFader 随 Finale 卸载，跨场景淡入需由常驻宿主持有。
-- Ending A 状态由 M5 的结局宿主通过回调传入。已解锁玩家可调用 `menu.SetTitleMode(MenuTitleMode.Revealed)`。本次为 Ending A 回归时，在可见的时机订阅 `EndingAWelcomeFinished`，调用 `PlayEndingAWelcome()`，回调中启动 `PlayCredits(CreditsMode.EndingA, onComplete)`。解锁状态的存储和 Finale 信号接线留给 M5。
-- Ending B 可在目标场景绑定同一 CreditsConfig 后调用 `CreditsPlayer.PlayCredits(CreditsMode.EndingB, onComplete)`。需要 M5 定义目的地、出生点、跨场景 Fade 所有权、结算与手电／手腕资源清理及 Credits 完成后的动作。现有 Finale 信号为 `story:finale_escaped` 和 `story:finale_returned`，无需将现有 Finale 调试流程改为正式结局。
+冷白出口由 Main 上的 `MenuSceneFlow` 接管。它复用 `ReturnToMenu` 的内部 `EnterMenu` 协程。先遮住 Main 相机，再 Additive 加载并暂时隐藏菜单。菜单已有的 ScreenFader 接手同一张不透明遮罩后，流程停用农场、停止 GameClock，依次卸载 Finale、Indoor、Outdoor、NPC。最后激活菜单、复位同一个 XR Origin 并把相机和共享天空交还 MenuRig。MenuLocalSky 恢复设备当地时间。
+
+菜单显示 FarmSide / A Tribute to MiSide / Restart，屏幕恢复可见后调用 `PlayEndingAWelcome()`。Main 监听 `EndingAWelcomeFinished`，三句空间对白结束后调用 `PlayCredits(CreditsMode.EndingA, onComplete)`。完成或允许的 Skip 回到 Home。Revealed 属于当前会话。Restart 继续使用已有 Day 1 入口。
+
+暖门的 Credits 直接在地下室使用同一 CreditsConfig 和 CreditsPlayer。测试入口、点位、可选音效及 M6 完成信号见 [Finale.md](Finale.md)。Editor 与 Quest 需分别验证遮罩、字幕和回归后的每个菜单按钮。
+
 - **Day 1 出生点已摆放。** `bed_side` 及新增日程点需按 [StoryPoints.md](StoryPoints.md) 确认配置和 NavMesh。正式剧情开场仍待制作。
 - Start 和 Restart 共用新一轮 Day 1 入口。重新载入 NPC 场景会生成新一轮黑板、状态、任务历史及触发缓存。沿用存档保护策略，保留已有剧情文件和永久解锁数据，且对新一轮入口跳过自动读档。Finale 死亡检查点重试仍在 Finale 内处理。
 - 完整 Start、Restart 和日程巡游依赖上述场景点位，APK 依赖 Build Profile 注册。代码中的重复加载入口已接通，三种模式转换、巡游和 Quest 表现须实测验收。

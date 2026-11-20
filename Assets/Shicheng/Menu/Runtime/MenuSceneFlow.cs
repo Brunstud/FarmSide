@@ -14,7 +14,7 @@ namespace FarmSide.Menu
     public enum FarmRunMode { Menu, StoryGameplay, SandboxGameplay }
 
     // Owns Main's scene transitions and reuses SceneBootstrap's farm scene list.
-    public sealed class MenuSceneFlow : MonoBehaviour
+    public sealed partial class MenuSceneFlow : MonoBehaviour
     {
         public const string MainPath = "Assets/Scenes/Main.unity";
         public const string MenuPath = "Assets/Shicheng/Scenes/Shicheng_Menu.unity";
@@ -279,6 +279,7 @@ namespace FarmSide.Menu
                     SetFarmSystems(true, allowLocomotion: false);
                 }
 
+                Ending = EndingStage.None;
                 Mode = loadingMode;
                 ready = true;
             }
@@ -474,10 +475,10 @@ namespace FarmSide.Menu
                 throw new InvalidOperationException("A loaded Main and an available, unloaded Menu scene are required.");
 
             var flow = FindOrCreate(main);
-            if (flow == null || flow.busy)
+            if (flow == null || flow.busy || flow.Ending != EndingStage.None)
                 throw new InvalidOperationException("Main is unavailable or is already changing modes.");
 
-            flow.StartCoroutine(flow.EnterMenu());
+            flow.StartCoroutine(flow.EnterMenu(null));
             while (flow.busy) yield return null;
             var scene = SceneManager.GetActiveScene();
             var menu = scene.path == MenuPath ? FindInScene<MenuController>(scene) : null;
@@ -485,21 +486,24 @@ namespace FarmSide.Menu
             onReady?.Invoke(menu);
         }
 
-        IEnumerator EnterMenu()
+        IEnumerator EnterMenu(ScreenFader endingCover)
         {
             // Main owns the scene operations so unloading the caller cannot strand a partial return.
             busy = true;
+            bool endingReturn = endingCover != null;
             SceneManager.sceneLoaded += StageMenuForReturn;
             try
             {
                 yield return LoadAdditive(MenuPath);
                 var scene = SceneManager.GetSceneByPath(MenuPath);
-                if (FindInScene<MenuController>(scene) == null)
+                var destination = FindInScene<MenuController>(scene);
+                if (destination == null || (endingCover != null && !destination.TryGetComponent<ScreenFader>(out _)))
                 {
                     if (scene.isLoaded) yield return SceneManager.UnloadSceneAsync(scene);
                     yield break;
                 }
 
+                if (endingCover != null) destination.GetComponent<ScreenFader>().TakeCover(endingCover);
                 SceneManager.SetActiveScene(main);
                 director?.Core?.AbortAll();
                 HideRoots(SceneManager.GetSceneByPath(FinalePath));
@@ -511,6 +515,8 @@ namespace FarmSide.Menu
                 {
                     Mode = FarmRunMode.Menu;
                     ShowMenuPresentation();
+                    if (endingReturn) destination.PrepareEndingArrival();
+                    else if (revealedThisSession) destination.SetTitleMode(MenuTitleMode.Revealed);
                 }
             }
             finally

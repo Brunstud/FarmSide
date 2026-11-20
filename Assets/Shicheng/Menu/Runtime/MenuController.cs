@@ -128,6 +128,17 @@ namespace FarmSide.Menu
             kuri.SetHover(hovered.Count == 0 ? null : performances.For(hovered[^1].ButtonCommand));
         }
 
+        internal bool WelcomePlaying => kuri.IsEndingWelcomePlaying;
+        bool endingArrival;
+        internal void PrepareEndingArrival()
+        {
+            endingArrival = true;
+            pendingButton = null;
+            SetTitleMode(MenuTitleMode.Revealed);
+            kuri.DeferArrivalWelcome();
+            SetHomeInput(false);
+        }
+
         public void PlayEndingAWelcome()
         {
             if (!Application.isPlaying || !isActiveAndEnabled || automaticCredits || kuri.IsEndingWelcomePlaying || transitioning) return;
@@ -142,7 +153,7 @@ namespace FarmSide.Menu
 
         void NotifyEndingWelcomeFinished()
         {
-            SetHomeInput(true);
+            SetHomeInput(!endingArrival);
             EndingAWelcomeFinished?.Invoke();
         }
 
@@ -159,11 +170,17 @@ namespace FarmSide.Menu
 
             pendingButton = null;
             creditsPlayer.StopCredits();
+            if (mode == CreditsMode.EndingA && endingArrival)
+            {
+                endingArrival = false;
+                SetHomeInput(true);
+            }
             ShowPage(Page.Credits);
             bool started = creditsPlayer.PlayCredits(mode, () =>
             {
                 automaticCredits = false;
                 RefreshCreditsControls();
+                if (mode == CreditsMode.EndingA) ShowPage(Page.Home);
                 CreditsFinished?.Invoke(mode);
                 onComplete?.Invoke();
             }, TitleMode == MenuTitleMode.Revealed);
@@ -182,7 +199,7 @@ namespace FarmSide.Menu
         }
 
         bool CanClick(MenuButton button) =>
-            isActiveAndEnabled && button.isActiveAndEnabled && !kuri.IsEndingWelcomePlaying && !transitioning &&
+            !endingArrival && isActiveAndEnabled && button.isActiveAndEnabled && !kuri.IsEndingWelcomePlaying && !transitioning &&
             (!automaticCredits || (CurrentPage == Page.Credits &&
                 (button == creditsPause || (button == creditsBack && creditsPlayer.CanSkip))));
 

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Linq;
 using FarmSide.Menu;
 using FarmSide.Story.Runtime;
@@ -21,6 +21,7 @@ static class StoryPointsSetup
         ("PlayerSpawns", "FarmLife_PlayerSpawn"),
         ("PlayerSpawns", "Day2_WakeSpawn"),
         ("PlayerSpawns", "Chase1_Checkpoint"),
+        ("PlayerSpawns", "ending_return_spawn"),
         (Navigation, MenuFarmSpawn.BedSideId),
         (Navigation, "farmhouse_door"),
         (Navigation, "kitchen_stove"),

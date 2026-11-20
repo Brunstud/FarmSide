@@ -1,4 +1,5 @@
 using System.Collections;
+using FarmSide.Menu;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.XR.Interaction.Toolkit.Interactors;
@@ -114,8 +115,9 @@ namespace FarmSide.Finale
                 case FinaleState.Running:
                     if (returnDoor != null && !ReturnDoorLit && LocalZ(head) > config.returnDoorLightZ)
                         returnDoor.LightUp(config.returnDoorLightSeconds);
-                    if (Inside(exitTrigger, head)) StartCoroutine(EndingRoutine(false));
-                    else if (ReturnDoorLit && Inside(returnTrigger, head)) StartCoroutine(EndingRoutine(true));
+                    if (Inside(exitTrigger, head)) ChooseDoor(false);
+                    else if (ReturnDoorLit && Inside(returnTrigger, head)) ChooseDoor(true);
+                    else lastDoorIssue = null;
                     break;
             }
         }
@@ -262,6 +264,57 @@ namespace FarmSide.Finale
 
         /// <summary>Debug Ctrl+7 / external: return ending now (from Idle or Running).</summary>
         public void ForceReturn() => ForceEnding(true);
+
+        string lastDoorIssue;
+        void ChooseDoor(bool returned)
+        {
+            if (lastDoorIssue != null) return;
+            var flow = FindAnyObjectByType<MenuSceneFlow>();
+            if (flow == null) { ForceEnding(returned); return; }
+            if (flow.Mode == FarmRunMode.StoryGameplay) RequestPresentation(flow, returned, false);
+        }
+
+        void RequestPresentation(MenuSceneFlow flow, bool returned, bool preview)
+        {
+            if (State != FinaleState.Idle && State != FinaleState.Running) return;
+            string issue = flow.StartEnding(this, returned, preview);
+            if (issue != null && issue != lastDoorIssue) Debug.LogWarning("[Finale] " + issue, this);
+            lastDoorIssue = issue;
+        }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        [ContextMenu("Preview Ending A")]
+        public void PreviewEndingA() => PreviewEnding(false);
+        [ContextMenu("Preview Ending B")]
+        public void PreviewEndingB() => PreviewEnding(true);
+        void PreviewEnding(bool returned)
+        {
+            if (!Application.isPlaying) return;
+            var flow = FindAnyObjectByType<MenuSceneFlow>();
+            if (flow != null) RequestPresentation(flow, returned, true);
+        }
+#endif
+
+        internal void CommitEnding(bool returned, bool preview)
+        {
+            bool running = State == FinaleState.Running;
+            State = returned ? FinaleState.Returned : FinaleState.Escaped;
+            director.Running = false;
+            director.ClearAll();
+            if (running && !preview) registry.EndRound();
+            if (vignette != null) vignette.Suppress();
+            if (darknessThreshold != null) darknessThreshold.enabled = false;
+        }
+
+        internal void RetireEndingEffects()
+        {
+            if (atmosphere != null) { atmosphere.Suppressed = true; atmosphere.Restore(); }
+            if (wristTag != null) Destroy(wristTag);
+            var lamp = HeldOrLastFlashlight();
+            PlaceFlashlightForEnding(FinalePlayer.Feet, FinalePlayer.FlatForward);
+            if (lamp != null && lamp.transform.parent == null && lamp.gameObject.scene != gameObject.scene)
+                UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(lamp.gameObject, gameObject.scene);
+        }
 
         void ForceEnding(bool returned)
         {

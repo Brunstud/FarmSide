@@ -317,6 +317,15 @@ namespace FarmSide.Story.Runtime
             }
         }
 
+        internal void RetireForEnding()
+        {
+            autoSave = false;
+            StoryBus.Signal -= OnSignal;
+            GameClock.OnHourPassed -= OnHourPassed;
+            Core?.AbortAll();
+            enabled = false;
+        }
+
         void OnDestroy()
         {
             StoryBus.Signal -= OnSignal;

@@ -18,6 +18,10 @@ namespace FarmSide.Finale
     [CreateAssetMenu(fileName = "FinaleConfig", menuName = "FarmSide/Finale Config")]
     public class FinaleConfig : ScriptableObject
     {
+        [Header("Ending B presentation")]
+        public GameObject endingBSet;
+        public AudioClip sealDoorClose, sealHammer, sealTape, sealFinalHit;
+
         public const int InitialRobotDefault = 4;
         public const int DeathRobotLimit = 6;
         public const int RobotLimit = 10;

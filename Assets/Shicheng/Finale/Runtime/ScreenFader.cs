@@ -119,6 +119,21 @@ namespace FarmSide.Finale
             if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(0f, 0f, 0f, 0f));
         }
 
+        // Both components use Main's camera. Transfer the already opaque quad before Finale unloads.
+        internal void TakeCover(ScreenFader source)
+        {
+            if (quad != null) Destroy(quad);
+            if (instance != null) Destroy(instance);
+            quad = source.quad;
+            instance = source.instance;
+            color = source.color;
+            attachedTo = source.attachedTo;
+            Alpha = source.Alpha;
+            source.quad = null;
+            source.instance = null;
+            source.Alpha = 0f;
+        }
+
         void OnDestroy()
         {
             if (quad != null) Destroy(quad);

@@ -56,10 +56,10 @@
 | Point ID | 层级路径或现有接口 | 类型／使用者／NavMesh | 状态 | 剧情节点、现有引用与摆放约定 |
 | --- | --- | --- | --- | --- |
 | `Finale_Checkpoint` | `Shicheng_Finale/…/EntrancePoint` | 锚点／玩家／否 | 复用 | `FinaleController` 捕获或重来时使用既有入口。黑暗房间的机器人路径使用 Finale 自己烘焙的 NavMesh。 |
-| `ending_a_menu_return` | Menu 的 Main XR 出生姿态 | Spawn／玩家／否 | 复用接口 | `ExitDoor`／`ExitPoint` 是冷白出口，现有 `story:finale_escaped` 提供接线点。菜单由 `ReturnToMenu` 接管，信号到菜单的剧情衔接留给 M5。 |
-| `ending_b_player_return` | Finale 的 `ending_return_spawn` | 既有 ID 合同／玩家／否 | 复用接口，摆位待确认 | `ReturnDoor` 是暖色入口。`FinaleController` 使用 `ending_return_spawn`，回退用 `ending_spawn`，手电用 `ending_flashlight`，再发 `story:finale_returned`。三个 ID 在当前序列化场景中均未找到具体摆位。 |
-| `ending_b_kuri_wait` | `EndingAnchors/ending_b_kuri_wait` | Anchor／栗子／演出锚点无需 | 待生成及摆放 | 暖门返回后的栗子演出参照。配合玩家回归点手工确认视线和距离，暂无结局绑定。 |
-| `ending_b_sealed_door` | 同 `finale_old_door` 的真实门 | 交互／玩家／否 | 复用 | 回头结局中封闭的是原地下室旧门，锁定规则留给 M5。 |
+| `ending_a_menu_return` | Main XR 菜单姿态 | Spawn／玩家／否 | 复用 | 冷白门进入 Ending A，由 Main 的菜单加载流程复位。 |
+| `ending_return_spawn` | `PlayerSpawns/ending_return_spawn` | Spawn／玩家／否 | 已加入生成目录，待摆放 | Ending B 玩家回归点（设计名 ending_b_player_return）。放于地下室地面、旧门负局部 Z 一侧。玩家朝向由回归点指向栗子的水平方向决定。 |
+| `ending_b_kuri_wait` | `EndingAnchors/ending_b_kuri_wait` | Anchor／栗子／否 | 已生成，保存场景中尚未确认 | 暖门对白的静态站位。与玩家至少相隔 0.65 m，玩家面向栗子时旧门应在身后。两点均须人工确认。 |
+| `ending_b_sealed_door` | Finale 的 `EntryGate` | 实体门／玩家／否 | 复用 | 封板继承现有门框姿态。封闭门扇提供实体碰撞，禁止钥匙、推门及再次进入。 |
 | `FarmLife_PlayerSpawn` | `PlayerSpawns/FarmLife_PlayerSpawn` | Spawn／玩家／否 | 已摆放，模式待接线 | 独立早晨出生的预留点。Sandbox 仍从 Main 调试姿态进入。农活邀请、昼夜循环和栗子日常可复用农田、农舍和养殖区站位。 |
 | NPC 实际睡眠站位 | 未分配 | 导航／栗子／是 | 待设计 | 床侧的教学站位已经明确，栗子的专用睡位待确认。`NpcStatsConfig.sleepPoint` 为空，夜间休息在当前位置播放。 |
 

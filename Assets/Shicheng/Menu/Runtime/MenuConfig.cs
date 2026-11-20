@@ -159,7 +159,10 @@ namespace FarmSide.Menu
         public Line initialWelcome = new("Welcome to FarmSide. I've been waiting for you so long.");
         public bool playRevealedWelcome;
         public Line revealedWelcome = new("Welcome back, Sunshine.");
-        public Line[] endingAWelcome =
+        public Line[] endingAWelcome = DefaultEndingWelcome();
+        internal Line[] EndingWelcomeLines => endingAWelcome != null && endingAWelcome.Length != 0 ? endingAWelcome : DefaultEndingWelcome();
+
+        static Line[] DefaultEndingWelcome() => new Line[]
         {
             new("You made it, Sunshine!"),
             new("I'm so proud of you."),

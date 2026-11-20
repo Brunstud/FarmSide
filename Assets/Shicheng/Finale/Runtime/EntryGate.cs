@@ -7,7 +7,7 @@ namespace FarmSide.Finale
 {
     public sealed class EntryGate : MonoBehaviour
     {
-        public enum GateState { Locked, Unlocked, Open }
+        public enum GateState { Locked, Unlocked, Open, Sealed }
 
         public const string SignalUnlocked = "finale:gate_unlocked";
         public const string SignalOpen = "finale:gate_open";
@@ -130,8 +130,18 @@ namespace FarmSide.Finale
             GameEvents.Raise(SignalUnlocked);
         }
 
+        internal void SealForEnding()
+        {
+            State = GateState.Sealed;
+            opening = false;
+            SetAngle(0f);
+            leaf.enabled = true;
+            enabled = false;
+        }
+
         public void OpenImmediately()
         {
+            if (State == GateState.Sealed) return;
             SetAngle(1f);
             if (leaf != null) leaf.enabled = false;
             opening = false;

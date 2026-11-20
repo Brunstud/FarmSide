@@ -190,11 +190,7 @@ Idle ──(相机进入 EntryTrigger)──► Running ──(被碰到或主�
 
 **主动重来**。Running 时长按左手菜单键 2 秒（桌面 Home），左腕名牌旁的圆环显示进度。提前松开会取消，同一次长按最多触发一次。放弃时发 `finale:give_up`，写入同一套死亡记录并执行清算。清算期间的重复死亡输入会被当前状态挡住。
 
-**逃脱（→ Escaped）**：1.5 s 淡入冷白色 → 清除机器人 → 黑暗恢复 → XR Origin 移到 NPCPoint `ending_spawn`（面朝它的 forward；没有就警告并留在原地）→
-手电放到 `ending_flashlight` → `Raise("story:finale_escaped")` → 1.5 s 淡出。
-
-**回头（→ Returned）**：1.5 s 淡入暖琥珀色 → 清除机器人 → 黑暗恢复 → XR Origin 移到 `ending_return_spawn`（没有就警告并用 `ending_spawn`，再没有就原地）→
-手电放到 `ending_flashlight`（没有就在玩家脚边）→ `Raise("story:finale_returned")` → 1.5 s 淡出。
+**正式双门**。StoryGameplay 中冷白 ExitTrigger 和已点亮暖门的 ReturnTrigger 进入 M5 演出，详细接线与验收见下节。单独运行 Finale 的旧房间调试仍可使用本地传送与淡入流程。
 
 ### 4.1 SafeZone（回头是容易的，逃脱是困难的）
 
@@ -259,8 +255,8 @@ Blacklight 由光锥曝光驱动。Invisible Writing 单独使用玩家视线方
 | `finale:give_up` | FinaleController | Running 中长按完成，进入重置 |
 | `finale:note_read:<index>` | CopyRegistry | 零基索引，对应 `FinaleConfig.uvNotes`，每局每条首次读完时发一次 |
 | `finale:liquidation_done` | FinaleController | 每次清算完成并恢复正常机器人流程时发一次 |
-| `story:finale_escaped` | FinaleController | 逃脱结局，玩家已被移到 ending_spawn |
-| `story:finale_returned` | FinaleController | **回头结局**，玩家已被移到 ending_return_spawn（或回退点） |
+| `story:finale_escaped` | FinaleController | 正式 A 已遮挡，即将从农场回菜单 |
+| `story:finale_returned` | FinaleController | 正式 B 已回到确认的地下室站位，门已封闭 |
 | `wrist_tag:remove` | **剧情系统**（以后） | WristTag.RemoveAnimated()：名牌从手腕上滑落、淡出。回头结局的剧情（她解下你的丝带）由剧情系统发 |
 | `wrist_tag:attach` | **剧情系统**（以后） | WristTag.Attach()：第一天给玩家系上名牌 |
 | `noise` | 队友 / 调试 Ctrl+5 | 唤醒玩家 8 m 内的休眠机器人（剧情系统也监听它：noise_made） |
@@ -427,3 +423,25 @@ pivot 约定：落地道具 y = 0 在地面；墙上道具（Niche、Pegboard、
 | 会话 B | 代码完成，待 Unity / Quest 验收 | 六条 UV 留言、视角刻字、名字池、名字墙清算、死亡点名单和调试 |
 
 待办：达到上限后，可考虑把最早的死亡机器人重新命名并移到新的死亡地点。会话 B 保留前六次死亡的机器人身份和地点。
+
+## M5 双结局与独立验收
+
+Main 上现有的 `MenuSceneFlow.Ending` 记录转场、欢迎、封门、Credits 和完成阶段。冷白门和暖门都由 FinaleController 检测 Main 相机进入触发区。选择成功时即锁定终局状态、停止追捕与死亡判定。正式选择信号分别是 `story:finale_escaped` 和 `story:finale_returned`。任何持久化解锁应等待 Credits 后的完成信号。
+
+**Ending A**。Main 持有切换协程。冷白遮罩完全覆盖后 Additive 加载并暂时隐藏 Menu，将同一张相机遮罩交给菜单已有 ScreenFader，再停农场、卸载 Finale 和三个 Gameplay 子场景。激活 Menu、复位 Main XR、交还天空并显示 Revealed 标题。淡入后 `MenuController.PlayEndingAWelcome()` 使用现有栗子与空间字幕，`EndingAWelcomeFinished` 后播放 EndingA Credits，结束返回 Home。Settings 和 Restart 继续使用当前会话。
+
+**Ending B**。暖色遮挡期间以 `FinalePlayer.TeleportTo` 调整唯一 XR Origin，玩家脚底落在 `PlayerSpawns/ending_return_spawn`，水平面向 `EndingAnchors/ending_b_kuri_wait`。两者在 Shicheng_NPC 的 StoryPoints 内按唯一 ID 查找，均须确认。栗子在静态表演期间释放导航控制，保留原模型、Animator、表情和空间字幕。Shicheng 的 EntryGate 关闭并恢复门扇碰撞，暖门光幕熄灭，木板、封条和钉子在睁眼前就位。地下室环境归 Yunfan，封闭的是 Shicheng_Finale 的旧门。请在叠加场景中检查门框与地下室通道的对齐。
+
+三句对白按惊讶、释然、微笑播放。门边 3D AudioSource 在对白后依次播放关门、敲击、拉封条和重击。最后一个声音结束后留六秒自由观察，再在当时水平视线前展示世界空间 EndingB Credits。完成后场景、封板与 CompleteB 状态保留。
+
+**首次配置及测试**
+
+1. 在 Edit Mode 执行 `FarmSide/Tools/Build/Finale/Setup Ending B Presentation`。该命令在独立预览场景创建 `Assets/Shicheng/Prefabs/EndingBSet.prefab`，并绑定到现有 FinaleConfig 的 Ending B Set。已绑定时重复执行会直接返回。展示板复用 Menu Builder 的 Credits 布局及同一份 CreditsConfig。无需执行 Build Finale Scene。
+2. 可在 FinaleConfig 的 Seal Door Close、Seal Hammer、Seal Tape、Seal Final Hit 上绑定四个真实 AudioClip。留空时相应段落静音。封板和展示板共用上述 Prefab，无需手工拖入场景。
+3. 执行 Setup Story Points 补齐缺少的玩家回归点。在地下室摆放玩家与栗子两个点，使门位于玩家身后。选择这两个点执行 Confirm Selected Story Points，再手工保存。当前文件审计时栗子点尚未确认，玩家回归点尚未生成。A 可以先独立测试。详见 [StoryPoints.md](StoryPoints.md)。
+4. Open All Scenes → Play → `FarmSide/Tools/Debug/Finale/Preview Ending A`。检查白色遮挡、Hierarchy 仅余 Main + Menu、一个启用的 XR Origin / AudioListener / EventSystem、当地时间天空、三句空间字幕、滚动名单、Home 与 Restart。退出 Play，再进入并选 Preview Ending B。检查即时回头也已封门、门扇阻挡、字幕和声音方位、自由观察及地下室名单。重复触发时仍只完成一次。再进入新的 Sandbox 验证日程、Reaction 和 Finale 死亡重试。
+5. Editor / Development 的默认快捷键是 Ctrl+2 和 Ctrl+7。预览使用正式演出，跳过终局回合记录与正式选择、完成信号。正式包只由 StoryGameplay 的门触发。Quest 上另验双眼覆盖、物理转头、玩家脚底和空间声方向。
+
+**Quest 打包前**。仓库默认构建列表目前仅含 Main、NPC、Indoor、Outdoor。由 Build Profile 所有者核对实际 Quest 配置，在 Main 保持首场景的前提下启用 Shicheng_Menu 和 Shicheng_Finale。Editor 的按路径加载不会验证 APK 已打包这两个场景。
+
+**M6 接口**。正式 Credits 自然完成或允许的 Skip 后，GameEvents 发一次 `story:ending_a_complete` 或 `story:ending_b_complete`。菜单另有 `CreditsFinished(CreditsMode)`；独立展示板使用 CreditsPlayer 的 onComplete。Revealed 当前由 Main 在会话内保存。Restart 走 MenuController 既有 RequestFarmEntry；自由模式可复用 MenuSceneFlow 的 BootSandbox、StageFarmLoad 和 StartSandboxClock，其出生与正式进度策略由 M6 定义。
