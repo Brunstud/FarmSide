@@ -13,14 +13,9 @@ namespace FarmSide.Menu
 {
     public enum FarmRunMode { Menu, StoryGameplay, SandboxGameplay }
 
-    // Owns Main's temporary Menu state. SceneBootstrap remains the farm loader.
+    // Owns Main's scene transitions and reuses SceneBootstrap's farm scene list.
     public sealed class MenuSceneFlow : MonoBehaviour
     {
-        public interface IGameplaySceneLoader
-        {
-            void LoadGameplay(Action<Exception> completed);
-        }
-
         public const string MainPath = "Assets/Scenes/Main.unity";
         public const string MenuPath = "Assets/Shicheng/Scenes/Shicheng_Menu.unity";
 #if UNITY_EDITOR
@@ -29,21 +24,21 @@ namespace FarmSide.Menu
         const string FinalePath = "Assets/Shicheng/Scenes/Shicheng_Finale.unity";
 
         readonly Dictionary<Behaviour, bool> farmBehaviours = new();
-        readonly Dictionary<Renderer, bool> farmRenderers = new();
         readonly Dictionary<ControllerInputActionManager, bool> smoothMotionModes = new();
         readonly Dictionary<GameObject, bool> menuPresentation = new();
-        SceneBootstrap bootstrap;
         XROrigin origin;
         GameClock clock;
+        SkyController sky;
+        StarField stars;
         Scene main, menuScene;
         Vector3 mainPosition;
         Quaternion mainRotation;
         float sandboxHour, sandboxFlowSpeed;
-        AsyncOperation finaleLoad;
+        AsyncOperation farmLoad;
         NpcDirector director;
         Exception farmLoadError;
         FarmRunMode loadingMode;
-        bool usedLegacyStart, loadingFarm, busy, rollingBack;
+        bool busy, rollingBack;
 
         public FarmRunMode Mode { get; private set; }
 
@@ -77,7 +72,6 @@ namespace FarmSide.Menu
             // before booting Menu, even when the Menu scene itself needs to load or fails validation.
             var flow = FindOrCreate(main);
             if (flow == null) return;
-            flow.bootstrap.enabled = false;
             flow.Mode = intent;
             if (intent == FarmRunMode.SandboxGameplay)
             {
@@ -99,10 +93,10 @@ namespace FarmSide.Menu
         static MenuSceneFlow FindOrCreate(Scene main)
         {
             var bootstrap = FindInScene<SceneBootstrap>(main);
+            if (bootstrap != null) bootstrap.enabled = false;
             var origin = FindInScene<XROrigin>(main);
             if (bootstrap == null || origin == null || origin.Camera == null)
             {
-                if (bootstrap != null) bootstrap.enabled = false;
                 Debug.LogError("[Menu] Main must provide SceneBootstrap and its XR Origin camera.");
                 return null;
             }
@@ -110,7 +104,6 @@ namespace FarmSide.Menu
 
             var flow = bootstrap.gameObject.AddComponent<MenuSceneFlow>();
             flow.main = main;
-            flow.bootstrap = bootstrap;
             flow.origin = origin;
             flow.clock = FindInScene<GameClock>(main);
             if (flow.clock != null)
@@ -125,15 +118,11 @@ namespace FarmSide.Menu
             foreach (var input in origin.GetComponentsInChildren<ControllerInputActionManager>(true))
                 flow.smoothMotionModes.Add(input, input.smoothMotionEnabled);
 
-            var sky = FindInScene<SkyController>(main);
-            if (sky != null)
-            {
-                foreach (var item in sky.GetComponentsInChildren<Behaviour>(true))
-                    if (item is SkyController or GameClock or TimeRules or Light or StarField)
-                        flow.farmBehaviours.Add(item, item.enabled);
-                foreach (var renderer in sky.GetComponentsInChildren<Renderer>(true))
-                    flow.farmRenderers.Add(renderer, renderer.enabled);
-            }
+            flow.sky = FindInScene<SkyController>(main);
+            if (flow.sky != null) flow.farmBehaviours.Add(flow.sky, flow.sky.enabled);
+            flow.stars = FindInScene<StarField>(main);
+            var timeRules = FindInScene<TimeRules>(main);
+            if (timeRules != null) flow.farmBehaviours.Add(timeRules, timeRules.enabled);
             if (flow.clock != null)
                 flow.farmBehaviours.TryAdd(flow.clock, flow.clock.enabled);
             return flow;
@@ -181,14 +170,12 @@ namespace FarmSide.Menu
             }
             menuScene = scene;
 
-            // Menu is authored around the standalone rig pose. Main normally faces the opposite way.
+            // Align Main's rig with the authored menu layout.
             origin.Origin.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
             Physics.SyncTransforms();
             menu.BindSceneFlow(this);
+            if (menu.TryGetComponent<MenuRig>(out var rig)) rig.BindMain(origin, sky, stars);
             RouteMainMusic(menu.Config);
-#if UNITY_EDITOR
-            MenuRig.EnsureEditorSimulator(transform);
-#endif
             return true;
         }
 
@@ -214,16 +201,12 @@ namespace FarmSide.Menu
                 if (item.Key != null)
                     item.Key.enabled = enabled && item.Value &&
                         (allowLocomotion || item.Key is not LocomotionProvider) && (allowTimeRules || item.Key is not TimeRules);
-            foreach (var item in farmRenderers)
-                if (item.Key != null) item.Key.enabled = enabled && item.Value;
             foreach (var item in smoothMotionModes)
                 if (item.Key != null) item.Key.smoothMotionEnabled = !enabled || !allowLocomotion || item.Value;
         }
 
         string FarmLoadBlocker()
         {
-            if (usedLegacyStart && bootstrap is not IGameplaySceneLoader)
-                return "Entering the farm again requires the shared SceneBootstrap gameplay load entry point.";
             foreach (var name in SceneBootstrap.Scenes)
                 if (!SceneManager.GetSceneByName(name).isLoaded && !Application.CanStreamedLevelBeLoaded(name))
                     return $"Add the enabled farm scene '{name}' to the active Build Profile.";
@@ -243,17 +226,15 @@ namespace FarmSide.Menu
             {
                 SetFarmSystems(true, allowTimeRules: false);
                 StartSandboxClock();
-                BeginFarmLoad(FarmRunMode.SandboxGameplay);
-                while (loadingFarm) yield return null;
-                if (farmLoadError != null)
-                {
-                    Debug.LogException(farmLoadError, this);
-                    yield break;
-                }
-                yield return LoadFinale();
+                StageFarmLoad(FarmRunMode.SandboxGameplay);
+                // Let the Editor finish restoring any scenes already open for Play.
+                yield return null;
+                yield return LoadFarm();
+                if (farmLoadError != null) Debug.LogException(farmLoadError, this);
             }
             finally
             {
+                SceneManager.sceneLoaded -= StageFarmScene;
                 busy = false;
             }
         }
@@ -270,11 +251,10 @@ namespace FarmSide.Menu
                 if (preview) StartSandboxClock();
                 else if (clock != null) clock.JumpTo(MenuFarmSpawn.Day1StartHour, 0f);
 
-                BeginFarmLoad(preview ? FarmRunMode.SandboxGameplay : FarmRunMode.StoryGameplay);
-                while (loadingFarm) yield return null;
+                StageFarmLoad(preview ? FarmRunMode.SandboxGameplay : FarmRunMode.StoryGameplay);
+                yield return LoadFarm();
                 if (farmLoadError != null) throw farmLoadError;
 
-                yield return LoadFinale();
                 if (!eye.CoverCurrentCamera()) throw new InvalidOperationException("Could not cover the Main XR camera.");
 
                 if (preview)
@@ -285,8 +265,7 @@ namespace FarmSide.Menu
                 else
                 {
                     yield return null;
-                    MenuFarmSpawn.ValidateDay1(director);
-                    MenuFarmSpawn.PlaceInIndoor(SceneManager.GetSceneByName(MenuFarmSpawn.IndoorScene), menu.Config.day1SpawnPath);
+                    MenuFarmSpawn.PlaceAtDay1Spawn(menu.Config.day1SpawnPath, director);
                     while (!director.actor.IsReady) yield return null;
                     if (!director.BeginDay1()) throw new InvalidOperationException("The Day 1 director could not start intro_wake.");
                     SetFarmSystems(true, allowLocomotion: false);
@@ -297,6 +276,7 @@ namespace FarmSide.Menu
             }
             finally
             {
+                SceneManager.sceneLoaded -= StageFarmScene;
                 if (!ready) RestoreMenu();
             }
         }
@@ -308,34 +288,24 @@ namespace FarmSide.Menu
             clock.StartFlow(sandboxFlowSpeed);
         }
 
-        void BeginFarmLoad(FarmRunMode mode)
+        void StageFarmLoad(FarmRunMode mode)
         {
             loadingMode = mode;
-            loadingFarm = true;
             farmLoadError = null;
-            SceneManager.sceneLoaded += StageFarmNpc;
-            StageFarmNpc(SceneManager.GetSceneByName(MenuFarmSpawn.NpcScene), LoadSceneMode.Additive);
-            try
-            {
-                var blocker = FarmLoadBlocker();
-                if (blocker != null) throw new InvalidOperationException(blocker);
-                if (bootstrap is IGameplaySceneLoader loader) loader.LoadGameplay(FarmLoaded);
-                else
-                {
-                    usedLegacyStart = true;
-                    SceneBootstrap.AllScenesLoaded += LegacyFarmLoaded;
-                    bootstrap.enabled = true;
-                }
-            }
-            catch (Exception error)
-            {
-                FarmLoaded(error);
-            }
+            SceneManager.sceneLoaded += StageFarmScene;
+            StageFarmScene(SceneManager.GetSceneByName(MenuFarmSpawn.NpcScene), LoadSceneMode.Additive);
+            StageFarmScene(SceneManager.GetSceneByPath(FinalePath), LoadSceneMode.Additive);
         }
 
-        void StageFarmNpc(Scene scene, LoadSceneMode mode)
+        void StageFarmScene(Scene scene, LoadSceneMode mode)
         {
-            if (rollingBack || !scene.isLoaded || scene.name != MenuFarmSpawn.NpcScene) return;
+            if (!scene.isLoaded) return;
+            if (scene.path == FinalePath && loadingMode == FarmRunMode.StoryGameplay)
+            {
+                var devBootstrap = FindInScene<FinaleDevBootstrap>(scene);
+                if (devBootstrap != null) devBootstrap.enabled = false;
+            }
+            if (scene.name != MenuFarmSpawn.NpcScene) return;
             try
             {
                 bool sandbox = loadingMode == FarmRunMode.SandboxGameplay;
@@ -365,48 +335,39 @@ namespace FarmSide.Menu
             }
         }
 
-        void LegacyFarmLoaded() => FarmLoaded(null);
-
-        void FarmLoaded(Exception error)
+        IEnumerator LoadFarm()
         {
-            SceneBootstrap.AllScenesLoaded -= LegacyFarmLoaded;
-            SceneManager.sceneLoaded -= StageFarmNpc;
-            bootstrap.enabled = false;
-            farmLoadError ??= error;
-            if (farmLoadError == null)
-                foreach (var name in SceneBootstrap.Scenes)
-                    if (!SceneManager.GetSceneByName(name).isLoaded)
-                    {
-                        farmLoadError = new InvalidOperationException($"The farm loader did not load '{name}'.");
-                        break;
-                    }
-            loadingFarm = false;
+            var blocker = FarmLoadBlocker();
+            if (blocker != null) farmLoadError ??= new InvalidOperationException(blocker);
+            if (farmLoadError != null) yield break;
+
+            foreach (var name in SceneBootstrap.Scenes)
+            {
+                if (SceneManager.GetSceneByName(name).isLoaded) continue;
+                yield return LoadFarmScene(name);
+                if (farmLoadError != null) yield break;
+            }
+            if (!SceneManager.GetSceneByPath(FinalePath).isLoaded) yield return LoadFarmScene(FinalePath);
         }
 
-        IEnumerator LoadFinale()
+        IEnumerator LoadFarmScene(string id)
         {
-            if (SceneManager.GetSceneByPath(FinalePath).isLoaded) yield break;
-            if (loadingMode == FarmRunMode.StoryGameplay) SceneManager.sceneLoaded += StageStoryFinale;
+            bool finale = id == FinalePath;
             try
             {
-                finaleLoad = LoadAdditive(FinalePath);
-                if (finaleLoad == null) throw new InvalidOperationException("Could not start loading Shicheng_Finale.");
-                yield return finaleLoad;
-                finaleLoad = null;
+                farmLoad = finale ? LoadAdditive(id) : SceneManager.LoadSceneAsync(id, LoadSceneMode.Additive);
+                if (farmLoad == null) throw new InvalidOperationException($"Could not start loading '{id}'.");
             }
-            finally
+            catch (Exception error)
             {
-                SceneManager.sceneLoaded -= StageStoryFinale;
+                farmLoadError = error;
             }
-            if (!SceneManager.GetSceneByPath(FinalePath).isLoaded)
-                throw new InvalidOperationException("Shicheng_Finale did not load.");
-        }
 
-        static void StageStoryFinale(Scene scene, LoadSceneMode mode)
-        {
-            if (scene.path != FinalePath) return;
-            var devBootstrap = FindInScene<FinaleDevBootstrap>(scene);
-            if (devBootstrap != null) devBootstrap.enabled = false;
+            if (farmLoad == null) yield break;
+            yield return farmLoad;
+            farmLoad = null;
+            var scene = finale ? SceneManager.GetSceneByPath(id) : SceneManager.GetSceneByName(id);
+            if (!scene.isLoaded) farmLoadError ??= new InvalidOperationException($"Farm scene '{id}' did not load.");
         }
 
         internal void FinishFarmEntry(bool success)
@@ -485,13 +446,12 @@ namespace FarmSide.Menu
 
         IEnumerator FinishRollback()
         {
-            // Unity cannot cancel a scene activation already queued by SceneBootstrap.
-            while (loadingFarm || (finaleLoad != null && !finaleLoad.isDone)) yield return null;
+            // Unity cannot cancel the scene activation already queued before a fade timed out.
+            if (farmLoad != null && !farmLoad.isDone) yield return farmLoad;
             yield return UnloadFarm();
             SceneManager.sceneLoaded -= HideLateFarmScene;
-            bootstrap.enabled = false;
             director = null;
-            finaleLoad = null;
+            farmLoad = null;
             rollingBack = busy = false;
         }
 
@@ -532,7 +492,6 @@ namespace FarmSide.Menu
                     yield break;
                 }
 
-                bootstrap.enabled = false;
                 SceneManager.SetActiveScene(main);
                 director?.Core?.AbortAll();
                 HideRoots(SceneManager.GetSceneByPath(FinalePath));
@@ -603,9 +562,7 @@ namespace FarmSide.Menu
 
         void OnDestroy()
         {
-            SceneBootstrap.AllScenesLoaded -= LegacyFarmLoaded;
-            SceneManager.sceneLoaded -= StageFarmNpc;
-            SceneManager.sceneLoaded -= StageStoryFinale;
+            SceneManager.sceneLoaded -= StageFarmScene;
             SceneManager.sceneLoaded -= HideLateFarmScene;
             SceneManager.sceneLoaded -= StageMenuForReturn;
         }

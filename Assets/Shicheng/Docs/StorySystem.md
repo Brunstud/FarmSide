@@ -543,7 +543,7 @@ NpcDirector 右键菜单：Start Task、Skip Step、Restart Task、Next Story Ta
 - **SandboxGameplay** 保留 Reaction、Routine 和 NPC 状态模型，关闭自动 Story、自动读档、启动调试任务及自动存档。`StoryClock` 只读，Main 自由推进 `GameClock`。可显式用导演组件的 Start Task 启动单个任务。日程移动须配置 `schedule.csv` / `routes.csv` 依赖的 `NPCPoint` 和 NavMesh。
 - **Menu** 保留 Main 时钟实例并暂停其推进。农场场景尚未载入，或者已在显式返回时卸载。
 
-Day 1 的 `intro_wake` 已在现有脚本内。正式农场的玩家脚底锚点和 `bed_side` 接口待接线，后者当前只在 StoryTest 存在。启动入口、Build Profile 和共享 Bootstrap 接口见 [Menu.md](Menu.md)。
+Day 1 的 `intro_wake` 已在现有脚本内。M4.7 起用 **FarmSide → Tools → Build → NPC → Setup Story Points** 在 `Shicheng_NPC/StoryPoints` 补齐玩家脚底锚点及 `bed_side`，然后在加载农场后手动摆放和验证 NavMesh。后续 Day 1–3 剧情开发先阅读 [Menu.md 的统一剧情点位](Menu.md#m47-统一剧情点位)，优先复用集中点位，避免在 Indoor 或 Outdoor 中重复注册相同的 NPCPoint ID。
 
 ### 场景接线参考
 

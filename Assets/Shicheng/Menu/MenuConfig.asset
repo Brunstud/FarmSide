@@ -12,7 +12,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b402c29833f24ed1ab82cd7dae725e73, type: 3}
   m_Name: MenuConfig
   m_EditorClassIdentifier: Assembly-CSharp::FarmSide.Menu.MenuConfig
-  xrOriginPrefab: {fileID: 1717954561962503725, guid: f6336ac4ac8b4d34bc5072418cdc62a0, type: 3}
   kuriModel: {fileID: -1728013695380148634, guid: bd9fa8c2f3a758e47a12af6254263e1b, type: 3}
   kuriAnimator: {fileID: 9100000, guid: bb1ad5ff3838b904198fd4071f055fc4, type: 2}
   skybox: {fileID: 2100000, guid: 76a0a4faae775044aae84d201c21acbc, type: 2}
@@ -36,7 +35,6 @@ MonoBehaviour:
   kuriScale: 1
   groundSize: {x: 5, y: 5}
   groundDepth: 0.18
-  sunAngles: {x: 47, y: -32, z: 0}
   grass: {r: 0.39, g: 0.54, b: 0.25, a: 1}
   wood: {r: 0.48, g: 0.28, b: 0.15, a: 1}
   slate: {r: 0.075, g: 0.19, b: 0.15, a: 1}

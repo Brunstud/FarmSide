@@ -3,7 +3,6 @@ using TMPro;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Audio;
-using UnityEngine.Rendering;
 using UnityEngine.UI;
 using UnityEngine.XR.Interaction.Toolkit.UI;
 using Yunfan;
@@ -47,41 +46,6 @@ namespace FarmSide.Menu
                 EditorUtility.SetDirty(config);
                 AssetDatabase.SaveAssetIfDirty(config);
             }
-        }
-
-        static MenuLocalSky BuildLocalSky(Light sun, MenuConfig config)
-        {
-            var environment = sun.transform.parent;
-            var profileObject = Child(environment, "Shared Sky Profile (Inactive)").gameObject;
-            profileObject.SetActive(false);
-            var profile = profileObject.AddComponent<SkyController>();
-            profile.enabled = false;
-            profile.sunYaw = config.sunAngles.y;
-            profile.EnsureDefaults();
-
-            var moon = Child(environment, "Moon").gameObject.AddComponent<Light>();
-            moon.type = LightType.Directional;
-            moon.shadows = LightShadows.None;
-            moon.enabled = false;
-            var moonMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Shared/Art/Sky/Moon_Disc.mat");
-            MeshRenderer disc = null;
-            if (moonMaterial != null)
-            {
-                var moonObject = GameObject.CreatePrimitive(PrimitiveType.Quad);
-                moonObject.name = "Moon Disc";
-                moonObject.transform.SetParent(environment, false);
-                UnityEngine.Object.DestroyImmediate(moonObject.GetComponent<Collider>());
-                disc = moonObject.GetComponent<MeshRenderer>();
-                disc.sharedMaterial = moonMaterial;
-                disc.shadowCastingMode = ShadowCastingMode.Off;
-                disc.receiveShadows = false;
-                disc.enabled = false;
-            }
-            else Debug.LogWarning("[Menu] Shared Moon_Disc material was not found.");
-
-            var sky = environment.gameObject.AddComponent<MenuLocalSky>();
-            sky.Configure(config, profile, sun, moon, disc);
-            return sky;
         }
 
         static void BuildAudioSettings(Transform page, MenuConfig config, float width, float top, float backY)

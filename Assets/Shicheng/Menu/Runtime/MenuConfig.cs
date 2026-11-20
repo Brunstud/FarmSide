@@ -11,7 +11,6 @@ namespace FarmSide.Menu
     public sealed class MenuConfig : ScriptableObject
     {
         [Header("Scene References")]
-        public GameObject xrOriginPrefab;
         public GameObject kuriModel;
         public RuntimeAnimatorController kuriAnimator;
         public Material skybox;
@@ -45,7 +44,6 @@ namespace FarmSide.Menu
         [Min(0.1f)] public float kuriScale = 1f;
         public Vector2 groundSize = new(5f, 5f);
         [Min(0.01f)] public float groundDepth = 0.18f;
-        public Vector3 sunAngles = new(47f, -32f, 0f);
 
         [Header("Courtyard")]
         [Min(30f)] public float meadowRadius = 95f;
@@ -54,7 +52,7 @@ namespace FarmSide.Menu
         [Range(0, 24)] public int borderPlants = 12;
 
         [Header("Farm Entry")]
-        [Tooltip("Hierarchy path of a confirmed player feet/forward marker in Yunfan_Indoor, supplied by the farm integration.")]
+        [Tooltip("Player feet/forward path in Shicheng_NPC. Leave blank to use StoryPoints/PlayerSpawns/Day1_PlayerSpawn.")]
         public string day1SpawnPath;
         [Min(0f)] public float eyeFadeOut = 1.2f;
         [Min(0f)] public float eyeFadeIn = 1.2f;

@@ -4,43 +4,55 @@ using UnityEngine.SceneManagement;
 
 namespace FarmSide.Menu
 {
+    // StarField builds and positions its particles first; the menu supplies the displayed phase.
+    [DefaultExecutionOrder(200)]
     public sealed class MenuLocalSky : MonoBehaviour
     {
         public enum PreviewTime { DeviceTime, Sunrise, Noon, Sunset, Midnight }
 
         [SerializeField] MenuConfig config;
-        [SerializeField] SkyController curves;
-        [SerializeField] Light sun, moon;
-        [SerializeField] Renderer moonDisc;
+
+        // Legacy builder references identify the objects to remove in the Editor migration.
+        [SerializeField, HideInInspector] SkyController curves;
+        [SerializeField, HideInInspector] Light sun, moon;
+        [SerializeField, HideInInspector] Renderer moonDisc;
 
         Camera viewer;
+        SkyController sharedSky;
+        StarField stars;
+        Renderer sharedDisc, starRenderer;
         Skybox cameraSky, retiringSky;
         Material runtimeSky, previousSky;
         CameraClearFlags previousClearFlags;
-        bool previousSkyEnabled, addedCameraSky, attached, retryAttachment, missingProceduralSkyLogged;
+        Light previousSceneSun;
+        LightState sunState, moonState;
+        VisualState moonStateVisual, starStateVisual;
+        MaterialPropertyBlock display;
+        bool previousSkyEnabled, addedCameraSky, attached, waitingForSkybox;
         double nextSync;
         Color dayTint, dayGround;
-        float moonPeak, moonDistance;
-        Vector3 moonDirection;
-        MaterialPropertyBlock moonProperties;
+        float moonPeak, hour, night;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         PreviewTime preview;
 #endif
 
-        public void Configure(MenuConfig settings, SkyController profile, Light sunLight, Light moonLight, Renderer disc)
+        public void Configure(MenuConfig settings) => config = settings;
+
+        void Awake()
         {
-            config = settings;
-            curves = profile;
-            sun = sunLight;
-            moon = moonLight;
-            moonDisc = disc;
+            display = new MaterialPropertyBlock();
+            // An older saved scene can still be used until its in-place migration is saved.
+            if (curves != null && curves.gameObject.scene == gameObject.scene) curves.enabled = false;
+            if (sun != null && sun.gameObject.scene == gameObject.scene) sun.enabled = false;
+            if (moon != null && moon.gameObject.scene == gameObject.scene) moon.enabled = false;
+            if (moonDisc != null && moonDisc.gameObject.scene == gameObject.scene) moonDisc.enabled = false;
         }
 
         void OnEnable()
         {
             SceneManager.activeSceneChanged += ActiveSceneChanged;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-            preview = config.skyPreview;
+            if (config != null) preview = config.skyPreview;
 #endif
             RefreshOwnership();
         }
@@ -48,16 +60,17 @@ namespace FarmSide.Menu
         void OnDisable()
         {
             SceneManager.activeSceneChanged -= ActiveSceneChanged;
-            RestoreCamera();
-            SetLightsOff();
+            Restore();
             if (runtimeSky != null) Destroy(runtimeSky);
             runtimeSky = null;
         }
 
-        public void SetCamera(Camera camera)
+        internal void BindMain(Camera camera, SkyController sky, StarField starField)
         {
-            if (viewer != camera) RestoreCamera();
+            Restore();
             viewer = camera;
+            sharedSky = sky;
+            stars = starField;
             RefreshOwnership();
         }
 
@@ -67,60 +80,71 @@ namespace FarmSide.Menu
 
         void RefreshOwnership()
         {
-            retryAttachment = false;
-            if (!isActiveAndEnabled || gameObject.scene != SceneManager.GetActiveScene() || viewer == null)
+            waitingForSkybox = false;
+            if (!isActiveAndEnabled || gameObject.scene != SceneManager.GetActiveScene())
             {
-                RestoreCamera();
-                SetLightsOff();
+                Restore();
+                return;
+            }
+            if (attached || viewer == null || sharedSky == null || sharedSky.isActiveAndEnabled || config == null) return;
+
+            var material = config.skybox;
+            if (material == null || !material.HasProperty("_Exposure") || !material.HasProperty("_AtmosphereThickness") ||
+                !material.HasProperty("_SkyTint") || !material.HasProperty("_GroundColor"))
+            {
+                Debug.LogWarning("[Menu] Local time requires the configured procedural skybox.", this);
                 return;
             }
 
+            cameraSky = viewer.GetComponent<Skybox>();
+            if (cameraSky != null && cameraSky == retiringSky)
+            {
+                waitingForSkybox = true;
+                return;
+            }
             if (runtimeSky == null)
             {
-                if (config.skybox == null || !config.skybox.HasProperty("_Exposure") ||
-                    !config.skybox.HasProperty("_AtmosphereThickness") ||
-                    !config.skybox.HasProperty("_SkyTint") || !config.skybox.HasProperty("_GroundColor"))
-                {
-                    if (!missingProceduralSkyLogged)
-                        Debug.LogWarning("[Menu] Local time sky requires a procedural skybox material.", this);
-                    missingProceduralSkyLogged = true;
-                    sun.enabled = true;
-                    return;
-                }
-
-                runtimeSky = new Material(config.skybox) { name = "Menu Local Sky (Runtime)" };
+                runtimeSky = new Material(material) { name = "Menu Local Sky (Runtime)" };
                 dayTint = runtimeSky.GetColor("_SkyTint");
                 dayGround = runtimeSky.GetColor("_GroundColor");
-                // The inactive SkyController supplies its authored profile without running its clock or render lifecycle.
-                curves.EnsureDefaults();
-                foreach (var key in curves.moonIntensity.keys) moonPeak = Mathf.Max(moonPeak, key.value);
-                moonProperties = new MaterialPropertyBlock();
             }
 
-            if (!attached)
-            {
-                cameraSky = viewer.GetComponent<Skybox>();
-                if (cameraSky != null && cameraSky == retiringSky)
-                {
-                    retryAttachment = true;
-                    return;
-                }
-                addedCameraSky = cameraSky == null;
-                if (addedCameraSky) cameraSky = viewer.gameObject.AddComponent<Skybox>();
-                previousSky = cameraSky.material;
-                previousSkyEnabled = cameraSky.enabled;
-                previousClearFlags = viewer.clearFlags;
-                cameraSky.material = runtimeSky;
-                cameraSky.enabled = true;
-                viewer.clearFlags = CameraClearFlags.Skybox;
-                attached = true;
-            }
+            sharedSky.EnsureDefaults();
+            moonPeak = 0f;
+            foreach (var key in sharedSky.moonIntensity.keys) moonPeak = Mathf.Max(moonPeak, key.value);
+            sharedDisc = sharedSky.moonVisual != null ? sharedSky.moonVisual.GetComponent<Renderer>() : null;
+            starRenderer = stars != null ? stars.GetComponent<ParticleSystemRenderer>() : null;
+            sunState = new LightState(sharedSky.sun);
+            moonState = new LightState(sharedSky.moon);
+            moonStateVisual = new VisualState(sharedDisc);
+            starStateVisual = new VisualState(starRenderer);
+            previousSceneSun = RenderSettings.sun;
+            if (sharedSky.sun != null) RenderSettings.sun = sharedSky.sun;
+
+            addedCameraSky = cameraSky == null;
+            if (addedCameraSky) cameraSky = viewer.gameObject.AddComponent<Skybox>();
+            previousSky = cameraSky.material;
+            previousSkyEnabled = cameraSky.enabled;
+            previousClearFlags = viewer.clearFlags;
+            cameraSky.material = runtimeSky;
+            cameraSky.enabled = true;
+            viewer.clearFlags = CameraClearFlags.Skybox;
+
+            attached = true;
             SyncNow();
         }
 
-        void RestoreCamera()
+        void Restore()
         {
             if (!attached) return;
+            attached = false;
+            sunState.Restore();
+            moonState.Restore();
+            moonStateVisual.Restore();
+            starStateVisual.Restore();
+            if (gameObject.scene == SceneManager.GetActiveScene() && sharedSky != null && RenderSettings.sun == sharedSky.sun)
+                RenderSettings.sun = previousSceneSun;
+
             if (cameraSky != null && cameraSky.material == runtimeSky)
             {
                 cameraSky.material = previousSky;
@@ -129,23 +153,15 @@ namespace FarmSide.Menu
             }
             if (addedCameraSky && cameraSky != null)
             {
-                // URP finds this component even when disabled, so remove an owned override on exit.
+                // URP can still find a disabled camera override; remove only the component owned by this adapter.
                 retiringSky = cameraSky;
                 Destroy(cameraSky);
             }
-            attached = false;
-        }
-
-        void SetLightsOff()
-        {
-            sun.enabled = false;
-            moon.enabled = false;
-            if (moonDisc != null) moonDisc.enabled = false;
         }
 
         void Update()
         {
-            if (retryAttachment) RefreshOwnership();
+            if (waitingForSkybox) RefreshOwnership();
             if (attached && Time.realtimeSinceStartupAsDouble >= nextSync) SyncNow();
         }
 
@@ -154,10 +170,10 @@ namespace FarmSide.Menu
 
         void SyncNow()
         {
-            if (!attached || viewer == null) return;
+            if (!attached || viewer == null || sharedSky == null) return;
             nextSync = Time.realtimeSinceStartupAsDouble + Mathf.Max(10f, config.skySyncSeconds);
             var local = DateTime.Now;
-            float hour = local.Hour + local.Minute / 60f;
+            hour = local.Hour + local.Minute / 60f;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             hour = preview switch
             {
@@ -169,42 +185,118 @@ namespace FarmSide.Menu
             };
 #endif
             float sample = hour / 24f;
-            // Match the shared sky's daily phase while keeping both directions on Menu-owned lights.
-            sun.transform.rotation = Quaternion.Euler((hour - 6f) * 15f, curves.sunYaw, 0f);
-            moon.transform.rotation = Quaternion.Euler((hour - 18f) * 15f, curves.sunYaw, 0f);
-            sun.color = curves.sunColor.Evaluate(sample);
-            sun.intensity = Mathf.Max(0f, curves.sunIntensity.Evaluate(sample));
-            moon.color = curves.moonColor;
-            moon.intensity = Mathf.Max(0f, curves.moonIntensity.Evaluate(sample));
-            sun.enabled = sun.intensity > 0.001f && hour >= 6f && hour <= 18f;
-            moonDirection = -moon.transform.forward;
-            moon.enabled = moon.intensity > 0.001f && (hour < 6f || hour >= 18f);
-            float night = Mathf.Clamp01(moon.intensity / Mathf.Max(0.001f, moonPeak));
-            runtimeSky.SetFloat("_Exposure", Mathf.Max(0f, curves.exposure.Evaluate(sample)));
-            runtimeSky.SetFloat("_AtmosphereThickness", Mathf.Max(0f, curves.atmosphere.Evaluate(sample)));
+            float moonIntensity = sharedSky.moonIntensity.Evaluate(sample);
+            night = Mathf.Clamp01(moonIntensity / Mathf.Max(0.0001f, moonPeak));
+            ApplyLight(sharedSky.sun, (hour - 6f) * 15f, sharedSky.sunColor.Evaluate(sample),
+                sharedSky.sunIntensity.Evaluate(sample));
+            ApplyLight(sharedSky.moon, (hour - 18f) * 15f, sharedSky.moonColor, moonIntensity);
+
+            runtimeSky.SetFloat("_Exposure", sharedSky.exposure.Evaluate(sample));
+            runtimeSky.SetFloat("_AtmosphereThickness", sharedSky.atmosphere.Evaluate(sample));
             runtimeSky.SetColor("_SkyTint", Color.Lerp(dayTint, config.nightSkyTint, night));
             runtimeSky.SetColor("_GroundColor", Color.Lerp(dayGround, config.nightGroundTint, night));
-            if (moonDisc == null) return;
-            moonDisc.enabled = moon.enabled && night > 0.01f;
-            if (!moonDisc.enabled) return;
-            var tint = moon.color;
-            tint.a = night;
-            moonProperties.SetColor("_Color", tint);
-            moonDisc.SetPropertyBlock(moonProperties);
-            moonDistance = Mathf.Min(curves.moonDistance, viewer.farClipPlane * 0.9f);
-            moonDisc.transform.rotation = Quaternion.LookRotation(moonDirection, moon.transform.right);
-            moonDisc.transform.localScale = Vector3.one *
-                (2f * moonDistance * Mathf.Tan(curves.moonAngularSize * Mathf.Deg2Rad * 0.5f));
-            PositionMoon();
+            if (sharedDisc != null)
+            {
+                sharedDisc.enabled = sharedSky.moon != null && night > 0.01f;
+                sharedDisc.GetPropertyBlock(display);
+                var tint = sharedSky.moonColor;
+                tint.a = night;
+                display.SetColor("_Color", tint);
+                sharedDisc.SetPropertyBlock(display);
+            }
+        }
+
+        void ApplyLight(Light light, float pitch, Color color, float intensity)
+        {
+            if (light == null) return;
+            light.transform.rotation = Quaternion.Euler(pitch, sharedSky.sunYaw, 0f);
+            light.color = color;
+            light.intensity = Mathf.Max(0f, intensity);
+            light.enabled = light.intensity > 0.001f;
         }
 
         void LateUpdate()
         {
-            if (!attached || viewer == null || moonDisc == null || !moonDisc.enabled) return;
-            PositionMoon();
+            if (!attached || viewer == null || sharedSky == null) return;
+            if (sharedDisc != null && sharedDisc.enabled)
+            {
+                float distance = Mathf.Min(sharedSky.moonDistance, viewer.farClipPlane * 0.9f);
+                Vector3 direction = -sharedSky.moon.transform.forward;
+                sharedDisc.transform.SetPositionAndRotation(viewer.transform.position + direction * distance,
+                    Quaternion.LookRotation(direction));
+                float size = 2f * distance * Mathf.Tan(sharedSky.moonAngularSize * 0.5f * Mathf.Deg2Rad);
+                sharedDisc.transform.localScale = new Vector3(size, size, 1f);
+            }
+
+            if (starRenderer == null || !stars.isActiveAndEnabled) return;
+            Vector3 axis = Quaternion.Euler(0f, sharedSky.sunYaw, 0f) * Vector3.right;
+            stars.transform.SetPositionAndRotation(viewer.transform.position, Quaternion.AngleAxis(hour * 15f, axis));
+            starRenderer.enabled = night > 0.01f;
+            if (!starRenderer.enabled) return;
+            starRenderer.GetPropertyBlock(display);
+            display.SetFloat("_Fade", night);
+            display.SetFloat("_Twinkle", stars.twinkle);
+            starRenderer.SetPropertyBlock(display);
         }
 
-        void PositionMoon() => moonDisc.transform.position = viewer.transform.position + moonDirection * moonDistance;
+        readonly struct LightState
+        {
+            readonly Light light;
+            readonly Quaternion rotation;
+            readonly Color color;
+            readonly float intensity;
+            readonly bool enabled;
+
+            public LightState(Light source)
+            {
+                light = source;
+                rotation = source != null ? source.transform.localRotation : Quaternion.identity;
+                color = source != null ? source.color : default;
+                intensity = source != null ? source.intensity : 0f;
+                enabled = source != null && source.enabled;
+            }
+
+            public void Restore()
+            {
+                if (light == null) return;
+                light.transform.localRotation = rotation;
+                light.color = color;
+                light.intensity = intensity;
+                light.enabled = enabled;
+            }
+        }
+
+        readonly struct VisualState
+        {
+            readonly Renderer renderer;
+            readonly MaterialPropertyBlock properties;
+            readonly Vector3 position, scale;
+            readonly Quaternion rotation;
+            readonly bool enabled;
+
+            public VisualState(Renderer source)
+            {
+                this = default;
+                if (source == null) return;
+                renderer = source;
+                properties = new MaterialPropertyBlock();
+                renderer.GetPropertyBlock(properties);
+                var transform = renderer.transform;
+                position = transform.localPosition;
+                rotation = transform.localRotation;
+                scale = transform.localScale;
+                enabled = renderer.enabled;
+            }
+
+            public void Restore()
+            {
+                if (renderer == null) return;
+                renderer.transform.SetLocalPositionAndRotation(position, rotation);
+                renderer.transform.localScale = scale;
+                renderer.SetPropertyBlock(properties);
+                renderer.enabled = enabled;
+            }
+        }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         void Preview(PreviewTime time) { if (Application.isPlaying) { preview = time; SyncNow(); } }

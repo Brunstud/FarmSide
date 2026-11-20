@@ -6,7 +6,6 @@ using DeskSide.Voice;
 using KuriSubtitle;
 using TMPro;
 using UniVRM10;
-using Unity.XR.CoreUtils;
 using UnityEditor;
 using UnityEditor.Animations;
 using UnityEditor.SceneManagement;
@@ -27,8 +26,8 @@ namespace FarmSide.Menu
         const string MaterialsFolder = MenuFolder + "/Materials";
         const string GeneratedAssets = MenuFolder + "/Generated";
         const string AnimationFolder = "Assets/Shicheng/Animations/";
-        const string GeneratedName = "Menu_Generated";
-        const string SamplePath = "Assets/Samples/XR Interaction Toolkit/3.5.1/";
+        const string RootName = "Menu_root";
+        const string LegacyRootName = "Menu_Generated";
         const string ModelPath = "Assets/Shicheng/Characters/NPC_Farm.vrm";
         const string UndoName = "Build Menu Scene";
 
@@ -44,6 +43,7 @@ namespace FarmSide.Menu
             GameObject generated = null;
             MenuConfig config = null;
             bool saveSucceeded = false;
+            bool keepSceneOpen = false;
             int undoGroup = -1;
 
             try
@@ -57,12 +57,19 @@ namespace FarmSide.Menu
                         : EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
                 }
 
-                if (scene.isDirty && !openedByBuilder)
-                    throw new InvalidOperationException("Save the open Shicheng_Menu scene before rebuilding its generated hierarchy.");
-
-                var oldRoots = scene.GetRootGameObjects().Where(root => root.name == GeneratedName).ToArray();
-                if (oldRoots.Length > 1 || (oldRoots.Length == 1 && oldRoots[0].GetComponent<MenuController>() == null))
-                    throw new InvalidOperationException($"The scene has an ambiguous {GeneratedName} root. Rename manually authored objects and retry.");
+                var menuRoots = scene.GetRootGameObjects().Where(root => root.name == RootName ||
+                    root.name == LegacyRootName || root.GetComponentInChildren<MenuController>(true) != null).ToArray();
+                if (menuRoots.Length > 1 || (menuRoots.Length == 1 && (menuRoots[0].GetComponent<MenuController>() == null ||
+                    menuRoots[0].GetComponentsInChildren<MenuController>(true).Length != 1)))
+                    throw new InvalidOperationException("Resolve the ambiguous menu roots before running Build Menu Scene.");
+                if (menuRoots.Length == 1)
+                {
+                    MigrateMenuRoot(scene, menuRoots[0]);
+                    keepSceneOpen = true;
+                    return;
+                }
+                if (scene.isDirty)
+                    throw new InvalidOperationException("Save Shicheng_Menu before generating a new menu hierarchy.");
 
                 config = AssetDatabase.LoadAssetAtPath<MenuConfig>(ConfigPath);
                 if (config == null)
@@ -95,13 +102,15 @@ namespace FarmSide.Menu
                 if (SceneManager.GetActiveScene() != scene && !SceneManager.SetActiveScene(scene))
                     throw new InvalidOperationException($"Could not activate {scene.path} for generation. Loaded: {scene.isLoaded}.");
 
-                generated = new GameObject(GeneratedName);
-                Light sun = BuildEnvironment(generated.transform, config, grass, wood);
-                var localSky = BuildLocalSky(sun, config);
+                generated = new GameObject(RootName);
+                var environment = Child(generated.transform, "Environment");
+                BuildCourtyard(environment, config, grass, wood);
+                var localSky = environment.gameObject.AddComponent<MenuLocalSky>();
+                localSky.Configure(config);
                 var kuri = BuildKuri(generated.transform, config);
                 var board = BuildBoard(generated.transform, config, wood, slate);
                 BuildPages(generated, board, config, kuri, rest, hover, pressed);
-                generated.AddComponent<MenuRig>().Configure(config, kuri, localSky);
+                generated.AddComponent<MenuRig>().Configure(kuri, localSky);
                 BuildEyeTransition(generated, config);
 
                 var previousSky = RenderSettings.skybox;
@@ -115,9 +124,8 @@ namespace FarmSide.Menu
                 Undo.RegisterCreatedObjectUndo(generated, UndoName);
                 try
                 {
-                    if (oldRoots.Length == 1) Undo.DestroyObjectImmediate(oldRoots[0]);
                     RenderSettings.skybox = config.skybox;
-                    RenderSettings.sun = sun;
+                    RenderSettings.sun = null;
                     RenderSettings.ambientMode = AmbientMode.Flat;
                     RenderSettings.ambientLight = new Color(0.67f, 0.65f, 0.60f);
                     if (!EditorSceneManager.SaveScene(scene, ScenePath))
@@ -155,15 +163,68 @@ namespace FarmSide.Menu
                 }
                 if (previousActive.IsValid() && previousActive.isLoaded && SceneManager.GetActiveScene() != previousActive)
                     SceneManager.SetActiveScene(previousActive);
-                if (openedByBuilder && scene.IsValid() && scene.isLoaded) EditorSceneManager.CloseScene(scene, true);
+                if (openedByBuilder && !keepSceneOpen && scene.IsValid() && scene.isLoaded) EditorSceneManager.CloseScene(scene, true);
             }
+        }
+
+        static void MigrateMenuRoot(Scene scene, GameObject root)
+        {
+            Undo.IncrementCurrentGroup();
+            int group = Undo.GetCurrentGroup();
+            Undo.SetCurrentGroupName(UndoName);
+            try
+            {
+                bool changed = false;
+                if (root.name != RootName)
+                {
+                    Undo.RecordObject(root, UndoName);
+                    root.name = RootName;
+                    changed = true;
+                }
+                var adapter = root.GetComponentInChildren<MenuLocalSky>(true);
+                if (adapter != null) changed |= RemoveLegacySkyObjects(adapter);
+                if (changed) EditorSceneManager.MarkSceneDirty(scene);
+                Undo.CollapseUndoOperations(group);
+                Selection.activeGameObject = root;
+                Debug.Log(changed ? "[Menu] Menu_root migrated in place. Save Shicheng_Menu to keep the changes."
+                    : "[Menu] Menu_root already exists. Its authored hierarchy was preserved.", root);
+            }
+            catch
+            {
+                Undo.RevertAllDownToGroup(group);
+                throw;
+            }
+        }
+
+        static bool RemoveLegacySkyObjects(MenuLocalSky adapter)
+        {
+            var references = new SerializedObject(adapter);
+            var legacy = new[] { ("curves", "Shared Sky Profile (Inactive)"), ("sun", "Sun"),
+                ("moon", "Moon"), ("moonDisc", "Moon Disc") };
+            var remove = new System.Collections.Generic.List<GameObject>(legacy.Length);
+            foreach (var (field, expectedName) in legacy)
+            {
+                var property = references.FindProperty(field);
+                if (property?.objectReferenceValue is not Component item) continue;
+                bool hasCustomComponent = item.GetComponents<Component>().Any(component => component != item &&
+                    component != item.transform && !(field == "moonDisc" && component is MeshFilter));
+                if (item.transform.parent != adapter.transform || item.name != expectedName || item.transform.childCount != 0 || hasCustomComponent)
+                {
+                    Debug.LogWarning($"[Menu] Kept customized legacy sky object '{item.name}'. Review it before removing the duplicate.", item);
+                    continue;
+                }
+                property.objectReferenceValue = null;
+                remove.Add(item.gameObject);
+            }
+            if (remove.Count == 0) return false;
+            references.ApplyModifiedProperties();
+            foreach (var item in remove) Undo.DestroyObjectImmediate(item);
+            return true;
         }
 
         static MenuConfig CreateDefaultConfig()
         {
             var config = ScriptableObject.CreateInstance<MenuConfig>();
-            config.xrOriginPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(
-                SamplePath + "Starter Assets/Prefabs/XR Origin (XR Rig).prefab");
             config.kuriModel = AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath);
             config.kuriAnimator = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(
                 "Assets/Shicheng/Animations/NPC_Locomotion.controller");
@@ -175,17 +236,6 @@ namespace FarmSide.Menu
 
         static void Validate(MenuConfig config)
         {
-            var rig = config.xrOriginPrefab;
-            if (rig == null || rig.GetComponent<XROrigin>()?.Camera == null ||
-                rig.GetComponentsInChildren<XROrigin>(true).Length != 1 ||
-                rig.GetComponentsInChildren<Camera>(true).Length != 1 ||
-                rig.GetComponentsInChildren<NearFarInteractor>(true).All(i => !i.enableFarCasting))
-                throw new InvalidOperationException("MenuConfig needs one Starter Assets XR Origin with its camera and a Near-Far ray.");
-
-            if (rig.GetComponentInChildren<XRPokeInteractor>(true) == null)
-                Debug.LogWarning("[Menu] The configured XR Origin has no XRPokeInteractor. Use ray selection.", config);
-            if (AssetDatabase.LoadAssetAtPath<GameObject>(MenuRig.EditorSimulatorPath) == null)
-                Debug.LogWarning($"[Menu] XR Device Simulator is missing at {MenuRig.EditorSimulatorPath}.", config);
             if (config.skybox == null || config.font == null)
                 throw new InvalidOperationException("MenuConfig needs a Skybox material and a TextMesh Pro font.");
 
@@ -207,19 +257,6 @@ namespace FarmSide.Menu
                 config.kuriScale <= 0f || config.boardSize.x <= config.frameWidth * 2f + config.buttonSize.x ||
                 config.boardSize.y < config.frameWidth * 2f + 0.17f + 4f * config.buttonSize.y + 3f * config.buttonGap)
                 throw new InvalidOperationException("MenuConfig layout needs positive sizes and enough board space for the frame, title and four buttons.");
-        }
-
-        static Light BuildEnvironment(Transform root, MenuConfig config, Material grass, Material wood)
-        {
-            var environment = Child(root, "Environment");
-            BuildCourtyard(environment, config, grass, wood);
-            var sun = Child(environment, "Sun").gameObject.AddComponent<Light>();
-            sun.type = LightType.Directional;
-            sun.color = new Color(1f, 0.91f, 0.77f);
-            sun.intensity = 1.15f;
-            sun.shadows = LightShadows.Soft;
-            sun.transform.localRotation = Quaternion.Euler(config.sunAngles);
-            return sun;
         }
 
         static MenuKuriPresenter BuildKuri(Transform root, MenuConfig config)

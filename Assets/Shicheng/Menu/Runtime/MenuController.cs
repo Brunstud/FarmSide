@@ -247,11 +247,6 @@ namespace FarmSide.Menu
                 ReportFarmFailure("Farm entry is unavailable.", "This Menu is missing Main's farm entry binding.");
                 return;
             }
-            if (!preview && string.IsNullOrWhiteSpace(config.day1SpawnPath))
-            {
-                ReportFarmFailure("Day 1 spawn is not configured.", "Bind the farm's player feet marker to MenuConfig.day1SpawnPath.");
-                return;
-            }
 
             var blocker = managed ? sceneFlow.FarmEntryBlocker() : null;
             if (blocker != null)
