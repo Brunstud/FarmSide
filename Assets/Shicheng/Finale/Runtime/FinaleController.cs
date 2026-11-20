@@ -284,14 +284,26 @@ namespace FarmSide.Finale
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         [ContextMenu("Preview Ending A")]
-        public void PreviewEndingA() => PreviewEnding(false);
+        public void PreviewEndingA() => ReportPreviewIssue(false);
         [ContextMenu("Preview Ending B")]
-        public void PreviewEndingB() => PreviewEnding(true);
-        void PreviewEnding(bool returned)
+        public void PreviewEndingB() => ReportPreviewIssue(true);
+
+        void ReportPreviewIssue(bool returned)
         {
-            if (!Application.isPlaying) return;
+            var issue = TryPreviewEnding(returned);
+            if (issue != null) Debug.LogWarning($"[Finale] Preview Ending {(returned ? "B" : "A")}: {issue}", this);
+        }
+
+        public string TryPreviewEnding(bool returned)
+        {
+            if (!Application.isPlaying) return "Enter Play Mode from FarmSide > Open All Scenes.";
+            if (State != FinaleState.Idle && State != FinaleState.Running)
+                return $"Finale is in state {State}. Start a new Play session if an ending already ran.";
+
             var flow = FindAnyObjectByType<MenuSceneFlow>();
-            if (flow != null) RequestPresentation(flow, returned, true);
+            return flow != null
+                ? flow.StartEnding(this, returned, true)
+                : "Main's MenuSceneFlow is unavailable. Enter Play Mode from FarmSide > Open All Scenes.";
         }
 #endif
 

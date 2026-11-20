@@ -93,7 +93,14 @@ namespace FarmSide.Menu
         static void PreviewEndingA() => Object.FindAnyObjectByType<FinaleController>()?.PreviewEndingA();
 
         [MenuItem("FarmSide/Tools/Debug/Finale/Preview Ending B", false, 1020)]
-        static void PreviewEndingB() => Object.FindAnyObjectByType<FinaleController>()?.PreviewEndingB();
+        static void PreviewEndingB()
+        {
+            var finale = Object.FindAnyObjectByType<FinaleController>();
+            var issue = finale != null ? finale.TryPreviewEnding(true) : "Load the Finale scene with FarmSide > Open All Scenes.";
+            if (issue == null) return;
+            Debug.LogWarning("[Finale] Preview Ending B: " + issue, finale);
+            EditorUtility.DisplayDialog("Preview Ending B", issue, "OK");
+        }
 
         [MenuItem("FarmSide/Tools/Debug/Finale/Preview Ending A", true)]
         [MenuItem("FarmSide/Tools/Debug/Finale/Preview Ending B", true)]

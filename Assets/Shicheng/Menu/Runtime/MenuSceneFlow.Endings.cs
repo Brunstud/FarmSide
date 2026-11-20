@@ -29,8 +29,8 @@ namespace FarmSide.Menu
             if (returned)
             {
                 var issues = new List<string>();
-                player = EndingPoint(finale.config.endingReturnSpawnPointId, issues);
-                kuri = EndingPoint("ending_b_kuri_wait", issues);
+                player = EndingPoint(finale.config.endingReturnSpawnPointId, "PlayerSpawns", issues);
+                kuri = EndingPoint("ending_b_kuri_wait", "EndingAnchors", issues);
                 if (!SceneManager.GetSceneByName("Yunfan_Indoor").isLoaded) issues.Add("Load Yunfan_Indoor.");
                 if (finale.entryGate == null || finale.entryGate.leaf == null) issues.Add("Assign the Finale EntryGate and its leaf.");
                 if (director == null || director.actor == null || director.actor.motor == null || director.actor.motor.Agent == null ||
@@ -47,7 +47,7 @@ namespace FarmSide.Menu
                         Vector3.Dot(facing.normalized, behind.normalized) > -0.35f)
                         issues.Add("Place the return spawn on the cellar side with Kuri ahead and EntryGate behind.");
                 }
-                if (issues.Count != 0) return string.Join(" ", issues);
+                if (issues.Count != 0) return string.Join("\n\n", issues);
             }
 
             Ending = EndingStage.Transition;
@@ -57,7 +57,7 @@ namespace FarmSide.Menu
             return null;
         }
 
-        static Transform EndingPoint(string id, List<string> issues)
+        static Transform EndingPoint(string id, string group, List<string> issues)
         {
             var scene = SceneManager.GetSceneByPath(MenuFarmSpawn.NpcScenePath);
             StoryPointPlacement result = null;
@@ -70,7 +70,11 @@ namespace FarmSide.Menu
                             result = marker;
                         }
             if (result != null && result.Configured && result.isActiveAndEnabled) return result.transform;
-            issues.Add($"Place and confirm '{id}' in Shicheng_NPC/StoryPoints.");
+            string path = $"Shicheng_NPC/StoryPoints/{group}/{id}";
+            if (result == null)
+                issues.Add($"Missing {path}. Exit Play Mode and run FarmSide > Tools > Build > NPC > Setup Story Points. Place the point, then use Confirm Selected Story Points and save Shicheng_NPC.");
+            else
+                issues.Add($"{path} must be active and confirmed. Exit Play Mode, select the placed point, run FarmSide > Tools > Build > NPC > Confirm Selected Story Points and save Shicheng_NPC.");
             return null;
         }
 
