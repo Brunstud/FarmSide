@@ -182,7 +182,7 @@ say "[think]这句还没想好 id"               # 草稿：能播，但不能�
 - **台词 id 规则**：字母、数字、`_`，以字母或 `_` 开头（与黑板键相同，但允许大写、不允许 `.`，因为 id 也是语音文件名）。建议前缀 `L_`，第一天用 `L_d1_`。
 - 同一 id 在脚本和 lines.csv（或两处内联）**文本不一致 → 校验报错**（文件:行）。文本相同则以 lines.csv 那行为准（保留它的 audio 列）。
 - 内联台词的 speaker 固定为 `kuri`。
-- 菜单 **FarmSide/Story/Export Inline Lines To CSV**：把所有带 id 的内联台词追加到 lines.csv（已存在的 id 跳过并列出；草稿不导出），
+- 菜单 **FarmSide/Tools/Story/Export Inline Lines To CSV**：把所有带 id 的内联台词追加到 lines.csv（已存在的 id 跳过并列出；草稿不导出），
   保持原来的 UTF-8 / BOM 与换行风格。导出后若要改文本，**脚本和 lines.csv 两处一起改**（否则校验报不一致）。
 
 ### 2.2 教学 lesson（P3b）
@@ -336,7 +336,7 @@ react_gift 反应保留），**待手部交互完成**后再加。
 | `finale:liquidation_done` | 一次死亡的名字、划线、刻痕和适用遗言全部写完，机器人恢复正常追逐流程 | FinaleController | 每次捕获、主动放弃或调试死亡的清算完成后发一次 |
 
 约定：前缀小写 + 冒号 + id；id 用小写下划线。新增信号请在此表登记。
-**FarmSide/Story/Integration Check** 会根据脚本和表格自动生成「需要队友 Raise 的信号」清单（第 9 节）。
+**FarmSide/Tools/Validation/Story/Integration Check** 会根据脚本和表格自动生成「需要队友 Raise 的信号」清单（第 9 节）。
 
 ---
 
@@ -385,7 +385,7 @@ react_gift 反应保留），**待手部交互完成**后再加。
 ## 8. 配音流程（P3a）
 
 1. **写台词**：脚本里 `say L_d1_xxx "[joy]……"`（或写进 lines.csv）。草稿 `say "…"` 不能配音。
-2. **FarmSide/Story/Export TTS Script**：输出到 `Assets/Shicheng/Story/Data/Export/`：
+2. **FarmSide/Tools/Story/Export TTS Script**：输出到 `Assets/Shicheng/Story/Data/Export/`：
    - `tts_export.csv`：`id,speaker,text,emotion`——text 去掉所有 `[标签]` 和多余空格；emotion = 该句第一个情绪标签
      （neutral / joy / fun / sad / angry / surprised / shy / think，没有则 neutral）。带 BOM，Excel 直接打开不乱码。
    - `tts_export.txt`：每行 `id|text`，方便复制到批量工具。
@@ -394,7 +394,7 @@ react_gift 反应保留），**待手部交互完成**后再加。
    - `Data/StoryAudioConfig.asset`：情绪 → TTS 前缀（默认全空，例如以后可填 joy → `(happy)`），非空时加在 text 前。
 3. **用 Fish Audio 批量生成**，把文件命名为 `<id>.wav`（或 `.mp3` / `.ogg`）。
 4. **放进 `Assets/Shicheng/Story/Resources/StoryAudio/`**。导入设置自动改为 Force To Mono、Vorbis 质量 0.7、Decompress On Load、Preload Audio Data（StoryAudioPostprocessor）。
-5. **FarmSide/Story/Validate All Scripts**：
+5. **FarmSide/Tools/Validation/Story/Validate All Scripts**：
    - 缺语音的台词数量（一条汇总警告，列出前 20 个 id）；
    - 已有语音但文本在导出后改过 → 警告「需要重新生成」（重新 Export 后该警告消失，所以先生成再导出下一批）；
    - StoryAudio 里有但台词表没有的孤儿文件 → 警告。
@@ -406,7 +406,7 @@ react_gift 反应保留），**待手部交互完成**后再加。
 
 ## 9. 调试
 
-### 菜单 `FarmSide/Story/`
+### 菜单（`FarmSide/Tools/Story/`、`Tools/Validation/Story/`、`Tools/Debug/Story/`）
 
 - **Validate All Scripts**：解析 `Assets/Shicheng` 下所有 `.story` + `lines.csv` + schedule / routes / activities / rewards，检查
   未知台词 id、内联台词与 CSV 不一致、草稿台词（警告）、未知 NPCPoint（扫描当前打开场景；没有点位则跳过）、未定义 call、递归 call、
@@ -535,12 +535,24 @@ NpcDirector 右键菜单：Start Task、Skip Step、Restart Task、Next Story Ta
 
 ## 13. 接入 Main 的步骤
 
+### M4.6 农场运行模式
+
+`MenuSceneFlow` 管理 Main 上的 `Menu`、`StoryGameplay` 和 `SandboxGameplay`。进入农场时复用 `Shicheng_NPC` 的 NPC。场景里已有 `NpcDirector` 时使用现有实例。当前场景缺少导演和 `NpcActor`，因此运行时使用 `Story/Resources/FarmNpcContent.asset` 给现有 NPC 接入同一导演、Reaction、日程和 Day 1 脚本资源。场景卸载时释放当轮对象和事件订阅。`Director` 仍按 Story > Reaction > Routine 仲裁，保留已有 `interrupt=story` 的反应例外。
+
+- **StoryGameplay** 在闭眼期间先冻结并设置 06:00，完成玩家床边定位与场景检查后显式调用 `NpcDirector.BeginDay1()`，从 `intro_wake` 开始，再启用 Story 自动调度。跳过自动读档和 Play 启动调试任务。仍使用 `StoryClock` 处理 `time=frozen`、`clock jump` 和剧情指定的时间窗口（现有 `day1.story` 晚饭后含 `clock flow`）。Day 2 内容及 Day 3 的切换条件待后续接入，可复用 `NpcDirector.Clock.SetIdleMode(IdleClockMode.Flow)`。
+- **SandboxGameplay** 保留 Reaction、Routine 和 NPC 状态模型，关闭自动 Story、自动读档、启动调试任务及自动存档。`StoryClock` 只读，Main 自由推进 `GameClock`。可显式用导演组件的 Start Task 启动单个任务。日程移动须配置 `schedule.csv` / `routes.csv` 依赖的 `NPCPoint` 和 NavMesh。
+- **Menu** 保留 Main 时钟实例并暂停其推进。农场场景尚未载入，或者已在显式返回时卸载。
+
+Day 1 的 `intro_wake` 已在现有脚本内。正式农场的玩家脚底锚点和 `bed_side` 接口待接线，后者当前只在 StoryTest 存在。启动入口、Build Profile 和共享 Bootstrap 接口见 [Menu.md](Menu.md)。
+
+### 场景接线参考
+
 1. 在 Main（或它的子场景）里放好 NPC（`NPC.prefab`，带 NpcActor）；在场景里放一个空物体挂 **NpcDirector** + **StoryDebugOverlay**（可选）。
 2. NpcDirector 的槽：`Scripts` = day1.story + reactions.story；`Lines` = lines.csv；`Rewards` = rewards.csv；`Schedule / Routes / Activities` = 三张表；
-   `Config` = NpcStatsConfig.asset；`Idle Mode` = Fixed；`Control Clock` 打开；正式游戏勾 `Load On Start`。
+   `Config` = NpcStatsConfig.asset，`Idle Mode` = Fixed，`Control Clock` 打开。`Load On Start` 用于独立调试读档。经 Menu 开始新一轮时由 M4.6 入口控制初始化。
 3. 场景里需要：`NPCPoint`（id 见 Integration Check）、`AreaTrigger`（forbidden_* / exit_* / door_cellar …，Collider 勾 Is Trigger）、
    **Player 标签**在玩家（带 CharacterController 的物体）上、相机带 MainCamera 标签、NPC 所在地面烘焙了 NavMesh。
-4. 运行 **FarmSide/Story/Integration Check**（Main 与它的子场景都打开）→ 把 `Docs/Integration_Checklist.md` 发给队友。
+4. 运行 **FarmSide/Tools/Validation/Story/Integration Check**（Main 与它的子场景都打开）→ 把 `Docs/Integration_Checklist.md` 发给队友。
 5. 队友按清单 `GameEvents.Raise(...)`：`watered:*`、`fed:*`、`task_done:indoor_*`（Yunfan）、`task_done:outdoor_*`（Zijian）、`item_pickup:*`、`door_tamper:*`、`noise` ……
 6. **不要**在 Main 里放第二个会写 GameClock 的脚本而不告诉我：剧情冻结时会把时间压回并警告（TimeRules 之类要和 time=frozen 配合）。
 7. 订阅方：`env:flicker`（灯闪）、`unlock:<id>`（门）、`hint:<文本>`（UI）。

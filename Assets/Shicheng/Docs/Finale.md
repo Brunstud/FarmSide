@@ -325,7 +325,7 @@ pivot 约定：落地道具 y = 0 在地面；墙上道具（Niche、Pegboard、
 
 ## 9. 菜单与调试
 
-### 菜单 `FarmSide/Finale/`
+### 菜单（`FarmSide/Tools/Build/`、`Tools/Build/Finale/`、`Tools/Validation/Finale/`）
 
 | 菜单 | 作用 |
 | --- | --- |

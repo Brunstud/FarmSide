@@ -188,7 +188,7 @@ namespace FarmSide.Finale
             if (Chasers.Count >= config.RobotCapacity) return null;
             if (chaserPrefab == null)
             {
-                Debug.LogError("[Finale] ChaserDirector has no Chaser prefab (run FarmSide/Finale/Build Chaser Prefab, then Build Finale Scene).", this);
+                Debug.LogError("[Finale] ChaserDirector has no Chaser prefab (run FarmSide/Tools/Build/Finale/Build Chaser Prefab, then Build Finale Scene).", this);
                 return null;
             }
             var chaser = Instantiate(chaserPrefab, position, Quaternion.identity, container != null ? container : transform);

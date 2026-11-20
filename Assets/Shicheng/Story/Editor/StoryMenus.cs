@@ -89,7 +89,7 @@ namespace FarmSide.Story.EditorTools
 
         // ------------------------------------------------------------------ Validate All Scripts
 
-        [MenuItem("FarmSide/Story/Validate All Scripts")]
+        [MenuItem("FarmSide/Tools/Validation/Story/Validate All Scripts")]
         public static void ValidateAllScripts()
         {
             var assetOf = new Dictionary<string, string>();   // file name in messages -> asset path (for Console pinging)
@@ -185,7 +185,7 @@ namespace FarmSide.Story.EditorTools
 
         // ------------------------------------------------------------------ Create Story Test Scene
 
-        [MenuItem("FarmSide/Story/Create Story Test Scene")]
+        [MenuItem("FarmSide/Tools/Debug/Story/Create Story Test Scene")]
         public static void CreateStoryTestScene()
         {
             if (File.Exists(ScenePath) &&
@@ -196,7 +196,7 @@ namespace FarmSide.Story.EditorTools
             var npcPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(NpcPrefabPath);
             if (npcPrefab == null)
             {
-                EditorUtility.DisplayDialog("Story", $"NPC prefab not found at {NpcPrefabPath}.\nRun FarmSide/NPC/Build NPC Prefab first.", "OK");
+                EditorUtility.DisplayDialog("Story", $"NPC prefab not found at {NpcPrefabPath}.\nRun FarmSide/Tools/Build/NPC/Build NPC Prefab first.", "OK");
                 return;
             }
             var lines = AssetDatabase.LoadAssetAtPath<TextAsset>(LinesPath);

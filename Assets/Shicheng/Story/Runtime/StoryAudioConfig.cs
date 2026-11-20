@@ -5,9 +5,9 @@ using UnityEngine;
 namespace FarmSide.Story.Runtime
 {
     /// <summary>
-    /// P3a: settings for the voice workflow (FarmSide/Story/Export TTS Script). The emotion -&gt; TTS prefix table is
+    /// P3a: settings for the voice workflow (FarmSide/Tools/Story/Export TTS Script). The emotion -&gt; TTS prefix table is
     /// empty by default; fill e.g. joy -&gt; "(happy)" when the TTS service understands such markers.
-    /// FarmSide/Story/Export TTS Script creates it at Assets/Shicheng/Story/Data/StoryAudioConfig.asset when missing.
+    /// FarmSide/Tools/Story/Export TTS Script creates it at Assets/Shicheng/Story/Data/StoryAudioConfig.asset when missing.
     /// </summary>
     [CreateAssetMenu(fileName = "StoryAudioConfig", menuName = "FarmSide/Story Audio Config")]
     public class StoryAudioConfig : ScriptableObject

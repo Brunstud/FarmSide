@@ -1,0 +1,398 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+
+namespace FarmSide.Menu
+{
+    public sealed class MenuController : MonoBehaviour
+    {
+        public enum Page { Home, Settings, Credits }
+
+        [SerializeField] MenuConfig config;
+        [SerializeField] GameObject home, settings, credits;
+        [SerializeField] TMP_Text title, subtitle, projectLabel, startStatus;
+        [SerializeField] MenuButton startButton;
+        [SerializeField] MenuKuriPresenter kuri;
+        [SerializeField] CreditsPlayer creditsPlayer;
+        [SerializeField] MenuButton creditsPause, creditsBack;
+
+        MenuButton[] buttons;
+        readonly List<MenuButton> hovered = new(4);
+        MenuButton pendingButton;
+        float executeAt, nextClickAt;
+        bool automaticCredits;
+        bool transitioning;
+        VrEyeTransition eyeTransition;
+        Func<VrEyeTransition, IEnumerator> prepareFarm;
+        MenuSceneFlow sceneFlow;
+
+        public event Action StartRequested;
+        public event Action<CreditsMode> CreditsFinished;
+        public event Action EndingAWelcomeFinished;
+        public event Action FarmEntryCompleted;
+        public Page CurrentPage { get; private set; }
+        public MenuTitleMode TitleMode { get; private set; }
+        internal MenuConfig Config => config;
+
+        internal void CloseSettings()
+        {
+            if (CurrentPage == Page.Settings && !transitioning) ShowPage(Page.Home);
+        }
+
+        public void Configure(MenuConfig menuConfig, GameObject homePage, GameObject settingsPage,
+            GameObject creditsPage, TMP_Text heading, TMP_Text subheading, TMP_Text project, TMP_Text farmStatus,
+            MenuButton start, MenuKuriPresenter presenter, CreditsPlayer player, MenuButton pause, MenuButton back)
+        {
+            config = menuConfig;
+            home = homePage;
+            settings = settingsPage;
+            credits = creditsPage;
+            title = heading;
+            subtitle = subheading;
+            projectLabel = project;
+            startStatus = farmStatus;
+            startButton = start;
+            kuri = presenter;
+            creditsPlayer = player;
+            creditsPause = pause;
+            creditsBack = back;
+            SetTitleMode(config.defaultTitleMode);
+        }
+
+        void Awake()
+        {
+            buttons = GetComponentsInChildren<MenuButton>(true);
+            eyeTransition = GetComponent<VrEyeTransition>();
+            SetTitleMode(config.defaultTitleMode);
+        }
+
+        void OnEnable()
+        {
+            foreach (var button in buttons)
+            {
+                button.Selected += QueueClick;
+                button.HoverChanged += UpdateHover;
+                if (button.IsHovered) UpdateHover(button);
+            }
+            kuri.EndingAWelcomeFinished += NotifyEndingWelcomeFinished;
+            SetHomeInput(!kuri.IsEndingWelcomePlaying && !transitioning);
+            RefreshCreditsControls();
+        }
+
+        void OnDisable()
+        {
+            foreach (var button in buttons)
+            {
+                button.Selected -= QueueClick;
+                button.HoverChanged -= UpdateHover;
+            }
+            pendingButton = null;
+            automaticCredits = false;
+            if (creditsPlayer != null) creditsPlayer.StopCredits();
+            kuri.EndingAWelcomeFinished -= NotifyEndingWelcomeFinished;
+            SetHomeInput(true);
+            hovered.Clear();
+            ApplyHover();
+        }
+
+        public void SetTitleMode(MenuTitleMode mode)
+        {
+            TitleMode = mode;
+            bool revealed = mode == MenuTitleMode.Revealed;
+            title.text = revealed ? config.revealedTitle : config.initialTitle;
+            subtitle.text = revealed ? config.revealedSubtitle : config.initialSubtitle;
+            projectLabel.gameObject.SetActive(!revealed);
+            projectLabel.text = config.initialProjectLabel;
+            startButton.SetLabel(revealed ? "Restart" : "Start");
+            if (Application.isPlaying)
+            {
+                kuri.SetTitleMode(mode);
+                ApplyHover();
+            }
+        }
+
+        void UpdateHover(MenuButton button)
+        {
+            if (CurrentPage != Page.Home || kuri.IsEndingWelcomePlaying || transitioning) return;
+            hovered.Remove(button);
+            if (button.IsHovered) hovered.Add(button);
+            ApplyHover();
+        }
+
+        void ApplyHover()
+        {
+            hovered.RemoveAll(button => !button.IsHovered);
+            var performances = TitleMode == MenuTitleMode.Revealed ? config.revealed : config.initial;
+            kuri.SetHover(hovered.Count == 0 ? null : performances.For(hovered[^1].ButtonCommand));
+        }
+
+        public void PlayEndingAWelcome()
+        {
+            if (!Application.isPlaying || !isActiveAndEnabled || automaticCredits || kuri.IsEndingWelcomePlaying || transitioning) return;
+            pendingButton = null;
+            SetTitleMode(MenuTitleMode.Revealed);
+            if (CurrentPage != Page.Home) ShowPage(Page.Home);
+            kuri.PlayEndingAWelcome();
+            SetHomeInput(!kuri.IsEndingWelcomePlaying);
+            hovered.Clear();
+            ApplyHover();
+        }
+
+        void NotifyEndingWelcomeFinished()
+        {
+            SetHomeInput(true);
+            EndingAWelcomeFinished?.Invoke();
+        }
+
+        void SetHomeInput(bool enabled)
+        {
+            foreach (var button in buttons)
+                if (button.transform.IsChildOf(home.transform)) button.SetInputEnabled(enabled);
+        }
+
+        public bool PlayCredits(CreditsMode mode, Action onComplete = null)
+        {
+            if (!Application.isPlaying || !isActiveAndEnabled || creditsPlayer == null ||
+                automaticCredits || kuri.IsEndingWelcomePlaying || transitioning) return false;
+
+            pendingButton = null;
+            creditsPlayer.StopCredits();
+            ShowPage(Page.Credits);
+            bool started = creditsPlayer.PlayCredits(mode, () =>
+            {
+                automaticCredits = false;
+                RefreshCreditsControls();
+                CreditsFinished?.Invoke(mode);
+                onComplete?.Invoke();
+            }, TitleMode == MenuTitleMode.Revealed);
+            automaticCredits = started && mode != CreditsMode.Manual;
+            RefreshCreditsControls();
+            return started;
+        }
+
+        void RefreshCreditsControls()
+        {
+            if (creditsPlayer == null) return;
+            creditsPause.gameObject.SetActive(creditsPlayer.IsPlaying);
+            creditsPause.SetLabel(creditsPlayer.IsPaused ? "Resume" : "Pause");
+            creditsBack.gameObject.SetActive(!automaticCredits || creditsPlayer.CanSkip);
+            creditsBack.SetLabel(automaticCredits ? "Skip" : "Back");
+        }
+
+        bool CanClick(MenuButton button) =>
+            isActiveAndEnabled && button.isActiveAndEnabled && !kuri.IsEndingWelcomePlaying && !transitioning &&
+            (!automaticCredits || (CurrentPage == Page.Credits &&
+                (button == creditsPause || (button == creditsBack && creditsPlayer.CanSkip))));
+
+        void QueueClick(MenuButton button)
+        {
+            if (!CanClick(button) || pendingButton != null ||
+                Time.unscaledTime < nextClickAt) return;
+
+            float feedback = Mathf.Max(0.05f, config.pressFeedbackSeconds);
+            executeAt = Time.unscaledTime + feedback;
+            nextClickAt = Time.unscaledTime + Mathf.Max(feedback, config.clickDebounceSeconds);
+            pendingButton = button;
+            button.ShowPress(feedback);
+        }
+
+        void Update()
+        {
+            if (pendingButton == null || Time.unscaledTime < executeAt) return;
+            var button = pendingButton;
+            pendingButton = null;
+            if (!CanClick(button)) return;
+
+            switch (button.ButtonCommand)
+            {
+                case MenuButton.Command.Start:
+                    RequestFarmEntry();
+                    break;
+                case MenuButton.Command.Settings:
+                    ShowPage(Page.Settings);
+                    break;
+                case MenuButton.Command.Credits:
+                    PlayCredits(CreditsMode.Manual);
+                    break;
+                case MenuButton.Command.ToggleCreditsPause:
+                    creditsPlayer.TogglePause();
+                    RefreshCreditsControls();
+                    break;
+                case MenuButton.Command.Back:
+                    if (automaticCredits) creditsPlayer.TrySkip();
+                    else ShowPage(Page.Home);
+                    break;
+                case MenuButton.Command.Quit:
+#if UNITY_EDITOR
+                    Debug.Log("[Menu] Quit requested. Play Mode is still running.", this);
+#else
+                    Application.Quit();
+#endif
+                    break;
+            }
+        }
+
+        public void BindFarmEntry(Func<VrEyeTransition, IEnumerator> prepare) => prepareFarm = prepare;
+
+        internal void BindSceneFlow(MenuSceneFlow flow) => sceneFlow = flow;
+
+        void RequestFarmEntry(bool preview = false)
+        {
+            if (!preview) StartRequested?.Invoke();
+            bool managed = sceneFlow != null && prepareFarm == null;
+            if (!managed && prepareFarm == null)
+            {
+                ReportFarmFailure("Farm entry is unavailable.", "This Menu is missing Main's farm entry binding.");
+                return;
+            }
+            if (!preview && string.IsNullOrWhiteSpace(config.day1SpawnPath))
+            {
+                ReportFarmFailure("Day 1 spawn is not configured.", "Bind the farm's player feet marker to MenuConfig.day1SpawnPath.");
+                return;
+            }
+
+            var blocker = managed ? sceneFlow.FarmEntryBlocker() : null;
+            if (blocker != null)
+            {
+                ReportFarmFailure("Farm entry is unavailable.", blocker);
+                return;
+            }
+
+            if (!TryEyeTransition(() => managed ? sceneFlow.PrepareFarm(this, eyeTransition, preview) : PrepareAndPlace(), success =>
+                {
+                    if (managed) sceneFlow.FinishFarmEntry(success);
+                    if (success) FarmEntryCompleted?.Invoke();
+                    else ReportFarmFailure("Could not enter the farm.", "Day 1 preparation or placement failed. See the transition error.");
+                }))
+                ReportFarmFailure("Could not start the transition.", "A camera and an idle, configured VR fader are required.");
+        }
+
+        IEnumerator PrepareAndPlace()
+        {
+            yield return prepareFarm(eyeTransition);
+            if (!eyeTransition.CoverCurrentCamera())
+                throw new InvalidOperationException("Could not cover the farm camera before Day 1 placement.");
+            MenuFarmSpawn.PlaceAtDay1Spawn(config.day1SpawnPath);
+        }
+
+        bool TryEyeTransition(Func<IEnumerator> work, Action<bool> completion = null)
+        {
+            if (!Application.isPlaying || !isActiveAndEnabled || transitioning || CurrentPage != Page.Home ||
+                kuri.IsEndingWelcomePlaying || eyeTransition == null) return false;
+            if (!eyeTransition.TryPlay(work, success =>
+                {
+                    transitioning = false;
+                    if (isActiveAndEnabled) SetHomeInput(!kuri.IsEndingWelcomePlaying);
+                    completion?.Invoke(success);
+                })) return false;
+
+            transitioning = true;
+            pendingButton = null;
+            hovered.Clear();
+            ApplyHover();
+            kuri.StopMenuSpeech();
+            SetHomeInput(false);
+            if (startStatus != null) startStatus.text = "";
+            return true;
+        }
+
+        void ReportFarmFailure(string message, string reason)
+        {
+            if (startStatus != null) startStatus.text = message;
+            Debug.LogWarning($"[Menu] {reason}", this);
+        }
+
+        void ShowPage(Page page)
+        {
+            if (page == CurrentPage) return;
+            CurrentPage = page;
+            hovered.Clear();
+            ApplyHover();
+            kuri.SetSettingsPage(page == Page.Settings);
+            home.SetActive(false);
+            settings.SetActive(false);
+            credits.SetActive(false);
+
+            switch (page)
+            {
+                case Page.Home: home.SetActive(true); break;
+                case Page.Settings: settings.SetActive(true); break;
+                case Page.Credits: credits.SetActive(true); break;
+            }
+        }
+
+#if UNITY_EDITOR
+        [ContextMenu("Preview Farm Handoff (Main Spawn)")]
+        void PreviewFarmHandoff()
+        {
+            if (Application.isPlaying && sceneFlow != null && prepareFarm == null) RequestFarmEntry(true);
+        }
+
+        [ContextMenu("Preview Title/Initial")]
+        void PreviewInitial() { if (Application.isPlaying) SetTitleMode(MenuTitleMode.Initial); }
+
+        [ContextMenu("Preview Title/Revealed")]
+        void PreviewRevealed() { if (Application.isPlaying) SetTitleMode(MenuTitleMode.Revealed); }
+
+        [ContextMenu("Preview Ending A Return")]
+        void PreviewEndingA() => PlayEndingAWelcome();
+#endif
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        [ContextMenu("Preview VR Eye Transition")]
+        void PreviewEyeTransition() => TryEyeTransition(PreviewClosed);
+
+        static IEnumerator PreviewClosed()
+        {
+            double until = Time.realtimeSinceStartupAsDouble + 0.65d;
+            while (Time.realtimeSinceStartupAsDouble < until) yield return null;
+        }
+
+        void Start()
+        {
+            if (config.previewEyeOnStart)
+            {
+                StartCoroutine(PreviewEyesAfterRig());
+                return;
+            }
+            switch (config.creditsPreview)
+            {
+                case CreditsPreview.InitialManual: PreviewManualCredits(MenuTitleMode.Initial); break;
+                case CreditsPreview.RevealedManual: PreviewManualCredits(MenuTitleMode.Revealed); break;
+                case CreditsPreview.EndingA: PreviewCredits(CreditsMode.EndingA); break;
+                case CreditsPreview.EndingB: PreviewCredits(CreditsMode.EndingB); break;
+            }
+        }
+
+        IEnumerator PreviewEyesAfterRig()
+        {
+            yield return null;
+            PreviewEyeTransition();
+        }
+
+        [ContextMenu("Preview Credits/Initial Manual")]
+        void PreviewInitialCredits() => PreviewManualCredits(MenuTitleMode.Initial);
+
+        [ContextMenu("Preview Credits/Revealed Manual")]
+        void PreviewRevealedCredits() => PreviewManualCredits(MenuTitleMode.Revealed);
+
+        void PreviewManualCredits(MenuTitleMode mode)
+        {
+            if (!Application.isPlaying || automaticCredits || kuri.IsEndingWelcomePlaying) return;
+            SetTitleMode(mode);
+            PreviewCredits(CreditsMode.Manual);
+        }
+
+        [ContextMenu("Preview Credits/Ending A Auto")]
+        void PreviewEndingACredits() => PreviewCredits(CreditsMode.EndingA);
+
+        [ContextMenu("Preview Credits/Ending B Auto")]
+        void PreviewEndingBCredits() => PreviewCredits(CreditsMode.EndingB);
+
+        void PreviewCredits(CreditsMode mode) =>
+            PlayCredits(mode, () => Debug.Log($"[Menu] {mode} credits complete.", this));
+#endif
+    }
+}

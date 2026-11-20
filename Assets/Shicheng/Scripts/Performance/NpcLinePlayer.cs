@@ -22,7 +22,7 @@ using UnityEngine.Events;
 /// </summary>
 public class NpcLinePlayer : MonoBehaviour
 {
-    [Header("Wiring (set by FarmSide/NPC/Add Speech And Subtitles)")]
+    [Header("Wiring (set by FarmSide/Tools/Build/NPC/Add Speech And Subtitles)")]
     public SpeechPlayer speech;
     public ExpressionController expressions;
     public SubtitlePlayer subtitles;

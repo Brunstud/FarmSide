@@ -5,12 +5,12 @@ using UnityEditor;
 using UnityEngine;
 
 /// <summary>
-/// Menu: FarmSide/NPC/Add Speech And Subtitles
+/// Menu: FarmSide/Tools/Build/NPC/Add Speech And Subtitles
 /// Adds the DeskSide performance stack to Assets/Shicheng/Prefabs/NPC.prefab and wires it:
 ///   root:   AvatarLoader, ExpressionController, BlinkController, NpcLinePlayer
 ///   Voice:  AudioSource (3D) + SpeechPlayer + uLipSync (female sample profile) + LipSyncDriver, at her head
 ///   SubtitleCanvas: World Space canvas + NpcSubtitleAnchor, child "Subtitle" with SubtitlePlayer (EN / ZH styles + font set)
-/// Safe to run again (idempotent). Run "FarmSide/NPC/Build NPC Prefab" first if the prefab does not exist.
+/// Safe to run again (idempotent). Run "FarmSide/Tools/Build/NPC/Build NPC Prefab" first if the prefab does not exist.
 /// </summary>
 public static class NpcPerformanceSetup
 {
@@ -18,12 +18,12 @@ public static class NpcPerformanceSetup
     const string StylesDir = "Assets/Shicheng/KuriSubtitle/Styles/";
     const string LipSyncProfile = "Packages/com.hecomi.ulipsync/Assets/Profiles/uLipSync-Profile-Sample-Female.asset";
 
-    [MenuItem("FarmSide/NPC/Add Speech And Subtitles")]
+    [MenuItem("FarmSide/Tools/Build/NPC/Add Speech And Subtitles")]
     public static void Run()
     {
         if (AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath) == null)
         {
-            EditorUtility.DisplayDialog("NPC", "NPC prefab not found. Run 'FarmSide/NPC/Build NPC Prefab' first.", "OK");
+            EditorUtility.DisplayDialog("NPC", "NPC prefab not found. Run 'FarmSide/Tools/Build/NPC/Build NPC Prefab' first.", "OK");
             return;
         }
 

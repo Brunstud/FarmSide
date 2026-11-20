@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 20fb51ff34a74de48c7e7fda8e629f5e, type: 3}
+  m_Name: FarmNpcContent
+  m_EditorClassIdentifier: Assembly-CSharp::FarmSide.Story.Runtime.FarmNpcContent
+  scripts:
+  - {fileID: 2811297602134710623, guid: 7d0a5ec109d32eb4a88787df396a918e, type: 3}
+  - {fileID: 2811297602134710623, guid: 32245d9188a8f2448ab0dbad62ffb017, type: 3}
+  lines: {fileID: 4900000, guid: 000afe45fbebf6646b08f2af8db204c7, type: 3}
+  rewards: {fileID: 4900000, guid: d0ed003d67aca2843b38aaa258b46b83, type: 3}
+  schedule: {fileID: 4900000, guid: f696c4bb17348a941b1186449edafd4e, type: 3}
+  routes: {fileID: 4900000, guid: 6801b6f048573464e92226c494a2f1f9, type: 3}
+  activities: {fileID: 4900000, guid: 3ae32c50926e0164f93943e419d29395, type: 3}
+  stats: {fileID: 11400000, guid: 3d6c4d3d84a99e448830955e0ac270cb, type: 2}

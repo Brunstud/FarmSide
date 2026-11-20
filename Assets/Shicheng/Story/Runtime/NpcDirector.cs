@@ -106,6 +106,32 @@ namespace FarmSide.Story.Runtime
         readonly RaycastHit[] hits = new RaycastHit[16];
         Transform playerHead;
         CharacterController playerRig;
+        bool managedFarmSession, farmStoryStarted;
+
+        internal void ConfigureFarmSession(bool sandbox)
+        {
+            managedFarmSession = true;
+            autoRunStory = false;
+            controlClock = !sandbox;
+            idleMode = sandbox ? IdleClockMode.Flow : IdleClockMode.Fixed;
+            if (sandbox)
+            {
+                startClockFlow = false;
+                autoSave = false;
+            }
+        }
+
+        internal bool BeginDay1()
+        {
+            var intro = Library?.Find("intro_wake");
+            if (!managedFarmSession || !controlClock || Core == null || !actor.IsReady || farmStoryStarted ||
+                intro == null || intro.Priority != TaskPriority.Story || !Core.StartTaskById(intro.Id))
+                return false;
+
+            farmStoryStarted = true;
+            Core.AutoRunStory = autoRunStory = true;
+            return true;
+        }
 
         // ------------------------------------------------------------------ content (Start and F10)
 
@@ -234,6 +260,8 @@ namespace FarmSide.Story.Runtime
 
             Core = new Director(Library, Board, actor)
             {
+                AutoRunStory = autoRunStory,
+                AutoRunReactions = autoRunReactions,
                 PauseGrace = pauseGrace,
                 RoutineProvider = ChooseRoutine,
                 RoutineFinished = Planner.OnTaskFinished,
@@ -264,8 +292,11 @@ namespace FarmSide.Story.Runtime
             }
 
             ownsSave = !StorySaveFile.Exists;
-            if (loadOnStart) LoadGame();
-            ApplyDebugStart();
+            if (!managedFarmSession)
+            {
+                if (loadOnStart) LoadGame();
+                ApplyDebugStart();
+            }
         }
 
         void OnDestroy()
@@ -547,7 +578,7 @@ namespace FarmSide.Story.Runtime
             bool speaking = actor.IsSpeakingNow || (actor.linePlayer != null && actor.linePlayer.IsPlaying);
             Face.Tick(State, speaking, Time.time);
 
-            Core.AutoRunStory = autoRunStory;
+            Core.AutoRunStory = autoRunStory && (!managedFarmSession || farmStoryStarted);
             Core.AutoRunReactions = autoRunReactions;
             Core.Tick();   // also ticks the StoryClock (time=frozen)
         }

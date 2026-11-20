@@ -116,7 +116,7 @@ namespace FarmSide.Finale
             if (fallbackLit == null)
             {
                 fallbackLit = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = "NameTag fallback" };
-                Debug.LogWarning("[Finale] name tag materials missing in FinaleConfig (run FarmSide/Finale/Build Finale Scene); using a runtime Lit material.");
+                Debug.LogWarning("[Finale] name tag materials missing in FinaleConfig (run FarmSide/Tools/Build/Finale Scene); using a runtime Lit material.");
             }
             fallbackLit.SetColor("_BaseColor", c);
             return fallbackLit;

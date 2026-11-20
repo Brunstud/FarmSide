@@ -187,7 +187,7 @@ public class NPCMotor : MonoBehaviour
                 if (p.nameHash == turnHash && p.type == AnimatorControllerParameterType.Int) hasTurnParam = true;
             }
         if (animator != null && !hasIsMovingParam)
-            Debug.LogWarning($"[NPCMotor] {name}: Animator has no '{isMovingParam}' bool. Run 'FarmSide/NPC/Build NPC Prefab'.");
+            Debug.LogWarning($"[NPCMotor] {name}: Animator has no '{isMovingParam}' bool. Run 'FarmSide/Tools/Build/NPC/Build NPC Prefab'.");
 
         // Wait until a NavMesh exists under the NPC, then snap onto it.
         bool warned = false;

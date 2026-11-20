@@ -72,7 +72,7 @@ namespace FarmSide.Finale.EditorTools
 
         public static string PathOf(string prefab) => $"{Folder}/{prefab}.prefab";
 
-        [MenuItem("FarmSide/Finale/Rebuild Prop Prefabs (overwrite)")]
+        [MenuItem("FarmSide/Tools/Build/Finale/Rebuild Prop Prefabs (overwrite)")]
         public static void RebuildAllMenu()
         {
             if (!EditorUtility.DisplayDialog("Rebuild Prop Prefabs",

@@ -405,7 +405,7 @@ namespace FarmSide.Finale.EditorTools
 
         // ================================================================== validation (after baking)
 
-        [MenuItem("FarmSide/Finale/Validate Finale Layout (after Bake)")]
+        [MenuItem("FarmSide/Tools/Validation/Finale/Validate Finale Layout (after Bake)")]
         public static void Validate()
         {
             var cfg = FinaleMenus.GetOrCreateConfig();

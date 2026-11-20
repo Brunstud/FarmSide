@@ -1,0 +1,56 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b402c29833f24ed1ab82cd7dae725e73, type: 3}
+  m_Name: MenuConfig
+  m_EditorClassIdentifier: Assembly-CSharp::FarmSide.Menu.MenuConfig
+  xrOriginPrefab: {fileID: 1717954561962503725, guid: f6336ac4ac8b4d34bc5072418cdc62a0, type: 3}
+  kuriModel: {fileID: -1728013695380148634, guid: bd9fa8c2f3a758e47a12af6254263e1b, type: 3}
+  kuriAnimator: {fileID: 9100000, guid: bb1ad5ff3838b904198fd4071f055fc4, type: 2}
+  skybox: {fileID: 2100000, guid: 76a0a4faae775044aae84d201c21acbc, type: 2}
+  font: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  houseMixer: {fileID: 24100000, guid: 5090b33ec6ff6964d847a81bb2718745, type: 2}
+  settingsHandFont: {fileID: 11400000, guid: 463e357711d7ccc439a0ab2184f47230, type: 2}
+  credits: {fileID: 11400000, guid: e6215c6247bc4698bfdda8846dfe1a65, type: 2}
+  skySyncSeconds: 60
+  nightSkyTint: {r: 0.18, g: 0.24, b: 0.45, a: 1}
+  nightGroundTint: {r: 0.08, g: 0.1, b: 0.18, a: 1}
+  skyPreview: 0
+  boardPosition: {x: -0.18, y: 1.35, z: 1.14}
+  boardSize: {x: 0.92, y: 0.72}
+  frameWidth: 0.042
+  boardDepth: 0.05
+  frameDepth: 0.076
+  buttonSize: {x: 0.53, y: 0.1}
+  buttonDepth: 0.032
+  buttonGap: 0.018
+  kuriPosition: {x: 0.62, y: 0, z: 1.27}
+  kuriScale: 1
+  groundSize: {x: 5, y: 5}
+  groundDepth: 0.18
+  sunAngles: {x: 47, y: -32, z: 0}
+  grass: {r: 0.39, g: 0.54, b: 0.25, a: 1}
+  wood: {r: 0.48, g: 0.28, b: 0.15, a: 1}
+  slate: {r: 0.075, g: 0.19, b: 0.15, a: 1}
+  chalk: {r: 1, g: 0.94, b: 0.8, a: 1}
+  buttonRest: {r: 0.19, g: 0.32, b: 0.24, a: 1}
+  buttonHover: {r: 0.31, g: 0.46, b: 0.3, a: 1}
+  buttonPressed: {r: 0.43, g: 0.29, b: 0.15, a: 1}
+  defaultTitleMode: 0
+  initialTitle: Cozy Farm Simulator
+  initialSubtitle: "CS 417 \xB7 Intro to Extended Reality"
+  initialProjectLabel: SIM Project
+  revealedTitle: FarmSide
+  revealedSubtitle: A Tribute to MiSide
+  pressFeedbackSeconds: 0.12
+  clickDebounceSeconds: 0.32
+  defaultReaction: 0
+  idleSmile: 0.25

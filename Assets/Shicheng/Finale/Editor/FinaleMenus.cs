@@ -17,7 +17,7 @@ using UniVRM10;
 namespace FarmSide.Finale.EditorTools
 {
     /// <summary>
-    /// FarmSide/Finale menus:
+    /// Finale tools under FarmSide/Tools/Build and FarmSide/Tools/Validation:
     ///   Build Flashlight Prefab, Build Chaser Prefab, Build Finale Scene
     ///   (+ Rebuild Prop Prefabs in FinaleProps, Validate Finale Layout in FinaleSceneBuilder).
     /// Only writes under Assets/Shicheng/. Never touches Build Settings and never bakes the NavMesh (do it by hand on
@@ -181,7 +181,7 @@ namespace FarmSide.Finale.EditorTools
 
         // ================================================================== Build Flashlight Prefab
 
-        [MenuItem("FarmSide/Finale/Build Flashlight Prefab")]
+        [MenuItem("FarmSide/Tools/Build/Finale/Build Flashlight Prefab")]
         public static void BuildFlashlightPrefab()
         {
             var cfg = GetOrCreateConfig();
@@ -267,7 +267,7 @@ namespace FarmSide.Finale.EditorTools
 
         // ================================================================== Build Chaser Prefab
 
-        [MenuItem("FarmSide/Finale/Build Chaser Prefab")]
+        [MenuItem("FarmSide/Tools/Build/Finale/Build Chaser Prefab")]
         public static void BuildChaserPrefab()
         {
             var cfg = GetOrCreateConfig();
@@ -413,10 +413,10 @@ namespace FarmSide.Finale.EditorTools
 
         // ================================================================== Build Finale Scene
 
-        [MenuItem("FarmSide/Finale/Build Finale Scene", true)]
+        [MenuItem("FarmSide/Tools/Build/Finale Scene", true)]
         static bool CanEditFinaleAssets() => !EditorApplication.isPlayingOrWillChangePlaymode;
 
-        [MenuItem("FarmSide/Finale/Build Finale Scene")]
+        [MenuItem("FarmSide/Tools/Build/Finale Scene")]
         public static void BuildFinaleScene()
         {
             if (!CanEditFinaleAssets()) return;
@@ -606,7 +606,7 @@ namespace FarmSide.Finale.EditorTools
             if (triangles >= 150000) warnings.Add($"三角形 {triangles:N0} ≥ 150k");
             Vector2 frame = cfg.GateFrameOuterSize, opening = cfg.BasementOpeningSize;
             string dimensions = $"入口门框外宽 {frame.x:0.00} m、外高 {frame.y:0.00} m。墙洞 {opening.x:0.00} × {opening.y:0.00} m，洞底齐地。";
-            string msg = $"已保存 {ScenePath}。\n{stats}\n{dimensions}\n\n下一步：选中 Finale_Root，在 NavMeshSurface 上点 Bake，然后执行 FarmSide/Finale/Validate Finale Layout (after Bake)。\n" +
+            string msg = $"已保存 {ScenePath}。\n{stats}\n{dimensions}\n\n下一步：选中 Finale_Root，在 NavMeshSurface 上点 Bake，然后执行 FarmSide/Tools/Validation/Finale/Validate Finale Layout (after Bake)。\n" +
                          "场景没有加入 Build Settings（需要时手动加）。" +
                          (missing.Count > 0 ? "\n\n缺少：\n" + string.Join("\n", missing) : "") +
                          (warnings.Count > 0 ? "\n\n注意：\n" + string.Join("\n", warnings) : "");
@@ -651,10 +651,10 @@ namespace FarmSide.Finale.EditorTools
         static bool IsShichengAudioConfig(FinaleAudioConfig config) =>
             AssetDatabase.GetAssetPath(config).StartsWith("Assets/Shicheng/", System.StringComparison.Ordinal);
 
-        [MenuItem("FarmSide/Finale/Generate Placeholder Sounds", true)]
+        [MenuItem("FarmSide/Tools/Build/Finale/Generate Placeholder Sounds", true)]
         static bool CanGeneratePlaceholderSounds() => CanEditFinaleAssets();
 
-        [MenuItem("FarmSide/Finale/Generate Placeholder Sounds")]
+        [MenuItem("FarmSide/Tools/Build/Finale/Generate Placeholder Sounds")]
         public static void GeneratePlaceholderSounds()
         {
             if (!CanGeneratePlaceholderSounds()) return;
