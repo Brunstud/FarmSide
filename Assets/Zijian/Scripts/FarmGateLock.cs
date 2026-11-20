@@ -28,6 +28,7 @@ public sealed class FarmGateLock : MonoBehaviour
     public bool TryUseKey(Rigidbody key)
     {
         if(rule!=GateRule.FrontKey || HasExited || key==null || key!=requiredKey)return false;
+        if (!IsOpen) FarmActionAudio.Play(FarmActionAudio.Cue.Unlock, this, key.worldCenterOfMass);
         SetOpen(true);return true;
     }
     public bool TryReleaseLatch(Vector3 playerEyePosition)

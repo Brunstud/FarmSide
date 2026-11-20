@@ -103,31 +103,5 @@ public static class OutdoorNavMeshSetup
             modifier.applyToChildren = false;
             EditorUtility.SetDirty(modifier);
         }
-
-        // Exclude the whole fenced yard, including the meadow underneath its
-        // paddock overlay. A volume prevents a lower overlapping floor leaking in.
-        var yard = root.Find("Animal Area");
-        var ground = yard != null ? yard.Find("Paddock Ground") : null;
-        if (ground == null || ground.GetComponent<Renderer>() == null)
-            throw new InvalidOperationException("Animal yard ground is required to size its navigation exclusion.");
-        var exclusion = yard.Find("Animal Yard Navigation Exclusion");
-        if (exclusion == null)
-        {
-            var go = new GameObject("Animal Yard Navigation Exclusion");
-            Undo.RegisterCreatedObjectUndo(go, "Exclude animal yard navigation");
-            go.transform.SetParent(yard, false);
-            exclusion = go.transform;
-        }
-        Undo.RecordObject(exclusion, "Fit animal yard navigation exclusion");
-        var bounds = ground.GetComponent<Renderer>().bounds;
-        exclusion.SetPositionAndRotation(new Vector3(bounds.center.x, root.position.y + 2.5f, bounds.center.z), Quaternion.identity);
-        exclusion.localScale = Vector3.one;
-        var volume = exclusion.GetComponent<NavMeshModifierVolume>();
-        if (volume == null) volume = Undo.AddComponent<NavMeshModifierVolume>(exclusion.gameObject);
-        Undo.RecordObject(volume, "Configure animal yard navigation exclusion");
-        volume.center = Vector3.zero;
-        volume.size = new Vector3(bounds.size.x, 6, bounds.size.z);
-        volume.area = notWalkable;
-        EditorUtility.SetDirty(volume);
     }
 }

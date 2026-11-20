@@ -11,7 +11,6 @@ public sealed class FarmCare : MonoBehaviour
     }
 
     Stock stock = new Stock { carrotSeeds = 3, tomatoSeeds = 3, fertilizer = 6 };
-    Stock morning;
     public int CarrotSeeds => stock.carrotSeeds;
     public int TomatoSeeds => stock.tomatoSeeds;
     public int Carrots => stock.carrots;
@@ -23,18 +22,63 @@ public sealed class FarmCare : MonoBehaviour
     public int Fertilizer => stock.fertilizer;
     FarmCareSite[] sites;
 
+    public int Mastery { get; private set; }
+    internal bool CanPlant => Mastery >= 1;
+    internal bool CanWater => Mastery >= 2;
+    internal bool CanRepair => Mastery >= 3;
+
+    readonly System.Collections.Generic.HashSet<string> shownHints = new();
+    Yunfan.HintPanel recoveryHint;
+    float hideHintAt;
+
+    internal void FirstUse(string message, Vector3 position)
+    {
+        if (recoveryHint && recoveryHint.Visible && Time.unscaledTime < hideHintAt) return;
+        if (shownHints.Add(message)) ShowRecovery(message, position);
+    }
+
+    internal void Unlock(int stage, string message, Vector3 position)
+    {
+        if (Mastery + 1 != stage) return;
+        Mastery = stage;
+        ShowRecovery(message, position);
+    }
+
+    internal void ApproachBed(FarmShelfItem.Use use, Vector3 tip)
+    {
+        foreach (var site in sites)
+            if (site.SuggestBedAction(use, tip)) return;
+    }
+
+    internal void ShowRecovery(string message, Vector3 position)
+    {
+        if (!recoveryHint)
+        {
+            // HintPanel animates its own scale. Size the whole outdoor bubble through its parent.
+            var mount = new GameObject("Outdoor hint mount").transform;
+            mount.SetParent(transform, false);
+            mount.localScale = Vector3.one * 2f;
+            recoveryHint = Yunfan.HintPanel.Create("Farm recovery hint");
+            recoveryHint.transform.SetParent(mount, false);
+        }
+        position += Vector3.up * .24f;
+        if (Camera.main) position = Vector3.MoveTowards(position, Camera.main.transform.position, .12f);
+        recoveryHint.transform.position = position;
+        recoveryHint.Show(message);
+        hideHintAt = Time.unscaledTime + 3.5f;
+    }
+
+    void Update()
+    {
+        if (recoveryHint && recoveryHint.Visible && Time.unscaledTime >= hideHintAt)
+            recoveryHint.Hide();
+    }
+
     void Awake()
     {
         sites = GetComponentsInChildren<FarmCareSite>(true);
         foreach (var site in sites) site.Initialize(this);
-        SaveMorning();
         Refresh();
-    }
-
-    void SaveMorning()
-    {
-        morning = stock;
-        foreach (var site in sites) site.SaveMorning();
     }
 
     public void NextDay() => BeginDay(Day + 1);
@@ -45,15 +89,6 @@ public sealed class FarmCare : MonoBehaviour
         // Each wet bed can credit only the day that just ended, even across a story time skip.
         foreach (var site in sites) site.FinishDay();
         Day = day;
-        SaveMorning();
-        Refresh();
-    }
-
-    public void RetryDay()
-    {
-        stock = morning;
-        harvestShelf.Restore(Crops);
-        foreach (var site in sites) site.RestoreMorning();
         Refresh();
     }
 

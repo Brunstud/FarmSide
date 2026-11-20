@@ -36,6 +36,9 @@ public static class FarmCarePlayValidation
         if (!condition) throw new InvalidOperationException(message);
     }
 
+    static AudioSource[] Sounds(string cue) => UnityEngine.Object.FindObjectsByType<AudioSource>()
+        .Where(source => source.clip && source.clip.name == cue).ToArray();
+
     static IXRSelectInteractor hand;
 
     static void Press(Component station, string name)
@@ -58,7 +61,7 @@ public static class FarmCarePlayValidation
         UseItem(bed, packet);
     }
 
-    static void UseItem(FarmCareSite bed, string name)
+    static void UseItem(FarmCareSite bed, string name, string approachHint = null)
     {
         var farm = bed.GetComponentInParent<FarmCare>();
         // Take a middle unit so consuming the wrong end of a shelf stack fails the test.
@@ -74,6 +77,13 @@ public static class FarmCarePlayValidation
         grab.transform.position += target - trigger.bounds.center + Vector3.up * .22f;
         StepPhysics();
         Require(grab.isSelected, "Item used before soil contact");
+        if (approachHint != null)
+        {
+            farm.GetComponentInChildren<HintPanel>()?.Hide();
+            grab.GetComponent<FarmShelfItem>().SendMessage("Update");
+            Require(farm.GetComponentInChildren<HintPanel>().GetComponentInChildren<TMP_Text>().text == approachHint,
+                "Held item introduces its action before contact");
+        }
         grab.transform.position -= Vector3.up * .22f;
         StepPhysics();
         StepPhysics();
@@ -134,6 +144,16 @@ public static class FarmCarePlayValidation
             Require(Physics.Raycast(aim - farm.transform.forward * .55f, farm.transform.forward,
                 out var hit, .65f, ~0, QueryTriggerInteraction.Collide) && grab.colliders.Contains(hit.collider),
                 "Clear registered grab surface for " + pick.name);
+            if (pick.name != "Compost Pellet") continue;
+            var shelf = farm.transform.Find("West Fertilizer Shelf");
+            foreach (var approach in new[] { farm.transform.right, -farm.transform.forward })
+            {
+                // Aim from the aisle with all six slots occupied, before moving any neighbours.
+                var origin = shelf.position + approach * 1.45f + farm.transform.up * 1.35f;
+                var direction = solid.bounds.center - origin;
+                Require(Physics.Raycast(origin, direction, out hit, direction.magnitude + .1f, ~0, QueryTriggerInteraction.Ignore)
+                    && grab.colliders.Contains(hit.collider), "Obstructed fertilizer slot at " + pick.transform.position);
+            }
         }
     }
 
@@ -143,7 +163,7 @@ public static class FarmCarePlayValidation
     static void HandHarvest(FarmCareSite bed, XRDirectInteractor direct)
     {
         var target = PlantTarget(bed);
-        Require(target && target.enabled, "Plant is ripe");
+        Require(target && target.enabled, "Plant accepts a hand interaction");
         var fruit = target.colliders.First();
         direct.transform.position = fruit.bounds.center;
         Physics.SyncTransforms();
@@ -327,6 +347,55 @@ public static class FarmCarePlayValidation
         return block.GetColor("_BaseColor");
     }
 
+    static void VerifyNoteInk(FarmBuriedNote note)
+    {
+        var paper = note.GetComponentInChildren<MeshRenderer>();
+        Require(paper.sharedMaterial.GetTexture("_InkMask") && !ShaderUtil.ShaderHasError(paper.sharedMaterial.shader),
+            "Buried note has compiled ink shader and message texture");
+        if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) return;
+
+        var preview = UnityEngine.Object.Instantiate(paper.gameObject);
+        preview.transform.SetPositionAndRotation(Vector3.up * 500, Quaternion.identity);
+        var eye = new GameObject("Note validation camera").AddComponent<Camera>();
+        eye.enabled = false;
+        eye.clearFlags = CameraClearFlags.SolidColor;
+        eye.backgroundColor = Color.white;
+        eye.nearClipPlane = .01f;
+        eye.farClipPlane = 1f;
+        eye.fieldOfView = 34f;
+        eye.allowHDR = false;
+        var frame = RenderTexture.GetTemporary(256, 256, 24);
+        var previous = RenderTexture.active;
+        var image = new Texture2D(256, 256, TextureFormat.RGB24, false);
+        try
+        {
+            eye.targetTexture = frame;
+            int InkPixels(float degrees)
+            {
+                var tilt = Quaternion.AngleAxis(degrees, Vector3.right);
+                eye.transform.position = preview.transform.position + tilt * Vector3.up * .5f;
+                eye.transform.rotation = Quaternion.LookRotation(tilt * Vector3.down, tilt * Vector3.forward);
+                eye.Render();
+                RenderTexture.active = frame;
+                image.ReadPixels(new Rect(0, 0, 256, 256), 0, 0);
+                return image.GetPixels32().Count(c => c.r < 80 && c.g < 80 && c.b < 80);
+            }
+            int flat = InkPixels(0), tilted = InkPixels(48), edge = InkPixels(75), back = InkPixels(180);
+            Require(tilted > 180 && flat < 12 && edge < 12 && back < 12,
+                $"Clue ink only on tilted front: {flat}, {tilted}, {edge}, {back}");
+            Debug.Log($"FARM_NOTE_ANGLE_PASS: dark ink pixels at 0/48/75/180 degrees: {flat}/{tilted}/{edge}/{back}");
+        }
+        finally
+        {
+            eye.targetTexture = null;
+            RenderTexture.active = previous;
+            RenderTexture.ReleaseTemporary(frame);
+            UnityEngine.Object.Destroy(image);
+            UnityEngine.Object.Destroy(eye.gameObject);
+            UnityEngine.Object.Destroy(preview);
+        }
+    }
+
     static void Verify()
     {
         SessionState.SetBool(Pending, false);
@@ -358,11 +427,24 @@ public static class FarmCarePlayValidation
             foreach (string bin in new[] { "wood crate", "stone crate", "Carrot packets crate", "Tomato packets crate" })
                 Require(Mathf.Abs(rack.Find(bin).localPosition.y - 1.05f) < .025f, "Single-tier stock: " + bin);
             Require(rack.localPosition.x > -4 && farm.transform.Find("Day control/Next day") && !rack.Find("Next day"), "Shelf and road control placement");
+            Require(!farm.transform.Find("Day control/Retry day"), "Road control advances the day only");
             var space = farm.GetComponentInChildren<FarmHarvestShelf>();
             var sites = farm.GetComponentsInChildren<FarmCareSite>();
             var beds = sites.Where(s => s.name.Contains("Bed")).ToArray();
             Require(beds.Length == 6, "Expected six beds");
             var bed = beds[0];
+            void ExpectHint(string text)
+            {
+                var panel = farm.GetComponentInChildren<HintPanel>();
+                Require(panel && panel.Visible && panel.GetComponentInChildren<TMP_Text>().text == text,
+                    "Expected outdoor recovery hint: " + text);
+                var label = panel.GetComponentInChildren<TMP_Text>();
+                var background = panel.transform.Find("Quad");
+                // Both dimensions are in the panel's local space, before its reveal animation.
+                Require(panel.transform.parent.localScale == Vector3.one * 2f
+                    && label.textBounds.size.x <= background.localScale.x
+                    && label.textBounds.size.y <= background.localScale.y, "Double-size hint fits: " + text);
+            }
             var pile = sites.Single(s => s.name.Contains("Fallen log pile"));
             var logs = pile.GetComponentsInChildren<XRSimpleInteractable>();
             int VisibleUnits(string bin) => rack.Find(bin + " crate").GetComponentsInChildren<Renderer>()
@@ -389,24 +471,62 @@ public static class FarmCarePlayValidation
             var support = farm.GetComponentsInChildren<XRSimpleInteractable>().First(x => x.name == "Front Support");
             Require(sites.Length == 13 && !farm.GetComponentsInChildren<Transform>().Any(t =>
                 t.name == "FIELD JOURNAL" || t.name == "ANIMAL SHELTER" || t.name == "STONE OUTCROP" || t.name.Contains("Tree Station")), "Outdoor stations");
+            var calendar = farm.transform.Find("Day control/Calendar window").GetComponent<TMP_Text>();
+            void ExpectMastery(int stage)
+            {
+                calendar.ForceMeshUpdate();
+                Require(calendar.textInfo.lineCount == 1 && calendar.renderedWidth <= calendar.rectTransform.rect.width,
+                    "Day and skills fit the roadside display");
+                Require(farm.Mastery == stage && calendar.text.Contains($"Farm skills {stage}/3"), "Roadside mastery count " + stage);
+            }
+            void HoverHint(XRSimpleInteractable target, string message)
+            {
+                farm.GetComponentInChildren<HintPanel>()?.Hide();
+                target.interactionManager.HoverEnter((IXRHoverInteractor)direct, target);
+                ExpectHint(message);
+                target.interactionManager.HoverExit((IXRHoverInteractor)direct, target);
+                farm.GetComponentInChildren<HintPanel>().Hide();
+                target.interactionManager.HoverEnter((IXRHoverInteractor)direct, target);
+                Require(!farm.GetComponentInChildren<HintPanel>().Visible, "First-use hint only appears once");
+                target.interactionManager.HoverExit((IXRHoverInteractor)direct, target);
+            }
+            Require(!farm.GetComponentInChildren<FarmBuriedNote>(true), "Clue is buried before tilling");
+            ExpectMastery(0);
+            HoverHint(logs[0], "Select the log to collect wood.");
+            HoverHint(outcrop, "Select the rock to mine stone.");
+            SelectObject(support);
+            ExpectHint("Harvest a crop to unlock repair.");
             UseItem(bed, "Carrot Seed Packet");
-            Require(farm.Seeds == 6, "Untilled soil consumed a seed");
+            Require(farm.Seeds == 6 && Sounds("Plant").Length == 0, "Untilled soil rejects seeds silently");
+            ExpectHint("Hoe this bed before planting.");
             var bare = SoilColor(beds[5]);
             var ridges = beds[5].GetComponentsInChildren<Renderer>().Single(r => r.name == "Tilled furrows");
             UseItem(beds[5], "Watering Can");
-            Require(!ridges.enabled && SoilColor(beds[5]) == bare, "Unprepared soil rejected water");
-            UseItem(beds[5], "Hoe");
+            Require(!ridges.enabled && SoilColor(beds[5]) == bare && Sounds("Water").Length == 0, "Unprepared soil rejects water silently");
+            ExpectHint("Hoe the soil before watering.");
+            UseItem(beds[5], "Hoe", "Touch soil with the hoe blade.");
+            ExpectHint("Planting unlocked. Grab a seed packet.");
+            ExpectMastery(1);
             Require(ridges.enabled, "One hoe contact reveals furrows");
             var prepared = SoilColor(beds[5]);
             Press(beds[5], "Soil");
             Require(SoilColor(beds[5]) == prepared, "Selecting soil cannot water it");
             UseItem(beds[5], "Watering Can");
-            Require(SoilColor(beds[5]).grayscale < prepared.grayscale * .5f, "Prepared empty bed accepts water");
-            Plant(bed);
+            ExpectHint("Plant a seed to unlock watering.");
+            Require(SoilColor(beds[5]) == prepared, "Watering locked until first planting");
+            UseItem(bed, "Hoe");
+            UseItem(bed, "Carrot Seed Packet", "Touch the packet to the furrows.");
+            ExpectHint("Watering unlocked. Grab the can.");
+            ExpectMastery(2);
+            UseItem(beds[5], "Watering Can", "Touch the spout to the soil.");
+            Require(SoilColor(beds[5]).grayscale < prepared.grayscale * .5f, "Watering unlock applies to another prepared bed");
             Plant(beds[1], "Tomato Seed Packet");
             Plant(beds[2]);
             var shelf = farm.GetComponentInChildren<FarmSupplyShelf>();
             Require(farm.CarrotSeeds == 1 && farm.TomatoSeeds == 2, "Crop-specific seed counts");
+            UseItem(bed, "Tomato Seed Packet");
+            ExpectHint("Occupied. Plant in empty furrows.");
+            Require(farm.TomatoSeeds == 2, "Rejected packet remains available");
             Require(shelf.GetComponentsInChildren<FarmShelfItem>().Count(r => r.name.EndsWith("Seed Packet")) == 3, "Visible packets");
             Require(bed.transform.Find("Model Anchor/Carrot Plants(Clone)") &&
                 beds[1].transform.Find("Model Anchor/Tomato Plants(Clone)"), "Packet selects matching plant");
@@ -419,27 +539,35 @@ public static class FarmCarePlayValidation
             var wet = SoilColor(bed);
             Require(wet.grayscale < dry.grayscale * .5f && SoilColor(beds[1]) == dry, "Only watered soil darkens");
             UseItem(bed, "Watering Can");
+            ExpectHint("Already wet. Try a dry bed.");
             UseItem(beds[1], "Compost Pellet");
             UseItem(beds[1], "Compost Pellet");
             Require(compost.activeSelf && farm.Fertilizer == 5, "One fertilizer per crop");
+            ExpectHint("Already fertilized. Try another bed.");
+            HandHarvest(beds[1], direct);
+            ExpectHint("Fertilized. Pick tomorrow.");
             Press(farm, "Next day");
             Require(SoilColor(bed) == dry && SoilColor(beds[5]) == prepared, "Beds dry at dawn");
-            Require(farm.transform.Find("Day control/Calendar window").GetComponent<TMP_Text>().text == "DAY 2", "Day on road control");
-            Require(!PlantTarget(bed).enabled, "A normal crop needs another watered night");
+            Require(calendar.text.StartsWith("DAY 2"), "Day on road control");
+            HandHarvest(bed, direct);
+            ExpectHint("Still growing. Water today.");
+            Require(farm.Crops == 0, "Early harvest yields nothing");
+            ExpectMastery(2);
+            HoverHint(PlantTarget(beds[1]), "Pick the ripe crop by hand.");
             HandHarvest(beds[1], direct);
             Require(farm.Tomatoes == 2 && farm.TomatoSeeds == 3 && farm.Carrots == 0, "Fertilized dry crop harvestable next morning");
+            ExpectHint("Repair unlocked. Visit the shelter.");
+            ExpectMastery(3);
+            HoverHint(support, "Select post. Use 1 log + 1 stone.");
             Require(!compost.activeSelf, "Harvest clears compost");
             var carried = CarryProduce(space, "tomato", farm.transform.TransformPoint(new Vector3(-5, 1, 58)));
-            farm.RetryDay();
-            Require(!carried.gameObject.activeSelf && farm.Crops == 0, "Retry revokes today's delivery including carried produce");
-            HandHarvest(beds[1], direct);
-            carried = CarryProduce(space, "tomato", farm.transform.TransformPoint(new Vector3(-5, 1, 58)));
             farm.BeginDay(farm.Day);
             Require(farm.Day == 2 && farm.Crops == 2, "Repeated day is idempotent");
             // The road control already advanced the first day. Advance the story clock for the next date.
             farm.NextDay();
             Require(Quaternion.Angle(leaf.localRotation, upright) > 30f, "Missed watering wilts leaves independently of height");
-            Require(!PlantTarget(bed).enabled && carried.gameObject.activeSelf, "A dry day does not grow a normal crop");
+            HandHarvest(bed, direct);
+            Require(farm.Crops == 2 && carried.gameObject.activeSelf, "A dry day does not grow a normal crop");
             UseItem(bed, "Watering Can");
             Require(Quaternion.Angle(leaf.localRotation, upright) < .1f, "Water restores leaf posture");
             UseItem(beds[2], "Watering Can");
@@ -451,40 +579,77 @@ public static class FarmCarePlayValidation
             Plant(bed, "Tomato Seed Packet");
             Press(beds[2], "Soil");
             Require(farm.Crops == 4, "Skipped days do not multiply one watering");
+            var repairSite = sites.Single(s => s.name == "Farm Shelter Station");
+            var repairAnchor = repairSite.transform.Find("Model Anchor");
+            var roof = farm.transform.root.Find("Animal Area/Prebuilt Animal Shelter/Repairable Roof");
+            void ExpectRoof(int stages)
+            {
+                Require(repairAnchor.childCount == 0, "Repairs only build the roof");
+                Require(roof && roof.gameObject.activeInHierarchy == (stages > 0), "Roof visibility at repair " + stages);
+                Require(roof.GetComponentsInChildren<BoxCollider>(true).Count(c => c.enabled && c.gameObject.activeInHierarchy) == (stages > 0 ? 3 : 0),
+                    "Roof collision follows coverage");
+                if (stages > 0)
+                    Require(Mathf.Abs(roof.localScale.z - stages / 3f) < .001f, "Roof coverage at repair " + stages);
+            }
+            ExpectRoof(0);
             SelectObject(support);
+            Require(Sounds("Repair").Length == 0, "Unfunded repair is silent and leaves the shelter unchanged");
+            ExpectHint("Bring one log and one stone.");
+            ExpectRoof(0);
+            void ExpectBurst(FarmCareSite site, string name)
+            {
+                var burst = site.GetComponentsInChildren<ParticleSystem>().Single(p => p.name == name);
+                var chips = burst.GetComponent<ParticleSystemRenderer>();
+                Require(burst.particleCount == 10 && !burst.main.loop && burst.emission.rateOverTime.constant == 0f
+                    && burst.main.stopAction == ParticleSystemStopAction.Destroy && chips.mesh && chips.sharedMaterial,
+                    name + " appear once as visible mesh particles");
+            }
             SelectObject(logs[1]);
+            ExpectBurst(pile, "Wood chips");
             Require(farm.Wood == 1 && farm.Stone == 0 && VisibleUnits("wood") == 1 && !logs[1].gameObject.activeSelf, "First log yields one timber");
             SelectObject(rock.GetComponentInChildren<XRSimpleInteractable>());
+            ExpectBurst(rock, "Stone chips");
             Require(farm.Stone == 1 && VisibleUnits("stone") == 1, "First mining action yields one stone");
             SelectObject(support);
-            Require(farm.Wood == 0 && farm.Stone == 0, "Shelter repair spends collected materials");
-            farm.RetryDay();
-            Require(bed.transform.Find("Model Anchor").Cast<Transform>().Single(t => t.gameObject.activeSelf).name == "Carrot Plants(Clone)",
-                "Retry restores the previous crop species");
-            Require(farm.Day == 6 && farm.Crops == 2 && rock.GetComponentInChildren<Collider>(), "Morning checkpoint");
-            Require(logs.All(l => l.gameObject.activeSelf) && farm.Wood == 0, "Retry restores today's logs and stock");
+            Require(farm.Wood == 0 && farm.Stone == 0, "First roof repair spends one log and one stone");
+            ExpectRoof(1);
+            var hammer = Sounds("Repair").Single();
+            var cues = UnityEngine.Object.FindObjectsByType<AudioSource>()
+                .Where(source => source.clip && source.spatialBlend == 1f)
+                .Select(source => source.clip.name).ToHashSet();
+            foreach (string cue in new[] { "Till", "Plant", "Water", "Fertilize", "Harvest", "CollectLog", "Mine", "Repair" })
+                Require(cues.Contains(cue), "Successful farm interaction emitted its spatial cue: " + cue);
+            Require(hammer.spatialBlend == 1 && hammer.transform.position == support.transform.position,
+                "Hammer plays at the selected post");
+            var availableLogs = logs.Where(log => log.gameObject.activeSelf).ToArray();
             for (int i = 0; i < 10; i++)
             {
-                SelectObject(logs[i]);
-                SelectObject(rocks[i / 3].GetComponentInChildren<XRSimpleInteractable>());
+                SelectObject(availableLogs[i]);
+                SelectObject(rocks[(i + 1) / 3].GetComponentInChildren<XRSimpleInteractable>());
                 int quantity = i + 1;
                 Require(farm.Wood == quantity && farm.Stone == quantity
                     && VisibleUnits("wood") == Mathf.Min(quantity, 9) && VisibleUnits("stone") == Mathf.Min(quantity, 9),
                     "Each crate shows its exact stock up to nine: " + quantity);
             }
             SelectObject(support);
+            ExpectRoof(2);
             Require(farm.Wood == 9 && farm.Stone == 9 && VisibleUnits("wood") == 9 && VisibleUnits("stone") == 9,
                 "Spending the tenth unit keeps nine models on display");
             SelectObject(support);
+            ExpectRoof(3);
             Require(farm.Wood == 8 && farm.Stone == 8 && VisibleUnits("wood") == 8 && VisibleUnits("stone") == 8,
                 "Eight remaining resources show eight models");
-            farm.RetryDay();
-            foreach (var log in logs) SelectObject(log);
+            foreach (var log in logs.Where(log => log.gameObject.activeSelf)) SelectObject(log);
             foreach (var site in rocks)
-                for (int hitIndex = 0; hitIndex < 3; hitIndex++) SelectObject(site.GetComponentInChildren<XRSimpleInteractable>());
-            Require(farm.Wood == 20 && farm.Stone == 15 && rocks.All(site => !site.GetComponentInChildren<Collider>()),
-                "Twenty logs and five three-hit outcrops can be fully collected");
-            for (int i = 0; i < 3; i++) SelectObject(support);
+                for (int hitIndex = 0; hitIndex < 3; hitIndex++)
+                    if (site.GetComponentInChildren<XRSimpleInteractable>() is XRSimpleInteractable target) SelectObject(target);
+            Require(rocks.All(site => !site.GetComponentInChildren<Collider>()), "All five outcrops depleted");
+            int completedSounds = Sounds("Repair").Length;
+            SelectObject(support);
+            Require(Sounds("Repair").Length == completedSounds, "Completed shelter rejects an extra hammer cue");
+            ExpectHint("Fully repaired. Keep your supplies.");
+            ExpectRoof(3);
+            ExpectMastery(3);
             Require(farm.Wood == 17 && farm.Stone == 12 && carried.gameObject.activeSelf, "Three repairs use earned materials");
             Plant(beds[4], "Tomato Seed Packet");
             var tomatoLeaf = beds[4].GetComponentsInChildren<Transform>().First(t => t.name == "Leaf");
@@ -498,12 +663,31 @@ public static class FarmCarePlayValidation
             Require(Quaternion.Angle(tomatoLeaf.localRotation, tomatoUpright) > 30f, "A dry tomato wilts");
             UseItem(beds[4], "Watering Can");
             Require(Quaternion.Angle(tomatoLeaf.localRotation, tomatoUpright) < .1f, "Water revives tomato foliage");
-            farm.RetryDay();
-            Require(logs.Single(l => l.gameObject.activeSelf) == returned && returned.transform.position == returnedPosition
-                && farm.Wood == 17, "Retry restores the same morning spawn without rerolling");
-            Require(Quaternion.Angle(tomatoLeaf.localRotation, tomatoUpright) > 30f, "Retry restores wilted morning foliage");
-            Debug.Log("FARM_CARE_MODELS_PASS: log harvest, shelf timber, compost, wilt and recovery, day retry and animated animal bones.");
-            Debug.Log("FARM_CARE_PLAY_PASS: exposed grab targets, roadside day button, direct-hand harvest, portable kitchen ingredients, rollback, four gravity drops, settled poses, re-grabs, single-level shelves, west fertilizer, decorative trees, carrot and tomato packets, matching harvests and crop retries, real physics contacts, one-touch tilling, raised furrows, reusable watering can, exact stock consumption, invalid soil, watered days, harvest, retry, direct mining and shelter repair.");
+            var frontGate = UnityEngine.Object.FindObjectsByType<FarmGateLock>().Single(g => g.Rule == FarmGateLock.GateRule.FrontKey);
+            Require(!frontGate.TryUseKey(null) && Sounds("Unlock").Length == 0, "Wrong key is silent");
+            Require(frontGate.TryUseKey(frontGate.RequiredKey), "Front key opens the gate");
+            var click = Sounds("Unlock").Single();
+            Require(click.spatialBlend == 1f && click.transform.position == frontGate.RequiredKey.worldCenterOfMass,
+                "Unlock sound is at the key");
+            frontGate.TryUseKey(frontGate.RequiredKey);
+            Require(Sounds("Unlock").Length == 1, "Repeated key contact is silent");
+            var clueBed = beds.Single(b => b.transform.parent.name == "Planting Bed 03");
+            UseItem(clueBed, "Hoe");
+            var note = farm.GetComponentsInChildren<FarmBuriedNote>().Single();
+            var noteGrab = note.GetComponent<XRGrabInteractable>();
+            Require(noteGrab && noteGrab.GetComponent<Rigidbody>().useGravity, "Paper clue is a physical pickup");
+            UseItem(clueBed, "Hoe");
+            Require(farm.GetComponentsInChildren<FarmBuriedNote>().Single() == note, "Hoe reveals only one note");
+            farm.GetComponentInChildren<HintPanel>().Hide();
+            noteGrab.interactionManager.SelectEnter(hand, noteGrab);
+            Require(noteGrab.isSelected, "Excavated paper can be held");
+            note.SendMessage("Update");
+            ExpectHint("Pick up the note. Tilt to read.");
+            noteGrab.interactionManager.SelectExit(hand, noteGrab);
+            VerifyNoteInk(note);
+            Debug.Log("FARM_LEARNING_PASS: eight spatial hints, three ordered unlocks and roadside skill counts across days.");
+            Debug.Log("FARM_CARE_MODELS_PASS: log harvest, shelf timber, compost, wilt and recovery, day advancement and animated animal bones.");
+            Debug.Log("FARM_CARE_PLAY_PASS: exposed grab targets, roadside day button, direct-hand harvest, portable kitchen ingredients, four gravity drops, settled poses, re-grabs, single-level shelves, west fertilizer, decorative trees, carrot and tomato packets, matching harvests, real physics contacts, one-touch tilling, raised furrows, reusable watering can, exact stock consumption, invalid soil, watered days, harvest, direct mining and shelter repair.");
             farm.StartCoroutine(VerifyDesktopClick(farm));
         }
         catch (Exception e)

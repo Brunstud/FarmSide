@@ -11,6 +11,7 @@ public sealed class FarmShelfItem : MonoBehaviour
     Vector3 homePosition;
     Quaternion homeRotation;
     Rigidbody body;
+    Collider workingTip;
 
     void Awake()
     {
@@ -20,6 +21,8 @@ public sealed class FarmShelfItem : MonoBehaviour
         farm = slot.GetComponentInParent<FarmCare>();
         grab = GetComponent<XRGrabInteractable>();
         body = GetComponent<Rigidbody>();
+        foreach (var part in GetComponentsInChildren<Collider>())
+            if (part.isTrigger) { workingTip = part; break; }
         grab.lastSelectExited.AddListener(_ =>
         {
             body.isKinematic = false;
@@ -28,12 +31,18 @@ public sealed class FarmShelfItem : MonoBehaviour
         });
     }
 
+    void Update()
+    {
+        if (grab.isSelected && workingTip && use != Use.Fertilizer)
+            farm.ApproachBed(use, workingTip.bounds.center);
+    }
+
     // Only the working collider is a trigger. The grip collider remains selectable by XR.
     void OnTriggerEnter(Collider other)
     {
         if (!grab.isSelected) return;
         var bed = farm.BedFor(other);
-        if (!bed || !bed.TryApply(use)) return;
+        if (!bed || !bed.TryApply(use, transform.position)) return;
         if (use == Use.CarrotSeeds || use == Use.TomatoSeeds || use == Use.Fertilizer) PutAway();
         farm.Refresh();
     }

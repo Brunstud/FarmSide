@@ -1,3 +1,4 @@
+using UnityEngine.XR.Interaction.Toolkit;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
 using UnityEngine;
 
@@ -8,6 +9,8 @@ public sealed class FarmCareSite : MonoBehaviour
     [SerializeField] GameObject modelPrefab;
     [SerializeField] GameObject tomatoPlant;
     [SerializeField] Transform modelAnchor;
+    [SerializeField] Transform shelterRoof;
+    [SerializeField] Material buriedNotePaper;
 
     [SerializeField] Renderer soil;
     [SerializeField] Renderer furrows;
@@ -29,7 +32,7 @@ public sealed class FarmCareSite : MonoBehaviour
     }
 
     FarmCare farm;
-    State state, morning;
+    State state;
     GameObject model, currentPrefab;
     XRSimpleInteractable harvestTarget;
     internal void Initialize(FarmCare owner)
@@ -55,6 +58,8 @@ public sealed class FarmCareSite : MonoBehaviour
             {
                 PlaceLog(i);
                 int index = i;
+                logs[i].hoverEntered.AddListener(_ =>
+                    farm.FirstUse("Select the log to collect wood.", logs[index].transform.position));
                 logs[i].selectEntered.AddListener(_ => HarvestLog(index));
             }
         }
@@ -89,9 +94,6 @@ public sealed class FarmCareSite : MonoBehaviour
         state.watered = false;
     }
 
-    internal void SaveMorning() { morning = state; }
-    internal void RestoreMorning() { state = morning; }
-
     void PlaceLog(int index)
     {
         int slot = Random.Range(0, vacantLogSpots.Count);
@@ -107,6 +109,86 @@ public sealed class FarmCareSite : MonoBehaviour
         if ((state.collectedLogs & bit) != 0) return;
         state.collectedLogs |= bit;
         farm.CollectWood();
+        PlayHarvestBurst(logs[index].GetComponent<MeshRenderer>());
+        FarmActionAudio.Play(FarmActionAudio.Cue.CollectLog, this, logs[index].transform.position);
+        farm.Refresh();
+    }
+
+    void PlayHarvestBurst(MeshRenderer surface)
+    {
+        bool wood = kind == Kind.Wood;
+        var emitter = new GameObject(wood ? "Wood chips" : "Stone chips");
+        emitter.transform.SetParent(transform, true);
+        var bounds = surface.bounds;
+        emitter.transform.position = new Vector3(bounds.center.x, bounds.max.y, bounds.center.z);
+        emitter.transform.rotation = Quaternion.Euler(-90f, 0f, 0f);
+
+        var particles = emitter.AddComponent<ParticleSystem>();
+        particles.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
+        var main = particles.main;
+        main.loop = false;
+        main.playOnAwake = false;
+        main.duration = .1f;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(.28f, .45f);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(.65f, 1.25f);
+        main.gravityModifier = .65f;
+        main.simulationSpace = ParticleSystemSimulationSpace.World;
+        main.scalingMode = ParticleSystemScalingMode.Shape;
+        main.startSize3D = true;
+        main.startSizeX = new ParticleSystem.MinMaxCurve(.012f, .023f);
+        main.startSizeY = wood ? .014f : .025f;
+        main.startSizeZ = wood ? .065f : .032f;
+        main.startRotation = new ParticleSystem.MinMaxCurve(0f, 2f * Mathf.PI);
+        main.stopAction = ParticleSystemStopAction.Destroy;
+
+        var shape = particles.shape;
+        shape.shapeType = ParticleSystemShapeType.Cone;
+        shape.angle = 52f;
+        shape.radius = .06f;
+        var emission = particles.emission;
+        emission.rateOverTime = 0f;
+        var chips = particles.GetComponent<ParticleSystemRenderer>();
+        chips.renderMode = ParticleSystemRenderMode.Mesh;
+        chips.mesh = Resources.GetBuiltinResource<Mesh>("Cube.fbx");
+        chips.sharedMaterial = surface.sharedMaterial;
+        chips.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        particles.Play();
+        particles.Emit(10);
+    }
+
+    public void HoverSupport(HoverEnterEventArgs args)
+    {
+        if (farm.CanRepair && state.integrity < 100)
+            farm.FirstUse("Select post. Use 1 log + 1 stone.", args.interactableObject.transform.position);
+    }
+
+    public void RepairFromSupport(SelectEnterEventArgs args)
+    {
+        Repair(args.interactableObject.transform.position);
+    }
+
+    void Repair(Vector3 position)
+    {
+        if (kind != Kind.Shelter) return;
+        if (!farm.CanRepair)
+        {
+            farm.ShowRecovery("Harvest a crop to unlock repair.", position);
+            return;
+        }
+        if (state.integrity == 100)
+        {
+            farm.ShowRecovery("Fully repaired. Keep your supplies.", position);
+            return;
+        }
+        if (!farm.UseRepairMaterials())
+        {
+            string missing = farm.Wood == 0 && farm.Stone == 0 ? "Bring one log and one stone."
+                : farm.Wood == 0 ? "Collect one log." : "Mine one stone.";
+            farm.ShowRecovery(missing, position);
+            return;
+        }
+        state.integrity += 20;
+        FarmActionAudio.Play(FarmActionAudio.Cue.Repair, this, position);
         farm.Refresh();
     }
 
@@ -115,53 +197,113 @@ public sealed class FarmCareSite : MonoBehaviour
         switch (kind)
         {
             case Kind.Bed:
-                if (!state.mature) return;
+                if (!state.mature)
+                {
+                    if (state.planted)
+                    {
+                        string hint = state.fertilized ? "Fertilized. Pick tomorrow."
+                            : !state.watered ? "Still growing. Water today."
+                            : state.wateredNights > 0 ? "Watered. Pick tomorrow." : "Watered. Water again tomorrow.";
+                        farm.ShowRecovery(hint, modelAnchor.position);
+                    }
+                    return;
+                }
                 farm.CollectCrop(state.tomato, 2);
+                farm.Unlock(3, "Repair unlocked. Visit the shelter.", modelAnchor.position);
+                FarmActionAudio.Play(FarmActionAudio.Cue.Harvest, this, modelAnchor.position);
                 state = default;
                 break;
             case Kind.Rock:
                 if (state.remaining <= 0) return;
                 state.remaining--;
                 farm.CollectStone();
+                PlayHarvestBurst(model.GetComponentInChildren<MeshRenderer>());
+                FarmActionAudio.Play(FarmActionAudio.Cue.Mine, this, modelAnchor.position);
                 break;
             case Kind.Shelter:
-                if (state.integrity == 100) return;
-                if (farm.UseRepairMaterials()) state.integrity += 20;
-                break;
+                Repair(modelAnchor.position);
+                return;
         }
         farm.Refresh();
     }
 
     internal bool IsSoil(Collider other) => soilSurface && soilSurface == other;
 
-    internal bool TryApply(FarmShelfItem.Use use)
+    internal bool SuggestBedAction(FarmShelfItem.Use use, Vector3 tip)
+    {
+        if (!soilSurface) return false;
+        var soilPoint = soilSurface.ClosestPoint(tip);
+        if ((tip - soilPoint).sqrMagnitude > .5f * .5f) return false;
+        switch (use)
+        {
+            case FarmShelfItem.Use.Hoe when !state.tilled:
+                farm.FirstUse("Touch soil with the hoe blade.", soilPoint);
+                return true;
+            case FarmShelfItem.Use.CarrotSeeds:
+            case FarmShelfItem.Use.TomatoSeeds:
+                if (!farm.CanPlant || !state.tilled || state.planted) return false;
+                farm.FirstUse("Touch the packet to the furrows.", soilPoint);
+                return true;
+            case FarmShelfItem.Use.WateringCan when farm.CanWater && state.tilled && !state.watered && !state.mature:
+                farm.FirstUse("Touch the spout to the soil.", soilPoint);
+                return true;
+        }
+        return false;
+    }
+
+    internal bool TryApply(FarmShelfItem.Use use, Vector3 toolPosition)
     {
         if (kind != Kind.Bed) return false;
+        bool Reject(string hint)
+        {
+            farm.ShowRecovery(hint, soilSurface.ClosestPoint(toolPosition));
+            return false;
+        }
+        FarmActionAudio.Cue cue;
         switch (use)
         {
             case FarmShelfItem.Use.Hoe:
                 if (state.tilled) return false;
                 state.tilled = true;
+                if (buriedNotePaper)
+                {
+                    FarmBuriedNote.Unearth(farm, soilSurface, buriedNotePaper);
+                    buriedNotePaper = null;
+                }
+                farm.Unlock(1, "Planting unlocked. Grab a seed packet.", toolPosition);
+                cue = FarmActionAudio.Cue.Till;
                 break;
             case FarmShelfItem.Use.WateringCan:
-                if (!state.tilled || state.watered || state.mature) return false;
+                if (!state.tilled) return Reject("Hoe the soil before watering.");
+                if (!farm.CanWater) return Reject("Plant a seed to unlock watering.");
+                if (state.mature) return Reject("Ripe. Pick by hand.");
+                if (state.watered) return Reject("Already wet. Try a dry bed.");
                 state.watered = true;
                 state.wilted = false;
+                cue = FarmActionAudio.Cue.Water;
                 break;
             case FarmShelfItem.Use.CarrotSeeds:
             case FarmShelfItem.Use.TomatoSeeds:
                 bool tomato = use == FarmShelfItem.Use.TomatoSeeds;
-                if (state.planted || !state.tilled || !farm.UseSeed(tomato)) return false;
+                if (state.planted) return Reject("Occupied. Plant in empty furrows.");
+                if (!farm.CanPlant || !state.tilled) return Reject("Hoe this bed before planting.");
+                if (!farm.UseSeed(tomato)) return false;
                 state.planted = true;
                 state.tomato = tomato;
+                farm.Unlock(2, "Watering unlocked. Grab the can.", toolPosition);
+                cue = FarmActionAudio.Cue.Plant;
                 break;
             case FarmShelfItem.Use.Fertilizer:
-                if (state.fertilized || state.mature || !farm.UseFertilizer()) return false;
+                if (state.mature) return Reject("Ripe. Pick by hand.");
+                if (state.fertilized) return Reject("Already fertilized. Try another bed.");
+                if (!farm.UseFertilizer()) return false;
                 state.fertilized = true;
+                cue = FarmActionAudio.Cue.Fertilize;
                 break;
             default:
                 return false;
         }
+        FarmActionAudio.Play(cue, this, soilSurface.ClosestPoint(toolPosition));
         return true;
     }
 
@@ -190,8 +332,15 @@ public sealed class FarmCareSite : MonoBehaviour
                 showModel = state.remaining > 0;
                 break;
             case Kind.Shelter:
-                showModel = state.integrity == 100;
-                break;
+                showModel = state.integrity > 40;
+                if (shelterRoof)
+                {
+                    // The pivot is at the back eave. Both slopes and their colliders extend together.
+                    shelterRoof.gameObject.SetActive(showModel);
+                    if (showModel)
+                        shelterRoof.localScale = new Vector3(1f, 1f, Mathf.InverseLerp(40, 100, state.integrity));
+                }
+                return;
         }
         var prefab = kind == Kind.Bed && state.tomato ? tomatoPlant : modelPrefab;
         if (model && (!showModel || currentPrefab != prefab))
@@ -208,18 +357,28 @@ public sealed class FarmCareSite : MonoBehaviour
             {
                 foliage = model.GetComponent<FarmCropFoliage>();
                 harvestTarget = model.GetComponent<XRSimpleInteractable>();
+                harvestTarget.hoverEntered.AddListener(args =>
+                {
+                    if (state.mature && args.interactorObject is UnityEngine.XR.Interaction.Toolkit.Interactors.IXRSelectInteractor hand && !hand.hasSelection)
+                        farm.FirstUse("Pick the ripe crop by hand.", modelAnchor.position);
+                });
                 harvestTarget.selectEntered.AddListener(_ => Work());
             }
             if (kind == Kind.Rock)
-                model.GetComponent<XRSimpleInteractable>().selectEntered.AddListener(_ => Work());
+            {
+                var outcrop = model.GetComponent<XRSimpleInteractable>();
+                outcrop.hoverEntered.AddListener(_ => farm.FirstUse("Select the rock to mine stone.", modelAnchor.position));
+                outcrop.selectEntered.AddListener(_ => Work());
+            }
         }
         if (model && kind == Kind.Rock)
             model.transform.localScale = Vector3.one * (.55f + .15f * state.remaining);
         if (model && kind == Kind.Bed)
         {
             foliage.ShowWilt(state.wilted);
-            harvestTarget.enabled = state.mature;
-            foreach (var target in harvestTarget.colliders) target.enabled = state.mature;
+            // Selecting a young plant explains its next care step. Work grants produce only at maturity.
+            harvestTarget.enabled = true;
+            foreach (var target in harvestTarget.colliders) target.enabled = true;
             float height = state.mature ? 1f : state.wateredNights > 0 ? .62f : .32f;
             model.transform.localScale = new Vector3(1f, height, 1f);
         }

@@ -77,6 +77,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FarmCareSite
   kind: 3
-  modelPrefab: {fileID: 3030238587439880176, guid: ed72ef7f1486c594588f72bad30413bf, type: 3}
+  modelPrefab: {fileID: 0}
   modelAnchor: {fileID: 5012196629063145475}
   soil: {fileID: 0}
