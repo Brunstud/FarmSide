@@ -36,7 +36,7 @@ public static class NPCSetup
     // ------------------------------------------------------------------
     // Menu 1: Build NPC Prefab
     // ------------------------------------------------------------------
-    [MenuItem("FarmSide/Tools/Build/NPC/Build NPC Prefab")]
+    [MenuItem("FarmSide/Tools/Build/NPC/Build NPC Prefab", false, 1020)]
     public static void BuildNpcPrefabMenu() => BuildNpcPrefab(true);
 
     static bool BuildNpcPrefab(bool showDoneDialog)
@@ -162,7 +162,7 @@ public static class NPCSetup
     // Rebuilds the BASE layer in place every time (asset GUID kept, so prefab/scene references
     // stay valid). Other layers, if added later by hand, are left untouched.
     // ------------------------------------------------------------------
-    [MenuItem("FarmSide/Tools/Build/NPC/Build Locomotion Animator")]
+    [MenuItem("FarmSide/Tools/Build/NPC/Build Locomotion Animator", false, 1020)]
     public static void BuildLocomotionAnimatorMenu()
     {
         if (BuildLocomotionController() != null)
@@ -475,7 +475,7 @@ public static class NPCSetup
     // ------------------------------------------------------------------
     // Menu 2: Place NPC In Active Scene
     // ------------------------------------------------------------------
-    [MenuItem("FarmSide/Tools/Build/NPC/Place NPC In Active Scene")]
+    [MenuItem("FarmSide/Tools/Build/NPC/Place NPC In Active Scene", false, 1020)]
     public static void PlaceNpcInActiveScene()
     {
         var scene = SceneManager.GetActiveScene();
@@ -537,7 +537,7 @@ public static class NPCSetup
     // ------------------------------------------------------------------
     // Menu 3: Create Sandbox Scene
     // ------------------------------------------------------------------
-    [MenuItem("FarmSide/Tools/Debug/NPC/Create Sandbox Scene")]
+    [MenuItem("FarmSide/Tools/Debug/NPC/Create Sandbox Scene", false, 1020)]
     public static void CreateSandboxScene()
     {
         if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;

@@ -34,7 +34,7 @@ namespace FarmSide.Menu
         [MenuItem("FarmSide/Tools/Build/Menu Scene", true)]
         static bool CanBuild() => !EditorApplication.isPlayingOrWillChangePlaymode;
 
-        [MenuItem("FarmSide/Tools/Build/Menu Scene")]
+        [MenuItem("FarmSide/Tools/Build/Menu Scene", false, 1020)]
         static void Build()
         {
             var previousActive = SceneManager.GetActiveScene();

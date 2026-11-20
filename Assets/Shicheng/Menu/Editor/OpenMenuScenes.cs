@@ -24,8 +24,8 @@ namespace FarmSide.Menu
         [MenuItem(Command, true)]
         static bool CanOpen() => !EditorApplication.isPlayingOrWillChangePlaymode;
 
-        // Keep this directly ahead of the shared Open All Scenes item (default priority 1000).
-        [MenuItem(Command, false, 999)]
+        // Keep both scene commands in the same group, above the default tool priority of 1000.
+        [MenuItem(Command, false, 988)]
         static void Open()
         {
             var menu = AssetDatabase.LoadAssetAtPath<SceneAsset>(MenuSceneFlow.MenuPath);

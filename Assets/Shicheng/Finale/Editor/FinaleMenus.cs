@@ -181,7 +181,7 @@ namespace FarmSide.Finale.EditorTools
 
         // ================================================================== Build Flashlight Prefab
 
-        [MenuItem("FarmSide/Tools/Build/Finale/Build Flashlight Prefab")]
+        [MenuItem("FarmSide/Tools/Build/Finale/Build Flashlight Prefab", false, 1020)]
         public static void BuildFlashlightPrefab()
         {
             var cfg = GetOrCreateConfig();
@@ -267,7 +267,7 @@ namespace FarmSide.Finale.EditorTools
 
         // ================================================================== Build Chaser Prefab
 
-        [MenuItem("FarmSide/Tools/Build/Finale/Build Chaser Prefab")]
+        [MenuItem("FarmSide/Tools/Build/Finale/Build Chaser Prefab", false, 1020)]
         public static void BuildChaserPrefab()
         {
             var cfg = GetOrCreateConfig();
@@ -416,7 +416,7 @@ namespace FarmSide.Finale.EditorTools
         [MenuItem("FarmSide/Tools/Build/Finale Scene", true)]
         static bool CanEditFinaleAssets() => !EditorApplication.isPlayingOrWillChangePlaymode;
 
-        [MenuItem("FarmSide/Tools/Build/Finale Scene")]
+        [MenuItem("FarmSide/Tools/Build/Finale Scene", false, 1020)]
         public static void BuildFinaleScene()
         {
             if (!CanEditFinaleAssets()) return;
@@ -654,7 +654,7 @@ namespace FarmSide.Finale.EditorTools
         [MenuItem("FarmSide/Tools/Build/Finale/Generate Placeholder Sounds", true)]
         static bool CanGeneratePlaceholderSounds() => CanEditFinaleAssets();
 
-        [MenuItem("FarmSide/Tools/Build/Finale/Generate Placeholder Sounds")]
+        [MenuItem("FarmSide/Tools/Build/Finale/Generate Placeholder Sounds", false, 1020)]
         public static void GeneratePlaceholderSounds()
         {
             if (!CanGeneratePlaceholderSounds()) return;

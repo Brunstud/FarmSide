@@ -18,7 +18,7 @@ public static class NpcPerformanceSetup
     const string StylesDir = "Assets/Shicheng/KuriSubtitle/Styles/";
     const string LipSyncProfile = "Packages/com.hecomi.ulipsync/Assets/Profiles/uLipSync-Profile-Sample-Female.asset";
 
-    [MenuItem("FarmSide/Tools/Build/NPC/Add Speech And Subtitles")]
+    [MenuItem("FarmSide/Tools/Build/NPC/Add Speech And Subtitles", false, 1020)]
     public static void Run()
     {
         if (AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath) == null)

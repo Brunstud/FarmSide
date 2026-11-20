@@ -265,9 +265,17 @@ namespace FarmSide.Menu
                 else
                 {
                     yield return null;
-                    MenuFarmSpawn.PlaceAtDay1Spawn(menu.Config.day1SpawnPath, director);
-                    while (!director.actor.IsReady) yield return null;
-                    if (!director.BeginDay1()) throw new InvalidOperationException("The Day 1 director could not start intro_wake.");
+                    var marker = MenuFarmSpawn.TeleportToDay1Spawn(menu.Config.day1SpawnPath);
+                    if (director == null || director.Core == null)
+                        throw new InvalidOperationException("Shicheng_NPC did not initialize its NPC director.");
+                    if (director.Day1Intro == null)
+                        Debug.LogWarning("[Story] Formal Day 1 has no intro_wake yet. The player is at the Day 1 spawn. Skipping the opening.", director);
+                    else
+                    {
+                        MenuFarmSpawn.ValidateDay1Story(marker, director);
+                        while (!director.actor.IsReady) yield return null;
+                        if (!director.BeginDay1()) throw new InvalidOperationException("The Day 1 director could not start intro_wake.");
+                    }
                     SetFarmSystems(true, allowLocomotion: false);
                 }
 
@@ -325,7 +333,7 @@ namespace FarmSide.Menu
                 {
                     var motor = FindInScene<NPCMotor>(scene);
                     if (motor == null) throw new InvalidOperationException("Shicheng_NPC must contain its farm NPC.");
-                    director = FarmNpcContent.Bind(motor);
+                    director = FarmNpcContent.Bind(motor, !sandbox);
                     director.ConfigureFarmSession(sandbox);
                 }
             }

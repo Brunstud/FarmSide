@@ -8,9 +8,10 @@ namespace FarmSide.Story.Runtime
     {
         [SerializeField] TextAsset[] scripts;
         [SerializeField] TextAsset lines, rewards, schedule, routes, activities;
+        [SerializeField] TextAsset storySchedule, storyRoutes;
         [SerializeField] NpcStatsConfig stats;
 
-        internal static NpcDirector Bind(NPCMotor motor)
+        internal static NpcDirector Bind(NPCMotor motor, bool storyMode)
         {
             var content = Resources.Load<FarmNpcContent>("FarmNpcContent");
             if (content == null)
@@ -23,8 +24,9 @@ namespace FarmSide.Story.Runtime
             director.scripts = content.scripts;
             director.lines = content.lines;
             director.rewards = content.rewards;
-            director.schedule = content.schedule;
-            director.routes = content.routes;
+            bool hasStoryRoutine = storyMode && content.storySchedule != null && content.storyRoutes != null;
+            director.schedule = hasStoryRoutine ? content.storySchedule : content.schedule;
+            director.routes = hasStoryRoutine ? content.storyRoutes : content.routes;
             director.activities = content.activities;
             director.config = content.stats;
             director.startTask = "intro_wake";

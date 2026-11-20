@@ -7,7 +7,7 @@
 | FarmSide → Open Menu Scenes | `Assets/Scenes/Main.unity`，`Assets/Shicheng/Scenes/Shicheng_Menu.unity` |
 | FarmSide → Open All Scenes | `Assets/Scenes/Main.unity`，`Assets/Shicheng/Scenes/Shicheng_NPC.unity`，`Assets/Yunfan/Scenes/Yunfan_Indoor.unity`，`Assets/Zijian/Scenes/Zijian_Outdoor.unity`，`Assets/Shicheng/Scenes/Shicheng_Finale.unity` |
 
-两个命令都先调用 Unity 的保存确认。选择 Cancel 会在打开或关闭任何场景前退出。两者以 Single 打开 Main，再 Additive 打开其余场景，重复执行时不会叠加。Open Menu Scenes 按 `MenuController` 选中菜单根，兼容迁移前后的名称。编辑态保留 Main 为活动场景，以便 Main 的 `ExecuteAlways` 天空预览正确。手动点击 Play 时，Editor 依据本轮场景组合刷新 `SessionState` 中的启动意图。Main + Menu 进入 Menu，Open All Scenes 进入 SandboxGameplay，手动只开 Main 也使用 SandboxGameplay。SessionState 经脚本 Domain Reload 保留，不写入 PlayerPrefs 或剧情存档。StoryTest 和 Finale 保留各自的独立调试宿主。单独运行 Menu 时会提示使用 Open Menu Scenes。
+两个命令都先调用 Unity 的保存确认。选择 Cancel 会在打开或关闭任何场景前退出。两者以 Single 打开 Main，再 Additive 打开其余场景，重复执行时不会叠加。Open Menu Scenes 按 `MenuController` 选中菜单根，兼容迁移前后的名称。编辑态保留 Main 为活动场景，以便 Main 的 `ExecuteAlways` 天空预览正确。手动点击 Play 时，Editor 依据本轮场景组合刷新 `SessionState` 中的启动意图。Main + Menu 进入 Menu，Open All Scenes 进入 SandboxGameplay，手动只开 Main 也使用 SandboxGameplay。SessionState 经脚本 Domain Reload 保留，不写入 PlayerPrefs 或剧情存档。StoryTest 已退役，Finale 保留独立调试。单独运行 Menu 时会提示使用 Open Menu Scenes。
 
 顶层顺序由 `MenuItem` priority 控制。Open Menu Scenes 为 999，Open All Scenes 保持共享脚本的默认 1000，排序在现有同优先级工具之前。目标结构为 Open Menu Scenes → Open All Scenes → Tools。下表的共享及 Zijian 工具仍需其所有者移动注册路径，才能完成顶层收口。
 
@@ -28,35 +28,9 @@
 | 同上 | FarmSide/Outdoor/Validate Structure | FarmSide/Tools/Validation/Outdoor/Validate Structure |
 | `Assets/Zijian/Editor/OutdoorNavMeshSetup.cs` | FarmSide/Zijian/Bake Outdoor NavMesh | FarmSide/Tools/Build/Outdoor/Bake Outdoor NavMesh |
 
-## M4.7 统一剧情点位
+## 统一剧情点位（M4.8）
 
-**后续负责 Day 1–3 剧情设计的 Codex 必须先阅读本节。请使用 Shicheng_NPC 的集中点位，避免在 Indoor／Outdoor 中新增重复导航点。**
-
-退出 Play，执行 **FarmSide → Tools → Build → NPC → Setup Story Points**。工具按资产路径加性打开 `Shicheng_NPC`，保留其它场景和未保存改动。它只补缺项，保留已有对象的 Transform 与父级，支持 Undo。场景有改动时会标记 Dirty，由操作者手动保存。
-
-```text
-Shicheng_NPC
-└── StoryPoints
-    ├── PlayerSpawns
-    │   ├── Day1_PlayerSpawn
-    │   └── FarmLife_PlayerSpawn
-    ├── NPCNavigation
-    │   └── bed_side (NPCPoint)
-    └── StoryAnchors
-```
-
-| 点位 | 用途与摆放 |
-| --- | --- |
-| `Day1_PlayerSpawn` | StoryGameplay 的普通脚底点。将它移到农舍床边玩家落脚处，蓝轴朝向玩家应面向的水平方向。 |
-| `FarmLife_PlayerSpawn` | 预留给未来 Farm Life。当前可以留在原点，正式模式仍使用原 Sandbox 出生姿态。 |
-| `bed_side` | `intro_wake` 使用的栗子导航目标，组件 `NPCPoint.id` 为 `bed_side`。将它放到床边可走的 NavMesh，和玩家脚底点分开。 |
-| `StoryAnchors` | 暂为空组，后续可放观察、面向、表演和道具提示的锚点。 |
-
-新点位首次创建在世界原点，局部旋转为零，局部缩放为 1。父组已经被移动时，工具通过局部偏移补偿，保证新点位仍从世界原点开始。重复执行只校验和补缺，已有位置保持。已有等价点位按唯一名称或 NPCPoint ID 复用。
-
-`MenuConfig.day1SpawnPath` 留空时，`MenuFarmSpawn.FindDay1Marker` 仅在 `Shicheng_NPC` 解析 `StoryPoints/PlayerSpawns/Day1_PlayerSpawn`。若已有点位采用其他层级，可通过该场景内唯一的 `Day1_PlayerSpawn` 名称找到。自定义路径也限定于 `Shicheng_NPC`。如曾配置 Indoor 路径，清空后使用默认值或改填 NPC 场景内的路径。定位使用当前唯一 XR Origin，引用靠运行时查找。`NPCPoint.OnEnable` 按 ID 注册到 `NPCPoint.All`，`intro_wake` 和 `NPCMotor` 通过已有注册表解析 `bed_side`。
-
-摆放和验证时用 **Open All Scenes** 查看农舍和农场 NavMesh，把 Day 1 两点离开原点，间隔至少 0.1 m，`bed_side` 距烘焙表面至多 0.25 m。再次运行 Setup Story Points，查看 Console 的路径、原点、重叠和 NavMesh 警告。正式 Start 也会验证点位。新增剧情点位时在 `StoryPoints` 合适的父组下添加节点，给 NPC 导航点绑定唯一 `NPCPoint.id`，手动摆放，再在 `.story`／日程表引用该 ID，并运行 **FarmSide → Tools → Validation → Story → Integration Check**。
+正式点位目录、摆放规则和验收见 [StoryPoints.md](StoryPoints.md)。在 Open All Scenes 后执行 **FarmSide → Tools → Build → NPC → Setup Story Points**，保留已存摆位并补齐新点。移动后用 **Confirm Selected Story Points** 标记就绪，再用 **Validate Story Points** 检查 NavMesh 并保存 Shicheng_NPC。现有 Day 1 玩家 Spawn 可继续使用。Start / Restart 在黑屏中先定位玩家，若正式 `intro_wake` 尚未接线则跳过开场。
 
 ## Main、Menu 与 Gameplay 生命周期
 
@@ -82,7 +56,7 @@ Main 提供唯一的 XR Origin、相机、AudioListener、`EventSystem + XRUIInp
 4. 设置页检查每个滑块的两端、中点和连续拖动，同时测试射线短暂离开滑条再进入。开关须显示 On / Off，Text Preview 随 Plain Font 和 Text Size 改变。检查 Height 是否改变头手偏移且没有累积漂移。返回 Home 后重新打开，确认值未变化。记录若干项，再用下方农场交接预览进入卧室，确认正式板读取同一会话的数据。
 5. 在 `MenuController` 的组件菜单测试 **Preview Title**、**Preview Ending A Return**、**Preview Credits** 和 **Preview VR Eye Transition**。查看四个按钮对 Initial / Revealed 的不同反应、开场对白、平移距离与字幕缩放、Standing Idle / Weight Shift、滚动 Pause / Back / Skip。测试 `MenuLocalSky` 的 **Preview Sky** 四个时间与 Real Time。
 6. 在 Home 调用 `MenuController` 的 **Preview Farm Handoff (Main Spawn)**。确认全黑后加载四个农场场景，渐亮结束后恢复移动并卸载 Menu。检查 XR Origin、AudioListener、Settings 同会话状态和天空交接。另开 Play 验证 Start。未摆放点位时应恢复可操作的 Home，Console 显示缺项。摆放完成后检查脚底位置、朝向、`intro_wake` 恰好启动一次及冻结时钟。
-7. 退出 Play 并执行 Open All Scenes，检查 Main 仍为活动场景，Menu 不在 Hierarchy，保留 Main 出生位置。确认时钟前进，导演的 Story runner 启动为空且 `autoRunStory` 关闭。用接近或互动触发 Reaction，补齐日程点后观察 Routine 巡游。继续回归原 Finale 测试与独立 StoryTest。
+7. 退出 Play 并执行 Open All Scenes，检查 Main 仍为活动场景，Menu 不在 Hierarchy，保留 Main 出生位置。确认时钟前进，导演的 Story runner 启动为空且 `autoRunStory` 关闭。用接近或互动触发 Reaction，补齐日程点后观察 Routine 巡游。继续回归 Finale 独立测试。
 8. 按 Menu → Sandbox → Menu 顺序分别退出并进入 Play，确认模式和场景组一致。有调用宿主时，可先在同一 Play 中用 Main Spawn 预览、`ReturnToMenu` 及再次预览验证场景组能重新加载。Day 1 点位接好后，用 `ReturnToMenu` 回到 Revealed Menu，再测试 Restart，核对唯一 Director、时钟重置和旧剧情状态清理。
 
 ## Quest 验收
@@ -180,7 +154,7 @@ Settings 复用 Main 的相机与 XRI EventSystem。World Space Canvas 使用 `T
 - `MenuSceneFlow.ReturnToMenu(Action<MenuController> onReady)` 从当前 Gameplay 加载 Menu，卸载 Finale 与三个农场子场景，保留 Main XR Origin、会话设置和现有存档。由能在场景卸载后继续运行的宿主执行。调用方先覆盖 Main 相机，处理 Gameplay 进度，再在 `onReady` 接收新菜单。Finale 自己的 ScreenFader 随 Finale 卸载，跨场景淡入需由常驻宿主持有。
 - Ending A 状态由 M5 的结局宿主通过回调传入。已解锁玩家可调用 `menu.SetTitleMode(MenuTitleMode.Revealed)`。本次为 Ending A 回归时，在可见的时机订阅 `EndingAWelcomeFinished`，调用 `PlayEndingAWelcome()`，回调中启动 `PlayCredits(CreditsMode.EndingA, onComplete)`。解锁状态的存储和 Finale 信号接线留给 M5。
 - Ending B 可在目标场景绑定同一 CreditsConfig 后调用 `CreditsPlayer.PlayCredits(CreditsMode.EndingB, onComplete)`。需要 M5 定义目的地、出生点、跨场景 Fade 所有权、结算与手电／手腕资源清理及 Credits 完成后的动作。现有 Finale 信号为 `story:finale_escaped` 和 `story:finale_returned`，无需将现有 Finale 调试流程改为正式结局。
-- **Day 1 点位待用户摆放。** 运行 Setup Story Points 后，将 `Day1_PlayerSpawn` 和 `bed_side` 放在已确认的农舍位置。Sandbox 实际日程移动仍依赖补齐 `schedule.csv` / `routes.csv` 中的其它点位。
+- **Day 1 出生点已摆放。** `bed_side` 及新增日程点需按 [StoryPoints.md](StoryPoints.md) 确认配置和 NavMesh。正式剧情开场仍待制作。
 - Start 和 Restart 共用新一轮 Day 1 入口。重新载入 NPC 场景会生成新一轮黑板、状态、任务历史及触发缓存。沿用存档保护策略，保留已有剧情文件和永久解锁数据，且对新一轮入口跳过自动读档。Finale 死亡检查点重试仍在 Finale 内处理。
 - 完整 Start、Restart 和日程巡游依赖上述场景点位，APK 依赖 Build Profile 注册。代码中的重复加载入口已接通，三种模式转换、巡游和 Quest 表现须实测验收。
 

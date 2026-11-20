@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
+using FarmSide.Menu;
 using DeskSide.Avatar;
 using UnityEngine;
+using UnityEngine.AI;
 
 namespace FarmSide.Story.Runtime
 {
@@ -82,7 +84,7 @@ namespace FarmSide.Story.Runtime
         public bool autoSave = true;
 
         [Header("Debug")]
-        public string startTask = "test_p2_morning";
+        public string startTask = "";
         [Tooltip("P3a: applied first on Play (Editor / Development Build).")]
         public DebugStartOptions debugStart = new DebugStartOptions();
 
@@ -107,6 +109,20 @@ namespace FarmSide.Story.Runtime
         Transform playerHead;
         CharacterController playerRig;
         bool managedFarmSession, farmStoryStarted;
+        readonly HashSet<string> reportedRoutinePoints = new();
+
+        bool CanNavigateRoutine(string id)
+        {
+            if (NPCPoint.All.TryGetValue(id, out var point) && point != null && point.isActiveAndEnabled &&
+                point.gameObject.scene.path == MenuFarmSpawn.NpcScenePath &&
+                point.TryGetComponent<StoryPointPlacement>(out var placement) && placement.Configured &&
+                placement.PointId == id && NavMesh.SamplePosition(point.transform.position, out _, 0.25f, NavMesh.AllAreas))
+                return true;
+
+            if (reportedRoutinePoints.Add(id))
+                Debug.LogWarning($"[Story] Routine skipped '{id}'. Configure its StoryPoints marker on the farm NavMesh.", this);
+            return false;
+        }
 
         internal void ConfigureFarmSession(bool sandbox)
         {
@@ -121,9 +137,11 @@ namespace FarmSide.Story.Runtime
             }
         }
 
+        internal StoryTask Day1Intro => Library?.Find("intro_wake");
+
         internal bool BeginDay1()
         {
-            var intro = Library?.Find("intro_wake");
+            var intro = Day1Intro;
             if (!managedFarmSession || !controlClock || Core == null || !actor.IsReady || farmStoryStarted ||
                 intro == null || intro.Priority != TaskPriority.Story || !Core.StartTaskById(intro.Id))
                 return false;
@@ -188,10 +206,10 @@ namespace FarmSide.Story.Runtime
 
             c.ParseErrors = StoryValidator.CountErrors(c.Library.Issues) + StoryValidator.CountErrors(tableIssues);
 
-            ICollection<string> points = NPCPoint.All.Count > 0 ? NPCPoint.All.Keys : null;
+            ICollection<string> points = managedFarmSession || NPCPoint.All.Count > 0 ? NPCPoint.All.Keys : null;
             c.Issues = StoryValidator.Validate(c.Library, points, p => Resources.Load<AudioClip>(p) != null, externalKeys);
             c.Issues.AddRange(tableIssues);
-            c.Routine.Validate(points, c.Issues, Settings.sleepPoint);
+            c.Routine.Validate(managedFarmSession ? null : points, c.Issues, Settings.sleepPoint);
             return c;
         }
 
@@ -228,7 +246,7 @@ namespace FarmSide.Story.Runtime
             var content = BuildContent(false);
             Library = content.Library;
             Routine = content.Routine;
-            Planner = new RoutinePlanner(Routine, Settings);
+            Planner = new RoutinePlanner(Routine, Settings, managedFarmSession ? CanNavigateRoutine : null);
 
             // State + blackboard
             State = new NpcStateModel(Settings, Environment.TickCount);
@@ -714,7 +732,7 @@ namespace FarmSide.Story.Runtime
 
             Library = content.Library;
             Routine = content.Routine;
-            Planner = new RoutinePlanner(Routine, Settings);
+            Planner = new RoutinePlanner(Routine, Settings, managedFarmSession ? CanNavigateRoutine : null);
             Library.ApplyDefaults(Board);
             Rewards.Table = content.Rewards;
             State.ApplyCaughtPenalty = !Rewards.Table.Covers("story:caught");

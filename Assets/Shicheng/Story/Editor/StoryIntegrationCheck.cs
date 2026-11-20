@@ -54,7 +54,7 @@ namespace FarmSide.Story.EditorTools
             if (!n.Sources.Contains(source)) n.Sources.Add(source);
         }
 
-        [MenuItem("FarmSide/Tools/Validation/Story/Integration Check")]
+        [MenuItem("FarmSide/Tools/Validation/Story/Integration Check", false, 1020)]
         public static void Run()
         {
             // ---- what the story uses

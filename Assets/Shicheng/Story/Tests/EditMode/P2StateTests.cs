@@ -311,6 +311,20 @@ namespace FarmSide.Story.Tests
         }
 
         [Test]
+        public void PlannerSkipsUnavailableStopsAndHoldsWhenNoneAreAvailable()
+        {
+            var partial = new RoutinePlanner(Data(), new NpcStatsSettings(), id => id == "field_b");
+            var route = partial.Choose(10f, 80f, 20f);
+            Assert.AreEqual(3, route.Steps.Count);
+            Assert.AreEqual("field_b", ((Steps.GotoStep)route.Steps[0]).PointId);
+
+            var unavailable = new RoutinePlanner(Data(), new NpcStatsSettings(), _ => false);
+            var fallback = unavailable.Choose(10f, 80f, 20f);
+            Assert.AreEqual(1, fallback.Steps.Count);
+            Assert.IsInstanceOf<Steps.HoldActivityStep>(fallback.Steps[0]);
+        }
+
+        [Test]
         public void PlannerFollowsScheduleAndInsertsNeeds()
         {
             var settings = new NpcStatsSettings();

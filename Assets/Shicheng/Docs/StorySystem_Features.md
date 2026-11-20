@@ -1,5 +1,7 @@
 # FarmSide NPC 剧情系统 — 功能清单与演示方法
 
+> M4.8 已退役 StoryTest 和 test_p2。下文涉及这两项及旧 Day 1 剧情的演示为历史记录。当前使用 Open All Scenes／Sandbox 和 [StoryPoints.md](StoryPoints.md) 验证正式点位。
+
 负责人：Shicheng（NPC）。本文逐条列出已实现的功能、**在哪里演示**（场景 + 操作 + 预期现象）和**对应代码文件**。
 完整的语法 / 数值 / 键名表见 [StorySystem.md](StorySystem.md)。
 

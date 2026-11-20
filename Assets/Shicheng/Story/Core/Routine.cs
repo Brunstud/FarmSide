@@ -191,7 +191,7 @@ namespace FarmSide.Story
                 }
                 else if (string.IsNullOrEmpty(e.Target))
                 {
-                    issues.Add(new StoryError(e.File, e.Line, "point_or_route is empty (she does the activity where she stands)", StorySeverity.Warning));
+                    if (e.Activity != "sleep") issues.Add(new StoryError(e.File, e.Line, "point_or_route is empty (she does the activity where she stands)", StorySeverity.Warning));
                 }
                 else if (pointIds != null && !pointIds.Contains(e.Target))
                 {
@@ -236,11 +236,13 @@ namespace FarmSide.Story
         public string Reason { get; private set; } = "-";
 
         readonly Dictionary<string, StoryTask> cache = new Dictionary<string, StoryTask>(StringComparer.Ordinal);
+        readonly Func<string, bool> canNavigate;
 
-        public RoutinePlanner(RoutineData data, NpcStatsSettings settings)
+        public RoutinePlanner(RoutineData data, NpcStatsSettings settings, Func<string, bool> canNavigate = null)
         {
             Data = data ?? new RoutineData();
             Settings = settings ?? new NpcStatsSettings();
+            this.canNavigate = canNavigate;
         }
 
         public StoryTask Choose(float hour, float energy, float hunger)
@@ -323,25 +325,26 @@ namespace FarmSide.Story
             {
                 foreach (var stop in stops)
                 {
+                    if (!CanNavigate(stop.Point)) continue;
                     Add(t, new GotoStep { PointId = stop.Point }, $"goto {stop.Point}  [{e.Target}]");
                     float dwell = Math.Max(1f, stop.Dwell);   // never 0: a looping route must not spin within one frame
                     Add(t, new ActStep { Activity = e.Activity, Seconds = dwell }, $"act {e.Activity} {dwell:0.#}  [{e.Target}]");
                 }
-                if (e.Loop) Add(t, new JumpStep { Target = 0 }, "loop " + e.Target);
+                if (e.Loop && t.Steps.Count > 0) Add(t, new JumpStep { Target = 0 }, "loop " + e.Target);
                 else Add(t, new HoldActivityStep { Activity = e.Activity }, $"hold {e.Activity}");
                 return t;
             }
 
             if (e.IsRoute) StoryLog.Warn($"[Story] {e.File}:{e.Line} route '{e.RouteId}' not found; doing '{e.Activity}' where she stands.");
-            else if (!string.IsNullOrEmpty(e.Target)) Add(t, new GotoStep { PointId = e.Target }, "goto " + e.Target);
+            else AddDestination(t, e.Target);
             Add(t, new HoldActivityStep { Activity = e.Activity }, "hold " + e.Activity);
             return t;
         }
 
-        static StoryTask BuildHold(string key, string activity, string point, string file, int line)
+        StoryTask BuildHold(string key, string activity, string point, string file, int line)
         {
             var t = NewTask(key, file, line);
-            if (!string.IsNullOrEmpty(point)) Add(t, new GotoStep { PointId = point }, "goto " + point);
+            AddDestination(t, point);
             Add(t, new HoldActivityStep { Activity = activity }, "hold " + activity);
             return t;
         }
@@ -350,11 +353,18 @@ namespace FarmSide.Story
         {
             var s = Settings;
             var t = NewTask(FoodKey, "NpcStatsConfig", 0);
-            Add(t, new GotoStep { PointId = s.cookPoint }, "goto " + s.cookPoint);
+            AddDestination(t, s.cookPoint);
             Add(t, new ActStep { Activity = "cook", Seconds = s.cookSeconds }, $"act cook {s.cookSeconds:0}");
-            Add(t, new GotoStep { PointId = s.eatPoint }, "goto " + s.eatPoint);
+            AddDestination(t, s.eatPoint);
             Add(t, new ActStep { Activity = "eat", Seconds = s.eatSeconds }, $"act eat {s.eatSeconds:0}");
             return t;
+        }
+
+        bool CanNavigate(string id) => !string.IsNullOrEmpty(id) && (canNavigate?.Invoke(id) ?? true);
+
+        void AddDestination(StoryTask task, string id)
+        {
+            if (CanNavigate(id)) Add(task, new GotoStep { PointId = id }, "goto " + id);
         }
     }
 

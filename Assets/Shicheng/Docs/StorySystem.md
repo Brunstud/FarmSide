@@ -408,7 +408,7 @@ react_gift 反应保留），**待手部交互完成**后再加。
 
 ### 菜单（`FarmSide/Tools/Story/`、`Tools/Validation/Story/`、`Tools/Debug/Story/`）
 
-- **Validate All Scripts**：解析 `Assets/Shicheng` 下所有 `.story` + `lines.csv` + schedule / routes / activities / rewards，检查
+- **Validate All Scripts**：解析 `Assets/Shicheng` 的生产 `.story` + `lines.csv` + schedule / routes / activities / rewards，检查
   未知台词 id、内联台词与 CSV 不一致、草稿台词（警告）、未知 NPCPoint（扫描当前打开场景；没有点位则跳过）、未定义 call、递归 call、
   重复任务 id、未定义黑板键（警告）、只读键写入（警告）、未知活动 / 路线、**CSV 不是 UTF-8（错误：用 VS Code 或 Google Sheets 导出 UTF-8）**、
   语音（见第 8 节）。消息格式 `文件:行 说明`。
@@ -418,14 +418,8 @@ react_gift 反应保留），**待手部交互完成**后再加。
   （wait_signal / on= / rewards.csv + 状态模型监听的信号）、NPC 会发出的信号（emit / unlock / hint / env:flicker …），
   对照**当前已加载的所有场景**标出缺失的点位和区域，检查玩家（Camera.main 的 CharacterController 所在物体）是否有 Player 标签，
   输出 `Assets/Shicheng/Docs/Integration_Checklist.md`（可直接发给队友）并在 Console 打印摘要。
-- **Create Story Test Scene**：生成 `Assets/Shicheng/Scenes/StoryTest.unity`（已存在会询问覆盖）并烘焙 NavMesh；
-  NpcDirector（**day1.story** + reactions.story + 日程表 + rewards.csv + NpcStatsConfig；test_p1 / test_p2 留在文件夹里，要用手动拖到 scripts），GameClock 06:00 起、**不流动**；controlClock 开，**Idle Mode = Fixed**，startTask = intro_wake。
-
-### StoryTest 场景
-
-- 点位：bed、bed_side、kitchen_stove、dining_chair（面向地窖，约 5 m）、field_a、field_b、coop、yard_a/b/c、door_cellar、forbidden_cellar。
-- 区域：field_a、field_b、kitchen、coop、door_cellar（P3b，地窖门前，触发 day1 的 anomaly_cellar_door）、forbidden_cellar（红，6×4 m）、exit_gate（红，西边缘）。HideWall：地窖前的矮墙，躲在后面她看不见。
-- 玩家：TestPlayer（WASD 走，Shift 加速，按住右键转视角）。
+- **Validate Story Points**（M4.8）：检查 Shicheng_NPC 的正式摆位、重复 ID 和从 NPC 起点到目标的 NavMesh 路径。维护和摆放规范见 [StoryPoints.md](StoryPoints.md)。
+- 旧 StoryTest 测试场景、生成菜单及 test_p2 已退役。test_p1 作为解析器单元测试夹具留在 `Story/Tests/EditMode/Fixtures`。日常运行验证从 **Open All Scenes** 进入 Sandbox，继续使用现有导演面板和手动任务入口。
 
 ### NpcDirector 的测试起点 debugStart（P3a，仅 Editor / Development Build）
 
@@ -486,6 +480,8 @@ NpcDirector 右键菜单：Start Task、Skip Step、Restart Task、Next Story Ta
 
 ## 11. 第一天剧情（P3b，`Data/Scripts/day1.story`）
 
+本节记录已清理的 P3b 测试流程。`Assets/Shicheng/Story/Data/Scripts/day1.story` 现为正式 Day 1 的空占位，保留其 TextAsset 引用。正式开场就绪后在原文件中加入 `intro_wake`。缺少该任务时，Menu 仍进入 StoryGameplay，仍传送到 Day 1 出生点，并在 Console 提示跳过开场。
+
 开局：NpcDirector 空闲模式 = **Fixed**，GameClock 06:00 不流动，时间只由脚本 `clock jump` 推进。每段 story 任务冻结时钟，段与段之间用 `when` 串联
 （空档里日程和反应照常运行）。台词全部内联，id 以 `L_d1_` 开头，共 31 句（用 Export TTS Script 一次导出）。
 
@@ -504,7 +500,6 @@ NpcDirector 右键菜单：Start Task、Skip Step、Restart Task、Next Story Ta
 - 教学期间时间不动；每段剧情按脚本跳时间；晚饭后时间开始缓慢流动（晚饭 18:00 → 22:00 约 8 分钟真实时间，可用 F6 / F8 / debugStart 加速）。
 - trust 分支：起点 trust = 20；两个 lesson 各 +5（rewards.csv）→ 至少 30，所以正常流程走亲近台词；要看普通台词，用 `[` 把 trust 调低（F7 选 trust）。
 - 完整流程的测试：用 1–6 / Ctrl+1–6 / F11 代替队友的信号（见第 9 节按键表）。F11 在 lesson 的 expect 上会 Raise 一个匹配的成功信号。
-- `test_p1.story` / `test_p2.story` 仍在 `Data/Scripts/`，要用时手动拖到 NpcDirector.scripts（P3a 的测试任务 `test_p3a_wait` / `test_p3a_free` 在 test_p2 里）。
 
 ---
 
@@ -539,11 +534,11 @@ NpcDirector 右键菜单：Start Task、Skip Step、Restart Task、Next Story Ta
 
 `MenuSceneFlow` 管理 Main 上的 `Menu`、`StoryGameplay` 和 `SandboxGameplay`。进入农场时复用 `Shicheng_NPC` 的 NPC。场景里已有 `NpcDirector` 时使用现有实例。当前场景缺少导演和 `NpcActor`，因此运行时使用 `Story/Resources/FarmNpcContent.asset` 给现有 NPC 接入同一导演、Reaction、日程和 Day 1 脚本资源。场景卸载时释放当轮对象和事件订阅。`Director` 仍按 Story > Reaction > Routine 仲裁，保留已有 `interrupt=story` 的反应例外。
 
-- **StoryGameplay** 在闭眼期间先冻结并设置 06:00，完成玩家床边定位与场景检查后显式调用 `NpcDirector.BeginDay1()`，从 `intro_wake` 开始，再启用 Story 自动调度。跳过自动读档和 Play 启动调试任务。仍使用 `StoryClock` 处理 `time=frozen`、`clock jump` 和剧情指定的时间窗口（现有 `day1.story` 晚饭后含 `clock flow`）。Day 2 内容及 Day 3 的切换条件待后续接入，可复用 `NpcDirector.Clock.SetIdleMode(IdleClockMode.Flow)`。
+- **StoryGameplay** 在闭眼期间先冻结并设置 06:00，完成玩家床边定位与场景检查后显式调用 `NpcDirector.BeginDay1()`，从 `intro_wake` 开始，再启用 Story 自动调度。跳过自动读档和 Play 启动调试任务。仍使用 `StoryClock` 处理 `time=frozen`、`clock jump` 和剧情指定的时间窗口。Day 2 内容及 Day 3 的切换条件待后续接入，可复用 `NpcDirector.Clock.SetIdleMode(IdleClockMode.Flow)`。
 - **SandboxGameplay** 保留 Reaction、Routine 和 NPC 状态模型，关闭自动 Story、自动读档、启动调试任务及自动存档。`StoryClock` 只读，Main 自由推进 `GameClock`。可显式用导演组件的 Start Task 启动单个任务。日程移动须配置 `schedule.csv` / `routes.csv` 依赖的 `NPCPoint` 和 NavMesh。
 - **Menu** 保留 Main 时钟实例并暂停其推进。农场场景尚未载入，或者已在显式返回时卸载。
 
-Day 1 的 `intro_wake` 已在现有脚本内。M4.7 起用 **FarmSide → Tools → Build → NPC → Setup Story Points** 在 `Shicheng_NPC/StoryPoints` 补齐玩家脚底锚点及 `bed_side`，然后在加载农场后手动摆放和验证 NavMesh。后续 Day 1–3 剧情开发先阅读 [Menu.md 的统一剧情点位](Menu.md#m47-统一剧情点位)，优先复用集中点位，避免在 Indoor 或 Outdoor 中重复注册相同的 NPCPoint ID。
+正式 `intro_wake` 尚待实现。现有 Day 1 出生点可直接定位玩家。用 **FarmSide → Tools → Build → NPC → Setup Story Points** 在 `Shicheng_NPC/StoryPoints` 补齐其余点位，再摆放、确认并验证 NavMesh。后续 Day 1–3 剧情开发先阅读 [StoryPoints.md](StoryPoints.md)，优先复用集中点位，避免在 Indoor 或 Outdoor 中重复注册相同的 NPCPoint ID。
 
 ### 场景接线参考
 

@@ -23,7 +23,7 @@ namespace FarmSide.Story.EditorTools
 
         // ------------------------------------------------------------------ Export Inline Lines To CSV
 
-        [MenuItem("FarmSide/Tools/Story/Export Inline Lines To CSV")]
+        [MenuItem("FarmSide/Tools/Build/Story/Export Inline Lines To CSV", false, 1020)]
         public static void ExportInlineLines()
         {
             if (!File.Exists(LinesPath))
@@ -102,10 +102,10 @@ namespace FarmSide.Story.EditorTools
 
         // ------------------------------------------------------------------ Export TTS Script
 
-        [MenuItem("FarmSide/Tools/Story/Export TTS Script")]
+        [MenuItem("FarmSide/Tools/Build/Story/Export TTS Script", false, 1020)]
         public static void ExportTtsChanged() => ExportTts(false);
 
-        [MenuItem("FarmSide/Tools/Story/Export TTS Script (All)")]
+        [MenuItem("FarmSide/Tools/Build/Story/Export TTS Script (All)", false, 1020)]
         public static void ExportTtsAll() => ExportTts(true);
 
         static void ExportTts(bool all)
