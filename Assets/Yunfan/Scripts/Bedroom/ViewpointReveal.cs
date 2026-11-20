@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Yunfan
 {
     // Something that is only found from one direction (the writing read from the pillow,
-    // the boarded doorway in the cellar). Hiding the writing is the HiddenInk shader's job;
+    // the tunnel doorway in the cellar). Hiding the writing is the HiddenInk shader's job;
     // this only notices the player looking from the right angle and reports the find.
     public class ViewpointReveal : MonoBehaviour
     {
