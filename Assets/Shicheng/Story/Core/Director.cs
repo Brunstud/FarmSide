@@ -222,7 +222,11 @@ namespace FarmSide.Story
         void TickLayers()
         {
             StoryMode.Mirror(Board, FreeSession);   // mode.free: session flag or day >= 3 (before conditions are evaluated)
+            Stage.Mirror(Board, Actor);             // P1-b: npc.offstage
             if (!Actor.IsReady) return;
+            // P1-b: while she is offstage (hidden or about to hide) no routine runs and only reactions that need no body
+            // (think / set / emit / wait ...) may start; the story layer decides when she comes back (onstage).
+            bool offstage = Stage.IsOffstage(Actor);
 
             // 1. candidates
             if (AutoRunStory && !Story.IsActive)
@@ -239,7 +243,8 @@ namespace FarmSide.Story
                 {
                     // An idle reaction layer takes any allowed candidate; a busy one only an interrupt=story one.
                     var t = FindEligible(TaskPriority.Reaction, c =>
-                        Arbiter.CanStartReaction(Story.IsActive, running, runningInterrupts, c.InterruptStory) != Arbiter.ReactionDecision.Reject);
+                        Arbiter.CanStartReaction(Story.IsActive, running, runningInterrupts, c.InterruptStory) != Arbiter.ReactionDecision.Reject &&
+                        (!offstage || !NeedsBody(c)));
                     if (t != null)
                     {
                         var decision = Arbiter.CanStartReaction(Story.IsActive, running, runningInterrupts, t.InterruptStory);
@@ -253,7 +258,15 @@ namespace FarmSide.Story
                 }
             }
 
-            if (RoutineProvider != null)
+            if (offstage)
+            {
+                if (Routine.IsActive)
+                {
+                    StoryLog.Info($"[Story] routine '{Routine.Task.Id}' stopped: she is offstage.");
+                    Routine.Abort();
+                }
+            }
+            else if (RoutineProvider != null)
             {
                 var want = RoutineProvider();
                 if (want == null)
@@ -323,6 +336,34 @@ namespace FarmSide.Story
             ActiveRunner?.Tick();
         }
 
+        // ------------------------------------------------------------------ P1-b: body use
+
+        readonly Dictionary<StoryTask, bool> bodyUse = new Dictionary<StoryTask, bool>();
+
+        /// <summary>
+        /// P1-b: true when the task (or a task it calls) has a step that needs her body (<see cref="Step.UsesBody"/>).
+        /// Offstage, only reactions that need no body may start (e.g. the bed-refused inner voice). Cached per task.
+        /// </summary>
+        public bool NeedsBody(StoryTask task) => NeedsBody(task, 0);
+
+        bool NeedsBody(StoryTask task, int depth)
+        {
+            if (task == null) return false;
+            if (bodyUse.TryGetValue(task, out bool cached)) return cached;
+            bool uses = depth > 16;   // a call cycle: be safe
+            if (!uses)
+                foreach (var step in task.Steps)
+                {
+                    if (step is Steps.CallStep call)
+                    {
+                        if (NeedsBody(Library.Find(call.TaskId), depth + 1)) { uses = true; break; }
+                    }
+                    else if (step.UsesBody) { uses = true; break; }
+                }
+            bodyUse[task] = uses;
+            return uses;
+        }
+
         // ------------------------------------------------------------------ debug controls
 
         /// <summary>Skip the current step of the layer that owns the body.</summary>
@@ -376,7 +417,9 @@ namespace FarmSide.Story
         /// interrupted, the body is reset) and start the story task from its first step. With prepare:
         ///   1. tasks of the same file from the target on are no longer "done", and the bool keys their set steps write
         ///      go back to their var defaults (so jumping back replays the chain);
-        ///   2. once story tasks of the same file before the target count as done (they do not start again);
+        ///   2. once story tasks of the same file before the target count as done (they do not start again); P1-b: so do
+        ///      the once story tasks of files loaded before the target's file (earlier days: jumping into Day 2 must not
+        ///      restart Day 1 beats afterwards);
         ///   3. the target's when condition is made true with the fewest bool key changes.
         /// Returns a one-line summary (null when the task does not exist).
         /// </summary>
@@ -389,13 +432,24 @@ namespace FarmSide.Story
             if (prepare && target.Priority == TaskPriority.Story)
             {
                 int at = Library.Tasks.IndexOf(target);
+                // P1-b: file order = order of first appearance in the library (the scripts' load order).
+                var fileOrder = new Dictionary<string, int>(StringComparer.Ordinal);
+                foreach (var t in Library.Tasks)
+                    if (t.File != null && !fileOrder.ContainsKey(t.File)) fileOrder[t.File] = fileOrder.Count;
+                int targetFile = target.File != null && fileOrder.TryGetValue(target.File, out int tf) ? tf : -1;
                 var defaults = new Dictionary<string, StoryValue>(StringComparer.Ordinal);
                 foreach (var v in Library.Vars) defaults[v.Key] = v.Default;
                 int reset = 0, done = 0;
                 for (int i = 0; i < Library.Tasks.Count; i++)
                 {
                     var t = Library.Tasks[i];
-                    if (t.File != target.File || t.Priority != TaskPriority.Story) continue;
+                    if (t.Priority != TaskPriority.Story) continue;
+                    if (t.File != target.File)
+                    {
+                        // P1-b: earlier files (earlier days) count as played.
+                        if (t.Once && t.File != null && fileOrder.TryGetValue(t.File, out int fi) && fi < targetFile && completed.Add(t.Id)) done++;
+                        continue;
+                    }
                     if (i >= at)
                     {
                         completed.Remove(t.Id);
@@ -450,6 +504,7 @@ namespace FarmSide.Story
             if (library == null) throw new ArgumentNullException(nameof(library));
             AbortAll();
             Library = library;
+            bodyUse.Clear();
             Story.Library = library;
             Reaction.Library = library;
             Routine.Library = library;
@@ -465,6 +520,12 @@ namespace FarmSide.Story
             Story.Abort();
             Reaction.Abort();
             Routine.Abort();
+            // P1-b: a jump / load / reload starts from a visible body (an offstage beat hides her again itself).
+            if (Actor is IStageActor stage && (stage.IsOffstage || stage.OffstagePending))
+            {
+                stage.ComeOnstage();
+                StoryLog.Info("[Story] director: she comes back on stage (tasks aborted).");
+            }
             triggers.Clear();
             savedBody.Clear();
             var previous = ActiveLayer;

@@ -51,6 +51,8 @@ namespace FarmSide.Story.Steps
         public Condition Require;
         public string ElseLine;
         public string CatchUpLine;
+        /// <summary>P1-b: missing=&lt;lineId&gt; — said instead of else= while waiting because require= is false (null = else=).</summary>
+        public string MissingLine;
         /// <summary>Lead at a run (catch-up always runs).</summary>
         public bool Run;
 
@@ -141,7 +143,7 @@ namespace FarmSide.Story.Steps
                     if (!r.ElseSaid && now - r.PhaseStart >= delay && r.Handle == 0)
                     {
                         r.ElseSaid = true;
-                        Say(c, r, ElseLine);
+                        Say(c, r, r.WaitForRequire && MissingLine != null ? MissingLine : ElseLine);
                     }
                     break;
                 }
@@ -188,7 +190,7 @@ namespace FarmSide.Story.Steps
                     if (!required && !r.ElseSaid && now - r.PhaseStart >= RequireElseDelay && r.Handle == 0)
                     {
                         r.ElseSaid = true;
-                        Say(c, r, ElseLine);
+                        Say(c, r, MissingLine ?? ElseLine);
                     }
                     break;
             }
@@ -231,6 +233,7 @@ namespace FarmSide.Story.Steps
             refs.Point(PointId, this);
             if (!string.IsNullOrEmpty(ElseLine)) refs.Line(ElseLine, this);
             if (!string.IsNullOrEmpty(CatchUpLine)) refs.Line(CatchUpLine, this);
+            if (!string.IsNullOrEmpty(MissingLine)) refs.Line(MissingLine, this);
             if (ChatIds != null) foreach (var id in ChatIds) refs.Line(id, this);
             refs.Read(Require, File, Line);
         }

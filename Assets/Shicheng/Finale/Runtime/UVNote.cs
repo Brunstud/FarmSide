@@ -30,10 +30,10 @@ namespace FarmSide.Finale
             IsRead = false;
             litSeconds = 0f;
             glyphSamples.Clear();
-            if (label == null || label.font == null || signerIndex < 0 || signerIndex >= registry.InitialNames.Count)
+            if (label == null || label.font == null || signerIndex < 0 || signerIndex >= FinaleConfig.UVSignerCount)
                 return;
 
-            label.text = string.Format(config.messageFormat, text, registry.InitialNames[signerIndex]);
+            label.text = string.Format(config.messageFormat, text, registry.SignerName(signerIndex));
             label.ForceMeshUpdate();
             renderers = GetComponentsInChildren<Renderer>(true);
             SetVisible(false);

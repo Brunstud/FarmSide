@@ -17,6 +17,8 @@ namespace FarmSide.Story
     /// B1 patch: mode.free (read-only, derived, not saved) is true in free mode: Day 3 onward, Farm Life, Sandbox.
     /// Key conversion: ASCII letters are lower-cased, ':' and any character outside [a-z0-9_] become '.', repeated dots
     /// collapse and outer dots are trimmed. seen.* is saved, held.* is not (what the player holds is not restored).
+    /// P1-a patch: player.in.&lt;zoneId&gt; (StoryZones, written by the NPC state) is read-only and not saved either.
+    /// P1-b: npc.offstage (Director) and debug.sees_player (debug panel, consumed by on_see) are read-only and not saved.
     /// </summary>
     public static class SignalMemory
     {
@@ -53,11 +55,15 @@ namespace FarmSide.Story
         /// <summary>True for keys only the system writes (seen.*, held.*, player_in_bed, player_asleep).</summary>
         public static bool IsSystemKey(string key) => key != null &&
             (key.StartsWith(SeenPrefix, StringComparison.Ordinal) || key.StartsWith(HeldPrefix, StringComparison.Ordinal) ||
-             key == PlayerInBedKey || key == PlayerAsleepKey || key == ModeFreeKey);
+             key.StartsWith(StoryZoneCatalog.PlayerInPrefix, StringComparison.Ordinal) ||
+             key == PlayerInBedKey || key == PlayerAsleepKey || key == ModeFreeKey ||
+             key == Stage.OffstageKey || key == SightWatch.DebugKey);
 
         /// <summary>False for system keys that a save file must not keep (held.*, the sleep state).</summary>
         public static bool IsSaved(string key) => key == null ||
-            (!key.StartsWith(HeldPrefix, StringComparison.Ordinal) && key != PlayerInBedKey && key != PlayerAsleepKey && key != ModeFreeKey);
+            (!key.StartsWith(HeldPrefix, StringComparison.Ordinal) && !key.StartsWith(StoryZoneCatalog.PlayerInPrefix, StringComparison.Ordinal) &&
+             key != PlayerInBedKey && key != PlayerAsleepKey && key != ModeFreeKey &&
+             key != Stage.OffstageKey && key != SightWatch.DebugKey);
 
         /// <summary>Keys scripts may read without declaring them (seen.*, held.*, wait.matched).</summary>
         public static bool IsKnownReadKey(string key) => IsSystemKey(key) || key == WaitMatchedKey;

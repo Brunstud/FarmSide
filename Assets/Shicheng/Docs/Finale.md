@@ -212,8 +212,8 @@ Idle ──(相机进入 EntryTrigger)──► Running ──(被碰到或主�
 | Caught | 通知 ChaserDirector → 被抓流程 | — |
 
 - 照射判定：头 / 胸两点，开着 && 在锥角内 && 在距离内 && 光源到该点的射线没被挡。UV 不冻结（`uvFreezes = false`）。
-- 每轮基础名单为四位前任加前六次死亡的角色，从 4 台逐步增至 10 台。前任沿用凹槽与随机点的生成规则；死亡角色沿用死亡位置和朝向。第七次起沿用同一份名单与死亡记录。
-- 身后补刷：每 25 ~ 40 s 尝试在玩家身后 6 ~ 10 m 生成 1 个 Chasing，选择已有名单中的名字。身后补刷可能提高当轮实时数量，和基础名单共享 10 台硬上限。重来时回到基础名单。
+- 每轮名单按 **M7.3 分层**（P1-a 补丁）：A 层（#1、#2 + 本局茶死亡）、B 层（#3 + 本局追逐战 1 死亡）在凹槽与随机点生成；C 层（终局内死亡）站在那次死亡的位置和朝向（死亡发生在本次加载的终局场景里时；否则随机点）。没死过 = 3 台，最多 12 台。
+- 身后补刷：每 25 ~ 40 s 尝试在玩家身后 6 ~ 10 m 生成 1 个 Chasing，随机复制名单里的一台（名字和层的速度都一样）。身后补刷可能提高当轮实时数量，和名单共享 maxActive（12）上限。重来时回到名单。
 
 ---
 
@@ -281,11 +281,11 @@ F1.5 起，默认值改变了的字段换了新名字（`darkFog*`、`characterN
 | 主动重来 | restartHoldSeconds 2、keyboardRestart `<Keyboard>/home`、restartRing* 可调 |
 | SafeZone | safeZoneDepth 4、waitEdgeDistance 1.2、waitTurnSpeed 120、safeZoneSampleRadius 8 |
 | 手电 | beamSpotAngle 32、beamNarrowAngle 18、beamWideAngle 45、beamNarrowRange 18、beamWideRange 9；beamIntensity 8、beamShadows Hard、beamShadowTier 1、beamShadowNearPlane 0.1；focus*、uv*、beamBlockMask、keyboard*；flashSeconds 0.15、flashSpotAngle 60、flashRange 8、flashStunSeconds 2.5、flashCooldown 8 |
-| 机器人 | speedMin 0.6、speedMax 1.2、walkAnimBaseSpeed 0、initialYawSpread 60、repathInterval 0.25、stepOutSpeed 1；wakeDistance 3、noiseWakeDistance 8、unfreezeDelay 0.25、catchDistance 0.7、catchHeight 1.5；baseCount 4、maxExtra 6、maxActive 10；entranceClearRadius 5、exitClearRadius 5、minSpacing 2.5、occluderClearance 0.8、spawnAttempts 200；anchorSpawnFraction 0.4、deathSpotPushStep 0.25、deathSpotMinSpacing 0.9；身后补刷 25 ~ 40 s、behindDot −0.3、6 ~ 10 m |
+| 机器人 | 速度 = robotReferenceSpeed 1.0 m/s × 层倍率（layerASpeed 1.15、layerBSpeed 1.0、layerCSpeed 0.75）± speedJitter 5%、walkAnimBaseSpeed 0、initialYawSpread 60、repathInterval 0.25、stepOutSpeed 1；wakeDistance 3、noiseWakeDistance 8、unfreezeDelay 0.25、catchDistance 0.7、catchHeight 1.5；layerACap 3、teaExtraCap 1、entryCap 6、totalCap 12、maxActive 12（M7.3）；entranceClearRadius 5、exitClearRadius 5、minSpacing 2.5、occluderClearance 0.8、spawnAttempts 200；anchorSpawnFraction 0.4、deathSpotPushStep 0.25、deathSpotMinSpacing 0.9；身后补刷 25 ~ 40 s、behindDot −0.3、6 ~ 10 m |
 | 流程 | fadeToBlackSeconds 0.5、fadeFromBlackSeconds 0.5、fadeToEndingSeconds 1.5、fadeFromEndingSeconds 1.5、escapeFadeColor #E8F1FF、returnFadeColor #FFC485、fadeDistance 0.1；endingSpawnPointId `ending_spawn`、endingReturnSpawnPointId `ending_return_spawn`、endingFlashlightPointId `ending_flashlight` |
 | 黑暗 | darkAmbientColor #000000、darkAmbientIntensity 0、darkReflectionIntensity 0、darkFogColor #000000、darkFogDensity 0.07、darkFogMode ExponentialSquared、darkZoneDoorwayDepth 4、darkZoneDoorwayHalfWidth 2 |
 | 手腕名牌 | wristTagShowFromStart true、wristTagLocalPosition (0,−0.03,−0.11)、wristTagLocalEuler；tagRingRadius 0.034、tagRingWidth 0.014、tagPlateSize；wristTagFontSize 0.16、wristTagTextColor、wristTagPlateGlow；tagGlitchSeconds 1、tagGlitchCharacters、tagRemoveSeconds 1.2；robotTagFontSize 0.16、robotTagTextColor |
-| 名字墙 | 墙面 x −7.35、z 2.4 ~ 5.6，列起点 z 2.6、目标列宽 0.6；nameTopY 1.88、nameBottomY 1.18、nameLineHeight 0.066、nameLetterHeight 0.043、carveColor、strikeThickness 0.006、tally*、returnedNameIndex 2 |
+| 名字墙 | 墙面 x −7.35、z 2.4 ~ 5.6，列起点 z 2.6、目标列宽 0.6；nameTopY 1.88、nameBottomY 1.18、nameLineHeight 0.066、nameLetterHeight 0.043、carveColor、strikeThickness 0.006、tally* |
 | 清算与颜料 | liquidationSeconds 4、nameCarveSeconds 1、strikeSeconds 0.5、tallyCarveSeconds 0.3、lastWordsWriteSeconds 2；lastWords、lastWordsLetterHeight、lastWordsLineHeight、lastWordsStrokeWidth、messageFormat `{0} —{1}`、paintColor、messages |
 | 隐藏留言 | uvNotes（文本、零基署名索引、位置、朝向、宽度）、uvNoteFontSize、uvInkColor、uvRangeFadeStart 0.65、beamInnerAngleRatio 0.6、uvReadDistance 3、uvReadSeconds 0.5、uvReadMinimumLight、uvOcclusionSamplesAcross |
 | 地面刻字 | floorWritingText、floorWritingPosition、floorWritingEuler、floorWritingViewDirection、floorWritingFadeStartDegrees 12、floorWritingFadeEndDegrees 29、floorWritingOpacity、floorWritingGroove、floorWritingLip、floorWritingLipTexels |
@@ -340,7 +340,7 @@ pivot 约定：落地道具 y = 0 在地面；墙上道具（Niche、Pegboard、
 | Ctrl+0 | Running 时模拟一次死亡。与被抓共用清算，死因记为 Debug |
 | Ctrl+1 | 立即被抓 |
 | Ctrl+2 | 立即逃脱结局 |
-| Ctrl+3 | 重新生成本轮机器人 |
+| Ctrl+3 | 重新生成本轮机器人（P1-a 补丁：按当前分层名单，并重画名字墙） |
 | Ctrl+4 | 冻结 / 解冻所有机器人 |
 | Ctrl+5 | Raise `noise` |
 | Ctrl+6 | 立即点亮 ReturnDoor |
@@ -450,7 +450,7 @@ Main 上现有的 `MenuSceneFlow.Ending` 记录转场、欢迎、封门、Credit
 
 **M6 自由游玩与存档**。正式完成事件由 Main 在 Credits 交接及尝试写入之后发出，Preview 走同一控制交接。A 保留庭院，B 保留地下室和封门。详见 [EndingProgress.md](EndingProgress.md)。
 
-## M7 身份、机器人与线索（设计已定稿；M7.2 身份系统和名字来源已接入（P1-a，2026-11-21），M7.3 / M7.4 待实现（P3））
+## M7 身份、机器人与线索（设计已定稿；M7.2 身份系统已接入（P1-a）；M7.3 数量与名字已实现（P1-a 补丁，2026-11-21），外观差异和 M7.4 线索待实现（P3））
 
 与 [KuriStateSystem.md](KuriStateSystem.md) 第 6 节（换身份时的重置）、[TODO_Shicheng.md](TODO_Shicheng.md) 配套。本节**取代**旧设计中的 baseCount 4 / maxExtra 6 和"前 4 个机器人签名 UV 留言"的方案。
 
@@ -487,9 +487,8 @@ Main 上现有的 `MenuSceneFlow.Ending` 记录转场、欢迎、封门、Credit
 - 接口：`CurrentName`、`CurrentIndex`、`Seed`、`Predecessors`（#1–#3）、`History`（本局死者：name / index / cause）、`RecordDeath(Tea|Chase1|Finale)`、
   `PreFinaleTeaDeaths`、`PreFinaleChase1Deaths`、`FinaleDeaths`；事件 `OnIdentityChanged`、`OnDeathRecorded`，以及 `OnRunStarted`（新的一局 / 读档恢复）。
 - 手表：`PlayerIdentity.Provider` = `SunshineRegistry.CurrentName`（`Story/Runtime/IdentityBindings.cs`）。
-- 终局：`CopyRegistry.CurrentName` 就是注册表的当前名字（WristTag / NameTag 都经过它）；`InitialNames` = #1–#3 + 本局终局前的死者（Tea / Chase1），
-  **数量仍是 FinaleConfig.InitialRobotCount（4）**，名字不够时循环使用（所以没死过时第 4 个机器人和名字墙会重复 #1 的名字，P3 分层后消失）；
-  终局内每次死亡（被抓、放弃、调试）调用 `RecordDeath(Finale)`。机器人数量、清算、UV 留言的行为没有改。`FinaleConfig.characterNames` 不再使用。
+- 终局：`CopyRegistry.CurrentName` 就是注册表的当前名字（WristTag / NameTag 都经过它）；机器人数量与名字按 M7.3 分层（P1-a 补丁，见 M7.3「已实现」），
+  "初始保持 4 个、名字循环"的旧做法已删除；终局内每次死亡（被抓、放弃、调试）调用 `RecordDeath(Finale)`。`FinaleConfig.characterNames` 不再使用。
 - 墓园（Zijian 的 `IGraveyard`）：新的一局、读档恢复、或 `Graveyard.Registered` 时全量同步：`Reset(本局种子)` → `SetFixedNames("Sora", #1–#3)` →
   按顺序对本局所有死者 `AddGrave`；之后每次死亡 `AddGrave(刚死去的名字)`（返回 false = 写进纪念碑，不用处理）。`Graveyard.Current` 为空时什么也不做，等注册后补发。
 - 状态：`OnIdentityChanged` 时 NpcDirector 按 KuriStateSystem 第 6 节重置。
@@ -519,6 +518,22 @@ Main 上现有的 `MenuSceneFlow.Ending` 记录转场、欢迎、封门、Credit
   - B 层：躯干上有刀痕。
   - C 层：崭新干净。
 - 所有数字都放在 `FinaleConfig`：aCap=3、entryCap=6、totalCap=12、三层的速度倍率。
+
+**已实现（P1-a 补丁，2026-11-21；外观差异仍是 P3）**
+
+- 纯逻辑 `Story/Identity/FinaleRoster.cs`（Core 程序集，EditMode 测试覆盖）：`Build(run, limits)` 返回每台机器人的层和名字，`WallNames(run)` 返回名字墙。数据全部来自 SunshineRegistry。
+  - A = #1、#2 + 本局茶死亡，数量 2 + min(茶死亡, teaExtraCap 1)，≤ layerACap 3。
+  - B = #3 + 本局追逐战 1 死亡，数量 1 + 追逐战 1 死亡，进门时 A + B ≤ entryCap 6（A 优先占位）。
+  - C = 终局内死亡，每次 +1，A + B + C ≤ totalCap 12。
+  - 每层内名字按时间排列；来源比机器人多时**最新的替换最旧的**（例如茶死亡 3 次：A 层 = 三个茶死者，#1、#2 被替换）。
+- `FinaleConfig`：删除 `baseCount` / `maxExtra` / `speedMin` / `speedMax` / `returnedNameIndex`；新增 `layerACap`、`teaExtraCap`、`entryCap`、`totalCap`（12）、`maxActive`（12）、
+  `robotReferenceSpeed`（1.0 m/s）、`layerASpeed` 1.15 / `layerBSpeed` 1.0 / `layerCSpeed` 0.75、`speedJitter` 0.05。
+  - **速度基准**：设计写"相对玩家"，但玩家的连续移动是 2.5 m/s，直接相乘会让 A 层跑 2.9 m/s（旧版机器人 0.6 ~ 1.2 m/s）。所以基准放在 `robotReferenceSpeed`，默认 1.0 保持原来的难度；想严格按设计，把它改成 2.5。
+- `CopyRegistry.Roster` / `WallNames` 随注册表版本重建；终局内的死亡编号 = 本局第几次终局死亡，C 层机器人按编号找死亡地点。
+- `ChaserDirector`：A / B 混合放进凹槽和随机点，C 站死亡点；每台的速度 = 基准 × 层倍率；`Chaser.Layer` 记录层（P3 换外观用）。身后补刷复制名单里的一台（同名同速）。
+- **名字墙**：#1、#2、#3（划掉）、Sora（不划）、本局所有死者按时间（划掉，茶 / 追逐 / 终局都在）；第 k 次终局死亡带第 k 句遗言（K1–K6）；名字多时自动分列、缩小字号（原有排版逻辑）。
+- UV 留言的署名：沿用 #1–#3 + 终局前死者循环（`CopyRegistry.SignerName`，`FinaleConfig.UVSignerCount` = 4），M7.4 的新线索布局是 P3。
+- 调试：终局 F1 面板显示每台机器人的层和名字；Story Signal Panel「状态」区的模拟死亡按钮可以组合出各种分层（见 Progress_P1.md 补丁验证步骤）。
 
 ### M7.4 线索（按"死在哪里，就在哪里留下字"的原则）
 

@@ -12,6 +12,9 @@ namespace FarmSide.Story.EditorTools
     /// P3a voice workflow:
     ///   write lines (inline say L_x "..." or lines.csv) -> Export TTS Script -> batch-generate with Fish Audio and
     ///   name the files &lt;id&gt;.wav / .mp3 -> put them into Assets/Shicheng/Story/Resources/StoryAudio -> Validate.
+    /// P1-a patch: Export TTS Script always writes everything: it first deletes every old file in the export folder
+    /// (tts_export.csv / .txt, tts_manifest.json and anything else there except .gitkeep), then exports all voiced lines
+    /// and a fresh manifest. There is no "changed only" export any more.
     /// Also: Export Inline Lines To CSV (append inline lines with an id to lines.csv).
     /// </summary>
     public static class StoryVoiceTools
@@ -117,12 +120,7 @@ namespace FarmSide.Story.EditorTools
         // ------------------------------------------------------------------ Export TTS Script
 
         [MenuItem("FarmSide/Tools/Build/Story/Export TTS Script", false, 1020)]
-        public static void ExportTtsChanged() => ExportTts(false);
-
-        [MenuItem("FarmSide/Tools/Build/Story/Export TTS Script (All)", false, 1020)]
-        public static void ExportTtsAll() => ExportTts(true);
-
-        static void ExportTts(bool all)
+        public static void ExportTts()
         {
             var assetOf = new Dictionary<string, string>();
             var lib = StoryMenus.LoadLibraryFromDisk(true, assetOf, out _);
@@ -132,12 +130,13 @@ namespace FarmSide.Story.EditorTools
                 return;
 
             var config = GetAudioConfig();
-            var manifest = StoryMenus.LoadManifest();
             var voiceIds = StoryMenus.VoiceFileIds();
-            var rows = TtsScript.BuildExport(lib.Lines.All, StoryMenus.HasVoice(voiceIds), manifest, all, config.PrefixFor);
+            var rows = TtsScript.BuildExport(lib.Lines.All, StoryMenus.HasVoice(voiceIds), new TtsManifest(), true, config.PrefixFor);
 
             EnsureFolder(StoryAudioPaths.ExportFolder);
             EnsureFolder(StoryAudioPaths.AssetFolder);
+            var removed = ClearExportFolder();
+            var manifest = new TtsManifest();   // fresh: every exported line is stamped now
             File.WriteAllText(ExportCsv, TtsScript.ToCsv(rows), new UTF8Encoding(true));   // BOM: Excel shows Chinese correctly
             File.WriteAllText(ExportTxt, TtsScript.ToTxt(rows), new UTF8Encoding(false));
 
@@ -147,20 +146,45 @@ namespace FarmSide.Story.EditorTools
             File.WriteAllText(StoryMenus.ManifestPath, manifest.ToJson(), new UTF8Encoding(false));
             AssetDatabase.Refresh();
 
-            int noVoice = 0, changed = 0;
+            int noVoice = 0;
+            var hasVoice = StoryMenus.HasVoice(voiceIds);
             foreach (var r in rows)
-            {
-                if (r.Reason == "no voice") noVoice++;
-                else if (r.Reason == "changed") changed++;
-            }
-            string what = all ? $"{rows.Count} line(s) (all)" : $"{rows.Count} line(s): {noVoice} without voice, {changed} changed since the last export";
-            string msg = $"Exported {what}.\n\n{ExportCsv}\n{ExportTxt}\n{StoryMenus.ManifestPath}\n\n" +
+                if (lib.Lines.TryGet(r.Id, out var line) && !hasVoice(line)) noVoice++;
+            string what = $"{rows.Count} line(s) (all; {noVoice} without a voice file yet)";
+            string cleared = removed.Count > 0 ? $"Deleted the old export files first: {string.Join(", ", removed)}.\n\n" : "";
+            string msg = $"Exported {what}.\n\n{cleared}{ExportCsv}\n{ExportTxt}\n{StoryMenus.ManifestPath}\n\n" +
                          "Next: generate the voices (e.g. Fish Audio batch), name each file <id>.wav / .mp3, put them into\n" +
                          StoryAudioPaths.AssetFolder + "\nthen run Validate All Scripts.";
-            Debug.Log("[Story] Export TTS Script: " + what);
-            EditorUtility.DisplayDialog(all ? "Export TTS Script (All)" : "Export TTS Script", msg, "OK");
+            Debug.Log("[Story] Export TTS Script: " + what + (removed.Count > 0 ? " · deleted old: " + string.Join(", ", removed) : ""));
+            EditorUtility.DisplayDialog("Export TTS Script", msg, "OK");
             var asset = AssetDatabase.LoadMainAssetAtPath(ExportCsv);
             if (asset != null) EditorGUIUtility.PingObject(asset);
+        }
+
+        /// <summary>
+        /// Delete every file in the export folder except .gitkeep (assets through the AssetDatabase so their .meta goes too).
+        /// Returns the deleted file names. Sub-folders are left alone.
+        /// </summary>
+        static List<string> ClearExportFolder()
+        {
+            var removed = new List<string>();
+            string folder = StoryAudioPaths.ExportFolder;
+            if (!Directory.Exists(folder)) return removed;
+            foreach (string file in Directory.GetFiles(folder))
+            {
+                string name = Path.GetFileName(file);
+                if (name == ".gitkeep" || name.EndsWith(".meta", StringComparison.OrdinalIgnoreCase)) continue;
+                string path = (folder + "/" + name).Replace('\\', '/');
+                if (!AssetDatabase.DeleteAsset(path) && File.Exists(file)) File.Delete(file);
+                removed.Add(name);
+            }
+            // Orphaned .meta files (their asset is gone).
+            foreach (string meta in Directory.GetFiles(folder, "*.meta"))
+                if (!File.Exists(meta.Substring(0, meta.Length - 5)) && !Directory.Exists(meta.Substring(0, meta.Length - 5)) &&
+                    Path.GetFileName(meta) != ".gitkeep.meta")
+                    File.Delete(meta);
+            AssetDatabase.Refresh();
+            return removed;
         }
 
         static StoryAudioConfig GetAudioConfig()

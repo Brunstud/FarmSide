@@ -22,9 +22,10 @@ namespace FarmSide.Finale
         public GameObject endingBSet;
         public AudioClip sealDoorClose, sealHammer, sealTape, sealFinalHit;
 
-        public const int InitialRobotDefault = 4;
-        public const int DeathRobotLimit = 6;
-        public const int RobotLimit = 10;
+        /// <summary>Hard limit of robots alive at once (Finale.md M7.3 totalCap = 12).</summary>
+        public const int RobotLimit = 12;
+        /// <summary>UV notes are signed by this many names: #1-#3, then the deaths before the Finale (cycled). M7.4 (P3) replaces it.</summary>
+        public const int UVSignerCount = 4;
         public const int LastWordsLimit = 6;
         public const int UVNoteCount = 6;
         public const string ReturnedName = "Sora";
@@ -402,9 +403,18 @@ namespace FarmSide.Finale
 
         // ================================================================== chasers
 
-        [Header("Chasers: movement")]
-        public float speedMin = 0.6f;
-        public float speedMax = 1.2f;
+        [Header("Chasers: movement (speed = robotReferenceSpeed x layer multiplier, Finale.md M7.3)")]
+        [Tooltip("Speed of multiplier 1.0 (m/s). The design says 'relative to the player'; the XR continuous move is 2.5 m/s, " +
+                 "so 1.0 keeps the old difficulty (robots 0.75-1.15 m/s). Set it to the player's move speed to follow the design literally.")]
+        [Min(0.05f)] public float robotReferenceSpeed = 1f;
+        [Tooltip("A layer (#1, #2 + Tea deaths): stained, old porcelain.")]
+        [Min(0f)] public float layerASpeed = 1.15f;
+        [Tooltip("B layer (#3 + Chase 1 deaths): knife marks.")]
+        [Min(0f)] public float layerBSpeed = 1f;
+        [Tooltip("C layer (deaths inside the Finale): new and clean.")]
+        [Min(0f)] public float layerCSpeed = 0.75f;
+        [Tooltip("Each robot's speed is varied by up to +- this fraction so they do not move in lockstep.")]
+        [Range(0f, 0.2f)] public float speedJitter = 0.05f;
         [Tooltip("Walk animation speed at Animator.speed = 1 (m/s). 0 = measure it from the clip.")]
         public float walkAnimBaseSpeed = 0f;
         [Tooltip("Initial facing: toward the entrance +- this many degrees.")]
@@ -423,15 +433,39 @@ namespace FarmSide.Finale
         public float headFallbackHeight = 1.55f;
         public float chestFallbackHeight = 1.2f;
 
-        [Header("Chasers: counts")]
-        public int baseCount = InitialRobotDefault;
-        [Tooltip("One more chaser per death, up to this many extra.")]
-        public int maxExtra = DeathRobotLimit;
-        [Tooltip("Hard cap of chasers alive at once (lower it on Quest if needed).")]
+        [Header("Chasers: counts (Finale.md M7.3; names and deaths come from SunshineRegistry)")]
+        [Tooltip("A layer: #1, #2 + Tea deaths of this run (at most teaExtraCap of them); at most this many robots.")]
+        [Min(0)] public int layerACap = 3;
+        [Tooltip("A layer: Tea deaths add at most this many robots (later Tea deaths only reach the name wall and the graveyard).")]
+        [Min(0)] public int teaExtraCap = 1;
+        [Tooltip("A + B robots at the entrance: at most this many (A takes its places first).")]
+        [Min(0)] public int entryCap = 6;
+        [Tooltip("A + B + C: at most this many (each Finale death adds a C robot until then).")]
+        [Range(1, RobotLimit)] public int totalCap = RobotLimit;
+        [Tooltip("Hard cap of robots alive at once, including the ones spawned behind the player (lower it on Quest if needed).")]
         [Range(1, RobotLimit)] public int maxActive = RobotLimit;
-        public int RobotCapacity => Mathf.Clamp(maxActive, 1, RobotLimit);
-        public int InitialRobotCount => Mathf.Clamp(baseCount, 0, RobotCapacity);
-        public int DeathRobotCapacity => Mathf.Clamp(maxExtra, 0, Mathf.Min(DeathRobotLimit, RobotCapacity - InitialRobotCount));
+        public int RobotCapacity => Mathf.Clamp(Mathf.Min(maxActive, totalCap), 1, RobotLimit);
+
+        /// <summary>The caps for <see cref="FarmSide.Story.Identity.FinaleRoster"/>.</summary>
+        public FarmSide.Story.Identity.FinaleRosterLimits RosterLimits => new FarmSide.Story.Identity.FinaleRosterLimits
+        {
+            aCap = layerACap,
+            teaExtraCap = teaExtraCap,
+            entryCap = entryCap,
+            totalCap = RobotCapacity,
+        };
+
+        /// <summary>Speed multiplier of a layer (relative to <see cref="robotReferenceSpeed"/>).</summary>
+        public float LayerSpeedMultiplier(FarmSide.Story.Identity.RobotLayer layer) => layer switch
+        {
+            FarmSide.Story.Identity.RobotLayer.A => layerASpeed,
+            FarmSide.Story.Identity.RobotLayer.B => layerBSpeed,
+            _ => layerCSpeed,
+        };
+
+        /// <summary>Walking speed of a robot of this layer (m/s), jitter 0 = exact.</summary>
+        public float LayerSpeed(FarmSide.Story.Identity.RobotLayer layer, float jitter01 = 0.5f) =>
+            Mathf.Max(0.05f, robotReferenceSpeed * LayerSpeedMultiplier(layer) * (1f + speedJitter * (jitter01 * 2f - 1f)));
 
         [Header("Chasers: spawning")]
         public float entranceClearRadius = 5f;
@@ -538,8 +572,6 @@ namespace FarmSide.Finale
         public float tallySpacing = 0.041f;
         public float tallyGroupGap = 0.05f;
         [Min(0.01f)] public float tallyRowSpacing = 0.075f;
-        [Tooltip("Position of the returned name in the list on the wall.")]
-        public int returnedNameIndex = 2;
 
         public int LastWordsCount => Mathf.Min(lastWords.Length, LastWordsLimit);
 
@@ -645,12 +677,9 @@ namespace FarmSide.Finale
 
         void OnValidate()
         {
-            speedMax = Mathf.Max(speedMin, speedMax);
             respawnIntervalMax = Mathf.Max(respawnIntervalMin, respawnIntervalMax);
             behindDistanceMax = Mathf.Max(behindDistanceMin, behindDistanceMax);
-            baseCount = Mathf.Max(0, baseCount);
-            maxExtra = Mathf.Max(0, maxExtra);
-            maxActive = RobotCapacity;
+            entryCap = Mathf.Min(entryCap, totalCap);
             doorLightRange = Mathf.Clamp(doorLightRange, 0f, 3.5f);
             gateSocketRadius = Mathf.Max(0.01f, gateSocketRadius);
             nameLineHeight = Mathf.Max(0.02f, nameLineHeight);

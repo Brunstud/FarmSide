@@ -77,6 +77,31 @@
 | 终局重生 | `Shicheng_Finale/…/EntrancePoint`（`Finale_Checkpoint`） |
 | 结局 A | Main 的菜单姿态 |
 
+## StoryZones（可疑区域与房间，P1-a 补丁，2026-11-21）
+
+和点位一样由编辑器生成、你来摆：根节点 `Shicheng_NPC/StoryZones`，每个区域一个物体（名字 = zoneId），挂 `StoryZone` 组件，下面挂一个或多个 `BoxCollider` 子物体（Is Trigger、层 Ignore Raycast）。L 形房间用多个盒子拼。**本节的区域表与 StoryMasterOutline.md 第 13 节逐字一致，并且与代码 `StoryZoneCatalog.Defaults` 一致**（`P1aStoryZoneTests` 会检查）。
+
+- **判定**：区域是**三维盒子**，从房间地板覆盖到天花板。判定点是**玩家头显相机的世界位置**，点在任意一个盒子里（三维包含，含 Y）就算在区域内。不做 XZ 平面判断，所以地下室和楼上互不干扰。进出各有 **0.3 s** 迟滞防抖（`NpcStatsConfig.zoneHysteresis`）。
+- **输出**：进出时由 NpcDirector 自己发 `enter:<zoneId>` / `exit:<zoneId>`（StoryZone 上可以分别关掉），并维护只读黑板键 `player.in.<zoneId>`（不存档）。D2-07 的 `enter:study` / `exit:study` 由这里提供，不再需要 Yunfan 发。
+- **状态系统**：只有勾了「禁区」的区域算可疑地点；被她看见时按该区域的 `severity` 写 suspicion（KuriStateSystem 3.5）。按名字猜的 AreaTrigger id（`forbidden_*`、`study_room` 等）已删除。
+- **组件字段**：`zoneId`、`severity`、`forbidden`（禁区）、`raiseEnterSignal` / `raiseExitSignal`、`configured`（Confirm 后为 true）。Play 时盒子的 Collider 会被关掉（判定只读盒子的变换），所以不会挡射线、不会触发任何物理。
+
+<!-- ZONES:BEGIN -->
+| ID | 禁区 | severity | 用在哪（总脉络节拍） | 信号 / 黑板 | 摆放约定 |
+|---|---|---|---|---|---|
+| `study` | 是 | 10 | 她的书房（夜间住处）：D2-07 深夜调查进入书房、D3-03 暗中调查；在这里被她看见 suspicion +10 | `enter:study` / `exit:study`；`player.in.study` | 盒子覆盖整个书房，从地板到天花板；门扇和走廊留在盒子外 |
+| `basement` | 是 | 20 | 地下室（保险丝盒、旧门）：在这里被她看见 suspicion +20 | `enter:basement` / `exit:basement`；`player.in.basement` | 覆盖整个地下室，从地板到天花板；楼梯只算下半段，不要伸进一楼 |
+| `bedroom` | 否 | 0 | 玩家卧室：晚安（D1-09、每日晚安）、D2-08 回场时玩家在不在卧室的分支 | `enter:bedroom` / `exit:bedroom`；`player.in.bedroom` | 覆盖整个卧室，从地板到天花板 |
+<!-- ZONES:END -->
+
+**操作流程**
+
+1. **FarmSide → Open All Scenes**，然后 **FarmSide → Tools → Build → NPC → Setup Story Zones**：缺少的区域生成在原点（1×1×1 m 的 `Box`），已有的不改数值，只补缺失的盒子、改正 Is Trigger / 层（支持 Undo）。
+2. 选中区域下的 `Box`，用移动 / 缩放工具（或 Inspector 的 BoxCollider Size / Center）把它盖住整个房间：**底面贴地板、顶面贴天花板**。红色 = 禁区，蓝色 = 普通区域。L 形房间：选中区域或其中一个盒子，执行 **Add Box To Selected Story Zone** 再加一个盒子。
+3. 选中摆好的区域（选区域本身或它的任意盒子都可以），执行 **FarmSide → Tools → Build → NPC → Confirm Selected Story Zones**。
+4. **FarmSide → Tools → Validation → Story → Validate Story Zones**：检查缺失 / 重复 / 不在清单里的区域、未确认、盒子还是原点 1×1×1、盒子低于 2 m、没勾 Is Trigger 或层不对、两个区域重叠超过 5 cm。保存 Shicheng_NPC。
+5. 新增区域时：先改 StoryMasterOutline.md 第 13 节，再改本节，最后改 `StoryZoneCatalog.Defaults`（Story/Core/StoryZones.cs）。
+
 ## 点位审计与已废弃 ID（B1 补丁，2026-11-21）
 
 逐个核对了 `StoryPointsSetup.Points`、本页和场景里 `StoryPoints` 根节点下的所有点位。保留标准：当前代码 / 脚本 / 配置在用，或总脉络 v0.3 有明确节拍会用到；删除标准：没有使用方、总脉络里也没有对应节拍。结果：26 个正式点位全部保留，每个点位的用途见上面各分组表（摆放约定）和下面的审计表；旧 ID 全部废弃。**下面两张表与 StoryMasterOutline.md 第 13 节逐字一致**（`StoryPointsSetupTests` 会检查）。
@@ -89,15 +114,15 @@
 | `WakeSpawn` | PlayerSpawns | 玩家 | 每天早上醒来（D1-01、每日早安）、死亡重生、Farm Life 开局（合并了原来的 Day1_PlayerSpawn、Day2_WakeSpawn、FarmLife_PlayerSpawn） | 代码：MenuFarmSpawn.WakeSpawnId、MenuSceneFlow（Day 1 / Farm Life 出生）、MenuConfig.day1SpawnPath | 保留 |
 | `Chase1_Checkpoint` | PlayerSpawns | 玩家 | 追逐战 1 被抓后重生（第 5 节） | 暂无（追逐战是 P3） | 保留 |
 | `ending_return_spawn` | PlayerSpawns | 玩家 | 结局 B 回到地下室（第 7 节） | 代码：FinaleConfig、FinaleController | 保留 |
-| `bedroom_door` | NPCNavigation | 栗子 | D1-01 开场她从门外进来；每日早安从这里走进来 | 脚本：day1.story intro_wake（warp）、reactions.story react_good_morning（goto） | 保留 |
+| `bedroom_door` | NPCNavigation | 栗子 | D1-01 开场她从门外进来；每日早安从这里走进来 | 脚本：day1.story intro_wake（warp）、day2.story d2_wake（warp）、reactions.story react_good_morning（goto） | 保留 |
 | `bed_side` | NPCNavigation | 栗子 | 早安、晚安、D1-02 开灯换衣、死后早晨她已经在床边 | 脚本：day1.story（intro_wake、d1_goodnight）、reactions.story（react_good_morning）；代码：MenuFarmSpawn.BedSideId | 保留 |
 | `living_room` | NPCNavigation | 栗子 | D1-03 室内清扫；日常 sweep | 脚本：day1.story（d1_dress、d1_chores）；表：schedule.csv（sweep） | 保留 |
-| `fireplace` | NPCNavigation | 栗子 | 手镜、D2-05 壁炉长谈（坐）；日常 tea | 表：schedule.csv（tea）；D2-05 待写 | 保留 |
+| `fireplace` | NPCNavigation | 栗子 | 手镜、D2-05 壁炉长谈（坐）；日常 tea | 脚本：day2.story d2_fireside（lead、pose sit）；表：schedule.csv（tea） | 保留 |
 | `farmhouse_door` | NPCNavigation | 栗子 | D1-04 领路、D2-06 离场 / 回场；路线经过点 | 脚本：day1.story d1_walk；表：routes.csv（field_round、night_return） | 保留 |
 | `sheep_pen` | NPCNavigation | 栗子 | D1-04 故意走错路、D2-02 小羊；日常 feed | 脚本：day1.story d1_walk；表：schedule.csv（feed） | 保留 |
 | `farm_field` | NPCNavigation | 栗子 | D1-05 田间教学、D2-03 收获；日常 till | 脚本：day1.story（d1_walk、d1_field）；表：routes.csv（field_round） | 保留 |
 | `kitchen_stove` | NPCNavigation | 栗子 | D1-06 泡茶、D3-04 危险茶；日常 cook | 脚本：day1.story d1_tea；配置：NpcStatsConfig.cookPoint；表：schedule.csv（cook） | 保留 |
-| `kitchen_counter` | NPCNavigation | 栗子 | D2-04 做饭教学 | 暂无（D2 脚本待写） | 保留 |
+| `kitchen_counter` | NPCNavigation | 栗子 | D2-04 做饭教学 | 脚本：day2.story d2_harvest（lead require）、d2_lunch | 保留 |
 | `dining_table` | NPCNavigation | 栗子 | D1-06 泡茶（坐）、D2-04 吃饭；日常 eat | 脚本：day1.story d1_tea；配置：NpcStatsConfig.eatPoint；表：schedule.csv（eat） | 保留 |
 | `house_back` | NPCNavigation | 栗子 | D1-08 去看星星路上绕屋后的路线点 | 脚本：day1.story d1_stars | 保留 |
 | `stargazing_kuri` | NPCNavigation | 栗子 | D1-08 看星星时她躺的位置；日常 stargaze | 脚本：day1.story d1_stars；表：schedule.csv（stargaze） | 保留 |

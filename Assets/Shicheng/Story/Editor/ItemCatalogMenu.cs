@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using FarmSide.Story.Runtime;
 using UnityEditor;
 using UnityEngine;
@@ -8,21 +10,40 @@ namespace FarmSide.Story.EditorTools
     /// <summary>
     /// B2: FarmSide/Tools/Build/Story/Create Item Catalog — writes Assets/Shicheng/Story/Resources/FarmSideItemCatalog.asset
     /// with the built-in rules (tea_cup, kettle, hand_mirror, ...) so they can be tuned (name fragments, tags, hand offsets,
-    /// prop prefabs). Optional: without the asset the same defaults are used at runtime. Does nothing when it already exists.
+    /// prop prefabs). Optional: without the asset the same defaults are used at runtime.
+    /// P1-a patch: when the asset exists, the command adds the default entries it is missing (existing entries are never
+    /// changed; Undo-able). FarmSide/Tools/Validation/Story/Validate Item Catalog lists entries without any rule (they never
+    /// match, e.g. the keys until you fill in their name fragments), duplicates, and suspicious items of NpcStatsConfig
+    /// that the catalog does not know.
     /// </summary>
     public static class ItemCatalogMenu
     {
         const string Folder = "Assets/Shicheng/Story/Resources";
         const string AssetPath = Folder + "/" + ItemCatalog.ResourceName + ".asset";
+        const string CreateCommand = "FarmSide/Tools/Build/Story/Create Item Catalog";
+        const string ValidateCommand = "FarmSide/Tools/Validation/Story/Validate Item Catalog";
 
-        [MenuItem("FarmSide/Tools/Build/Story/Create Item Catalog", false, 1021)]
+        [MenuItem(CreateCommand, false, 1021)]
         static void Create()
         {
             var existing = AssetDatabase.LoadAssetAtPath<ItemCatalog>(AssetPath);
             if (existing != null)
             {
                 Selection.activeObject = existing;
-                Debug.Log($"[Story] Item catalog already exists: {AssetPath}", existing);
+                var missing = ItemCatalog.Defaults().Where(d => existing.Find(d.id) == null).ToList();
+                if (missing.Count == 0)
+                {
+                    Debug.Log($"[Story] Item catalog already has every default item: {AssetPath}", existing);
+                }
+                else
+                {
+                    Undo.RecordObject(existing, "Add Default Items");
+                    existing.items.AddRange(missing);
+                    EditorUtility.SetDirty(existing);
+                    AssetDatabase.SaveAssets();
+                    Debug.Log($"[Story] Item catalog: added {missing.Count} default item(s): {string.Join(", ", missing.Select(m => m.id))}.", existing);
+                }
+                Validate(existing);
                 return;
             }
             if (!AssetDatabase.IsValidFolder(Folder))
@@ -36,6 +57,60 @@ namespace FarmSide.Story.EditorTools
             AssetDatabase.SaveAssets();
             Selection.activeObject = catalog;
             Debug.Log($"[Story] Item catalog created: {AssetPath} ({catalog.items.Count} items).", catalog);
+            Validate(catalog);
+        }
+
+        [MenuItem(ValidateCommand, false, 1021)]
+        static void ValidateMenu()
+        {
+            var catalog = AssetDatabase.LoadAssetAtPath<ItemCatalog>(AssetPath);
+            if (catalog == null)
+            {
+                Debug.LogWarning($"[Story] No item catalog at {AssetPath}; the built-in defaults are used. Run {CreateCommand} to tune them.");
+                catalog = ScriptableObject.CreateInstance<ItemCatalog>();
+                catalog.items = ItemCatalog.Defaults();
+            }
+            Validate(catalog);
+            Selection.activeObject = catalog;
+        }
+
+        static void Validate(ItemCatalog catalog)
+        {
+            int problems = 0;
+            var seen = new HashSet<string>();
+            foreach (var e in catalog.items)
+            {
+                if (e == null || string.IsNullOrWhiteSpace(e.id))
+                {
+                    Debug.LogWarning("[Story] Item catalog: an entry has no id.", catalog);
+                    problems++;
+                    continue;
+                }
+                if (!seen.Add(e.id))
+                {
+                    Debug.LogWarning($"[Story] Item catalog: duplicate id '{e.id}' (the first entry wins).", catalog);
+                    problems++;
+                }
+                if (ItemCatalog.HasNoRule(e))
+                {
+                    Debug.LogWarning($"[Story] Item catalog: '{e.id}' has no rule yet. Fill in Name Contains (a fragment of the scene " +
+                                     "object's name, or a parent's) or Tags, otherwise the player holding it is never noticed.", catalog);
+                    problems++;
+                }
+            }
+            foreach (var guid in AssetDatabase.FindAssets("t:NpcStatsConfig", new[] { "Assets/Shicheng" }))
+            {
+                var config = AssetDatabase.LoadAssetAtPath<NpcStatsConfig>(AssetDatabase.GUIDToAssetPath(guid));
+                if (config == null || config.settings?.suspiciousItems == null) continue;
+                foreach (var item in config.settings.suspiciousItems)
+                    if (item != null && !string.IsNullOrEmpty(item.id) && catalog.Find(item.id) == null)
+                    {
+                        Debug.LogWarning($"[Story] Item catalog: suspicious item '{item.id}' ({AssetDatabase.GetAssetPath(config)}) is not in the catalog; add it.", catalog);
+                        problems++;
+                    }
+            }
+            if (problems == 0) Debug.Log($"[Story] Item catalog OK: {catalog.items.Count} item(s).", catalog);
+            else Debug.LogWarning($"[Story] Item catalog: {problems} problem(s) (see above).", catalog);
         }
     }
 }

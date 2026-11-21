@@ -135,21 +135,23 @@ namespace FarmSide.Story.Runtime
             {
                 case WaitActionKind.Signal:
                     Raise(string.IsNullOrEmpty(signalOverride) ? action.Signal : signalOverride, report);
-                    return;
+                    break;
                 case WaitActionKind.SetKey:
                     WaitInspector.ApplyKey(action, Core.Board);
                     director.State?.WriteTo(Core.Board);
                     if (report) Report(action.ToString());
-                    return;
+                    break;
                 case WaitActionKind.TeleportPlayer:
                     TeleportPlayer(action.Distance);
-                    return;
+                    break;
                 case WaitActionKind.JumpHour:
                     if (GameClock.I == null) { Report("no GameClock"); return; }
                     GameClock.I.JumpTo(action.Hour, 1f);
                     if (report) Report("clock → " + StoryClock.Format(action.Hour));
-                    return;
+                    break;
             }
+            // P1-b: chained actions (e.g. "seen in the study" = enter:study, then the forced sighting).
+            if (action.Then != null) Perform(action.Then, null, report);
         }
 
         /// <summary>Raise a signal through GameEvents (logged as "panel").</summary>

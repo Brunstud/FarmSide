@@ -411,10 +411,53 @@ namespace FarmSide.Story
             {
                 case "goto":
                 {
-                    if (!Args(1, 2, "goto <pointId> [run]") || !NoAttrs()) return null;
+                    const string usage = "goto <pointId> [run] [on_see=<taskId>]";
+                    if (!Args(1, 2, usage)) return null;
                     bool run = args.Count == 2;
-                    if (run && args[1].Text != "run") { error($"goto <pointId> [run] (got '{args[1].Text}')"); return null; }
-                    return new GotoStep { PointId = args[0].Text, Run = run };
+                    if (run && args[1].Text != "run") { error($"{usage} (got '{args[1].Text}')"); return null; }
+                    if (!TakeOnSee(attrs, usage, error, out string onSee) || !NoAttrs()) return null;
+                    return new GotoStep { PointId = args[0].Text, Run = run, OnSee = onSee };
+                }
+
+                case "offstage":
+                    // P1-b: she hides as soon as the player cannot see her (after her current walk).
+                    if (!Args(0, 0, "offstage") || !NoAttrs()) return null;
+                    return new OffstageStep();
+
+                case "onstage":
+                {
+                    // P1-b: onstage <pointId> [face=player|point] [onlyUnseen=true|false]
+                    const string usage = "onstage <pointId> [face=player|point] [onlyUnseen=true|false]";
+                    if (!Args(1, 1, usage)) return null;
+                    var step = new OnstageStep { PointId = args[0].Text };
+                    foreach (var kv in attrs)
+                    {
+                        if (kv.Key == "face" && (kv.Value == "player" || kv.Value == "point")) step.FacePlayer = kv.Value == "player";
+                        else if (kv.Key == "onlyUnseen" && (kv.Value == "true" || kv.Value == "false")) step.OnlyUnseen = kv.Value == "true";
+                        else { error($"bad option '{kv.Key}={kv.Value}' — usage: {usage}"); return null; }
+                    }
+                    return step;
+                }
+
+                case "wait_gaze":
+                {
+                    // P1-b: wait_gaze [angle=20] [hold=0.5] [timeout=s] [else=lineId] [nudges=n]
+                    const string usage = "wait_gaze [angle=20] [hold=0.5] [timeout=s] [else=lineId] [nudges=n]";
+                    if (!Args(0, 0, usage)) return null;
+                    var step = new WaitGazeStep();
+                    foreach (var key in new[] { "angle", "hold" })
+                    {
+                        if (!attrs.TryGetValue(key, out string text)) continue;
+                        attrs.Remove(key);
+                        if (!TryFloat(text, out float value) || value < 0f || (key == "angle" && (value <= 0f || value > 180f)))
+                        {
+                            error($"bad {key}= '{text}' — usage: {usage}");
+                            return null;
+                        }
+                        if (key == "angle") step.Angle = value;
+                        else step.Hold = value;
+                    }
+                    return ReadNudgeAttrs(step, attrs, error) ? step : null;
                 }
 
                 case "lead":
@@ -474,14 +517,15 @@ namespace FarmSide.Story
 
                 case "approach":
                 {
-                    if (!Args(1, 3, "approach player [distance] [run]") || !NoAttrs()) return null;
+                    if (!Args(1, 3, "approach player [distance] [run] [on_see=<taskId>]")) return null;
+                    if (!TakeOnSee(attrs, "approach player [distance] [run] [on_see=<taskId>]", error, out string onSee) || !NoAttrs()) return null;
                     if (args[0].Text != TargetNames.Player) { error($"approach only supports 'player' for now (got '{args[0].Text}'); use goto for points"); return null; }
                     bool run = args.Count > 1 && args[args.Count - 1].Text == "run";
                     if (run) args.RemoveAt(args.Count - 1);
                     if (args.Count > 2) { error("too many arguments — usage: approach player [distance] [run]"); return null; }
                     float dist = -1f;   // omitted: the NPC's talk distance (P2)
                     if (args.Count == 2 && (!TryFloat(args[1].Text, out dist) || dist < 0)) { error($"bad distance '{args[1].Text}'"); return null; }
-                    return new ApproachStep { Target = args[0].Text, Distance = dist, Run = run };
+                    return new ApproachStep { Target = args[0].Text, Distance = dist, Run = run, OnSee = onSee };
                 }
 
                 case "say":
@@ -742,10 +786,27 @@ namespace FarmSide.Story
             }
         }
 
+        // ------------------------------------------------------------------ P1-b: on_see=
+
+        /// <summary>Removes on_see=&lt;taskId&gt; from attrs (false = bad value, error reported).</summary>
+        static bool TakeOnSee(Dictionary<string, string> attrs, string usage, Action<string> error, out string taskId)
+        {
+            taskId = null;
+            if (!attrs.TryGetValue("on_see", out string value)) return true;
+            attrs.Remove("on_see");
+            if (string.IsNullOrEmpty(value) || !IsIdentifier(value))
+            {
+                error($"on_see= needs a task id (got '{value}') — usage: {usage}");
+                return false;
+            }
+            taskId = value;
+            return true;
+        }
+
         // ------------------------------------------------------------------ P0: lead
 
         const string LeadUsage = "lead <pointId> [near=3] [wait=6] [back=12] [chat=<lineId prefix | id,id,...>] " +
-                                 "[require=\"<condition>\"] [else=lineId] [catchup=lineId] [run]";
+                                 "[require=\"<condition>\"] [else=lineId] [missing=lineId] [catchup=lineId] [run]";
 
         static Step ParseLead(List<Token> args, Dictionary<string, string> attrs, Action<string> error)
         {
@@ -791,9 +852,11 @@ namespace FarmSide.Story
                         break;
                     case "else":
                     case "catchup":
+                    case "missing":
                         if (!LineTable.IsValidId(kv.Value)) { error($"bad line id '{kv.Value}' in {kv.Key}="); ok = false; break; }
                         if (kv.Key == "else") step.ElseLine = kv.Value;
-                        else step.CatchUpLine = kv.Value;
+                        else if (kv.Key == "catchup") step.CatchUpLine = kv.Value;
+                        else step.MissingLine = kv.Value;
                         break;
                     default:
                         error($"unknown option '{kv.Key}=' — usage: {LeadUsage}");

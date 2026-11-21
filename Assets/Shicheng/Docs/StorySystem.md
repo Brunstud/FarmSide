@@ -1,7 +1,7 @@
 # FarmSide 剧情系统（Story System）
 
 负责人：Shicheng（NPC）。代码全部在 `Assets/Shicheng/Story/`。
-本文件每个阶段结束时更新。最后更新：P0 + B1 补丁（2026-11-21，DSL 扩展、跑步、领路、Day 1 草稿、warp、抬头检测、自由模式，见第 16 节）。
+本文件每个阶段结束时更新。最后更新：P1-b（2026-11-21，Day 2 剧情 day2.story、offstage / onstage、on_see=、wait_gaze、lead missing=、sleep.hold，见第 18 节）；之前：P0 + B1 补丁（DSL 扩展、跑步、领路、Day 1 草稿、warp、抬头检测、自由模式，见第 16 节）。
 
 ---
 
@@ -58,7 +58,7 @@ Assets/Shicheng/Story/
     ├─ NpcStatsConfig.asset     状态数值（菜单 Create Story Test Scene 自动创建）
     ├─ StoryAudioConfig.asset   情绪 → TTS 前缀（P3a，第一次 Export TTS Script 时自动创建）
     ├─ Export/                  P3a：tts_export.csv / tts_export.txt / tts_manifest.json（不在 Resources 里）
-    └─ Scripts/*.story          day1（正式 Day 1 草稿，P0；节拍表见 Docs/Day1_BeatSheet.md）
+    └─ Scripts/*.story          day1（正式 Day 1 草稿，P0；节拍表见 Docs/Day1_BeatSheet.md）、day2（P1-b；Docs/Day2_BeatSheet.md）
 ```
 
 ### 1.1 三层导演（P2）
@@ -139,12 +139,12 @@ GameEvents ►│ NpcStateModel.OnSignal / Tick  → 镜像到 Blackboard  │�
 | 指令                                                         | 说明                                                                                                        |
 | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
 | `when <条件>`                                              | 启动条件，必须写在第一个步骤之前，最多一个。                                                                |
-| `goto <pointId> [run]`                                     | 走到 NPCPoint，到达后转向该点的蓝色箭头（最多等 2.5 s 转身）。P0：`run` = 这一步跑过去，结束（或被打断）后恢复原步态。 |
+| `goto <pointId> [run] [on_see=<taskId>]`                   | 走到 NPCPoint，到达后转向该点的蓝色箭头（最多等 2.5 s 转身）。P0：`run` = 这一步跑过去，结束（或被打断）后恢复原步态。P1-b：`on_see=` 走路时一看到玩家就停下、call 该任务，本步结束（见 18.2）。 |
 | `gait run\|walk [speed]`                                   | （P0）设置步态，直到再次改变。`speed` 只用于 run：Run 动画播放倍率 0.8–1.25（默认 1），跑速完全由根运动 × 倍率决定。 |
 | `lead <pointId> [near=3] [wait=6] [back=12] [chat=…] [require="…"] [else=id] [catchup=id] [run]` | （P0）领路，见第 16.4 节。 |
 | `face player\|none\|<pointId>`                               | 站立时身体朝向。`none` = 不再追踪目标（保持最后方向）。                                                   |
 | `look player\|none\|<pointId>`                               | 头+眼注视。`none` 取消。                                                                                  |
-| `approach player [距离] [run]`                             | 走到离玩家「路径距离」≤ 距离。**省略距离 = 当前对话距离**（P1：NpcStatsConfig.talkDistance，2.0 m；P2 按 control 等级缩短）。P0：`run` 同 goto。 |
+| `approach player [距离] [run] [on_see=<taskId>]`           | 走到离玩家「路径距离」≤ 距离。**省略距离 = 当前对话距离**（P1-a 补丁：d = 2.0 − 0.6·affection/100 − 0.4·max(0, control−40)/60，限制在 1.0–2.0 m；control > 40 时走到玩家正前方）。P0：`run` 同 goto。 |
 | `say <lineId> [nowait]`                                    | 播放 lines.csv（或脚本内联定义）的台词（字幕+表情+语音），默认等说完。                                      |
 | `say <lineId> "<带标签文本>" [nowait] [tone="…"]`          | （P3a）**内联台词**：在脚本里直接定义并播放。id 规则见下。P0：`tone=` 语气（Fish Audio S2 提示），见 16.3。 |
 | `think <lineId> ["文本"] [nowait]`                         | （P0）玩家心声（淡蓝字幕，不配音），见 16.6。 |
@@ -152,6 +152,8 @@ GameEvents ►│ NpcStateModel.OnSignal / Tick  → 镜像到 Blackboard  │�
 | `wait <秒>`                                                | 等待。                                                                                                      |
 | `wait_player <米> [timeout=秒] [else=lineId] [nudges=n]`   | 等玩家进入水平距离 ≤ 米。                                                                                  |
 | `wait_signal <模式> [timeout=秒] [else=lineId] [nudges=n]` | 等信号，支持通配 `*` `?`。只计步骤开始之后到达的信号（P3a：加上暂停期间缓冲的信号）。P0：`A\|B` 多选一，命中的信号写进 `wait.matched`。 |
+| `offstage` / `onstage <pointId> [face=player\|point] [onlyUnseen=true\|false]` | （P1-b）离场 / 回场，见 18.1。 |
+| `wait_gaze [angle=20] [hold=0.5] [timeout=秒] [else=lineId] [nudges=n]` | （P1-b）等玩家看向她（她的头在玩家视线中心 angle° 内持续 hold 秒），见 18.3。 |
 | `warp <pointId> [face=player\|point] [onlyUnseen=true\|false]` | （B1 补丁）把她瞬移到点位（`NavMeshAgent.Warp`）。`face=point`（默认）取点位的蓝轴朝向，`face=player` 朝向玩家。`onlyUnseen=true`（默认）：只有她当前位置**和**目标点都不在玩家视野里（视锥 ±55°，视线无遮挡）才执行；不满足每 0.25 s 重试，最长 5 s，超时后 warning 并改为走过去。`onlyUnseen=false` 立刻瞬移（用在黑屏中）。身体没有 `IWarpActor` 时直接走过去（警告一次）。 |
 | `wait_until <条件> [timeout=秒] [else=lineId] [nudges=n]` | （P0）等条件成立（每帧判断）。条件是自由文本，只有末尾的 `timeout=` / `else=` / `nudges=` 是选项。常配合 `seen.*` / `held.*`。 |
 | `anim <tag>`                                               | 动作标签，转发给 `NpcLinePlayer.onAction`；P2：Animator 有同名 Trigger / 状态时也会播放（B2 起 Trigger 名不区分大小写：`anim stab` → Stab，`anim cry` → Cry）。`anim sit/lie/stand` 等同于 `pose`。 |
@@ -270,7 +272,7 @@ a and b   a or b   ( … )        字面量：true false 123 4.5 "字符串"
 | --- | --- | --- | --- |
 | `energy` | 初始 90。按游戏小时：清醒 −5/h（活动按 activities.csv 的 `energy_per_game_hour`：重活 −8、轻活 −3、休息 −2），睡眠 +11/h。时钟跳转时按睡眠规则分段模拟 | 升降 | 硬规则：< 10 或到 01:00 必睡；睡眠中 ≥ 90 或到 08:00 必起（`WantsSleep`），白天可小睡 |
 | `hunger` | 初始 20，+0.03/s；开始 `eat` 时归零 | 升降 | > 70 插入做饭 → 吃饭；22:00–05:00 不做饭 |
-| `affection` | 初始 30。剧情 `reward affection N`；rewards.csv（家务 +1、喜欢的东西 +4/+5）；自由 / 设定模式下她做活动时玩家在 3 m 内 +0.02/s | 只升 | 门槛 34 熟悉 / 67 亲密；≥ 67 时 50% 邀请玩家喝茶 / 看星星；anxiety 的输入；结局 B 锁定 |
+| `affection` | 启动游戏时 20，**整次运行只增不减**（换身份、Restart、Farm Life、结局 B 都不重置；不写磁盘，读档取 max）。剧情 `reward affection N`；rewards.csv（家务 +1、喜欢的东西 +4/+5）；自由 / 设定模式下她做活动时玩家在 3 m 内 +0.02/s | 只升 | 门槛 34 熟悉 / 67 亲密；≥ 67 时 50% 邀请玩家喝茶 / 看星星；anxiety 的输入；对话距离；结局 B 自由生活里不变 |
 | `trust` | 初始按身份：#5 = 70，之后每位 −10，最低 30。只由她交代的任务增加：`OnAssignedTaskCompleted(T, elapsed)` ≤T +8、≤2T +4、≤3T +1（委托系统是 P2） | 只升 | P 值（查看频率，P2） |
 | `suspicion` | 初始 0。**只能**由 detection 满 100 写入（按行为：书房 +10、地下室 +20、关键道具 +10、动门 +15，取当时最重的一项），以及剧情直接写入（D2 回场） | 只升 | P 值；control 的输入；≥ 70 仍发 `env:flicker`、100 发 `story:suspicion_max`（保留的旧信号） |
 | `detection` | Day 3 起：她看得见玩家**且**玩家在做可疑行为时 +40/s × (1 − 距离/8)，否则 −20/s；睡觉、Day 1–2、设定模式恒为 0 | 快升快降 | 50 发 `kuri:hm`（表现 P2）；100 写入 suspicion、发 `story:caught`、归零 |
@@ -289,16 +291,16 @@ a and b   a or b   ( … )        字面量：true false 123 4.5 "字符串"
 | Settled | Farm Life / Sandbox | trust = 100、suspicion = control = detection = 0、anxiety 不用；energy、hunger、affection、mood 正常 |
 | EndingB | 结局 B 自由生活 | 同 Settled，且 affection 锁定 |
 
-**身份更替**（SunshineRegistry.OnIdentityChanged）：affection → 30；trust → 该身份的起点；suspicion、detection、anxiety → 0；
-control → 下限；energy、hunger 保持。
+**身份更替**（SunshineRegistry.OnIdentityChanged）：trust → 该身份的起点；suspicion、detection、anxiety → 0；
+control → 下限；energy、hunger、affection（P1-a 补丁）保持。
 
 ### 3.2 标志（bool，每帧计算）
 
 | 键 | 含义 |
 | --- | --- |
 | `player_idle` | 玩家 20 s 内移动 < 0.5 m |
-| `in_forbidden_zone` | 玩家在可疑区域内（NpcStatsConfig.suspiciousAreas，或 areaId 以 `forbidden_` 开头；enter/exit 信号维护） |
-| `holding_suspicious_item` | `item_pickup:<id>` 且 id 在 suspiciousItems（hand_mirror / fuse / study_key / gate_key / old_door_key 等），`item_drop:<id>` 清除 |
+| `in_forbidden_zone` | P1-a 补丁：玩家头显在勾了「禁区」的 StoryZone 里（`study`、`basement`；三维盒子，防抖 0.3 s，见 StoryPoints.md「StoryZones」）。按名字猜的 `forbidden_*` / `suspiciousAreas` 已删除 |
+| `holding_suspicious_item` | 拿着 suspiciousItems 里的道具（hand_mirror 从 Day 3 起 / fuse / study_key / gate_key / old_door_key）。P1-a 补丁：NpcDirector 自己读 XR 交互器的 select 物（ItemCatalog 识别）并发 `item_pickup` / `item_drop`，队友的同名信号去重 |
 | `player_out_of_sight` | 她的视野（身体前方 110°、15 m、眼睛到玩家头部射线无遮挡）看不到玩家；睡觉时永远看不到 |
 | `noise_made` | 收到 `noise` 后 2 s 内 |
 | `player_spotted` | 夜间（22–6 点）或玩家在可疑区域内时，她直接看到玩家 |
@@ -321,9 +323,20 @@ anxiety 只升：往下写会被忽略并警告；结局 B 里 affection 锁定�
 | 系统 | hour is_night humming activity | NpcDirector（只读） |
 | 模式 | mode.free | Director（只读，B1） |
 | 反应用 | forbid_warned、bed_locked、wake.after_death、night.greeted | reactions.story |
+| P1-b | `npc.offstage`（只读：离场中或正要隐藏）、`debug.sees_player`（只读：调试面板的一次强制看见，on_see 用掉）、`sleep.hold`（脚本键：躺下但先不睡）、`d2.*`（day2.story） | Director / 调试面板 / day2.story |
 | 测试用 | p2_done、p3a_go / p3a_done、p3a_free_go | test_p2.story |
 
 ---
+
+
+### 3.4 P1-a 补丁（2026-11-21）
+
+| 项 | 实现 |
+|---|---|
+| 可疑区域 | `StoryZone` 组件（`Story/Runtime/StoryZone.cs`）+ `StoryZoneCatalog` / `ZoneTracker`（`Story/Core/StoryZones.cs`）。NpcDirector 每帧用头显相机世界位置做三维盒子判定，0.3 s 防抖，发 `enter:` / `exit:`，状态模型写 `player.in.<zoneId>`。菜单 Setup / Add Box / Confirm / Validate Story Zones（`Scripts/Editor/StoryZonesSetup.cs`）。 |
+| 关键道具 | NpcDirector 每 2 s 重新收集 XR Origin 下的交互器（不含 Socket），每帧读它们的 `interactablesSelected`，ItemCatalog 识别 id；`HeldItemTracker` 按 `held.<id>` 去重后发 `item_pickup:` / `item_drop:`（来源 System）。ItemCatalog 新增 fuse / study_key / gate_key / old_door_key，**Validate Item Catalog** 列出没有规则的条目。 |
+| 对话距离 | `NpcStatsSettings.TalkDistanceFor(affection, control)`；`NpcActor.approachFrontal`（control > 40 时走向玩家视线正前方）。F1 显示 d、正面程度、所在区域、手里的东西。 |
+| affection | 启动 20；`AffectionMemory.Run` 记住整次运行；`IAffectionPolicy` 预留减少；读档取 max。 |
 
 ## 4. 日程（P1：自由模式日常表）
 
@@ -350,7 +363,8 @@ anxiety 只升：往下写会被忽略并警告；结局 B 里 affection 锁定�
 
 | 信号                                                                            | 含义                             | 谁负责 Raise                         | 状态 / 奖励影响                                                           |
 | ------------------------------------------------------------------------------- | -------------------------------- | ------------------------------------ | ------------------------------------------------------------------------ |
-| `enter:<areaId>` / `exit:<areaId>`                                          | 玩家进入 / 离开区域              | 已有 `AreaTrigger`，场景作者放置   | `forbidden_*`：in_forbidden_zone、suspicion +15；`exit_*`：near_exit |
+| `enter:<zoneId>` / `exit:<zoneId>`（StoryZone）                             | 玩家进入 / 离开 StoryZone          | **Shicheng 自动发出**（P1-a 补丁，`study` / `basement` / `bedroom`） | 禁区：in_forbidden_zone，被看见按 severity 写 suspicion；黑板 `player.in.<zoneId>` |
+| `enter:<areaId>` / `exit:<areaId>`（其他）                                   | 玩家进入 / 离开区域              | 已有 `AreaTrigger`，场景作者放置   | `exit_*`：near_exit |
 | `task_done:<taskId>`                                                          | 剧情 / 反应任务正常结束          | Director / StoryScheduler（自动）    |                                                                          |
 | `task_done:indoor_<id>`                                                       | 室内家务完成                     | Yunfan                               | rewards.csv：trust +3、suspicion −3                                      |
 | `task_done:outdoor_<id>`                                                      | 室外农活完成                     | Zijian                               | rewards.csv：trust +3、suspicion −3                                      |
@@ -361,7 +375,7 @@ anxiety 只升：往下写会被忽略并警告；结局 B 里 affection 锁定�
 | `env:flicker`                                                                 | 灯闪（suspicion ≥ 70，每 20 s） | NpcStateModel（自动）                | **场景实现灯光效果**                                               |
 | `unlock:<id>`                                                                 | 解锁                             | 剧情脚本 `unlock`；门 / 交互方订阅 |                                                                          |
 | `hint:<文本>`                                                                 | 提示文字                         | 剧情脚本 `hint`；UI 订阅           |                                                                          |
-| `item_pickup:<itemId>` / `item_drop:<itemId>`                               | 拿起 / 放下物品                  | 交互 / 物品系统（队友）              | 可疑物：holding_suspicious_item、suspicion +10；P0：`held.<itemId>` = true / false |
+| `item_pickup:<itemId>` / `item_drop:<itemId>`                               | 拿起 / 放下物品                  | **Shicheng 自动识别**（P1-a 补丁：XR 交互器 select 物 + ItemCatalog）；队友也可以发，会去重 | 可疑物：holding_suspicious_item、被看见 suspicion +10；P0：`held.<itemId>` = true / false |
 | `sowed:<plotId>:<crop>`                                                       | （P0）播种                       | 农田（Zijian）                        | 自动记 `seen.sowed.<plotId>.<crop>` 和 `seen.sowed.<crop>`（Day 1 两样都种） |
 | `player_in_bed` / `player_out_of_bed` / `sleep:start` / `player_awake`         | （P0）上床 / 下床 / 开始睡 / 醒来 | 床交互与睡眠转场（B2）               | 维护 `player_in_bed`、`player_asleep`；`player_awake` 触发早安（Day 3 起） |
 | `player:look_up`                                                               | （B1 补丁）玩家抬头：相机俯仰角 ≥ 45° 持续 3 s；低于 30° 后可以再次触发（阈值和时长在 NpcStatsConfig 的 Look up 里） | PlayerGazeProbe（自动，挂在 XR 主相机）|
@@ -422,12 +436,12 @@ anxiety 只升：往下写会被忽略并警告；结局 B 里 affection 锁定�
 ## 8. 配音流程（P3a）
 
 1. **写台词**：脚本里 `say L_d1_xxx "[joy]……"`（或写进 lines.csv）。草稿 `say "…"` 不能配音。
-2. **FarmSide/Tools/Story/Export TTS Script**：输出到 `Assets/Shicheng/Story/Data/Export/`：
+2. **FarmSide/Tools/Build/Story/Export TTS Script**：**每次全量覆盖**（P1-a 补丁）——先删除输出目录 `Assets/Shicheng/Story/Data/Export/` 里的所有旧文件（`.gitkeep` 除外），再导出全部台词：
    - `tts_export.csv`：`id,speaker,text,emotion`——text 去掉所有 `[标签]` 和多余空格；emotion = 该句第一个情绪标签
      （neutral / joy / fun / sad / angry / surprised / shy / think，没有则 neutral）。带 BOM，Excel 直接打开不乱码。
    - `tts_export.txt`：每行 `id|text`，方便复制到批量工具。
-   - `tts_manifest.json`：每条 id 导出时的文本哈希（情绪 + 去标签文本）。
-   - 只导出「**没有语音**」或「**文本在上次导出后改过**」的台词；**Export TTS Script (All)** 导出全部。
+   - `tts_manifest.json`：每条 id 导出时的文本哈希（情绪 + 去标签文本），每次重新生成。
+   - 导出全部有配音的台词（心声、草稿不导出）。原来的「只导出改过的」和 **Export TTS Script (All)** 已删除。不提供其他格式，也没有 API / 批量生成脚本。
    - `Data/StoryAudioConfig.asset`：情绪 → TTS 前缀（默认全空，例如以后可填 joy → `(happy)`），非空时加在 text 前。
 3. **用 Fish Audio 批量生成**，把文件命名为 `<id>.wav`（或 `.mp3` / `.ogg`）。
 4. **放进 `Assets/Shicheng/Story/Resources/StoryAudio/`**。导入设置自动改为 Force To Mono、Vorbis 质量 0.7、Decompress On Load、Preload Audio Data（StoryAudioPostprocessor）。
@@ -450,8 +464,8 @@ anxiety 只升：往下写会被忽略并警告；结局 B 里 affection 锁定�
   重复任务 id、未定义黑板键（警告）、只读键写入（警告）、未知活动 / 路线、**CSV 不是 UTF-8（错误：用 VS Code 或 Google Sheets 导出 UTF-8）**、
   语音（见第 8 节）。消息格式 `文件:行 说明`。
 - **Export Inline Lines To CSV**（P3a）：见 2.1。
-- **Export TTS Script / Export TTS Script (All)**（P3a）：见第 8 节。
-- **Integration Check**（P3a）：汇总所有脚本、日程、路线引用的 NPCPoint、forbidden_* / exit_* 区域、需要队友 Raise 的信号
+- **Export TTS Script**（P3a；P1-a 补丁起每次清空导出目录并全量导出）：见第 8 节。
+- **Integration Check**（P3a）：汇总所有脚本、日程、路线引用的 NPCPoint、StoryZones / exit_* 区域、需要队友 Raise 的信号
   （wait_signal / on= / rewards.csv + 状态模型监听的信号）、NPC 会发出的信号（emit / unlock / hint / env:flicker …），
   对照**当前已加载的所有场景**标出缺失的点位和区域，检查玩家（Camera.main 的 CharacterController 所在物体）是否有 Player 标签，
   输出 `Assets/Shicheng/Docs/Integration_Checklist.md`（可直接发给队友）并在 Console 打印摘要。
@@ -489,7 +503,7 @@ Play 时在 Start 末尾**最先**应用（早于第一次导演选择），Cons
 | Shift+1–8    | （P2）切换对应标志的强制值：无 → 强制 true → 强制 false → 无（序号同 3.2 表） |
 | F10           | （P3a，仅 Editor）热重载：从磁盘重新读取所有 .story、lines.csv、schedule / routes / activities / rewards.csv，重建任务库与日程；正在运行的任务全部中止，导演重新挑选；黑板、状态、once / cooldown、奖励 once 记录保留。解析失败则保留旧库并在 Console 报错 |
 | F11           | （P3a）满足当前等待：拥有身体的层在 wait_signal → Raise 一个匹配的信号（`*` 换成 `test`，`?` 换成 `x`）；在 wait_player → 把 DesktopTestPlayer 传送到她面前 1.5 m；在 wait_hour → JumpTo 该时刻 |
-| Ctrl+1–6      | （P3b）Raise 备用测试信号：`watered:field_a`（浇错）、`fed:rooster`（喂错）、`item_drop:watering_can`、`gift:flower`、`enter:forbidden_cellar`、`exit:forbidden_cellar`（Inspector 的 altSignals 可改） |
+| Ctrl+1–6      | （P3b）Raise 备用测试信号：`watered:field_a`（浇错）、`fed:rooster`（喂错）、`item_drop:watering_can`、`gift:flower`、`enter:basement`、`exit:basement`（P1-a 补丁：原 forbidden_cellar 自动迁移；Inspector 的 altSignals 可改） |
 | F5            | （P3b）存档（Application.persistentDataPath/farmside_story.json） |
 | F9            | （P3b）读档；**Shift+F9 删除存档** |
 
@@ -584,7 +598,7 @@ NpcDirector 右键菜单：Start Task、Skip Step、Restart Task、Next Story Ta
 1. 在 Main（或它的子场景）里放好 NPC（`NPC.prefab`，带 NpcActor）；在场景里放一个空物体挂 **NpcDirector** + **StoryDebugOverlay**（可选）。
 2. NpcDirector 的槽：`Scripts` = day1.story + reactions.story；`Lines` = lines.csv；`Rewards` = rewards.csv；`Schedule / Routes / Activities` = 三张表；
    `Config` = NpcStatsConfig.asset，`Idle Mode` = Fixed，`Control Clock` 打开。`Load On Start` 用于独立调试读档。经 Menu 开始新一轮时由 M4.6 入口控制初始化。
-3. 场景里需要：`NPCPoint`（id 见 Integration Check）、`AreaTrigger`（forbidden_* / exit_* / door_cellar …，Collider 勾 Is Trigger）、
+3. 场景里需要：`NPCPoint`（id 见 Integration Check）、StoryZones（Setup Story Zones，见 StoryPoints.md）、`AreaTrigger`（exit_* / door_cellar …，Collider 勾 Is Trigger）、
    **Player 标签**在玩家（带 CharacterController 的物体）上、相机带 MainCamera 标签、NPC 所在地面烘焙了 NavMesh。
 4. 运行 **FarmSide/Tools/Validation/Story/Integration Check**（Main 与它的子场景都打开）→ 把 `Docs/Integration_Checklist.md` 发给队友。
 5. 队友按清单 `GameEvents.Raise(...)`：`watered:*`、`fed:*`、`task_done:indoor_*`（Yunfan）、`task_done:outdoor_*`（Zijian）、`item_pickup:*`、`door_tamper:*`、`noise` ……
@@ -659,7 +673,8 @@ Director 每收到一个信号（在分发给各层之前）写黑板：
 |---|---|
 | `seen.<信号>` | = true。字母转小写，`:` 和 `[a-z0-9_]` 以外的字符转成 `.`，连续的点合并，首尾的点去掉：`sowed:plot_1:carrot` → `seen.sowed.plot_1.carrot`，`item_placed:hand_mirror@fireplace` → `seen.item_placed.hand_mirror.fireplace` |
 | `seen.<首段>.<末段>` | 有三段及以上的信号额外记一个：`sowed:plot_1:carrot` → `seen.sowed.carrot`（"任意地块"） |
-| `held.<物品>` | `item_pickup:<id>` → true，`item_drop:<id>` → false |
+| `held.<物品>` | `item_pickup:<id>` → true，`item_drop:<id>` → false（P1-a 补丁：NpcDirector 读 XR select 物自动发这两个信号） |
+| `player.in.<zoneId>` | P1-a 补丁：玩家头显在 StoryZone 里（`study` / `basement` / `bedroom`）；只读、不存档 |
 | `player_in_bed` / `player_asleep` | 睡眠状态信号，见 16.7 |
 | `wait.matched` | 见 16.1 |
 
@@ -825,3 +840,51 @@ NpcDirector 的 `wristWatch`（默认开）生成。挂在左手控制器上（�
 - `NudgeWaitStep` 新增可覆盖的 `KeepWaitingAfterNudges`（默认 false）；`TaskRunner` 新增只读 `CurrentContext`、`EnterCount`；`Director` 新增 `JumpToTask`。NpcDirector 自己发出的信号仍经 GameEvents，只是先经过 `StorySignalLog` 标记来源。
 - 测试：`P0WrapUpSignalTests`（27）、`P0WrapUpBodyTests`（28）、`NPCDoorSensorTests`（2，Editor 程序集，需在 Unity 里跑）。
 
+## 18. P1-b：Day 2 与离场 / 回场（2026-11-21）
+
+Day 2 剧情在 `Data/Scripts/day2.story`（入口 `d2_wake`，D2-01 ~ D2-08，87 句配音台词 + 13 句心声），逐节拍见 [Day2_BeatSheet.md](Day2_BeatSheet.md)。`Resources/FarmNpcContent.asset` 的 scripts 已加上 day2.story。新代码在 `Core/Stage.cs`、`Runtime/NpcActor.Stage.cs`，测试 `Tests/EditMode/P1bDay2Tests.cs`。
+
+### 18.1 离场 offstage / 回场 onstage
+
+```
+goto cemetery
+offstage                       # 到了之后，在玩家看不见时隐藏（不阻塞，后面的步骤马上继续）
+...
+onstage cemetery               # 在玩家看不见时瞬移到点位并恢复
+goto farmhouse_door on_see=d2_spotted
+```
+
+- `offstage`：等她当前这段走路结束（MoveStatus 不是 Moving），然后请求隐藏，**步骤立即结束**。身体（`IStageActor`，NpcActor 已实现）每 0.2 s 检查一次：她的胸口不在玩家视锥（±55°、无遮挡，和 warp 同一个判断）里时才隐藏：关掉所有启用的 Renderer 和 Collider、NavMeshAgent（NPCMotor 在 agent 关闭时什么也不做），停步、站起、收标签、停台词。
+- `onstage <点位>`：规则同 warp（B1）：点位**和**她（还没隐藏时）都不在玩家视野里才执行，每 0.25 s 重试；先恢复显示（只恢复之前关掉的东西，agent 重新贴到 NavMesh），再瞬移到点位。15 s 后仍被看着：隐藏中的身体**照样出现**（警告，她必须回来），在场的身体改为走过去。`onlyUnseen=false` 立即执行。没有隐藏时 = 带 15 s 上限的 warp。
+- 离场期间（隐藏或正要隐藏，黑板只读键 `npc.offstage`）：
+  - Director **不跑 Routine**（已在跑的中止），Reaction 只启动**不需要身体**的（任务及其 call 的任务里只有 think / set / add / reward / emit / wait / clock / if / call，或不带 else= 的等待；`Step.UsesBody`、`Director.NeedsBody`）。例：`react_bed_refused` 的心声照常出现。
+  - NpcDirector：她看不到玩家（`player_out_of_sight` = true），玩家也看不到她；剧情任务不再算"共处"（anxiety 不涨）。
+  - 任何移动 / 跟随 / 坐躺指令会让她在原地恢复显示并警告（脚本应该先 `onstage`）。
+  - `Director.AbortAll`（Jump To Task、读档、F10 热重载）先让她回到场上；离场的节拍自己会再次离场（D2-07 开头 `if !npc.offstage` → 走到墓地再 offstage）。
+- 存档不记离场状态（读档后从任务开头重来，见上一条）。
+
+### 18.2 走路时的视线分支 on_see=
+
+- `goto <点位> on_see=<任务>`、`approach player [距离] on_see=<任务>`：每帧（含开始那一刻）看黑板 `player_out_of_sight`（NPC 状态的视野：身体前方 110°、15 m、视线无遮挡，NpcStatsConfig visionAngle / visionRange）。一看到玩家：停步，`call` 该任务，**本步结束**；任务返回后脚本继续下一行（一般用任务里写的键跳过剩下的路线）。隐藏时永远看不到；没有视野数据（键不存在）也算看不到。
+- 玩家在哪里由被调用的任务自己判断：书房 / 卧室用 StoryZones 的 `player.in.study` / `player.in.bedroom`，床用 `player_in_bed`，其他都算"走廊或卧室外"。
+- 校验：on_see 的任务必须存在（同 call）。
+- 调试：黑板只读键 `debug.sees_player` = true 算一次"看见"（用掉后自动变回 false）。
+
+### 18.3 视线回应 wait_gaze
+
+- 等玩家看向她：她的头（Humanoid Head 骨骼）和玩家视线中心的夹角 ≤ `angle`（默认 20°）并持续 `hold`（默认 0.5 s）。timeout / else / nudges 同 wait_signal；不带 else 时超时就继续。
+- 壁炉长谈的沉默写成 `wait 5` + `wait_gaze timeout=5`：5–10 s，玩家看向她就提前结束。
+- 身体通过可选接口 `IGazeActor.PlayerGazeAngle`（NpcActor 已实现；隐藏时 180°）。没有时直接完成（警告一次）。
+
+### 18.4 其他
+
+- `lead … missing=<lineId>`：因为 `require=` 不满足而停下时说这句（没写就用 else=）；落后时仍说 else=。D2-03："We'll need both! Don't forget the other one~"。
+- `sleep.hold`（脚本键，day2.story 声明）：为 true 时玩家上床**不入睡**，也没有拒绝提示（`SleepDecision.Held`）；`sleep:request` 照常入睡。D2-08 她回来时设为 true，她看过玩家后设回 false，再走 0.4 睡前约束。
+- `react_bed_refused`、`react_bed_early` 改为 `interrupt=story`（只有心声，不用身体）：Day 1–2 一直有剧情任务在跑，否则点床时不会有心声。
+- 新增 / 改用的信号见 [SignalCatalog.md](SignalCatalog.md)：Day 2 等待的 `harvested:*`、`chopped:*`、`pot_added:*`、`stirred:pot`、`washed:plate_1|2`、`served:plate_1|2`、`candle_lit:*`、`fireplace_lit`、`radio_on`、`clue:*`、`safe_open`；发出的 `bgm:fireside`、`radio:switch`、`bed:locked` / `bed:unlocked`、`sfx:front_door`（**新增**：总脉络没有信号名）。
+
+### 18.5 调试面板
+
+- 「正在等待」新增两类：`Sight`（带 on_see 的 goto / approach）——按钮「she sees you」「she sees you outside the rooms (hallway)」「she sees you in the study / basement / bedroom」（先发对应的 `enter:` / `exit:`，再强制看见一次）；**不加入 Satisfy**（没被看到也是合法结果，Auto Advance 不会替你触发）。`Gaze`（wait_gaze）——把玩家传送到她面前并面向她。按钮可以串联（`WaitAction.Then`）。
+- `player.in.<zone>` 条件现在映射到 `enter:<zone>` / `exit:<zone>` 信号（D2-07 的 `wait_until player.in.study` 一键满足）。
+- **Jump To Task**（prepare）：除了同文件之前的 once 剧情任务，**更早加载的文件**里的 once 剧情任务也记为完成（跳进 Day 2 以后不会重播 Day 1）。Day 2 的 `d2_wake`、`d2_fireside`、`d2_investigate`、`d2_return` 开头会把 `day` 兜底设为 2。

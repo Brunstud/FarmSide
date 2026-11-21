@@ -45,14 +45,14 @@ namespace FarmSide.Story.Tests
             var m = new NpcStateModel(new NpcStatsSettings());
             Assert.AreEqual(90f, m.Get(NpcStat.Energy));
             Assert.AreEqual(20f, m.Get(NpcStat.Hunger));
-            Assert.AreEqual(30f, m.Get(NpcStat.Affection));
+            Assert.AreEqual(20f, m.Get(NpcStat.Affection), "P1-a patch: affection starts at 20 at launch");
             Assert.AreEqual(70f, m.Get(NpcStat.Trust), "#5 trusts the newcomer");
             Assert.AreEqual(0f, m.Get(NpcStat.Suspicion));
             Assert.AreEqual(0f, m.Get(NpcStat.Detection));
             Assert.AreEqual(0f, m.Get(NpcStat.Control));
             Assert.AreEqual(0f, m.Get(NpcStat.Anxiety));
-            // mood = 50 + 0.3 (30-50) + 0.2 (70-0) = 58
-            Assert.AreEqual(58f, m.Mood, 1e-3f);
+            // mood = 50 + 0.3 (20-50) + 0.2 (70-0) = 55
+            Assert.AreEqual(55f, m.Mood, 1e-3f);
         }
 
         [Test]
@@ -89,9 +89,9 @@ namespace FarmSide.Story.Tests
         {
             var m = Free();
             Run(m, 0, 60f, t => { var i = Input(t, 2f, true, "feed", -6f); i.PlayerSeesNpc = true; return i; });
-            Assert.AreEqual(30f + 0.02f * 60f, m.Get(NpcStat.Affection), 0.05f, "+0.02/s while she works and the player is within 3 m");
-            // anxiety += 0.02 * affection / 100 per second (affection ~30-31)
-            Assert.AreEqual(0.02f * 0.306f * 60f, m.Get(NpcStat.Anxiety), 0.01f);
+            Assert.AreEqual(20f + 0.02f * 60f, m.Get(NpcStat.Affection), 0.05f, "+0.02/s while she works and the player is within 3 m");
+            // anxiety += 0.02 * affection / 100 per second (affection ~20-21)
+            Assert.AreEqual(0.02f * 0.206f * 60f, m.Get(NpcStat.Anxiety), 0.01f);
 
             // Visible to each other needs both directions; a story task counts on its own.
             var a = Free();
@@ -103,7 +103,7 @@ namespace FarmSide.Story.Tests
             // Day 1-2: no passive affection (only the story writes it), anxiety still integrates.
             var story = new NpcStateModel(new NpcStatsSettings());
             Run(story, 0, 10f, t => { var i = Input(t, 2f, true, "feed", -6f); i.PlayerSeesNpc = true; return i; });
-            Assert.AreEqual(30f, story.Get(NpcStat.Affection), 1e-4f);
+            Assert.AreEqual(20f, story.Get(NpcStat.Affection), 1e-4f);
             Assert.Greater(story.Get(NpcStat.Anxiety), 0f);
         }
 
@@ -114,7 +114,7 @@ namespace FarmSide.Story.Tests
             var emitted = new List<string>();
             m.Emitted += emitted.Add;
 
-            m.OnSignal("enter:forbidden_cellar", 0, 4f);
+            m.OnSignal("enter:basement", 0, 4f);   // P1-a patch: StoryZone basement (forbidden, severity 20)
             Assert.AreEqual(0f, m.Get(NpcStat.Suspicion), "entering alone writes nothing: she has to see it");
             Assert.IsTrue(m.GetFlag(NpcFlag.InForbiddenZone) || true);
 
@@ -122,13 +122,13 @@ namespace FarmSide.Story.Tests
             double t = Run(m, 0, 5f, now => Input(now, 4f, false));
             Assert.AreEqual(0f, m.Get(NpcStat.Detection), 1e-4f);
 
-            // Seen at 4 m: +40 * (1 - 4/8) = +20/s -> 'hm?' at 50 (2.5 s), caught at 100 (5 s): suspicion +20 (cellar), detection back to 0.
+            // Seen at 4 m: +40 * (1 - 4/8) = +20/s -> 'hm?' at 50 (2.5 s), caught at 100 (5 s): suspicion +20 (basement), detection back to 0.
             t = Run(m, t, 3f, now => Input(now, 4f, true));
             CollectionAssert.AreEqual(new[] { "kuri:hm" }, emitted);
             t = Run(m, t, 2.05f, now => Input(now, 4f, true));
             Assert.AreEqual(1, m.CaughtCount);
             CollectionAssert.AreEqual(new[] { "kuri:hm", "story:caught" }, emitted);
-            Assert.AreEqual(20f, m.Get(NpcStat.Suspicion), 1e-3f, "cellar / basement +20");
+            Assert.AreEqual(20f, m.Get(NpcStat.Suspicion), 1e-3f, "basement +20");
             Assert.Less(m.Get(NpcStat.Detection), 5f, "detection restarts from 0");
             Assert.AreEqual(70f, m.Get(NpcStat.Trust), 1e-4f, "being caught does not lower trust");
 
@@ -150,7 +150,7 @@ namespace FarmSide.Story.Tests
             Assert.AreEqual(10f, m.SuspiciousActNow(10), 1e-4f, "the door counts for doorActSeconds only");
             m.OnSignal("item_drop:gate_key", 11, 2f);
             Assert.AreEqual(0f, m.SuspiciousActNow(11), 1e-4f);
-            m.OnSignal("enter:study_room", 12, 2f);
+            m.OnSignal("enter:study", 12, 2f);
             Assert.AreEqual(10f, m.SuspiciousActNow(12), 1e-4f, "study +10");
         }
 
@@ -158,7 +158,7 @@ namespace FarmSide.Story.Tests
         public void FarAwayDoesNotRaiseDetectionAndSleepOrDay12TurnItOff()
         {
             var m = Free();
-            m.OnSignal("enter:forbidden_cellar", 0, 9f);
+            m.OnSignal("enter:basement", 0, 9f);
             m.Set(NpcStat.Detection, 50f, true);
             Run(m, 0, 1f, t => Input(t, 9f, true));
             Assert.AreEqual(30f, m.Get(NpcStat.Detection), 0.5f, "beyond 8 m it decays (-20/s)");
@@ -167,7 +167,7 @@ namespace FarmSide.Story.Tests
             Assert.AreEqual(0f, m.Get(NpcStat.Detection), "asleep: 0");
 
             var story = new NpcStateModel(new NpcStatsSettings());
-            story.OnSignal("enter:forbidden_cellar", 0, 2f);
+            story.OnSignal("enter:basement", 0, 2f);
             Run(story, 0, 6f, t => Input(t, 2f, true));
             Assert.AreEqual(0f, story.Get(NpcStat.Detection), "Day 1-2: no detection");
             Assert.AreEqual(0f, story.Get(NpcStat.Suspicion));
@@ -235,14 +235,14 @@ namespace FarmSide.Story.Tests
             var m = new NpcStateModel(new NpcStatsSettings()) { Phase = StatPhase.Settled };
             m.Set(NpcStat.Suspicion, 50f);
             m.Set(NpcStat.Control, 50f);
-            m.OnSignal("enter:forbidden_cellar", 0, 2f);
+            m.OnSignal("enter:basement", 0, 2f);
             Run(m, 0, 5f, t => Input(t, 2f, true, "feed", -6f));
             Assert.AreEqual(100f, m.Get(NpcStat.Trust));
             Assert.AreEqual(0f, m.Get(NpcStat.Suspicion));
             Assert.AreEqual(0f, m.Get(NpcStat.Control));
             Assert.AreEqual(0f, m.Get(NpcStat.Detection));
             Assert.AreEqual(0f, m.Get(NpcStat.Anxiety), "anxiety unused");
-            Assert.Greater(m.Get(NpcStat.Affection), 30f, "affection grows in Farm Life / Sandbox");
+            Assert.Greater(m.Get(NpcStat.Affection), 20f, "affection grows in Farm Life / Sandbox");
 
             m.Phase = StatPhase.EndingB;
             float locked = m.Get(NpcStat.Affection);
@@ -336,7 +336,7 @@ namespace FarmSide.Story.Tests
             m.WriteTo(b);
             Assert.IsTrue(b.GetBool("door_tampered"));
             Assert.AreEqual(0f, b.GetFloat("suspicion"), 0.01f, "P1: a door alone writes nothing");
-            Assert.AreEqual(58f, b.GetFloat("mood"), 0.01f, "mood is mirrored");
+            Assert.AreEqual(55f, b.GetFloat("mood"), 0.01f, "mood is mirrored");
             Assert.AreEqual(0, b.GetInt("control_tier"));
 
             b.Add("trust", 5);                       // like 'add trust 5' in a script
@@ -353,7 +353,7 @@ namespace FarmSide.Story.Tests
             b.Set("player_idle", true);              // read-only: ignored with a warning
             Assert.IsFalse(b.GetBool("player_idle"));
             b.Set("mood", 10);                       // derived: read-only
-            Assert.AreEqual(58f, b.GetFloat("mood"), 0.01f);
+            Assert.AreEqual(55f, b.GetFloat("mood"), 0.01f);
             b.Set("longing", 50);                    // removed by the migration: ignored with a warning
             Assert.IsFalse(b.TryGet("longing", out _));
             Assert.AreEqual(4, Warnings.Count);

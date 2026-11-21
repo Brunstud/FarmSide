@@ -77,8 +77,11 @@ namespace FarmSide.Story.Runtime
         // ---- P2 ----
 
         [Header("P2")]
-        [Tooltip("Stop distance for 'approach player' without a distance. NpcDirector drives it from mask_crack.")]
+        [Tooltip("Stop distance for 'approach player' without a distance. NpcDirector drives it from affection and control (P1-a patch).")]
         public float defaultApproachDistance = 1.5f;
+        [Tooltip("P1-a patch: 0 = stop wherever she reaches the talk distance; 1 = come round to stand right in front of the " +
+                 "player's face. NpcDirector drives it from control above 40.")]
+        [Range(0f, 1f)] public float approachFrontal;
 
         /// <summary>activities.csv (labels and animator tags), set by NpcDirector. Falls back to activityNames.</summary>
         public ActivityTable Activities { get; set; }
@@ -108,6 +111,10 @@ namespace FarmSide.Story.Runtime
         Vector3 goalPosition;
         float goalStop;
         bool issued;
+        // P1-a patch: approach target in front of the player (frontal approach), valid while frontalIssued.
+        bool frontalIssued;
+        Vector3 frontalSpot;
+        const float FrontalStop = 0.15f;
         MoveStatus status = MoveStatus.Idle;
         float nextRepath, lastProgress, reachedAt = -1f;
         Vector3 lastPos;
@@ -197,6 +204,7 @@ namespace FarmSide.Story.Runtime
 
         void SetGoal(GoalKind kind)
         {
+            EnsureOnstage("story movement");   // P1-b
             ReleaseFollow("story movement");
             if (postEndingControl && !motor.CanNavigate)
             {
@@ -262,7 +270,8 @@ namespace FarmSide.Story.Runtime
                 case GoalKind.Position: ok = motor.GoTo(goalPosition, goalStop); break;
                 case GoalKind.Player:
                     if (!FindPlayer()) { status = MoveStatus.Unreachable; return; }
-                    ok = motor.GoTo(PlayerFeet(), goalStop);
+                    frontalIssued = approachFrontal > 0.01f && FrontalSpot(out frontalSpot);
+                    ok = frontalIssued ? motor.GoTo(frontalSpot, FrontalStop) : motor.GoTo(PlayerFeet(), goalStop);
                     nextRepath = Time.time + approachRepath;
                     break;
                 default: return;
@@ -287,8 +296,8 @@ namespace FarmSide.Story.Runtime
 
             if (goal == GoalKind.Player && Time.time >= nextRepath)
             {
-                // Player already close enough: done without walking.
-                if (PlayerDistance <= goalStop + 0.05f && !motor.IsMoving) { Arrive(); return; }
+                // Player already close enough: done without walking (frontal approach: once in front of the player).
+                if (PlayerDistance <= goalStop + 0.05f && !motor.IsMoving && (!frontalIssued || NearFrontalSpot())) { Arrive(); return; }
                 Issue();
             }
 
@@ -328,8 +337,42 @@ namespace FarmSide.Story.Runtime
             status = MoveStatus.Arrived;
         }
 
+        /// <summary>
+        /// P1-a patch: where to stand when approaching with approachFrontal &gt; 0: goalStop from the player's feet, in a
+        /// direction between "from the player towards her" (0) and "straight ahead of the player's face" (1); on the NavMesh.
+        /// </summary>
+        bool FrontalSpot(out Vector3 spot)
+        {
+            spot = default;
+            Vector3 feet = PlayerFeet();
+            Vector3 toHer = transform.position - feet;
+            toHer.y = 0f;
+            Vector3 ahead = playerHead.forward;
+            ahead.y = 0f;
+            if (ahead.sqrMagnitude < 1e-4f) return false;
+            ahead.Normalize();
+            Vector3 dir = toHer.sqrMagnitude > 1e-4f
+                ? Vector3.Slerp(toHer.normalized, ahead, Mathf.Clamp01(approachFrontal)) : ahead;
+            if (!NavMesh.SamplePosition(feet + dir.normalized * goalStop, out var hit, 0.6f, NavMesh.AllAreas)) return false;
+            spot = hit.position;
+            return true;
+        }
+
+        bool NearFrontalSpot()
+        {
+            Vector3 d = frontalSpot - transform.position;
+            d.y = 0f;
+            return d.magnitude <= Mathf.Max(arriveTolerance, FrontalStop + 0.35f);
+        }
+
         bool IsClose(NavMeshAgent agent)
         {
+            if (goal == GoalKind.Player && frontalIssued)
+            {
+                // Frontal approach: arrived when standing on the spot in front of the player.
+                float frontalLimit = FrontalStop + Mathf.Max(arriveTolerance, motor.brakeDistance + motor.restartMargin + 0.05f);
+                return agent.hasPath ? PathRemaining(agent) <= frontalLimit : NearFrontalSpot();
+            }
             float stop = goal == GoalKind.Point ? 0.1f : goalStop;
             // NPCMotor never starts walking when the goal is within brakeDistance + restartMargin, so anything
             // inside that band must count as arrived or the step would wait forever.
@@ -502,6 +545,7 @@ namespace FarmSide.Story.Runtime
             }
             if (on)
             {
+                EnsureOnstage("follow on");   // P1-b
                 // Hand the body over: clear what the story owns, then let the behaviour take it.
                 goal = GoalKind.None;
                 status = MoveStatus.Idle;
@@ -653,7 +697,8 @@ namespace FarmSide.Story.Runtime
         {
             if (!FindPlayer()) return true;
             const float chest = 1.0f;   // aim at the torso, not the feet
-            if (InPlayerView(transform.position + Vector3.up * chest)) return false;
+            // P1-b: while offstage she is invisible, so only the target point matters.
+            if (!offstage && InPlayerView(transform.position + Vector3.up * chest)) return false;
             if (NPCPoint.All.TryGetValue(pointId ?? "", out var point) && point != null &&
                 InPlayerView(point.transform.position + Vector3.up * chest)) return false;
             return true;

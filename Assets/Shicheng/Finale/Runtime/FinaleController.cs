@@ -422,7 +422,10 @@ namespace FarmSide.Finale
 
         // ------------------------------------------------------------------ helpers
 
-        /// <summary>Debug Ctrl+3: spawn the current round again (same death count).</summary>
+        /// <summary>
+        /// Debug Ctrl+3: spawn the current round again from the current roster, and redraw the name wall (P1-a patch:
+        /// deaths simulated from the Story Signal Panel show up without re-entering).
+        /// </summary>
         public void RespawnRound()
         {
             if (State != FinaleState.Running)
@@ -431,6 +434,7 @@ namespace FarmSide.Finale
                 return;
             }
             director.SpawnRound();
+            if (nameWall != null) nameWall.Rebuild();
         }
 
         static Quaternion Facing(Transform t) => t != null ? Quaternion.Euler(0f, t.eulerAngles.y, 0f) : Quaternion.identity;

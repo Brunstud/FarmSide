@@ -5,9 +5,31 @@ using UnityEngine;
 namespace FarmSide.Story.Tests
 {
     /// <summary>Scriptable INpcActor: records every call in <see cref="Log"/>; time is advanced by hand.</summary>
-    public sealed class FakeActor : INpcActor, IGaitActor, ILeadActor, IInnerVoice, IWarpActor, IPoseActor, IHoldActor, IReceiveActor
+    public sealed class FakeActor : INpcActor, IGaitActor, ILeadActor, IInnerVoice, IWarpActor, IPoseActor, IHoldActor, IReceiveActor,
+        IStageActor, IGazeActor
     {
         public readonly List<string> Log = new List<string>();
+
+        // P1-b: stage (logged "offstage" / "onstage"); HideAtOnce = the player is not looking, so the hide happens now.
+        public bool IsOffstage { get; set; }
+        public bool OffstagePending { get; set; }
+        public bool HideAtOnce = true;
+        public void GoOffstage()
+        {
+            Log.Add("offstage");
+            if (HideAtOnce) { IsOffstage = true; OffstagePending = false; }
+            else OffstagePending = true;
+        }
+        public void ComeOnstage()
+        {
+            if (!IsOffstage && !OffstagePending) return;
+            Log.Add("onstage");
+            IsOffstage = false;
+            OffstagePending = false;
+        }
+
+        // P1-b: where the player looks (degrees from the centre of the view to her head).
+        public float PlayerGazeAngle { get; set; } = 90f;
 
         // B2: poses (logged "pose sit dining_table"; PoseChangeUntil keeps PoseChanging true until that time).
         public NpcPose Pose { get; set; } = NpcPose.Stand;

@@ -700,7 +700,7 @@ namespace FarmSide.Story.Tests
             };
             m.Emitted += s => book.OnSignal(s, 0);
 
-            m.OnSignal("enter:forbidden_study", 0, 4f);
+            m.OnSignal("enter:study", 0, 4f);
             double t = 0;
             for (int i = 0; i < 52; i++)
             {
@@ -716,7 +716,7 @@ namespace FarmSide.Story.Tests
             plain.OnSignal("watered:field_b", 0, 1f);
             plain.OnSignal("gift:flower", 0, 1f);
             Assert.AreEqual(70f, plain.Get(NpcStat.Trust), 1e-4f);
-            Assert.AreEqual(30f, plain.Get(NpcStat.Affection), 1e-4f);
+            Assert.AreEqual(20f, plain.Get(NpcStat.Affection), 1e-4f);
         }
     }
 

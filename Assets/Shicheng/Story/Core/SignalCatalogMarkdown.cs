@@ -60,7 +60,7 @@ namespace FarmSide.Story
                 foreach (var signal in signals)
                 {
                     var uses = incoming[signal];
-                    sb.Append("| `").Append(Cell(signal)).Append("` | ").Append(Cell(SignalCatalog.ParameterFormat(signal)));
+                    sb.Append("| `").Append(Cell(signal)).Append('`').Append(Added(signal)).Append(" | ").Append(Cell(SignalCatalog.ParameterFormat(signal)));
                     sb.Append(" | ").Append(Places(uses));
                     sb.Append(" | ").Append(Cell(Beats(uses)));
                     sb.Append(" | ").Append(Cell(Kinds(uses)));
@@ -78,7 +78,7 @@ namespace FarmSide.Story
                 foreach (var signal in outOrder)
                 {
                     var uses = outgoing[signal];
-                    sb.Append("| `").Append(Cell(signal)).Append("` | ").Append(Places(uses)).Append(" | ").Append(Cell(Beats(uses)));
+                    sb.Append("| `").Append(Cell(signal)).Append('`').Append(Added(signal)).Append(" | ").Append(Places(uses)).Append(" | ").Append(Cell(Beats(uses)));
                     sb.Append(" | ").Append(Cell(Kinds(uses))).Append(" | ").Append(Cell(catalog.SuggestOwner(signal, uses[0].Kind))).Append(" |\n");
                 }
                 sb.Append('\n');
@@ -90,8 +90,16 @@ namespace FarmSide.Story
             sb.Append("- `gift:<itemId>` 由栗子的接物（`receive`）自动发出，队友不需要发。\n");
             sb.Append("- 床：玩家躺上床发 `player_in_bed`，起身发 `player_out_of_bed`（睡眠转场、早晚安都读它）；`bed_refused` / `bed_too_early` 由 Shicheng 的 SleepController 发出。\n");
             sb.Append("- `task_done:<剧情任务 id>`、`lesson_done:*` 由剧情系统自己发出；`task_done:indoor_*` 是室内家务完成，由 Yunfan 发出。\n");
+            // P1-b: signals the outline does not define yet.
+            var added = new List<string>();
+            foreach (var kv in SignalCatalog.AddedSignals)
+                if (incoming.ContainsKey(kv.Key) || outgoing.ContainsKey(kv.Key)) added.Add("`" + kv.Key + "`: " + kv.Value);
+            if (added.Count > 0)
+                sb.Append("- **新增**（总脉络里还没有的信号，见进度文件的决策记录）：").Append(string.Join("; ", added)).Append("\n");
             return sb.ToString();
         }
+
+        static string Added(string signal) => SignalCatalog.AddedSignals.ContainsKey(signal) ? " **新增**" : "";
 
         static string Group(string owner)
         {

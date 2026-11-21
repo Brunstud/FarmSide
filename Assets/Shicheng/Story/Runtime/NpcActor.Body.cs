@@ -71,6 +71,7 @@ namespace FarmSide.Story.Runtime
         public bool SetPose(NpcPose target, string pointId)
         {
             if (motor == null) return false;
+            if (target != NpcPose.Stand) EnsureOnstage("pose");   // P1-b
             if (target != NpcPose.Stand && !HasTrigger(target == NpcPose.Sit ? SitHash : LieHash))
             {
                 if (!warnedNoPose) Debug.LogWarning($"[Story] {name}: the Animator has no '{(target == NpcPose.Sit ? "Sit" : "Lie")}' trigger. Run FarmSide/Tools/Build/NPC/Add Poses To Locomotion Animator.", this);
@@ -365,6 +366,7 @@ namespace FarmSide.Story.Runtime
 
         void LateUpdate()
         {
+            StageLateUpdate();   // P1-b: pending offstage
             if (!receiving || Time.time < nextReceiveScan) return;
             nextReceiveScan = Time.time + 0.1f;
             if (Time.time >= nextGrabRefresh)

@@ -94,6 +94,12 @@ namespace FarmSide.Story
         /// </summary>
         public virtual bool KeepsSignalBuffer => false;
 
+        /// <summary>
+        /// P1-b: the step needs her body (moves, speaks, animates, ...). False for pure bookkeeping / timing / inner-voice
+        /// steps. While she is offstage the Director only starts reactions whose steps (and calls) need no body.
+        /// </summary>
+        public virtual bool UsesBody => true;
+
         public string Location => $"{File}:{Line}";
         public override string ToString() => Source;
     }

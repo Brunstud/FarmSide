@@ -251,6 +251,12 @@ namespace FarmSide.Story
                 string item = key.Substring(SignalMemory.HeldPrefix.Length);
                 return item.Length == 0 ? null : (value ? SignalMemory.PickupPrefix : SignalMemory.DropPrefix) + item;
             }
+            // P1-b: player.in.<zone> is kept by the StoryZones; enter:/exit:<zone> move it (NPC state OnSignal).
+            if (key.StartsWith(StoryZoneCatalog.PlayerInPrefix, StringComparison.Ordinal))
+            {
+                string zone = key.Substring(StoryZoneCatalog.PlayerInPrefix.Length);
+                return zone.Length == 0 ? null : (value ? "enter:" : "exit:") + zone;
+            }
             if (!key.StartsWith(SignalMemory.SeenPrefix, StringComparison.Ordinal) || !value) return null;
 
             if (knownSignals != null)
@@ -339,6 +345,7 @@ namespace FarmSide.Story
                 if (signal.StartsWith("bgm:", StringComparison.Ordinal)) return "Shicheng（Main 的 BGM_Player 订阅）";
                 if (signal.StartsWith("radio:", StringComparison.Ordinal)) return "Yunfan（收音机订阅）";
                 if (signal.StartsWith("bed:", StringComparison.Ordinal)) return "Yunfan（床订阅）";
+                if (signal.StartsWith("sfx:", StringComparison.Ordinal)) return "待定（音效播放方）";
                 return "Shicheng";
             }
             if (signal.StartsWith("task_done:", StringComparison.Ordinal))
@@ -348,6 +355,11 @@ namespace FarmSide.Story
                 if (id.StartsWith("indoor_", StringComparison.Ordinal)) return "Yunfan";
                 if (id.StartsWith("outdoor_", StringComparison.Ordinal) || id.StartsWith("field_", StringComparison.Ordinal)) return "Zijian";
             }
+            // P1-a patch: StoryZones raise their own enter:/exit: (D2-07 enter:study no longer comes from Yunfan).
+            foreach (var zonePrefix in new[] { "enter:", "exit:" })
+                if (signal.StartsWith(zonePrefix, StringComparison.Ordinal) &&
+                    StoryZoneCatalog.DefaultOf(signal.Substring(zonePrefix.Length)) != null)
+                    return "Shicheng（StoryZone 自动发出）";
             foreach (var (prefix, owner) in OwnerRules)
                 if (signal.StartsWith(prefix, StringComparison.Ordinal)) return owner;
             return "?（待定）";
@@ -361,14 +373,29 @@ namespace FarmSide.Story
             ("wrist_tag:", "Shicheng"), ("finale:", "Shicheng"),
             // indoor interactions (Yunfan)
             ("light_on:", "Yunfan"), ("light_off:", "Yunfan"), ("outfit:", "Yunfan"), ("item_found:", "Yunfan"),
-            ("item_placed:", "Yunfan"), ("item_pickup:", "Yunfan"), ("item_drop:", "Yunfan"), ("kettle_", "Yunfan"),
+            ("item_placed:", "Yunfan"),
+            // P1-a patch: the NPC director reads the XR selection itself (ItemCatalog); a teammate's signal is de-duplicated.
+            ("item_pickup:", "Shicheng（XR 选中物自动识别）"), ("item_drop:", "Shicheng（XR 选中物自动识别）"), ("kettle_", "Yunfan"),
             ("stove_", "Yunfan"), ("tea_", "Yunfan"), ("player_in_bed", "Yunfan（床）"), ("player_out_of_bed", "Yunfan（床）"),
             ("door_tamper:", "Yunfan"), ("radio:", "Yunfan"), ("safe:", "Yunfan"), ("note_read:", "Yunfan"),
+            // P1-b: Day 2 indoor (fireside, kitchen, night investigation)
+            ("candle_lit:", "Yunfan"), ("fireplace_lit", "Yunfan"), ("radio_on", "Yunfan"), ("chopped:", "Yunfan"),
+            ("pot_added:", "Yunfan"), ("stirred:", "Yunfan"), ("washed:", "Yunfan"), ("served:", "Yunfan"),
+            ("clue:", "Yunfan"), ("safe_open", "Yunfan"),
             // outdoor (Zijian)
             ("tilled:", "Zijian"), ("fertilized:", "Zijian"), ("sowed:", "Zijian"), ("watered:", "Zijian"),
             ("harvested:", "Zijian"), ("fed:", "Zijian"), ("grave:", "Zijian"), ("enter:cemetery", "Zijian"),
             ("gate:", "Zijian"), ("enter:", "场景作者（AreaTrigger）"), ("exit:", "场景作者（AreaTrigger）"),
             ("noise", "交互 / 物理"),
+        };
+
+        /// <summary>
+        /// P1-b: signals added by the scripts that StoryMasterOutline does not define yet (marked 新增 in the catalog, listed
+        /// in the progress decision log). Key = signal, value = why.
+        /// </summary>
+        public static readonly Dictionary<string, string> AddedSignals = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["sfx:front_door"] = "P1-b：D2-08 远处的开门声（占位音效；总脉络只写了「一个音效」，没有信号名）",
         };
 
         /// <summary>Parameter shape of a signal for the catalog ("tilled:plot_&lt;n&gt;", "sowed:plot_&lt;n&gt;:&lt;crop&gt;").</summary>
@@ -384,6 +411,7 @@ namespace FarmSide.Story
             {
                 string seg = parts[i];
                 if (seg.StartsWith("plot_", StringComparison.Ordinal)) seg = "plot_<n>";
+                else if (seg.StartsWith("plate_", StringComparison.Ordinal)) seg = "plate_<n>（两个盘子：plate_1、plate_2）";
                 else if (seg == "*" ) seg = "<id>";
                 sb.Append(':').Append(seg);
             }

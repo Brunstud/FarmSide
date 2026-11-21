@@ -31,20 +31,23 @@ namespace FarmSide.Story
         public bool FromPattern;
         /// <summary>SetKey on a recorded key (seen.* = false, mode.free ...): bypasses the read-only rule.</summary>
         public bool SystemWrite;
+        /// <summary>P1-b: action performed right after this one (one button, several effects).</summary>
+        public WaitAction Then;
 
         public override string ToString()
         {
             switch (Kind)
             {
-                case WaitActionKind.Signal: return "signal " + Signal;
-                case WaitActionKind.SetKey: return $"set {Key} {Value.ToLiteral()}";
+                case WaitActionKind.Signal: return "signal " + Signal + (Then != null ? " + " + Then : "");
+                case WaitActionKind.SetKey: return $"set {Key} {Value.ToLiteral()}" + (Then != null ? " + " + Then : "");
                 case WaitActionKind.TeleportPlayer: return "teleport player " + SignalCatalog.Format(Distance) + " m";
                 default: return "clock " + StoryClock.Format(Hour);
             }
         }
     }
 
-    public enum WaitKind { Signal, Condition, Player, Lead, Hour, Other }
+    /// <summary>P1-b: Sight = a walk with on_see= (buttons force a sighting; nothing to satisfy), Gaze = wait_gaze.</summary>
+    public enum WaitKind { Signal, Condition, Player, Lead, Hour, Other, Sight, Gaze }
 
     /// <summary>What one director layer is waiting for right now.</summary>
     public sealed class WaitNeed
@@ -181,6 +184,28 @@ namespace FarmSide.Story
                     break;
                 }
 
+                case WaitGazeStep gz:
+                {
+                    need.Kind = WaitKind.Gaze;
+                    need.What = $"player looks at her (within {SignalCatalog.Format(gz.Angle)}°)";
+                    var a = Teleport(TeleportDistance);   // the teleport turns the player toward her
+                    need.Actions.Add(a);
+                    need.Satisfy.Add(a);
+                    break;
+                }
+
+                case GotoStep go when go.OnSee != null:
+                    need.Kind = WaitKind.Sight;
+                    need.What = $"walking to {go.PointId}; on_see={go.OnSee}";
+                    AddSightActions(need);
+                    break;
+
+                case ApproachStep ap when ap.OnSee != null:
+                    need.Kind = WaitKind.Sight;
+                    need.What = $"looking for the player; on_see={ap.OnSee}";
+                    AddSightActions(need);
+                    break;
+
                 case WaitHourStep wh:
                 {
                     need.Kind = WaitKind.Hour;
@@ -197,6 +222,36 @@ namespace FarmSide.Story
                     break;
             }
             return need;
+        }
+
+        /// <summary>
+        /// P1-b: buttons that make her see the player (one forced sighting, <see cref="SightWatch.DebugKey"/>), optionally
+        /// after putting the player in a story zone (enter:/exit: signals) so the on_see task takes that branch. Nothing is
+        /// added to Satisfy: not being seen is a valid outcome (auto advance leaves it alone).
+        /// </summary>
+        static void AddSightActions(WaitNeed need)
+        {
+            WaitAction See() => new WaitAction
+            {
+                Kind = WaitActionKind.SetKey, Key = SightWatch.DebugKey, Value = StoryValue.From(true), SystemWrite = true,
+                Label = "she sees you",
+            };
+            need.Actions.Add(See());
+            var zones = StoryZoneCatalog.KnownIds();
+            // Outside every zone (hallway, yard ...): exit all zones, then the sighting.
+            WaitAction chain = See();
+            for (int i = zones.Count - 1; i >= 0; i--)
+                chain = new WaitAction { Kind = WaitActionKind.Signal, Signal = "exit:" + zones[i], Then = chain };
+            chain.Label = "she sees you outside the rooms (hallway)";
+            need.Actions.Add(chain);
+            foreach (var zone in zones)
+            {
+                WaitAction inZone = See();
+                for (int i = zones.Count - 1; i >= 0; i--)
+                    if (zones[i] != zone) inZone = new WaitAction { Kind = WaitActionKind.Signal, Signal = "exit:" + zones[i], Then = inZone };
+                inZone = new WaitAction { Kind = WaitActionKind.Signal, Signal = "enter:" + zone, Then = inZone, Label = $"she sees you in the {zone}" };
+                need.Actions.Add(inZone);
+            }
         }
 
         static WaitAction Teleport(float distance) => new WaitAction

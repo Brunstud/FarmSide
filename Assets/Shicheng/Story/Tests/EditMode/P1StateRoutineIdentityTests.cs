@@ -113,7 +113,7 @@ namespace FarmSide.Story.Tests
             m.Set(NpcStat.Hunger, 44f);
 
             m.ResetForIdentity(6, 1);
-            Assert.AreEqual(30f, m.Get(NpcStat.Affection));
+            Assert.AreEqual(80f, m.Get(NpcStat.Affection), "P1-a patch: affection stays across identities");
             Assert.AreEqual(60f, m.Get(NpcStat.Trust));
             Assert.AreEqual(0f, m.Get(NpcStat.Suspicion));
             Assert.AreEqual(0f, m.Get(NpcStat.Detection));
@@ -148,7 +148,7 @@ namespace FarmSide.Story.Tests
             var b = new Blackboard();
             b.WriteInterceptor = (k, v) => m.HandleScriptWrite(k, v, b);
             b.Add("affection", 10);
-            Assert.AreEqual(30f, m.Get(NpcStat.Affection));
+            Assert.AreEqual(20f, m.Get(NpcStat.Affection));
             Assert.AreEqual(1, Warnings.Count);
             StringAssert.Contains("locked", Warnings[0]);
         }
@@ -553,12 +553,12 @@ namespace FarmSide.Story.Tests
             Assert.AreEqual(40f, w.state.Get(NpcStat.Energy));
             Assert.AreEqual(25f, w.state.Get(NpcStat.Trust), "saved values win (forced)");
             Assert.AreEqual(12f, w.state.Get(NpcStat.Suspicion));
-            Assert.AreEqual(30f, w.state.Get(NpcStat.Affection), "new stat: default");
+            Assert.AreEqual(20f, w.state.Get(NpcStat.Affection), "P1-a patch: not in the file -> the run's current affection");
             Assert.AreEqual(0f, w.state.Get(NpcStat.Control), "new stat: default (floor)");
             Assert.AreEqual(0f, w.state.Get(NpcStat.Anxiety), "new stat: default");
             Assert.AreEqual(20f, w.state.Get(NpcStat.Hunger), "missing: default");
             Assert.IsTrue(Warnings.Any(m => m.Contains("dropped old stat(s) longing, mood, mask_crack")), string.Join("\n", Warnings));
-            Assert.IsTrue(Warnings.Any(m => m.Contains("affection")));
+            Assert.IsTrue(Warnings.Any(m => m.Contains("no value for") && m.Contains("control") && !m.Contains("affection")), string.Join("\n", Warnings));
             Assert.AreEqual(40f, w.board.GetFloat("energy"), 1e-3f, "mirrored");
         }
 

@@ -85,6 +85,9 @@ namespace FarmSide.Story.Runtime
                     Debug.Log($"[Sleep] {StoryClock.Format(Hour)} is too early to sleep (22:00, or set sleep.allowed).", this);
                     StorySignalLog.RaiseSystem(SleepRules.SignalTooEarly);
                     break;
+                case SleepDecision.Held:
+                    Debug.Log("[Sleep] sleep.hold: lying in bed, waiting for the story (sleep:request).", this);
+                    break;
                 case SleepDecision.Sleep:
                     Begin(forced);
                     break;

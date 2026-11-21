@@ -15,7 +15,7 @@ MonoBehaviour:
   settings:
     energy: 90
     hunger: 20
-    affection: 30
+    affection: 20
     suspicion: 0
     detection: 0
     anxiety: 0
@@ -42,36 +42,23 @@ MonoBehaviour:
     trustWithinT: 8
     trustWithin2T: 4
     trustWithin3T: 1
-    suspiciousAreas:
-    - id: forbidden_study
-      suspicion: 10
-    - id: study_room
-      suspicion: 10
-    - id: forbidden_basement
-      suspicion: 20
-    - id: basement
-      suspicion: 20
-    - id: forbidden_cellar
-      suspicion: 20
-    forbiddenPrefix: forbidden_
-    suspicionForbiddenDefault: 10
+    suspicionDebugOverride: 10
     suspiciousItems:
     - id: hand_mirror
       suspicion: 10
+      fromDay: 3
     - id: fuse
       suspicion: 10
+      fromDay: 0
     - id: study_key
       suspicion: 10
+      fromDay: 0
     - id: gate_key
       suspicion: 10
+      fromDay: 0
     - id: old_door_key
       suspicion: 10
-    - id: knife
-      suspicion: 10
-    - id: cellar_key
-      suspicion: 10
-    - id: lockpick
-      suspicion: 10
+      fromDay: 0
     suspicionDoor: 15
     doorActSeconds: 4
     flickerAbove: 70
@@ -91,6 +78,11 @@ MonoBehaviour:
     joyAbove: 65
     sadBelow: 35
     talkDistance: 2
+    talkDistanceMin: 1
+    talkAffectionShrink: 0.6
+    talkControlShrink: 0.4
+    talkControlFrom: 40
+    zoneHysteresis: 0.3
     settledTrust: 100
     lookUpAngle: 45
     lookUpHoldSeconds: 3

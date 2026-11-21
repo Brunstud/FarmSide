@@ -293,7 +293,7 @@ namespace FarmSide.Finale.EditorTools
                 agent.angularSpeed = 240f;
                 agent.acceleration = 6f;
                 agent.stoppingDistance = 0f;
-                agent.speed = cfg.speedMin;
+                agent.speed = cfg.LayerSpeed(FarmSide.Story.Identity.RobotLayer.C);   // set per robot at spawn
                 agent.autoBraking = false;
 
                 var chaser = root.AddComponent<Chaser>();
@@ -803,8 +803,12 @@ namespace FarmSide.Finale.EditorTools
                 cfg.lastWords.Select(words => string.Format(cfg.messageFormat, words, FinaleConfig.ReturnedName))
                     .Any(line => line.Any(c => !NameWall.SupportsCharacter(c))))
                 warnings.Add("名字池或遗言有名字墙笔画字库未覆盖的字符");
-            if (cfg.InitialRobotCount != FinaleConfig.InitialRobotDefault || cfg.DeathRobotCapacity != FinaleConfig.DeathRobotLimit)
-                warnings.Add("会话 B 的机器人配置为开局 4 台，加上前六次死亡的机器人");
+            if (cfg.layerACap != 3 || cfg.teaExtraCap != 1 || cfg.entryCap != 6 || cfg.totalCap != FinaleConfig.RobotLimit ||
+                cfg.maxActive < cfg.totalCap)
+                warnings.Add($"机器人上限与 Finale.md M7.3 不同（A ≤ 3、茶死亡最多 +1、进门 A+B ≤ 6、总数 ≤ 12；现在 A {cfg.layerACap}、" +
+                             $"茶 +{cfg.teaExtraCap}、进门 {cfg.entryCap}、总数 {cfg.totalCap}、maxActive {cfg.maxActive}）");
+            if (!(cfg.layerASpeed > cfg.layerBSpeed && cfg.layerBSpeed > cfg.layerCSpeed))
+                warnings.Add("三层速度应为 A > B > C（外观 = 死因 = 速度）");
             foreach (var w in warnings) Debug.LogWarning("[Finale] config: " + w);
             return warnings;
         }

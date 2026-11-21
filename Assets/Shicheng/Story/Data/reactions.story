@@ -127,12 +127,15 @@ task react_good_night priority=reaction cooldown=600 when mode.free and activity
 end
 
 # 11. The bed refuses (bed_locked, e.g. Day 2 late night before the safe note is read). The bed raises bed_refused.
-task react_bed_refused priority=reaction cooldown=10 on=bed_refused when bed_locked
+#     P1-b: interrupt=story — Day 1-2 always have a story beat running (D2-07 waits for the clues), and the reaction is
+#     only the player's inner voice (no body, so it may also run while she is offstage).
+task react_bed_refused priority=reaction interrupt=story cooldown=10 on=bed_refused when bed_locked
   think L_r_think_bed_locked "I can't sleep… that mirror's still on my mind."   # 心声：我睡不着……那面镜子一直在我脑子里。
 end
 
 # 11b. B2: getting into bed before 22:00 (and the story did not set sleep.allowed): SleepController raises bed_too_early.
-task react_bed_early priority=reaction cooldown=20 on=bed_too_early
+#      P1-b: interrupt=story for the same reason as 11 (inner voice only).
+task react_bed_early priority=reaction interrupt=story cooldown=20 on=bed_too_early
   think L_r_think_not_sleepy "I'm not sleepy yet."   # 心声：我还不困。
 end
 

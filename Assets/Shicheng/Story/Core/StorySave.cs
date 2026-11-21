@@ -234,7 +234,9 @@ namespace FarmSide.Story
                     if (st == null || string.IsNullOrEmpty(st.name)) continue;
                     if (NpcKeys.TryStat(st.name, out var stat))
                     {
-                        state.Set(stat, st.value, true);
+                        // P1-a patch: affection of this run never goes down; a save cannot lower it (max(memory, file)).
+                        float value = stat == NpcStat.Affection ? Mathf.Max(st.value, state.Get(NpcStat.Affection)) : st.value;
+                        state.Set(stat, value, true);
                         seen.Add(st.name);
                     }
                     else dropped.Add(st.name);
@@ -247,6 +249,7 @@ namespace FarmSide.Story
             {
                 var stat = (NpcStat)i;
                 if (seen.Contains(NpcKeys.Stats[i])) continue;
+                if (stat == NpcStat.Affection) continue;   // P1-a patch: keep the run's affection
                 float v = stat == NpcStat.Trust ? s.TrustStart(index) : stat == NpcStat.Control ? floor : s.Start(stat);
                 state.Set(stat, v, true);
                 defaulted.Add(NpcKeys.Stats[i]);

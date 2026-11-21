@@ -81,3 +81,43 @@ MonoBehaviour:
     holdPosition: {x: 0, y: 0, z: 0}
     holdEuler: {x: 0, y: 0, z: 0}
     prefab: {fileID: 0}
+  - id: fuse
+    displayName: Fuse
+    nameContains:
+    - fuse
+    excludeContains:
+    - fusebox
+    - fuseslot
+    - fusesocket
+    - fuseinbox
+    - fusefeedback
+    tags: []
+    holdPosition: {x: 0, y: 0, z: 0}
+    holdEuler: {x: 0, y: 0, z: 0}
+    prefab: {fileID: 0}
+  - id: study_key
+    displayName: Study key
+    nameContains:
+    - studykey
+    - study_key
+    excludeContains: []
+    tags: []
+    holdPosition: {x: 0, y: 0, z: 0}
+    holdEuler: {x: 0, y: 0, z: 0}
+    prefab: {fileID: 0}
+  - id: gate_key
+    displayName: Gate key
+    nameContains: []
+    excludeContains: []
+    tags: []
+    holdPosition: {x: 0, y: 0, z: 0}
+    holdEuler: {x: 0, y: 0, z: 0}
+    prefab: {fileID: 0}
+  - id: old_door_key
+    displayName: Old door key
+    nameContains: []
+    excludeContains: []
+    tags: []
+    holdPosition: {x: 0, y: 0, z: 0}
+    holdEuler: {x: 0, y: 0, z: 0}
+    prefab: {fileID: 0}

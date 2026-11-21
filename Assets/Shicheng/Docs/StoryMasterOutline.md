@@ -236,7 +236,7 @@
 1. 用手镜照壁炉卡片：`clue:mirror_card`
 2. 抽出红书：`clue:red_book`
 3. 回卧室关上八音盒，弹出书房钥匙：`item_pickup:study_key`
-4. 进入书房：`enter:study`。心声要**委婉**，不能让玩家太早起疑："It's getting late… she'll be back soon. I shouldn't be poking around her room. Just a quick look."
+4. 进入书房：`enter:study`（P1-a 补丁起由 StoryZone `study` 自动发出，按头显位置判定，不需要 Yunfan 发；同时 `player.in.study` = true）。心声要**委婉**，不能让玩家太早起疑："It's getting late… she'll be back soon. I shouldn't be poking around her room. Just a quick look."
 5. 解谜，打开保险箱：`safe_open`
 6. 读到纸条：`clue:safe_note`
    - 保险箱里有：前任们的照片、终身合同、逃生地图，以及一张前任留下的纸条。
@@ -426,6 +426,7 @@
   ```
 
 - S1 的圆括号写法 `(sad)` 将在 2026-12-31 停用，**不采用**。
+- **Export TTS Script 每次全量覆盖**（P1-a 补丁）：先清空 `Story/Data/Export/` 里的旧文件，再导出全部台词。不提供其他格式，也不写 API / 批量生成脚本。
 - 注意：我们的 `.story` 已经用方括号 `[joy]` 表示表情。导出时先去掉这些表情标签，再加上语气提示，所以两者不会冲突。
 
 ## 11. 新的 NPC 能力和系统扩展（🆕）
@@ -476,7 +477,7 @@
 | Look Around | 追逐时搜寻 |
 | Head Tilt（可以只用表情加头部旋转代替） | 请求时的歪头习惯 |
 
-## 13. 点位总表（和 StoryPoints.md 完全一致）
+## 13. 点位与区域总表（和 StoryPoints.md 完全一致）
 
 **B1 补丁审计（2026-11-21）**：逐个核对了 `StoryPointsSetup.Points`、StoryPoints.md 和 Shicheng_NPC 场景里 `StoryPoints` 根节点下的所有点位。保留标准：当前代码 / 脚本 / 配置在用，或本总脉络 v0.3 有明确节拍会用到；删除标准：没有使用方、总脉络里也没有对应节拍。26 个正式点位全部保留（下表）；旧 ID 见「已废弃 ID」，执行 Setup Story Points 时会从场景里直接删除。下面两张表与 StoryPoints.md 里的同名表逐字一致（有测试检查）。
 
@@ -488,15 +489,15 @@
 | `WakeSpawn` | PlayerSpawns | 玩家 | 每天早上醒来（D1-01、每日早安）、死亡重生、Farm Life 开局（合并了原来的 Day1_PlayerSpawn、Day2_WakeSpawn、FarmLife_PlayerSpawn） | 代码：MenuFarmSpawn.WakeSpawnId、MenuSceneFlow（Day 1 / Farm Life 出生）、MenuConfig.day1SpawnPath | 保留 |
 | `Chase1_Checkpoint` | PlayerSpawns | 玩家 | 追逐战 1 被抓后重生（第 5 节） | 暂无（追逐战是 P3） | 保留 |
 | `ending_return_spawn` | PlayerSpawns | 玩家 | 结局 B 回到地下室（第 7 节） | 代码：FinaleConfig、FinaleController | 保留 |
-| `bedroom_door` | NPCNavigation | 栗子 | D1-01 开场她从门外进来；每日早安从这里走进来 | 脚本：day1.story intro_wake（warp）、reactions.story react_good_morning（goto） | 保留 |
+| `bedroom_door` | NPCNavigation | 栗子 | D1-01 开场她从门外进来；每日早安从这里走进来 | 脚本：day1.story intro_wake（warp）、day2.story d2_wake（warp）、reactions.story react_good_morning（goto） | 保留 |
 | `bed_side` | NPCNavigation | 栗子 | 早安、晚安、D1-02 开灯换衣、死后早晨她已经在床边 | 脚本：day1.story（intro_wake、d1_goodnight）、reactions.story（react_good_morning）；代码：MenuFarmSpawn.BedSideId | 保留 |
 | `living_room` | NPCNavigation | 栗子 | D1-03 室内清扫；日常 sweep | 脚本：day1.story（d1_dress、d1_chores）；表：schedule.csv（sweep） | 保留 |
-| `fireplace` | NPCNavigation | 栗子 | 手镜、D2-05 壁炉长谈（坐）；日常 tea | 表：schedule.csv（tea）；D2-05 待写 | 保留 |
+| `fireplace` | NPCNavigation | 栗子 | 手镜、D2-05 壁炉长谈（坐）；日常 tea | 脚本：day2.story d2_fireside（lead、pose sit）；表：schedule.csv（tea） | 保留 |
 | `farmhouse_door` | NPCNavigation | 栗子 | D1-04 领路、D2-06 离场 / 回场；路线经过点 | 脚本：day1.story d1_walk；表：routes.csv（field_round、night_return） | 保留 |
 | `sheep_pen` | NPCNavigation | 栗子 | D1-04 故意走错路、D2-02 小羊；日常 feed | 脚本：day1.story d1_walk；表：schedule.csv（feed） | 保留 |
 | `farm_field` | NPCNavigation | 栗子 | D1-05 田间教学、D2-03 收获；日常 till | 脚本：day1.story（d1_walk、d1_field）；表：routes.csv（field_round） | 保留 |
 | `kitchen_stove` | NPCNavigation | 栗子 | D1-06 泡茶、D3-04 危险茶；日常 cook | 脚本：day1.story d1_tea；配置：NpcStatsConfig.cookPoint；表：schedule.csv（cook） | 保留 |
-| `kitchen_counter` | NPCNavigation | 栗子 | D2-04 做饭教学 | 暂无（D2 脚本待写） | 保留 |
+| `kitchen_counter` | NPCNavigation | 栗子 | D2-04 做饭教学 | 脚本：day2.story d2_harvest（lead require）、d2_lunch | 保留 |
 | `dining_table` | NPCNavigation | 栗子 | D1-06 泡茶（坐）、D2-04 吃饭；日常 eat | 脚本：day1.story d1_tea；配置：NpcStatsConfig.eatPoint；表：schedule.csv（eat） | 保留 |
 | `house_back` | NPCNavigation | 栗子 | D1-08 去看星星路上绕屋后的路线点 | 脚本：day1.story d1_stars | 保留 |
 | `stargazing_kuri` | NPCNavigation | 栗子 | D1-08 看星星时她躺的位置；日常 stargaze | 脚本：day1.story d1_stars；表：schedule.csv（stargaze） | 保留 |
@@ -528,6 +529,18 @@
 | `front_gate_alarm` | 警报是信号，不是点位；追逐重生用 `Chase1_Checkpoint` | Setup 直接删除 |
 | `midnight_cemetery` | 合并进 `cemetery` | Setup 直接删除 |
 <!-- RETIRED:END -->
+
+### StoryZones（3 个，P1-a 补丁）
+
+三维盒子区域，放在 `Shicheng_NPC/StoryZones`，摆放方法见 StoryPoints.md「StoryZones」。判定点是玩家头显相机的世界位置（三维包含，含 Y），进出防抖 0.3 s；进出时发 `enter:<zoneId>` / `exit:<zoneId>`，并维护黑板 `player.in.<zoneId>`。禁区被她看见时按 severity 写 suspicion。下表与 StoryPoints.md 的同名表逐字一致（有测试检查）。
+
+<!-- ZONES:BEGIN -->
+| ID | 禁区 | severity | 用在哪（总脉络节拍） | 信号 / 黑板 | 摆放约定 |
+|---|---|---|---|---|---|
+| `study` | 是 | 10 | 她的书房（夜间住处）：D2-07 深夜调查进入书房、D3-03 暗中调查；在这里被她看见 suspicion +10 | `enter:study` / `exit:study`；`player.in.study` | 盒子覆盖整个书房，从地板到天花板；门扇和走廊留在盒子外 |
+| `basement` | 是 | 20 | 地下室（保险丝盒、旧门）：在这里被她看见 suspicion +20 | `enter:basement` / `exit:basement`；`player.in.basement` | 覆盖整个地下室，从地板到天花板；楼梯只算下半段，不要伸进一楼 |
+| `bedroom` | 否 | 0 | 玩家卧室：晚安（D1-09、每日晚安）、D2-08 回场时玩家在不在卧室的分支 | `enter:bedroom` / `exit:bedroom`；`player.in.bedroom` | 覆盖整个卧室，从地板到天花板 |
+<!-- ZONES:END -->
 
 **复用、不需要生成点位**：
 - 手镜：`LivingRoom/HandMirror`

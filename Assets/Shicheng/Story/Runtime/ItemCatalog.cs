@@ -7,7 +7,9 @@ namespace FarmSide.Story.Runtime
     /// <summary>
     /// B2: story item ids -&gt; how to recognise them in the scene (name fragments / tags, see <see cref="ItemRules"/>) and
     /// how she holds them (offset in her hand, optional prop prefab for "hold &lt;id&gt;").
-    /// Used by "receive &lt;itemId&gt;" (which object the player is handing over) and "hold &lt;id&gt;".
+    /// Used by "receive &lt;itemId&gt;" (which object the player is handing over), "hold &lt;id&gt;" and (P1-a patch) by
+    /// NpcDirector to tell which item the player's XR interactors hold (held.&lt;id&gt;, item_pickup / item_drop).
+    /// An entry with no name fragment and no tag never matches: Validate Item Catalog lists them so they get filled in.
     /// Loaded from Resources/FarmSideItemCatalog (FarmSide/Tools/Build/Story/Create Item Catalog); without that asset the
     /// built-in defaults below are used, so nothing has to be wired in a scene.
     /// </summary>
@@ -59,17 +61,34 @@ namespace FarmSide.Story.Runtime
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() => cached = null;
 
-        /// <summary>Built-in rules for the Day 1-2 items.</summary>
+        /// <summary>
+        /// Built-in rules. P1-a patch: the key items (KuriStateSystem 3.5: hand_mirror from Day 3, fuse, study_key, gate_key,
+        /// old_door_key) and the gift foods. gate_key and old_door_key have no rule yet (the scene objects belong to teammates):
+        /// Validate Item Catalog asks for them.
+        /// </summary>
         public static List<Entry> Defaults() => new List<Entry>
         {
-            new Entry { id = "tea_cup", displayName = "Tea cup", nameContains = new[] { "teacup", "tea_cup", "cup", "mug" }, excludeContains = new[] { "cupboard" } },
-            new Entry { id = "kettle", displayName = "Kettle", nameContains = new[] { "kettle" } },
             new Entry { id = "hand_mirror", displayName = "Hand mirror", nameContains = new[] { "handmirror", "mirror" } },
+            new Entry { id = "fuse", displayName = "Fuse", nameContains = new[] { "fuse" }, excludeContains = new[] { "fusebox", "fuseslot", "fusesocket", "fuseinbox", "fusefeedback" } },
+            new Entry { id = "study_key", displayName = "Study key", nameContains = new[] { "studykey", "study_key" } },
+            new Entry { id = "gate_key", displayName = "Gate key" },
+            new Entry { id = "old_door_key", displayName = "Old door key" },
+            new Entry { id = "tea_cup", displayName = "Tea cup", nameContains = new[] { "teacup", "tea_cup", "cup", "mug" }, excludeContains = new[] { "cupboard" } },
             new Entry { id = "carrot", displayName = "Carrot", nameContains = new[] { "carrot" } },
             new Entry { id = "tomato", displayName = "Tomato", nameContains = new[] { "tomato" } },
+            new Entry { id = "kettle", displayName = "Kettle", nameContains = new[] { "kettle" } },
             new Entry { id = "flower", displayName = "Flower", nameContains = new[] { "flower" } },
             new Entry { id = "knife", displayName = "Knife", nameContains = new[] { "knife" } },
         };
+
+        /// <summary>True when the entry has no name fragment and no tag (it can never match an object).</summary>
+        public static bool HasNoRule(Entry e)
+        {
+            if (e == null) return true;
+            foreach (var n in e.nameContains ?? new string[0]) if (!string.IsNullOrWhiteSpace(n)) return false;
+            foreach (var t in e.tags ?? new string[0]) if (!string.IsNullOrWhiteSpace(t)) return false;
+            return true;
+        }
 
         public Entry Find(string id)
         {

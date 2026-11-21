@@ -4,7 +4,11 @@ using UnityEngine;
 
 namespace FarmSide.Finale
 {
-    /// <summary>The original names, the returning character, and all completed liquidations on one wall.</summary>
+    /// <summary>
+    /// The name wall (Finale.md M7.3): #1, #2, #3 (crossed), Sora (not crossed), then every death of this run in order
+    /// (crossed), all from SunshineRegistry via <see cref="CopyRegistry.WallNames"/>. The k-th Finale death of the run
+    /// gets the k-th last words (K1-K6). Long lists split into more columns and smaller letters automatically.
+    /// </summary>
     public class NameWall : MonoBehaviour
     {
         public FinaleConfig config;
@@ -49,35 +53,24 @@ namespace FarmSide.Finale
             float wallWidth = Mathf.Max(config.nameWallZMax - config.nameColumnStartZ - margin, 0.1f);
             int columns = Mathf.Max(1, Mathf.CeilToInt(wallWidth / Mathf.Max(0.1f, config.nameColumnWidth)));
             float columnWidth = wallWidth / columns;
-            int originalCount = registry.InitialNames.Count;
-            int crossedCount = originalCount + registry.Deaths;
-            int keptIndex = Mathf.Clamp(config.returnedNameIndex, 0, originalCount);
-            var entries = new Entry[crossedCount + 1];
-
-            int crossedIndex = 0;
+            var names = registry.WallNames;
+            var entries = new Entry[names.Count];
+            int crossedCount = 0, animatedTally = -1;
             for (int i = 0; i < entries.Length; i++)
             {
-                if (i == keptIndex)
-                {
-                    entries[i].Name = FinaleConfig.ReturnedName;
-                    continue;
-                }
-
-                int deathNumber = crossedIndex - originalCount + 1;
+                var n = names[i];
+                entries[i].Name = string.IsNullOrEmpty(n.Name) ? "?" : n.Name;
+                if (!n.Crossed) continue;
                 entries[i].Crossed = true;
-                entries[i].Animate = prepared && deathNumber == animateDeath;
-                if (deathNumber <= 0)
-                    entries[i].Name = registry.InitialNames[crossedIndex];
-                else
+                int deathNumber = n.FinaleDeathNumber;
+                entries[i].Animate = prepared && deathNumber > 0 && deathNumber == animateDeath;
+                if (entries[i].Animate) animatedTally = crossedCount;
+                crossedCount++;
+                if (deathNumber > 0 && deathNumber <= config.LastWordsCount)
                 {
-                    entries[i].Name = registry.DeathRecords[deathNumber - 1].Name;
-                    if (deathNumber <= config.LastWordsCount)
-                    {
-                        entries[i].Words = string.Format(config.messageFormat, config.lastWords[deathNumber - 1], entries[i].Name);
-                        if (!entries[i].Animate) LastWordsWritten++;
-                    }
+                    entries[i].Words = string.Format(config.messageFormat, config.lastWords[deathNumber - 1], entries[i].Name);
+                    if (!entries[i].Animate) LastWordsWritten++;
                 }
-                crossedIndex++;
             }
 
             float scale = 1f;
@@ -116,7 +109,7 @@ namespace FarmSide.Finale
                 }
             }
 
-            AddTallies(fixedCarvings, crossedCount, wallWidth, prepared ? originalCount + animateDeath - 1 : -1);
+            AddTallies(fixedCarvings, crossedCount, wallWidth, animatedTally);
             AddMesh(fixedCarvings, "Carved names and tallies");
             if (LastWordsWritten > 0) AddMesh(fixedWords, "Previous last words", pigment: config.paintColor);
             if (!prepared) return;

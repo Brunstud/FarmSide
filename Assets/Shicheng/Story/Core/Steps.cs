@@ -68,21 +68,31 @@ namespace FarmSide.Story.Steps
         }
     }
 
-    /// <summary>goto &lt;pointId&gt; [run]</summary>
+    /// <summary>goto &lt;pointId&gt; [run] [on_see=&lt;taskId&gt;]</summary>
     public sealed class GotoStep : Step
     {
         public string PointId;
         /// <summary>P0: run to the point (gait restored afterwards).</summary>
         public bool Run;
+        /// <summary>
+        /// P1-b: while walking, the moment she sees the player (vision cone, see <see cref="SightWatch"/>) she stops and
+        /// calls this task; the goto ends there (the script continues after it when the task returns). Null = off.
+        /// </summary>
+        public string OnSee;
 
         public override StepStatus Enter(StepContext c)
         {
             StepGait.Begin(c, Run, Location);
+            if (SightWatch.Fire(c, this, OnSee)) return StepStatus.Done;
             c.Actor.GoToPoint(PointId);
             return Tick(c);
         }
 
-        public override StepStatus Tick(StepContext c) => MoveWait.Tick(c, this, (Run ? "running to " : "walking to ") + PointId);
+        public override StepStatus Tick(StepContext c)
+        {
+            if (SightWatch.Fire(c, this, OnSee)) return StepStatus.Done;
+            return MoveWait.Tick(c, this, (Run ? "running to " : "walking to ") + PointId + (OnSee != null ? " (watching for the player)" : ""));
+        }
 
         public override void Exit(StepContext c, bool interrupted)
         {
@@ -90,10 +100,14 @@ namespace FarmSide.Story.Steps
             StepGait.End(c);
         }
 
-        public override void CollectRefs(StoryRefs refs) => refs.Point(PointId, this);
+        public override void CollectRefs(StoryRefs refs)
+        {
+            refs.Point(PointId, this);
+            if (OnSee != null) refs.Call(OnSee, this);
+        }
     }
 
-    /// <summary>approach player [distance] [run]</summary>
+    /// <summary>approach player [distance] [run] [on_see=&lt;taskId&gt;]</summary>
     public sealed class ApproachStep : Step
     {
         public string Target = "player";
@@ -101,23 +115,34 @@ namespace FarmSide.Story.Steps
         public float Distance = -1f;
         /// <summary>P0: run (gait restored afterwards).</summary>
         public bool Run;
+        /// <summary>P1-b: same as <see cref="GotoStep.OnSee"/> (she goes looking for the player and reacts when she sees them).</summary>
+        public string OnSee;
 
         public override StepStatus Enter(StepContext c)
         {
             StepGait.Begin(c, Run, Location);
+            if (SightWatch.Fire(c, this, OnSee)) return StepStatus.Done;
             c.Actor.Approach(Target, Distance);
             return Tick(c);
         }
 
-        public override StepStatus Tick(StepContext c) =>
-            MoveWait.Tick(c, this, Distance < 0
+        public override StepStatus Tick(StepContext c)
+        {
+            if (SightWatch.Fire(c, this, OnSee)) return StepStatus.Done;
+            return MoveWait.Tick(c, this, Distance < 0
                 ? $"approaching {Target} (talk distance)"
                 : $"approaching {Target} ({Distance.ToString("0.##", CultureInfo.InvariantCulture)} m)");
+        }
 
         public override void Exit(StepContext c, bool interrupted)
         {
             if (interrupted) c.Actor.StopMoving();
             StepGait.End(c);
+        }
+
+        public override void CollectRefs(StoryRefs refs)
+        {
+            if (OnSee != null) refs.Call(OnSee, this);
         }
     }
 
@@ -233,6 +258,8 @@ namespace FarmSide.Story.Steps
     /// </summary>
     public sealed class ThinkStep : Step
     {
+        public override bool UsesBody => false;
+
         public string LineId;
         public bool NoWait;
         public string InlineText;
@@ -273,6 +300,8 @@ namespace FarmSide.Story.Steps
     /// <summary>wait &lt;seconds&gt;</summary>
     public sealed class WaitStep : Step
     {
+        public override bool UsesBody => false;
+
         public float Seconds;
 
         public override StepStatus Enter(StepContext c) => Seconds <= 0 ? StepStatus.Done : Tick(c);
@@ -293,6 +322,9 @@ namespace FarmSide.Story.Steps
     /// </summary>
     public abstract class NudgeWaitStep : Step
     {
+        /// <summary>P1-b: a wait needs her body only to say its nudge line.</summary>
+        public override bool UsesBody => !string.IsNullOrEmpty(ElseLine);
+
         public float Timeout;
         public string ElseLine;
         public int MaxNudges = 2;
@@ -523,6 +555,8 @@ namespace FarmSide.Story.Steps
     /// <summary>set &lt;key&gt; &lt;value&gt;</summary>
     public sealed class SetStep : Step
     {
+        public override bool UsesBody => false;
+
         public string Key;
         public StoryValue Value;
 
@@ -538,6 +572,8 @@ namespace FarmSide.Story.Steps
     /// <summary>add &lt;key&gt; &lt;number&gt;</summary>
     public sealed class AddStep : Step
     {
+        public override bool UsesBody => false;
+
         public string Key;
         public double Amount;
 
@@ -553,6 +589,8 @@ namespace FarmSide.Story.Steps
     /// <summary>emit &lt;signal&gt;; also used for "unlock x" (emits unlock:x) and "hint text" (emits hint:text).</summary>
     public sealed class EmitStep : Step
     {
+        public override bool UsesBody => false;
+
         public string Signal;
         /// <summary>Extra log line (hint text).</summary>
         public string LogMessage;
@@ -572,6 +610,8 @@ namespace FarmSide.Story.Steps
     /// </summary>
     public sealed class RewardStep : Step
     {
+        public override bool UsesBody => false;
+
         public string Key;
         public double Amount;
 
@@ -595,6 +635,8 @@ namespace FarmSide.Story.Steps
     /// </summary>
     public sealed class ClockStep : Step
     {
+        public override bool UsesBody => false;
+
         public enum Kind { Jump, Flow, Fixed }
 
         public const float DefaultBlend = 4f;
@@ -630,6 +672,8 @@ namespace FarmSide.Story.Steps
     /// </summary>
     public sealed class WaitHourStep : Step
     {
+        public override bool UsesBody => false;
+
         public float Hour;
         public float Timeout;
 
@@ -675,6 +719,8 @@ namespace FarmSide.Story.Steps
     /// <summary>if &lt;condition&gt;: jumps to ElseIndex when false.</summary>
     public sealed class IfStep : Step
     {
+        public override bool UsesBody => false;
+
         public Condition Condition;
         public int ElseIndex = -1;
 
@@ -692,6 +738,8 @@ namespace FarmSide.Story.Steps
     /// <summary>Unconditional jump (end of a then-branch, over the else-branch).</summary>
     public sealed class JumpStep : Step
     {
+        public override bool UsesBody => false;
+
         public int Target = -1;
 
         public override bool IsControlFlow => true;
@@ -706,6 +754,8 @@ namespace FarmSide.Story.Steps
     /// <summary>call &lt;taskId&gt;: runs another task's steps (ignoring its when / once), then returns.</summary>
     public sealed class CallStep : Step
     {
+        public override bool UsesBody => false;
+
         public string TaskId;
 
         public override StepStatus Enter(StepContext c)

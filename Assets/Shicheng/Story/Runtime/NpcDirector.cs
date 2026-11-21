@@ -6,6 +6,7 @@ using DeskSide.Avatar;
 using FarmSide.Story.Identity;
 using UnityEngine;
 using UnityEngine.AI;
+using UnityEngine.XR.Interaction.Toolkit.Interactors;
 
 namespace FarmSide.Story.Runtime
 {
@@ -92,6 +93,8 @@ namespace FarmSide.Story.Runtime
         public bool sleepTransition = true;
         [Tooltip("Hour-hand watch with the player's name on the left wrist.")]
         public bool wristWatch = true;
+        [Tooltip("P1-a patch: read what the player's XR interactors hold (ItemCatalog) -> held.<id>, item_pickup / item_drop.")]
+        public bool trackHeldItems = true;
 
         [Header("Debug")]
         public string startTask = "";
@@ -121,6 +124,10 @@ namespace FarmSide.Story.Runtime
         public bool SeesPlayerRaw { get; private set; }
         /// <summary>P1: she is inside the player's view cone (with SeesPlayerRaw: visible to each other).</summary>
         public bool PlayerSeesNpc { get; private set; }
+        /// <summary>P1-a patch: items the player's XR interactors hold now (ItemCatalog ids).</summary>
+        public IReadOnlyCollection<string> HeldItems => heldTracker.Held;
+        /// <summary>P1-a patch: StoryZones the head camera is in (debounced).</summary>
+        public IEnumerable<string> ZonesInside => zoneTracker.Inside;
 
         List<StoryError> issues = new List<StoryError>();
         readonly RaycastHit[] hits = new RaycastHit[16];
@@ -286,6 +293,7 @@ namespace FarmSide.Story.Runtime
 
             // State + blackboard (P1: start values of the current identity, KuriStateSystem 6)
             State = new NpcStateModel(Settings, Environment.TickCount);
+            State.AttachAffectionMemory(AffectionMemory.Run);   // P1-a patch: affection survives the whole run
             var run = SunshineRegistry.Instance;
             State.ResetForIdentity(run.CurrentIndex, run.TeaDeaths);
             State.Phase = ComputePhase();
@@ -553,6 +561,7 @@ namespace FarmSide.Story.Runtime
                     return SunshineRegistry.Instance;
                 });
                 Daily.Reset();
+                heldTracker.Clear();   // P1-a patch: held.* is not saved; items still in hand are announced again next frame
                 if (data.hasNpc) actor.WarpTo(data.npcPosition, data.npcYaw);
                 MirrorClock();
             }
@@ -687,7 +696,7 @@ namespace FarmSide.Story.Runtime
                 IsSpeaking = actor.IsSpeakingNow,
                 Activity = actor.CurrentActivity,
                 ActivityEnergyPerHour = float.NaN,
-                InStoryTask = Core.Story.IsActive,
+                InStoryTask = Core.Story.IsActive && !actor.IsOffstage,   // P1-b: away = not together
                 Hour = float.NaN,
             };
             if (input.Activity != null && Routine.Activities.TryGet(input.Activity, out var def))
@@ -702,9 +711,10 @@ namespace FarmSide.Story.Runtime
                 input.HasPlayer = true;
                 input.PlayerPosition = playerHead.position;
                 input.PlayerDistance = actor.PlayerDistance;
-                SeesPlayerRaw = input.Activity != "sleep" && CanSeePlayer();
+                // P1-b: hidden (offstage) = sees nothing and is not seen.
+                SeesPlayerRaw = input.Activity != "sleep" && !actor.IsOffstage && CanSeePlayer();
                 input.SeesPlayer = SeesPlayerRaw;
-                PlayerSeesNpc = PlayerLooksAtNpc();
+                PlayerSeesNpc = !actor.IsOffstage && PlayerLooksAtNpc();
                 input.PlayerSeesNpc = PlayerSeesNpc;
             }
             else
@@ -714,6 +724,9 @@ namespace FarmSide.Story.Runtime
             }
 
             State.Phase = ComputePhase();
+            State.Day = Board.GetInt("day", 0);
+            TrackZones();       // P1-a patch: StoryZones -> enter:/exit:, player.in.*
+            TrackHeldItems();   // P1-a patch: XR selection -> held.*, item_pickup / item_drop
             State.Tick(dt, input);
             State.WriteTo(Board);
             MirrorClock();
@@ -722,6 +735,7 @@ namespace FarmSide.Story.Runtime
             // Effects of the state on the body.
             float talk = State.TalkDistance;
             actor.defaultApproachDistance = talk;
+            actor.approachFrontal = State.TalkFrontal;
             if (actor.follow != null) actor.follow.talkDistance = talk;
             actor.Humming = State.Humming;
             bool speaking = actor.IsSpeakingNow || (actor.linePlayer != null && actor.linePlayer.IsPlaying);
@@ -755,6 +769,93 @@ namespace FarmSide.Story.Runtime
             float h = CurrentHour;
             Board.SetSystem(NpcKeys.Hour, StoryValue.From(Math.Round(h, 2)));
             Board.SetSystem(NpcKeys.IsNight, StoryValue.From(GameClock.I != null && Settings.IsNight(h)));
+        }
+
+        // ------------------------------------------------------------------ P1-a patch: story zones, held items
+
+        readonly ZoneTracker zoneTracker = new ZoneTracker();
+        readonly List<KeyValuePair<string, bool>> zoneSamples = new List<KeyValuePair<string, bool>>();
+        readonly List<KeyValuePair<string, bool>> zoneChanges = new List<KeyValuePair<string, bool>>();
+
+        /// <summary>
+        /// Head camera position inside each StoryZone (3D), debounced (NpcStatsConfig.zoneHysteresis, 0.3 s). Accepted
+        /// changes go into the state model (player.in.*) and out as enter:/exit:&lt;zoneId&gt; (when the zone raises them).
+        /// </summary>
+        void TrackZones()
+        {
+            zoneSamples.Clear();
+            zoneChanges.Clear();
+            bool hasHead = playerHead != null;
+            Vector3 head = hasHead ? playerHead.position : default;
+            foreach (var zone in StoryZone.Active)
+            {
+                if (zone == null || string.IsNullOrWhiteSpace(zone.ZoneId)) continue;
+                zoneSamples.Add(new KeyValuePair<string, bool>(zone.ZoneId.Trim(), hasHead && zone.Contains(head)));
+            }
+            zoneTracker.Hysteresis = Mathf.Max(0f, Settings.zoneHysteresis);
+            zoneTracker.Step(zoneSamples, Time.timeAsDouble, zoneChanges);
+            foreach (var change in zoneChanges)
+            {
+                State.SetPlayerZone(change.Key, change.Value);
+                var def = StoryZoneCatalog.Find(change.Key);
+                bool raise = def == null || (change.Value ? def.raiseEnter : def.raiseExit);
+                string signal = (change.Value ? "enter:" : "exit:") + change.Key;
+                if (raise) StorySignalLog.RaiseSystem(signal);
+                else StoryLog.Info($"[Story] zone {signal} (signal switched off on the StoryZone).");
+            }
+        }
+
+        readonly HeldItemTracker heldTracker = new HeldItemTracker();
+        readonly List<string> heldNow = new List<string>();
+        readonly List<string> heldSignals = new List<string>();
+        readonly List<XRBaseInteractor> interactors = new List<XRBaseInteractor>();
+        float nextInteractorScan;
+
+        /// <summary>
+        /// What the player's hands hold: every XR interactor under the player's XR Origin (sockets excluded), its selected
+        /// objects identified with ItemCatalog. Changes are raised as item_pickup:&lt;id&gt; / item_drop:&lt;id&gt; (source
+        /// System) unless held.&lt;id&gt; already says so (a teammate's interaction sent it).
+        /// </summary>
+        void TrackHeldItems()
+        {
+            if (!trackHeldItems) return;
+            heldNow.Clear();
+            heldSignals.Clear();
+            if (Time.unscaledTime >= nextInteractorScan)
+            {
+                nextInteractorScan = Time.unscaledTime + 2f;
+                ScanInteractors();
+            }
+            var catalog = ItemCatalog.Active;
+            foreach (var interactor in interactors)
+            {
+                if (interactor == null || !interactor.isActiveAndEnabled || !interactor.hasSelection) continue;
+                foreach (var selected in interactor.interactablesSelected)
+                {
+                    var component = selected as Component;
+                    if (component == null) continue;
+                    var entry = catalog.Identify(component.gameObject);
+                    if (entry != null && !string.IsNullOrEmpty(entry.id) && !heldNow.Contains(entry.id)) heldNow.Add(entry.id);
+                }
+            }
+            heldTracker.Step(heldNow, BoardHeld, heldSignals);
+            foreach (var signal in heldSignals) StorySignalLog.RaiseSystem(signal);
+        }
+
+        bool? BoardHeld(string itemId)
+        {
+            string key = SignalMemory.HeldKey(itemId);
+            return key != null && Board.TryGet(key, out var v) ? v.AsBool : (bool?)null;
+        }
+
+        void ScanInteractors()
+        {
+            interactors.Clear();
+            if (playerHead == null) return;
+            var origin = playerHead.GetComponentInParent<Unity.XR.CoreUtils.XROrigin>();
+            var root = origin != null ? origin.transform : playerHead.root;
+            foreach (var interactor in root.GetComponentsInChildren<XRBaseInteractor>(true))
+                if (!(interactor is XRSocketInteractor)) interactors.Add(interactor);
         }
 
         // ------------------------------------------------------------------ vision

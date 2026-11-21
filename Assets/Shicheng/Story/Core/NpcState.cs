@@ -109,13 +109,16 @@ namespace FarmSide.Story
     {
         public string id;
         public float suspicion;
+        [Tooltip("Suspicious only from this story day on (0 = always). hand_mirror: 3.")]
+        public int fromDay;
 
         public SuspiciousEntry() { }
 
-        public SuspiciousEntry(string id, float suspicion)
+        public SuspiciousEntry(string id, float suspicion, int fromDay = 0)
         {
             this.id = id;
             this.suspicion = suspicion;
+            this.fromDay = fromDay;
         }
     }
 
@@ -130,7 +133,9 @@ namespace FarmSide.Story
         [Header("Start values (0-100; trust and control depend on the identity, KuriStateSystem 6)")]
         public float energy = 90f;
         public float hunger = 20f;
-        public float affection = 30f;
+        [Tooltip("P1-a patch: affection at game launch. It then only grows for the whole run (identity changes, Restart, " +
+                 "Farm Life and ending B keep it; not saved to disk).")]
+        public float affection = 20f;
         public float suspicion = 0f;
         public float detection = 0f;
         public float anxiety = 0f;
@@ -184,21 +189,15 @@ namespace FarmSide.Story
         public float trustWithin3T = 1f;
 
         [Header("Suspicion (written only when detection reaches 100, or by scripts)")]
-        [Tooltip("enter:<id> areas she never took the player to.")]
-        public SuspiciousEntry[] suspiciousAreas =
-        {
-            new SuspiciousEntry("forbidden_study", 10f), new SuspiciousEntry("study_room", 10f),
-            new SuspiciousEntry("forbidden_basement", 20f), new SuspiciousEntry("basement", 20f), new SuspiciousEntry("forbidden_cellar", 20f),
-        };
-        [Tooltip("Other enter:<prefix>* areas count as suspicious with suspicionForbiddenDefault.")]
-        public string forbiddenPrefix = "forbidden_";
-        public float suspicionForbiddenDefault = 10f;
-        [Tooltip("item_pickup:<id> key items (held.* until item_drop).")]
+        [Tooltip("Places: the forbidden StoryZones (severity on the StoryZone component, Shicheng_NPC/StoryZones). " +
+                 "This value is only used by the debug overrides (Shift+n) of in_forbidden_zone / holding_suspicious_item.")]
+        public float suspicionDebugOverride = 10f;
+        [Tooltip("Key items (KuriStateSystem 3.5) and their suspicion. held.<id> comes from the XR selection (ItemCatalog) " +
+                 "or item_pickup / item_drop signals. fromDay: suspicious only from that story day on.")]
         public SuspiciousEntry[] suspiciousItems =
         {
-            new SuspiciousEntry("hand_mirror", 10f), new SuspiciousEntry("fuse", 10f), new SuspiciousEntry("study_key", 10f),
+            new SuspiciousEntry("hand_mirror", 10f, 3), new SuspiciousEntry("fuse", 10f), new SuspiciousEntry("study_key", 10f),
             new SuspiciousEntry("gate_key", 10f), new SuspiciousEntry("old_door_key", 10f),
-            new SuspiciousEntry("knife", 10f), new SuspiciousEntry("cellar_key", 10f), new SuspiciousEntry("lockpick", 10f),
         };
         [Tooltip("door_tamper:* (touching / forcing a door).")]
         public float suspicionDoor = 15f;
@@ -237,8 +236,20 @@ namespace FarmSide.Story
         public float joyAbove = 65f;
         public float sadBelow = 35f;
 
-        [Header("Talk (P2: shrinks by control tier)")]
+        [Header("Talk distance (P1-a patch): d = max - affectionShrink*affection/100 - controlShrink*max(0, control-from)/(100-from)")]
+        [Tooltip("Distance at affection 0 and control <= talkControlFrom (m).")]
         public float talkDistance = 2f;
+        [Tooltip("Never closer than this (m).")]
+        public float talkDistanceMin = 1f;
+        [Tooltip("The more she likes the player, the closer she stands: -this at affection 100.")]
+        public float talkAffectionShrink = 0.6f;
+        [Tooltip("Control above talkControlFrom brings her closer (pressure): -this at control 100.")]
+        public float talkControlShrink = 0.4f;
+        public float talkControlFrom = 40f;
+
+        [Header("Story zones (P1-a patch)")]
+        [Tooltip("Enter / exit of a StoryZone is accepted after the head stayed in / out this long (seconds).")]
+        public float zoneHysteresis = 0.3f;
 
         [Header("Settled sessions (Farm Life / Sandbox / ending B)")]
         public float settledTrust = 100f;
@@ -319,21 +330,39 @@ namespace FarmSide.Story
             return false;
         }
 
-        public float AreaSuspicion(string area)
-        {
-            if (string.IsNullOrEmpty(area)) return 0f;
-            if (suspiciousAreas != null)
-                foreach (var e in suspiciousAreas)
-                    if (e != null && e.id == area) return e.suspicion;
-            return !string.IsNullOrEmpty(forbiddenPrefix) && area.StartsWith(forbiddenPrefix, StringComparison.Ordinal) ? suspicionForbiddenDefault : 0f;
-        }
+        /// <summary>P1-a patch: suspicion of being caught in a zone (forbidden StoryZones only; see StoryZoneCatalog).</summary>
+        public float AreaSuspicion(string area) => StoryZoneCatalog.Suspicion(area);
 
-        public float ItemSuspicion(string item)
+        /// <summary>Suspicion of holding this item on story day <paramref name="day"/> (0 = unknown: fromDay is ignored).</summary>
+        public float ItemSuspicion(string item, int day = 0)
         {
             if (string.IsNullOrEmpty(item) || suspiciousItems == null) return 0f;
             foreach (var e in suspiciousItems)
-                if (e != null && e.id == item) return e.suspicion;
+                if (e != null && e.id == item) return day > 0 && day < e.fromDay ? 0f : e.suspicion;
             return 0f;
+        }
+
+        public bool IsSuspiciousItem(string item)
+        {
+            if (string.IsNullOrEmpty(item) || suspiciousItems == null) return false;
+            foreach (var e in suspiciousItems) if (e != null && e.id == item) return true;
+            return false;
+        }
+
+        /// <summary>P1-a patch: talk distance from affection and control, clamped to [talkDistanceMin, talkDistance].</summary>
+        public float TalkDistanceFor(float affection, float control)
+        {
+            float from = Mathf.Clamp(talkControlFrom, 0f, 99f);
+            float d = talkDistance - talkAffectionShrink * Mathf.Clamp(affection, 0f, 100f) / 100f
+                      - talkControlShrink * Mathf.Max(0f, Mathf.Clamp(control, 0f, 100f) - from) / (100f - from);
+            return Mathf.Clamp(d, Mathf.Min(talkDistanceMin, talkDistance), talkDistance);
+        }
+
+        /// <summary>P1-a patch: 0..1, how much she comes to stand in front of the player (control above talkControlFrom).</summary>
+        public float TalkFrontalFor(float control)
+        {
+            float from = Mathf.Clamp(talkControlFrom, 0f, 99f);
+            return Mathf.Clamp01(Mathf.Max(0f, control - from) / (100f - from));
         }
     }
 
@@ -394,7 +423,8 @@ namespace FarmSide.Story
         readonly bool[] flags = new bool[FlagCount];
         readonly bool?[] overrides = new bool?[FlagCount];
 
-        readonly HashSet<string> suspiciousAreas = new HashSet<string>(StringComparer.Ordinal);
+        /// <summary>P1-a patch: StoryZones the player is in (zone tracker, or enter:/exit: signals of known zones).</summary>
+        readonly HashSet<string> playerZones = new HashSet<string>(StringComparer.Ordinal);
         readonly HashSet<string> exitAreas = new HashSet<string>(StringComparer.Ordinal);
         readonly HashSet<string> heldItems = new HashSet<string>(StringComparer.Ordinal);
         double noiseUntil = double.NegativeInfinity;
@@ -412,8 +442,20 @@ namespace FarmSide.Story
         /// <summary>Which rules run (set every frame by NpcDirector).</summary>
         public StatPhase Phase = StatPhase.Story;
 
-        /// <summary>KuriStateSystem 5: affection is frozen in the ending B free life.</summary>
+        /// <summary>
+        /// KuriStateSystem 5 (P1-a patch): affection does not change in the ending B free life itself; it keeps growing
+        /// afterwards in Farm Life. It never goes down.
+        /// </summary>
         public bool AffectionLocked => Phase == StatPhase.EndingB;
+
+        /// <summary>P1-a patch: the rule for affection changes (grow only; a future rule may lower it).</summary>
+        public IAffectionPolicy AffectionPolicy = GrowOnlyAffectionPolicy.Instance;
+
+        /// <summary>P1-a patch: the run's affection memory (NpcDirector attaches <see cref="FarmSide.Story.AffectionMemory.Run"/>).</summary>
+        public AffectionMemory AffectionMemory { get; private set; }
+
+        /// <summary>P1-a patch: current story day (Blackboard 'day'; 0 = unknown). Items with fromDay count from that day.</summary>
+        public int Day;
 
         /// <summary>Control never drops below this (raised by Tea deaths, KuriStateSystem 6).</summary>
         public float ControlFloor { get; private set; }
@@ -448,12 +490,32 @@ namespace FarmSide.Story
             value = Mathf.Clamp(value, 0f, 100f);
             if (!force)
             {
-                if (NpcKeys.OnlyGrows(s) && value < values[(int)s]) return false;
-                if (s == NpcStat.Affection && AffectionLocked && value != values[(int)s]) return false;
+                if (s == NpcStat.Affection)
+                {
+                    if (AffectionLocked && value != values[(int)s]) return false;
+                    float allowed = Mathf.Clamp((AffectionPolicy ?? GrowOnlyAffectionPolicy.Instance)
+                        .Apply(values[(int)s], value, AffectionChange.Grow), 0f, 100f);
+                    if (allowed != value && allowed == values[(int)s]) return false;
+                    value = allowed;
+                }
+                else if (NpcKeys.OnlyGrows(s) && value < values[(int)s]) return false;
                 if (s == NpcStat.Control) value = Mathf.Max(value, ControlFloor);
             }
             values[(int)s] = value;
+            if (s == NpcStat.Affection) AffectionMemory?.Store(value);
             return true;
+        }
+
+        /// <summary>
+        /// P1-a patch: use the run's affection memory. The model takes max(own value, remembered value) and from then on
+        /// every affection change is remembered (identity changes, Restart, Farm Life, ending B keep it).
+        /// </summary>
+        public void AttachAffectionMemory(AffectionMemory memory)
+        {
+            AffectionMemory = memory;
+            if (memory == null) return;
+            float v = memory.HasValue ? Mathf.Max(memory.Value, Get(NpcStat.Affection)) : Get(NpcStat.Affection);
+            Set(NpcStat.Affection, v, true);
         }
 
         public bool Add(NpcStat s, float amount) => Set(s, Get(s) + amount);
@@ -474,8 +536,27 @@ namespace FarmSide.Story
             set => doorTampered = value;
         }
 
-        /// <summary>Stop distance for 'approach player' without a distance (P2 will shrink it by control tier).</summary>
-        public float TalkDistance => Settings.talkDistance;
+        /// <summary>
+        /// P1-a patch: stop distance for 'approach player' without a distance: 2.0 - 0.6*affection/100
+        /// - 0.4*max(0, control-40)/60, clamped to [1.0, 2.0] m (NpcStatsConfig).
+        /// </summary>
+        public float TalkDistance => Settings.TalkDistanceFor(Get(NpcStat.Affection), Get(NpcStat.Control));
+
+        /// <summary>P1-a patch: 0..1, how much she approaches from in front of the player (control above 40).</summary>
+        public float TalkFrontal => Settings.TalkFrontalFor(Get(NpcStat.Control));
+
+        /// <summary>P1-a patch: StoryZones the player is in.</summary>
+        public IReadOnlyCollection<string> PlayerZones => playerZones;
+
+        public bool PlayerInZone(string zoneId) => zoneId != null && playerZones.Contains(zoneId);
+
+        /// <summary>P1-a patch: the zone tracker (or a signal) says the player entered / left a zone.</summary>
+        public void SetPlayerZone(string zoneId, bool inside)
+        {
+            if (string.IsNullOrEmpty(zoneId)) return;
+            if (inside) playerZones.Add(zoneId);
+            else playerZones.Remove(zoneId);
+        }
 
         /// <summary>KuriStateSystem 3.9: 50 + 0.3(affection-50) + 0.2(trust-suspicion) - 15[energy&lt;30] - 15[hunger&gt;70], 0-100.</summary>
         public float Mood
@@ -522,8 +603,8 @@ namespace FarmSide.Story
         public float SuspiciousActNow(double now)
         {
             float best = 0f;
-            foreach (var a in suspiciousAreas) best = Mathf.Max(best, Settings.AreaSuspicion(a));
-            foreach (var i in heldItems) best = Mathf.Max(best, Settings.ItemSuspicion(i));
+            foreach (var a in playerZones) best = Mathf.Max(best, Settings.AreaSuspicion(a));
+            foreach (var i in heldItems) best = Mathf.Max(best, Settings.ItemSuspicion(i, Day));
             if (now < doorActUntil) best = Mathf.Max(best, Settings.suspicionDoor);
             return best;
         }
@@ -531,14 +612,14 @@ namespace FarmSide.Story
         // ------------------------------------------------------------------ identity / tasks
 
         /// <summary>
-        /// KuriStateSystem 6: a new Sunshine. affection -&gt; start (30); trust -&gt; start of this identity (70 for #5, -10 each,
-        /// at least 30); suspicion, detection, anxiety -&gt; 0; control -&gt; floor (20 per Tea death). energy and hunger stay.
+        /// KuriStateSystem 6: a new Sunshine. trust -&gt; start of this identity (70 for #5, -10 each, at least 30);
+        /// suspicion, detection, anxiety -&gt; 0; control -&gt; floor (20 per Tea death). energy, hunger and (P1-a patch)
+        /// affection stay.
         /// </summary>
         public void ResetForIdentity(int identityIndex, int teaDeaths)
         {
             var s = Settings;
             ControlFloor = s.ControlFloor(teaDeaths);
-            Set(NpcStat.Affection, s.affection, true);
             Set(NpcStat.Trust, s.TrustStart(identityIndex), true);
             Set(NpcStat.Suspicion, 0f, true);
             Set(NpcStat.Detection, 0f, true);
@@ -547,7 +628,7 @@ namespace FarmSide.Story
             warned = false;
             maxLatched = false;
             flickering = false;
-            StoryLog.Info($"[Story] state: new identity #{identityIndex} (trust {Get(NpcStat.Trust):0}, control floor {ControlFloor:0}).");
+            StoryLog.Info($"[Story] state: new identity #{identityIndex} (trust {Get(NpcStat.Trust):0}, control floor {ControlFloor:0}, affection kept {Get(NpcStat.Affection):0}).");
         }
 
         /// <summary>Set the control floor without touching the other stats (loading a save).</summary>
@@ -582,17 +663,18 @@ namespace FarmSide.Story
             var s = Settings;
             if (TryArg(signal, "enter:", out string area))
             {
-                if (s.AreaSuspicion(area) > 0f) suspiciousAreas.Add(area);
+                // P1-a patch: only StoryZones count (no guessing from area names); exit_* areas are AreaTrigger exits.
+                if (StoryZoneCatalog.IsZone(area)) playerZones.Add(area);
                 if (area.StartsWith(s.exitPrefix, StringComparison.Ordinal)) exitAreas.Add(area);
             }
             else if (TryArg(signal, "exit:", out area))
             {
-                suspiciousAreas.Remove(area);
+                playerZones.Remove(area);
                 exitAreas.Remove(area);
             }
             else if (TryArg(signal, "item_pickup:", out string item))
             {
-                if (s.ItemSuspicion(item) > 0f) heldItems.Add(item);
+                if (s.IsSuspiciousItem(item)) heldItems.Add(item);
             }
             else if (TryArg(signal, "item_drop:", out item))
             {
@@ -639,8 +721,8 @@ namespace FarmSide.Story
                 }
             }
             SetRaw(NpcFlag.PlayerIdle, input.HasPlayer && hasIdleAnchor && now - idleSince >= s.idleSeconds);
-            SetRaw(NpcFlag.InForbiddenZone, suspiciousAreas.Count > 0);
-            SetRaw(NpcFlag.HoldingSuspiciousItem, heldItems.Count > 0);
+            SetRaw(NpcFlag.InForbiddenZone, InForbiddenZoneNow());
+            SetRaw(NpcFlag.HoldingSuspiciousItem, HoldingSuspiciousNow());
             SetRaw(NpcFlag.PlayerOutOfSight, !(input.HasPlayer && input.SeesPlayer));
             SetRaw(NpcFlag.NoiseMade, now < noiseUntil);
             SetRaw(NpcFlag.DoorTampered, doorTampered);
@@ -681,7 +763,7 @@ namespace FarmSide.Story
                 float act = SuspiciousActNow(now);
                 // Debug overrides (Shift+n) count as the behaviour too.
                 if (act <= 0f && (GetOverride(NpcFlag.InForbiddenZone) == true || GetOverride(NpcFlag.HoldingSuspiciousItem) == true))
-                    act = s.suspicionForbiddenDefault;
+                    act = s.suspicionDebugOverride;
                 float gain = sees && act > 0f ? s.detectionGain * (1f - dist / Mathf.Max(0.01f, s.detectionRange)) : 0f;
                 Set(NpcStat.Detection, Get(NpcStat.Detection) + (gain > 0f ? gain * dt : -s.detectionDecay * dt));
                 float d = Get(NpcStat.Detection);
@@ -821,6 +903,18 @@ namespace FarmSide.Story
             return span > 0f && at > 0f && at <= span;
         }
 
+        bool InForbiddenZoneNow()
+        {
+            foreach (var z in playerZones) if (StoryZoneCatalog.IsForbidden(z)) return true;
+            return false;
+        }
+
+        bool HoldingSuspiciousNow()
+        {
+            foreach (var i in heldItems) if (Settings.ItemSuspicion(i, Day) > 0f) return true;
+            return false;
+        }
+
         void SetRaw(NpcFlag f, bool value)
         {
             rawFlags[(int)f] = value;
@@ -843,6 +937,11 @@ namespace FarmSide.Story
             board.SetSystem(NpcKeys.Mood, StoryValue.From(Math.Round(Mood, 2)));
             board.SetSystem(NpcKeys.ControlTierKey, StoryValue.From((int)Tier));
             board.SetSystem(NpcKeys.Humming, StoryValue.From(Humming));
+            // P1-a patch: player.in.<zoneId> for every known zone (read-only, not saved).
+            foreach (var id in StoryZoneCatalog.KnownIds())
+                board.SetSystem(StoryZoneCatalog.PlayerInKey(id), StoryValue.From(playerZones.Contains(id)));
+            foreach (var id in playerZones)
+                board.SetSystem(StoryZoneCatalog.PlayerInKey(id), StoryValue.From(true));
         }
 
         /// <summary>
@@ -860,7 +959,9 @@ namespace FarmSide.Story
                     if (stat == NpcStat.Affection && AffectionLocked)
                         StoryLog.Warn($"[Story] affection is locked in the ending B free life; ignored {key} = {value.ToLiteral()}.");
                     else
-                        StoryLog.Warn($"[Story] {key} only grows within one identity; ignored {key} = {value.ToLiteral()} (now {before:0.##}).");
+                        StoryLog.Warn(stat == NpcStat.Affection
+                            ? $"[Story] affection only grows (for the whole run); ignored {key} = {value.ToLiteral()} (now {before:0.##})."
+                            : $"[Story] {key} only grows within one identity; ignored {key} = {value.ToLiteral()} (now {before:0.##}).");
                 }
                 board.SetSystem(key, StoryValue.From(Math.Round(Get(stat), 2)));
                 return true;

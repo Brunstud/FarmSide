@@ -30,7 +30,13 @@ namespace FarmSide.Story.Runtime
 
         public static readonly string[] DefaultAltSignals =
         {
-            "watered:field_a", "fed:rooster", "item_drop:watering_can", "gift:flower", "enter:forbidden_cellar", "exit:forbidden_cellar",
+            "watered:field_a", "fed:rooster", "item_drop:watering_can", "gift:flower", "enter:basement", "exit:basement",
+        };
+
+        /// <summary>P1-a patch: the guessed area ids were replaced by StoryZones (basement).</summary>
+        static readonly (string Old, string New)[] RenamedSignals =
+        {
+            ("enter:forbidden_cellar", "enter:basement"), ("exit:forbidden_cellar", "exit:basement"),
         };
 
         /// <summary>P3a defaults for keys 1-6.</summary>
@@ -47,6 +53,11 @@ namespace FarmSide.Story.Runtime
 
         void MigrateTestSignals()
         {
+            foreach (var list in new[] { testSignals, altSignals })
+                if (list != null)
+                    for (int i = 0; i < list.Length; i++)
+                        foreach (var (oldId, newId) in RenamedSignals)
+                            if (list[i] == oldId) list[i] = newId;
             if (testSignals == null || testSignals.Length != P2TestSignals.Length) return;
             for (int i = 0; i < P2TestSignals.Length; i++)
                 if (testSignals[i] != P2TestSignals[i]) return;
@@ -337,8 +348,11 @@ namespace FarmSide.Story.Runtime
               .Append(" · player ").Append(float.IsInfinity(dist) ? "-" : dist.ToString("0.0") + " m")
               .Append(" · sees ").Append(d.SeesPlayerRaw ? "yes" : "no")
               .Append(" · sees her ").Append(d.PlayerSeesNpc ? "yes" : "no")
-              .Append("\nFace: ").Append(d.Face.Current).Append(" · talk dist ").Append(d.State.TalkDistance.ToString("0.00"))
-              .Append(" m · humming ").Append(d.State.Humming ? "yes" : "no");
+              .Append("\nFace: ").Append(d.Face.Current).Append(" · talk d <b>").Append(d.State.TalkDistance.ToString("0.00"))
+              .Append(" m</b> <color=#aaa>(affection + control; frontal ").Append(d.State.TalkFrontal.ToString("0.00")).Append(")</color>")
+              .Append(" · humming ").Append(d.State.Humming ? "yes" : "no")
+              .Append("\nZones: ").Append(d.State.PlayerZones.Count == 0 ? "-" : string.Join(", ", d.State.PlayerZones))
+              .Append(" · holding: ").Append(d.HeldItems.Count == 0 ? "-" : string.Join(", ", d.HeldItems));
             GUILayout.Label(sb.ToString(), style);
 
             // P1: phase, identity, derived values

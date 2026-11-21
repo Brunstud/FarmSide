@@ -15,6 +15,7 @@ MonoBehaviour:
   scripts:
   - {fileID: 2811297602134710623, guid: 7d0a5ec109d32eb4a88787df396a918e, type: 3}
   - {fileID: 2811297602134710623, guid: 32245d9188a8f2448ab0dbad62ffb017, type: 3}
+  - {fileID: 2811297602134710623, guid: 98f408e23bfc44d5b0517ced5fbc1529, type: 3}
   lines: {fileID: 4900000, guid: 000afe45fbebf6646b08f2af8db204c7, type: 3}
   rewards: {fileID: 4900000, guid: d0ed003d67aca2843b38aaa258b46b83, type: 3}
   schedule: {fileID: 4900000, guid: f696c4bb17348a941b1186449edafd4e, type: 3}
