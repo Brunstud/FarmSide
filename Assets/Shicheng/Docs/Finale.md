@@ -190,11 +190,7 @@ Idle ──(相机进入 EntryTrigger)──► Running ──(被碰到或主�
 
 **主动重来**。Running 时长按左手菜单键 2 秒（桌面 Home），左腕名牌旁的圆环显示进度。提前松开会取消，同一次长按最多触发一次。放弃时发 `finale:give_up`，写入同一套死亡记录并执行清算。清算期间的重复死亡输入会被当前状态挡住。
 
-**逃脱（→ Escaped）**：1.5 s 淡入冷白色 → 清除机器人 → 黑暗恢复 → XR Origin 移到 NPCPoint `ending_spawn`（面朝它的 forward；没有就警告并留在原地）→
-手电放到 `ending_flashlight` → `Raise("story:finale_escaped")` → 1.5 s 淡出。
-
-**回头（→ Returned）**：1.5 s 淡入暖琥珀色 → 清除机器人 → 黑暗恢复 → XR Origin 移到 `ending_return_spawn`（没有就警告并用 `ending_spawn`，再没有就原地）→
-手电放到 `ending_flashlight`（没有就在玩家脚边）→ `Raise("story:finale_returned")` → 1.5 s 淡出。
+**正式双门**。StoryGameplay 和 SandboxGameplay 中冷白 ExitTrigger 和已点亮暖门的 ReturnTrigger 进入 M5 演出，详细接线与验收见下节。单独运行 Finale 的旧房间调试仍可使用本地传送与淡入流程。
 
 ### 4.1 SafeZone（回头是容易的，逃脱是困难的）
 
@@ -259,8 +255,8 @@ Blacklight 由光锥曝光驱动。Invisible Writing 单独使用玩家视线方
 | `finale:give_up` | FinaleController | Running 中长按完成，进入重置 |
 | `finale:note_read:<index>` | CopyRegistry | 零基索引，对应 `FinaleConfig.uvNotes`，每局每条首次读完时发一次 |
 | `finale:liquidation_done` | FinaleController | 每次清算完成并恢复正常机器人流程时发一次 |
-| `story:finale_escaped` | FinaleController | 逃脱结局，玩家已被移到 ending_spawn |
-| `story:finale_returned` | FinaleController | **回头结局**，玩家已被移到 ending_return_spawn（或回退点） |
+| `story:finale_escaped` | FinaleController | 正式 A 已遮挡，即将从农场回菜单 |
+| `story:finale_returned` | FinaleController | 正式 B 已回到确认的地下室站位，门已封闭 |
 | `wrist_tag:remove` | **剧情系统**（以后） | WristTag.RemoveAnimated()：名牌从手腕上滑落、淡出。回头结局的剧情（她解下你的丝带）由剧情系统发 |
 | `wrist_tag:attach` | **剧情系统**（以后） | WristTag.Attach()：第一天给玩家系上名牌 |
 | `noise` | 队友 / 调试 Ctrl+5 | 唤醒玩家 8 m 内的休眠机器人（剧情系统也监听它：noise_made） |
@@ -325,7 +321,7 @@ pivot 约定：落地道具 y = 0 在地面；墙上道具（Niche、Pegboard、
 
 ## 9. 菜单与调试
 
-### 菜单 `FarmSide/Finale/`
+### 菜单（`FarmSide/Tools/Build/`、`Tools/Build/Finale/`、`Tools/Validation/Finale/`）
 
 | 菜单 | 作用 |
 | --- | --- |
@@ -427,3 +423,107 @@ pivot 约定：落地道具 y = 0 在地面；墙上道具（Niche、Pegboard、
 | 会话 B | 代码完成，待 Unity / Quest 验收 | 六条 UV 留言、视角刻字、名字池、名字墙清算、死亡点名单和调试 |
 
 待办：达到上限后，可考虑把最早的死亡机器人重新命名并移到新的死亡地点。会话 B 保留前六次死亡的机器人身份和地点。
+
+## M5 双结局与独立验收
+
+Main 上现有的 `MenuSceneFlow.Ending` 记录转场、欢迎、封门、Credits 和完成阶段。冷白门和暖门都由 FinaleController 检测 Main 相机进入触发区。选择成功时即锁定终局状态、停止追捕与死亡判定。正式选择信号分别是 `story:finale_escaped` 和 `story:finale_returned`。任何持久化解锁应等待 Credits 后的完成信号。
+
+**Ending A**。Main 持有切换协程。冷白遮罩完全覆盖后 Additive 加载并暂时隐藏 Menu，将同一张相机遮罩交给菜单已有 ScreenFader，再停农场、卸载 Finale 和三个 Gameplay 子场景。激活 Menu、复位 Main XR、交还天空并显示 Revealed 标题。淡入后 `MenuController.PlayEndingAWelcome()` 使用现有栗子与空间字幕，`EndingAWelcomeFinished` 后播放 EndingA Credits，结束返回 Home。Settings 和 Restart 继续使用当前会话。
+
+**Ending B**。暖色遮挡期间以 `FinalePlayer.TeleportTo` 调整唯一 XR Origin，玩家脚底落在 `PlayerSpawns/ending_return_spawn`，水平面向 `EndingAnchors/ending_b_kuri_wait`。两者在 Shicheng_NPC 的 StoryPoints 内按唯一 ID 查找，均须确认。栗子在静态表演期间释放导航控制，保留原模型、Animator、表情和空间字幕。Shicheng 的 EntryGate 关闭并恢复门扇碰撞，暖门光幕熄灭，木板、封条和钉子在睁眼前就位。地下室环境归 Yunfan，封闭的是 Shicheng_Finale 的旧门。请在叠加场景中检查门框与地下室通道的对齐。
+
+三句对白按惊讶、释然、微笑播放。门边 3D AudioSource 在对白后依次播放关门、敲击、拉封条和重击。最后一个声音结束后留六秒自由观察，再在当时水平视线前展示世界空间 EndingB Credits。完成后进入 EndingBFreeRoam。Main 原地恢复输入及 NPC 导演，保留地下室、农场、封板、碰撞和 Finale 的终局状态。
+
+**Sandbox 正常访问**。Open All Scenes 载入农场后，在地下室旧门外约两米处可拾取地下室钥匙和手电。若场景已有匹配物品则复用。手动插钥匙、推门并持亮灯越过门槛。冷白出口触发 A，深入房间让暖门点亮后折返触发 B。无需先完成 Day 1–3，也无需 Preview。选门开始后立即停用追捕和死亡结算。
+
+正常 Sandbox 会要求物理钥匙及亮灯，即便资产中编辑器的 Skip Gate Requirements 打开。显式启用 Dev Start At Gate 仍可走原调试入口。使用调试开门、无灯门槛、强制点亮暖门或调试出生后再穿门，仍可看完整演出，但不发正式结局事件或写入永久记录。Preview A/B 则直接启动演出，跳过实际门触发，同样不写入永久记录。
+
+**首次配置及测试**
+
+1. 在 Edit Mode 执行 `FarmSide/Tools/Build/Finale/Setup Ending B Presentation`。该命令在独立预览场景创建 `Assets/Shicheng/Prefabs/EndingBSet.prefab`，并绑定到现有 FinaleConfig 的 Ending B Set。已绑定时重复执行会直接返回。展示板复用 Menu Builder 的 Credits 布局及同一份 CreditsConfig。无需执行 Build Finale Scene。
+2. 可在 FinaleConfig 的 Seal Door Close、Seal Hammer、Seal Tape、Seal Final Hit 上绑定四个真实 AudioClip。留空时相应段落静音。封板和展示板共用上述 Prefab，无需手工拖入场景。
+3. 执行 Setup Story Points 补齐缺少的玩家回归点。在地下室摆放玩家与栗子两个点，使门位于玩家身后。选择这两个点执行 Confirm Selected Story Points，再手工保存。磁盘中的栗子点已确认，玩家回归点已摆放，若其 Configured 仍未保存则先确认并保存。A 可以先独立测试。详见 [StoryPoints.md](StoryPoints.md)。
+4. Open All Scenes → Play → `FarmSide/Tools/Debug/Finale/Preview Ending A`。检查白色遮挡、Hierarchy 仅余 Main + Menu、一个启用的 XR Origin / AudioListener / EventSystem、三句空间字幕和滚动名单。名单后检查庭院内原地恢复活动。退出 Play，再进入并选 Preview Ending B。检查即时回头也已封门、门扇阻挡、字幕和声音方位、自由观察及地下室名单。重复触发时仍只完成一次。再进入新的 Sandbox 验证日程、Reaction 和 Finale 死亡重试。
+5. Editor / Development 的默认快捷键是 Ctrl+2 和 Ctrl+7。预览使用正式演出，跳过终局回合记录与正式选择、完成信号。有 Main 的场景由 StoryGameplay 或 SandboxGameplay 的实际门触发正式演出。Quest 上另验双眼覆盖、物理转头、玩家脚底和空间声方向。
+
+**Quest 打包前**。仓库默认构建列表目前仅含 Main、NPC、Indoor、Outdoor。由 Build Profile 所有者核对实际 Quest 配置，在 Main 保持首场景的前提下启用 Shicheng_Menu 和 Shicheng_Finale。Editor 的按路径加载不会验证 APK 已打包这两个场景。
+
+**M6 自由游玩与存档**。正式完成事件由 Main 在 Credits 交接及尝试写入之后发出，Preview 走同一控制交接。A 保留庭院，B 保留地下室和封门。详见 [EndingProgress.md](EndingProgress.md)。
+
+## M7 身份、机器人与线索（设计已定稿，代码待实现，2026-11-21）
+
+与 [KuriStateSystem.md](KuriStateSystem.md) 第 6 节（换身份时的重置）、[TODO_Shicheng.md](TODO_Shicheng.md) 配套。本节**取代**旧设计中的 baseCount 4 / maxExtra 6 和"前 4 个机器人签名 UV 留言"的方案。
+
+### M7.1 前任与童谣
+
+| # | 童谣 | 名字 | 死因 | 机器人层 |
+|---|---|---|---|---|
+| 1 | 小兔子（爱吃胡萝卜） | 每次运行随机 | 危险茶 | A |
+| 2 | 小鹿（春天要回家） | 每次运行随机 | 危险茶 | A |
+| 3 | 小狐狸（想看山那边） | 每次运行随机 | 追逐时被刀杀 | B |
+| 4 | 小白猫 | **Sora**（固定） | 走到终局门口又回来，陪她直到老死 | 没有机器人；名字不划掉；葬在花坡 |
+| 5 | 小羊 = 玩家 | 随机 | — | — |
+
+- 名字池：≥ 40 个，来自多个国家，名字简短。排除 Sora。每次运行打乱一次，用完就重复。
+- 童谣的出处：书房里的一本书（待埋设）。
+
+### M7.2 身份系统 `SunshineRegistry`
+
+- 静态服务，代码放在 `Assets/Shicheng/Story/Identity/`。用 `RuntimeInitializeOnLoadMethod` 初始化，不挂在任何场景上。Start / Restart 时调用 `Reset()`。
+- 接口：
+  - `CurrentName`、`CurrentIndex`
+  - `History`：每条记录包含 name、index、cause
+  - `RecordDeath(cause)`，cause 为 Tea、Chase1 或 Finale
+  - 事件 `OnIdentityChanged`、`OnDeathRecorded`
+- `CopyRegistry`、`WristTag`、`NameTag`、`NameWall`、`GraveyardBinder` 都从这里读数据。
+
+| 死因 | 回到哪里 | 换名字 | 墓碑 | 机器人 | 名字墙清算 |
+|---|---|---|---|---|---|
+| Tea | 当天早上床边 | ✓ | ✓ | A 层 +1（最多 1 次） | ✗ |
+| Chase1 | 警报检查点 | ✓ | ✓ | B 层 +1 | ✗ |
+| Finale | 终局入口内侧 | ✓ | ✓ | C 层 +1 | ✓ |
+
+### M7.3 机器人数量与速度
+
+| 层 | 来源 | 速度（相对玩家） | 数量规则 |
+|---|---|---|---|
+| A | #1、#2，加本轮的茶死亡 | ×1.15 | 2 + min(茶死亡次数, 1)，**最多 3** |
+| B | #3，加本轮追逐战 1 的死亡 | ×1.0 | 1 + 追逐战 1 死亡次数，且**进门时 A+B ≤ 6** |
+| C | 终局内死亡 | ×0.75 | 加入后**总数 ≤ 12** |
+
+- 完全没死过就进终局：3 个机器人（2 个 A + 1 个 B）。
+- **名字墙**：记录**全部**名字，包括 #1–#3、Sora 和本轮所有死者。名字多时自动分列、缩小字号。
+- **机器人身上的名字**：在同一层内，用最新的名字替换最旧的。
+- 第 2 次及以后的茶死亡：只记上名字墙、立墓碑，不再增加机器人。
+- **外观 = 死因 = 速度**：
+  - A 层：领口有茶渍，瓷面老旧。
+  - B 层：躯干上有刀痕。
+  - C 层：崭新干净。
+- 所有数字都放在 `FinaleConfig`：aCap=3、entryCap=6、totalCap=12、三层的速度倍率。
+
+### M7.4 线索（按"死在哪里，就在哪里留下字"的原则）
+
+| 线索 | 作者 | 位置 | 性质 |
+|---|---|---|---|
+| — | #1–#3 | — | 他们没走到地下室，所以**没有**留下线索 |
+| S | Sora | 名字墙旁，用 UV 看 | 故事：*"I'm not running anymore."* 加一句童谣片段 |
+| L1–L4 | 本轮终局前的死者（茶或刀） | **写在他们机器人的背上或手臂上**，用 UV 看 | 故事，**与攻略无关** |
+| K1–K6 | 本轮终局内的死者 | 名字墙上，伴随清算动画手写出来 | **攻略关键**，固定顺序 |
+
+**L 示例**（按死因选取）
+- 茶："The tea was sweet. She was smiling." / "I just got so sleepy."
+- 刀："She called me Sunshine. That isn't my name." / "The gate opens to the same garden."
+- 通用："There are always two bowls on the table."
+
+**K 的顺序**
+1. They can't move while the light is on them.
+2. Don't walk too close. They wake up.
+3. Press A. The purple light shows what we wrote.
+4. The stained ones are fast. The clean ones are slow.
+5. Hold B to see further. Flash if they get too close.
+6. Why is the door behind us always warm?
+
+**设计意图**
+- 要读机器人身上的 UV 字，就得在 UV 模式下照着它。需要确认 UV 光能否冻住机器人：如果不能，读线索本身就带风险。
+- 终局前死得多：故事看懂了，但仍然不会过关。
+- 终局内第一次死亡之前，玩家得不到任何攻略信息。

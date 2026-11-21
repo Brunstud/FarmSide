@@ -1,0 +1,154 @@
+using System.Linq;
+using FarmSide.Finale;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+using UnityEngine.XR.Interaction.Toolkit.Locomotion;
+#endif
+
+namespace FarmSide.Menu
+{
+    public sealed partial class MenuSceneFlow
+    {
+        EndingProgress progress;
+        EndingProgress Progress => progress ??= EndingProgress.Read();
+        public CreditsMode? CompletedEnding { get; private set; }
+        internal bool FarmLifeAvailable => Progress.farmLifeUnlocked || simulateUnlock;
+        bool simulateUnlock;
+        GameObject courtyardBounds;
+
+        void ApplyMenuProgress(MenuController menu) =>
+            menu.SetProgress(revealedThisSession || Progress.revealedMenuUnlocked || simulateUnlock, FarmLifeAvailable);
+
+        void CompleteEnding(bool returned, EndingEntry entry, MenuController menu)
+        {
+            if (Ending != (returned ? EndingStage.CreditsB : EndingStage.CreditsA)) return;
+            Ending = EndingStage.PostCreditsHandoff;
+            var actor = returned && director != null ? director.actor : null;
+            var npc = returned ? actor?.transform : menu.KuriTransform;
+            var animator = returned ? actor?.motor.animator : menu.KuriAnimator;
+            var expression = returned ? actor?.linePlayer.expressions?.CurrentTag : menu.KuriExpression;
+            var before = CaptureHandoffPose(npc, animator, expression);
+
+            // Natural completion and permitted skip share this handoff. It changes ownership, not poses.
+            if (returned)
+            {
+                if (actor != null)
+                {
+                    if (!actor.motor.ResumeAtCurrentPose())
+                        Debug.LogWarning("[Finale] Kuri's standing mark is off its NavMesh. Reactions and stationary routines remain available.", actor);
+                    director.ResumeAfterEnding();
+                }
+                else Debug.LogError("[Finale] Kuri's director is unavailable. Player locomotion will still be restored.", this);
+            }
+            else
+            {
+                menu.HideEndingPages();
+                // MenuLocalSky lives on Environment, below Menu_root.
+                var localSky = menu.GetComponentInChildren<MenuLocalSky>(true);
+                if (localSky != null) localSky.ReleaseSky();
+                EnsureCourtyardBounds(menu);
+                // The authored farm occupies the courtyard footprint. Keep the same set and visible performer.
+                Debug.Log("[Finale] Ending A free roam retains the courtyard and its original Kuri.", this);
+            }
+
+            var screen = returned ? FindInScene<FinaleController>(SceneManager.GetSceneByPath(FinalePath))?.fader
+                : menu.GetComponent<ScreenFader>();
+            if (screen != null && screen.Alpha > 0.001f) screen.FadeIn(0f).MoveNext();
+            SetFarmSystems(true, allowTimeRules: false);
+            if (clock != null) clock.StartFlow(sandboxFlowSpeed);
+            else Debug.LogError("[Finale] Main's GameClock is unavailable.", this);
+            Physics.SyncTransforms();
+
+            CompletedEnding = returned ? CreditsMode.EndingB : CreditsMode.EndingA;
+            Mode = returned ? FarmRunMode.EndingBFreeRoam : FarmRunMode.PostEndingFreeRoam;
+            Ending = EndingStage.FreeRoam;
+            var after = CaptureHandoffPose(npc, animator, expression);
+            after.locked = before.locked;
+            if (before != after)
+                Debug.LogWarning($"[Finale] Pose changed during the handoff. Before {before}. After {after}.", this);
+            Debug.Log($"[Finale] {CompletedEnding} free roam (entry={entry}, previous locomotion lock={before.locked}).", this);
+            if (entry != EndingEntry.Door) return;
+            Progress.RecordCompletion(returned);
+            GameEvents.Raise(returned ? EndingBComplete : EndingAComplete);
+        }
+
+        (Vector3 rig, Quaternion rigYaw, Vector3 head, Vector3 forward, bool locked, Vector3 npc,
+            Quaternion npcRotation, int animation, string expression) CaptureHandoffPose(Transform npc, Animator animator, string expression)
+        {
+            var rig = origin.Origin.transform;
+            int state = animator != null && animator.isInitialized && animator.layerCount > 0
+                ? animator.GetCurrentAnimatorStateInfo(0).fullPathHash : 0;
+            return (rig.position, rig.rotation, origin.Camera.transform.position, FinalePlayer.FlatForward,
+                playerLocomotionLocked, npc != null ? npc.position : default, npc != null ? npc.rotation : default, state, expression);
+        }
+
+        void EnsureCourtyardBounds(MenuController menu)
+        {
+            if (courtyardBounds != null) { courtyardBounds.SetActive(true); return; }
+            var court = menu.transform.Find("Environment/Courtyard");
+            var ground = court != null ? court.GetComponent<BoxCollider>() : null;
+            if (ground == null)
+            {
+                Debug.LogWarning("[Menu] The courtyard floor collider is unavailable. Verify the free-roam boundary.", menu);
+                return;
+            }
+
+            courtyardBounds = new GameObject("Free Roam Boundary");
+            courtyardBounds.transform.SetParent(court, false);
+            courtyardBounds.layer = ground.gameObject.layer;
+            var size = ground.size;
+            var half = size * 0.5f;
+            var groundTop = ground.center + Vector3.up * half.y;
+            foreach (float side in new[] { -1f, 1f })
+            {
+                var x = courtyardBounds.AddComponent<BoxCollider>();
+                x.center = groundTop + new Vector3(side * half.x, 1.25f, 0f);
+                x.size = new Vector3(0.12f, 2.5f, size.z + 0.12f);
+                var z = courtyardBounds.AddComponent<BoxCollider>();
+                z.center = groundTop + new Vector3(0f, 1.25f, side * half.z);
+                z.size = new Vector3(size.x + 0.12f, 2.5f, 0.12f);
+            }
+        }
+
+#if UNITY_EDITOR
+        public static string EndingProgressPath => EndingProgress.FilePath;
+
+        public void ToggleSimulatedUnlock()
+        {
+            simulateUnlock = !simulateUnlock;
+            var menu = FindInScene<MenuController>(menuScene);
+            if (menu != null) ApplyMenuProgress(menu);
+        }
+
+        public void ReloadEndingProgress()
+        {
+            progress = null;
+            var menu = FindInScene<MenuController>(menuScene);
+            if (menu != null) ApplyMenuProgress(menu);
+        }
+#endif
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        [ContextMenu("Log Free Roam State")]
+        public void LogFreeRoamState()
+        {
+            var providers = origin.GetComponentsInChildren<LocomotionProvider>(true)
+                .Select(item => $"{item.name}/{item.GetType().Name}={item.isActiveAndEnabled}");
+            var inputs = FindObjectsByType<UnityEngine.XR.Interaction.Toolkit.Inputs.InputActionManager>()
+                .SelectMany(manager => manager.actionAssets)
+                .Where(asset => asset != null).Distinct()
+                .SelectMany(asset => asset.actionMaps)
+                .Select(map => $"{map.name}={map.actions.Count(action => action.enabled)}/{map.actions.Count}");
+            var body = origin.Camera.GetComponentInParent<CharacterController>();
+            string actorOwner = Mode == FarmRunMode.PostEndingFreeRoam && CompletedEnding == CreditsMode.EndingA
+                ? "Courtyard presenter" : director == null ? "None" : director.enabled
+                    ? director.Core?.ActiveLayer.ToString() ?? "Initializing" : "Ending performance";
+            Debug.Log($"[FarmSide] Mode={Mode} Ending={Ending} Source={CompletedEnding} LocomotionLocked={playerLocomotionLocked} " +
+                $"CharacterController={body != null && body.enabled} Kuri={actorOwner} " +
+                $"SavedA={Progress.endingACompleted} SavedB={Progress.endingBCompleted} FarmLife={Progress.farmLifeUnlocked}\n" +
+                $"Locomotion {string.Join(", ", providers)}\nXR actions {string.Join(", ", inputs)}", this);
+        }
+#endif
+    }
+}

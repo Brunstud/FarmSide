@@ -7,7 +7,7 @@ namespace FarmSide.Finale
 {
     public sealed class EntryGate : MonoBehaviour
     {
-        public enum GateState { Locked, Unlocked, Open }
+        public enum GateState { Locked, Unlocked, Open, Sealed }
 
         public const string SignalUnlocked = "finale:gate_unlocked";
         public const string SignalOpen = "finale:gate_open";
@@ -20,6 +20,8 @@ namespace FarmSide.Finale
 
         public GateState State { get; private set; }
         public bool CanUnlock => State == GateState.Locked && !opening;
+        internal bool RequirePhysicalAccess { get; set; }
+        internal bool UsedDebugUnlock { get; private set; }
 
         readonly Dictionary<string, float> voiceReadyAt = new();
         Transform leftHand, rightHand;
@@ -53,7 +55,8 @@ namespace FarmSide.Finale
             if (!PlayerIsPushing()) return;
             if (State == GateState.Locked)
             {
-                if (!config.SkipGateRequirements) { Speak(config.gateLockedText); return; }
+                if (RequirePhysicalAccess || !config.SkipGateRequirements) { Speak(config.gateLockedText); return; }
+                UsedDebugUnlock = true;
                 State = GateState.Unlocked;
             }
 
@@ -130,8 +133,18 @@ namespace FarmSide.Finale
             GameEvents.Raise(SignalUnlocked);
         }
 
+        internal void SealForEnding()
+        {
+            State = GateState.Sealed;
+            opening = false;
+            SetAngle(0f);
+            leaf.enabled = true;
+            enabled = false;
+        }
+
         public void OpenImmediately()
         {
+            if (State == GateState.Sealed) return;
             SetAngle(1f);
             if (leaf != null) leaf.enabled = false;
             opening = false;

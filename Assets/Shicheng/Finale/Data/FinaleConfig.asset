@@ -12,6 +12,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a039544a52ee3ed4487e38371fcae671, type: 3}
   m_Name: FinaleConfig
   m_EditorClassIdentifier: Assembly-CSharp::FarmSide.Finale.FinaleConfig
+  endingBSet: {fileID: 1339097398081578021, guid: 53da3343120634d47af97983b445f201, type: 3}
+  sealDoorClose: {fileID: 0}
+  sealHammer: {fileID: 0}
+  sealTape: {fileID: 0}
+  sealFinalHit: {fileID: 0}
   roomWidth: 15
   roomLength: 27
   ceilingHeight: 2.6
@@ -602,6 +607,7 @@ MonoBehaviour:
   scrapeClip: {fileID: 0}
   writeClip: {fileID: 0}
   tagClickClip: {fileID: 0}
+  finaleAudio: {fileID: 0}
   characterNames:
   - Alex
   - Sam

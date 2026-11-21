@@ -11,7 +11,7 @@ using UnityEngine.SceneManagement;
 namespace FarmSide.Story.EditorTools
 {
     /// <summary>
-    /// P3a: FarmSide/Story/Integration Check. Collects what the story needs from the scenes and from teammates
+    /// P3a: FarmSide/Tools/Validation/Story/Integration Check. Collects what the story needs from the scenes and from teammates
     /// (NPCPoint ids, forbidden_* / exit_* areas, signals to raise) and what it sends out (emit / unlock / hint,
     /// state signals), compares them with every loaded scene, checks the player's tag, and writes
     /// Assets/Shicheng/Docs/Integration_Checklist.md (Chinese, to send to teammates).
@@ -54,7 +54,7 @@ namespace FarmSide.Story.EditorTools
             if (!n.Sources.Contains(source)) n.Sources.Add(source);
         }
 
-        [MenuItem("FarmSide/Story/Integration Check")]
+        [MenuItem("FarmSide/Tools/Validation/Story/Integration Check", false, 1020)]
         public static void Run()
         {
             // ---- what the story uses
@@ -172,7 +172,7 @@ namespace FarmSide.Story.EditorTools
             int missingAreas = areas.Keys.Count(a => !sceneAreas.ContainsKey(a)) + (hasForbidden ? 0 : 1) + (hasExit ? 0 : 1);
             var md = new StringBuilder();
             md.Append("# FarmSide NPC（剧情系统）接入清单\n\n");
-            md.Append($"由 `FarmSide/Story/Integration Check` 自动生成：{DateTime.Now:yyyy-MM-dd HH:mm}。\n");
+            md.Append($"由 `FarmSide/Tools/Validation/Story/Integration Check` 自动生成：{DateTime.Now:yyyy-MM-dd HH:mm}。\n");
             md.Append($"检查的场景：{(sceneNames.Count > 0 ? string.Join("、", sceneNames) : "（无）")}。\n\n");
             md.Append($"**汇总**：点位缺 {missingPoints} 个 · 区域缺 {missingAreas} 项 · 玩家标签 {(playerOk ? "OK" : "需处理")} · 区域设置问题 {areaProblems.Count} 个\n\n");
 

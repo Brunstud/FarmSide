@@ -12,7 +12,7 @@ namespace FarmSide.Finale.EditorTools
         const string GatePath = PrefabFolder + "/EntryGate.prefab";
         const string KeyPath = PrefabFolder + "/Key.prefab";
 
-        [MenuItem("FarmSide/Finale/Build Entry Gate and Key Prefabs")]
+        [MenuItem("FarmSide/Tools/Build/Finale/Build Entry Gate and Key Prefabs", false, 1020)]
         public static void BuildPrefabs()
         {
             var config = FinaleMenus.GetOrCreateConfig();

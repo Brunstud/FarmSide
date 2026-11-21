@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
+using FarmSide.Menu;
 using DeskSide.Avatar;
 using UnityEngine;
+using UnityEngine.AI;
 
 namespace FarmSide.Story.Runtime
 {
@@ -82,7 +84,7 @@ namespace FarmSide.Story.Runtime
         public bool autoSave = true;
 
         [Header("Debug")]
-        public string startTask = "test_p2_morning";
+        public string startTask = "";
         [Tooltip("P3a: applied first on Play (Editor / Development Build).")]
         public DebugStartOptions debugStart = new DebugStartOptions();
 
@@ -106,6 +108,54 @@ namespace FarmSide.Story.Runtime
         readonly RaycastHit[] hits = new RaycastHit[16];
         Transform playerHead;
         CharacterController playerRig;
+        bool managedFarmSession, farmStoryStarted;
+        readonly HashSet<string> reportedRoutinePoints = new();
+
+        bool postEndingControl;
+        NavMeshPath postEndingPath;
+
+        bool CanNavigateRoutine(string id)
+        {
+            if (postEndingControl && !actor.motor.CanNavigate) return false;
+            if (NPCPoint.All.TryGetValue(id, out var point) && point != null && point.isActiveAndEnabled &&
+                point.gameObject.scene.path == MenuFarmSpawn.NpcScenePath &&
+                point.TryGetComponent<StoryPointPlacement>(out var placement) && placement.Configured &&
+                placement.PointId == id && NavMesh.SamplePosition(point.transform.position, out var hit, 0.25f, NavMesh.AllAreas) &&
+                (!postEndingControl || (actor.motor.Agent.CalculatePath(hit.position, postEndingPath ??= new NavMeshPath()) &&
+                    postEndingPath.status == NavMeshPathStatus.PathComplete)))
+                return true;
+
+            if (reportedRoutinePoints.Add(id))
+                Debug.LogWarning($"[Story] Routine skipped '{id}'. Configure its StoryPoints marker on the farm NavMesh.", this);
+            return false;
+        }
+
+        internal void ConfigureFarmSession(bool sandbox)
+        {
+            managedFarmSession = true;
+            autoRunStory = false;
+            controlClock = !sandbox;
+            idleMode = sandbox ? IdleClockMode.Flow : IdleClockMode.Fixed;
+            if (sandbox)
+            {
+                startClockFlow = false;
+                autoSave = false;
+            }
+        }
+
+        internal StoryTask Day1Intro => Library?.Find("intro_wake");
+
+        internal bool BeginDay1()
+        {
+            var intro = Day1Intro;
+            if (!managedFarmSession || !controlClock || Core == null || !actor.IsReady || farmStoryStarted ||
+                intro == null || intro.Priority != TaskPriority.Story || !Core.StartTaskById(intro.Id))
+                return false;
+
+            farmStoryStarted = true;
+            Core.AutoRunStory = autoRunStory = true;
+            return true;
+        }
 
         // ------------------------------------------------------------------ content (Start and F10)
 
@@ -162,10 +212,10 @@ namespace FarmSide.Story.Runtime
 
             c.ParseErrors = StoryValidator.CountErrors(c.Library.Issues) + StoryValidator.CountErrors(tableIssues);
 
-            ICollection<string> points = NPCPoint.All.Count > 0 ? NPCPoint.All.Keys : null;
+            ICollection<string> points = managedFarmSession || NPCPoint.All.Count > 0 ? NPCPoint.All.Keys : null;
             c.Issues = StoryValidator.Validate(c.Library, points, p => Resources.Load<AudioClip>(p) != null, externalKeys);
             c.Issues.AddRange(tableIssues);
-            c.Routine.Validate(points, c.Issues, Settings.sleepPoint);
+            c.Routine.Validate(managedFarmSession ? null : points, c.Issues, Settings.sleepPoint);
             return c;
         }
 
@@ -202,7 +252,7 @@ namespace FarmSide.Story.Runtime
             var content = BuildContent(false);
             Library = content.Library;
             Routine = content.Routine;
-            Planner = new RoutinePlanner(Routine, Settings);
+            Planner = new RoutinePlanner(Routine, Settings, managedFarmSession ? CanNavigateRoutine : null);
 
             // State + blackboard
             State = new NpcStateModel(Settings, Environment.TickCount);
@@ -234,6 +284,8 @@ namespace FarmSide.Story.Runtime
 
             Core = new Director(Library, Board, actor)
             {
+                AutoRunStory = autoRunStory,
+                AutoRunReactions = autoRunReactions,
                 PauseGrace = pauseGrace,
                 RoutineProvider = ChooseRoutine,
                 RoutineFinished = Planner.OnTaskFinished,
@@ -264,8 +316,35 @@ namespace FarmSide.Story.Runtime
             }
 
             ownsSave = !StorySaveFile.Exists;
-            if (loadOnStart) LoadGame();
-            ApplyDebugStart();
+            if (!managedFarmSession)
+            {
+                if (loadOnStart) LoadGame();
+                ApplyDebugStart();
+            }
+        }
+
+        internal void RetireForEnding()
+        {
+            autoSave = false;
+            StoryBus.Signal -= OnSignal;
+            GameClock.OnHourPassed -= OnHourPassed;
+            Core?.AbortAll();
+            enabled = false;
+        }
+
+        internal void ResumeAfterEnding()
+        {
+            postEndingControl = true;
+            autoRunStory = false;
+            farmStoryStarted = false;
+            controlClock = false;
+            autoSave = false;
+            Clock.ControlClock = false;
+            Core.AutoRunStory = false;
+            actor.SetPostEndingControl();
+            StoryBus.Signal += OnSignal;
+            GameClock.OnHourPassed += OnHourPassed;
+            enabled = true;
         }
 
         void OnDestroy()
@@ -547,7 +626,7 @@ namespace FarmSide.Story.Runtime
             bool speaking = actor.IsSpeakingNow || (actor.linePlayer != null && actor.linePlayer.IsPlaying);
             Face.Tick(State, speaking, Time.time);
 
-            Core.AutoRunStory = autoRunStory;
+            Core.AutoRunStory = autoRunStory && (!managedFarmSession || farmStoryStarted);
             Core.AutoRunReactions = autoRunReactions;
             Core.Tick();   // also ticks the StoryClock (time=frozen)
         }
@@ -683,7 +762,7 @@ namespace FarmSide.Story.Runtime
 
             Library = content.Library;
             Routine = content.Routine;
-            Planner = new RoutinePlanner(Routine, Settings);
+            Planner = new RoutinePlanner(Routine, Settings, managedFarmSession ? CanNavigateRoutine : null);
             Library.ApplyDefaults(Board);
             Rewards.Table = content.Rewards;
             State.ApplyCaughtPenalty = !Rewards.Table.Covers("story:caught");

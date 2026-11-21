@@ -32,7 +32,7 @@ namespace FarmSide.Story.Runtime
 
         [Header("Debug")]
         [Tooltip("Task id for the 'Start Task' context menu.")]
-        public string startTask = "test_p1";
+        public string startTask = "";
 
         public Blackboard Board { get; private set; }
         public StoryLibrary Library { get; private set; }

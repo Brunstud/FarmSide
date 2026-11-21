@@ -83,8 +83,8 @@ MonoBehaviour:
     - 'fed:'
     - 'swept:'
     - 'chore:'
-    sleepPoint: bed
+    sleepPoint: ''
     cookPoint: kitchen_stove
-    eatPoint: dining_chair
+    eatPoint: dining_table
     cookSeconds: 20
     eatSeconds: 15

@@ -251,7 +251,7 @@ namespace FarmSide.Finale
                 }
                 else
                 {
-                    Debug.LogWarning($"[Finale] {name}: Animator has no '{walkStateName}' state (run FarmSide/Finale/Build Chaser Prefab).", this);
+                    Debug.LogWarning($"[Finale] {name}: Animator has no '{walkStateName}' state (run FarmSide/Tools/Build/Finale/Build Chaser Prefab).", this);
                 }
                 head = animator.isHuman ? animator.GetBoneTransform(HumanBodyBones.Head) : null;
                 chest = animator.isHuman ? animator.GetBoneTransform(HumanBodyBones.Chest) : null;

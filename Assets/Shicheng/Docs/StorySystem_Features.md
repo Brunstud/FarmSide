@@ -1,11 +1,13 @@
 # FarmSide NPC 剧情系统 — 功能清单与演示方法
 
+> M4.8 已退役 StoryTest 和 test_p2。下文涉及这两项及旧 Day 1 剧情的演示为历史记录。当前使用 Open All Scenes／Sandbox 和 [StoryPoints.md](StoryPoints.md) 验证正式点位。
+
 负责人：Shicheng（NPC）。本文逐条列出已实现的功能、**在哪里演示**（场景 + 操作 + 预期现象）和**对应代码文件**。
 完整的语法 / 数值 / 键名表见 [StorySystem.md](StorySystem.md)。
 
 **约定**
 
-- 「StoryTest」= `Assets/Shicheng/Scenes/StoryTest.unity`（菜单 `FarmSide/Story/Create Story Test Scene` 生成，NpcDirector 加载 day1.story + reactions.story，
+- 「StoryTest」= `Assets/Shicheng/Scenes/StoryTest.unity`（菜单 `FarmSide/Tools/Debug/Story/Create Story Test Scene` 生成，NpcDirector 加载 day1.story + reactions.story，
   GameClock 06:00 不流动，空闲模式 Fixed）。玩家 WASD 走、Shift 加速、按住右键转视角。
 - 调试面板：Play 中按 F1 显示 / 隐藏。测试信号：数字键 1–6、Ctrl+1–6、F11（见 StorySystem.md 第 9 节）。
 - 代码路径省略前缀 `Assets/Shicheng/Story/`。
@@ -17,10 +19,10 @@
 | 功能 | 演示 | 代码 |
 | --- | --- | --- |
 | 一行一条指令的 `.story` 脚本：任务、`when` 条件、`if / else`、`call`、`var`、黑板读写 | 打开 `Data/Scripts/day1.story`；Play 后面板的 Blackboard 区显示 `intro_done` 等键随剧情变化 | `Core/StoryParser.cs`、`Core/Steps.cs`、`Core/Condition.cs`、`Core/Blackboard.cs` |
-| 错误带「文件:行」，一次报全部问题 | 在 day1.story 里故意写错一个指令 → 菜单 `FarmSide/Story/Validate All Scripts` → Console 里 `day1.story:行号 …` | `Core/StoryParser.cs`、`Core/StoryValidator.cs`、`Editor/StoryMenus.cs` |
+| 错误带「文件:行」，一次报全部问题 | 在 day1.story 里故意写错一个指令 → 菜单 `FarmSide/Tools/Validation/Story/Validate All Scripts` → Console 里 `day1.story:行号 …` | `Core/StoryParser.cs`、`Core/StoryValidator.cs`、`Editor/StoryMenus.cs` |
 | 内联台词 `say L_id "[joy]文本"`（稳定 id，可配音）、草稿台词、`line` 只定义不播放 | day1.story 全部台词；写一句 `say "草稿"` → Validate 出现「草稿台词无稳定 id，不能配音」警告 | `Core/StoryParser.cs`、`Core/StoryLibrary.cs`、`Core/LineTable.cs` |
 | 同一 id 脚本与 lines.csv 文本不一致 → 报错 | 把 `L_test_inline` 在 lines.csv 里改成别的文字 → Validate 报错（带文件:行） | `Core/StoryLibrary.cs` |
-| 菜单：把内联台词追加进 lines.csv | `FarmSide/Story/Export Inline Lines To CSV` → lines.csv 末尾出现新行，已存在的 id 被跳过并列出 | `Editor/StoryVoiceTools.cs` |
+| 菜单：把内联台词追加进 lines.csv | `FarmSide/Tools/Story/Export Inline Lines To CSV` → lines.csv 末尾出现新行，已存在的 id 被跳过并列出 | `Editor/StoryVoiceTools.cs` |
 | 台词标签（情绪 / 动作）驱动表情和字幕 | StoryTest 里任何台词：她的表情随 `[joy]` `[shy]` 变化，字幕出现在头顶 | `Runtime/NpcActor.cs`（调用已有的 NpcLinePlayer） |
 
 ## 2. 三层导演与打断
@@ -111,7 +113,7 @@
 | --- | --- | --- |
 | 按 id 自动找语音 `Resources/StoryAudio/<id>.wav/.mp3/.ogg`，没有就只放字幕与表情；有语音时口型同步 | 把任意音频改名 `L_d1_wake_1.wav` 放进 `Story/Resources/StoryAudio/` → intro_wake 第一句有声音和口型 | `Runtime/NpcActor.cs`（Say） |
 | 导入设置自动化（单声道、Vorbis 0.7、Decompress On Load、Preload） | 放进音频后看 Inspector 的导入设置 | `Editor/StoryVoiceTools.cs`（StoryAudioPostprocessor） |
-| Export TTS Script：tts_export.csv / .txt（无标签文本、首个情绪）、tts_manifest.json；只导出没语音或改过的，另有 (All) | 菜单 `FarmSide/Story/Export TTS Script (All)` → `Data/Export/` 里有 day1 的全部 31 句 | `Editor/StoryVoiceTools.cs`、`Core/Voice.cs`、`Runtime/StoryAudioConfig.cs` |
+| Export TTS Script：tts_export.csv / .txt（无标签文本、首个情绪）、tts_manifest.json；只导出没语音或改过的，另有 (All) | 菜单 `FarmSide/Tools/Story/Export TTS Script (All)` → `Data/Export/` 里有 day1 的全部 31 句 | `Editor/StoryVoiceTools.cs`、`Core/Voice.cs`、`Runtime/StoryAudioConfig.cs` |
 | 校验：缺语音汇总、文本改过需重新生成、孤儿语音文件 | 改 day1 里一句已有语音的台词 → Validate 提示「需要重新生成」 | `Core/Voice.cs`（VoiceCheck） |
 | CSV 必须是 UTF-8 | 把 lines.csv 另存为 GBK → Validate 报「用 VS Code 或 Google Sheets 导出 UTF-8」 | `Core/Voice.cs`（TextEncodingCheck） |
 
@@ -123,5 +125,5 @@
 | debugStart：指定起点任务、时刻、空闲模式、黑板值、已完成的 once 任务 | NpcDirector 勾 Debug Start：`startHour=13`、blackboard `trust=40` → Play 后直接在喂鸡时段、trust 40 | `Runtime/NpcDirector.cs` |
 | F11 满足当前等待（wait_signal / expect / wait_player / wait_hour） | 任何等待中按 F11 | `Runtime/NpcDirector.cs`（SatisfyCurrentWait） |
 | 调试面板：三层状态、时钟规则、最近奖励、缓冲信号、黑板、最近 10 条信号、存档信息 | F1 | `Runtime/StoryDebugOverlay.cs` |
-| Integration Check：汇总需要的点位 / 区域 / 信号，对照已加载场景，生成给队友的清单 | 打开 Main（含子场景）→ `FarmSide/Story/Integration Check` → `Docs/Integration_Checklist.md` | `Editor/StoryIntegrationCheck.cs` |
+| Integration Check：汇总需要的点位 / 区域 / 信号，对照已加载场景，生成给队友的清单 | 打开 Main（含子场景）→ `FarmSide/Tools/Validation/Story/Integration Check` → `Docs/Integration_Checklist.md` | `Editor/StoryIntegrationCheck.cs` |
 | EditMode 自动测试（P1–P3b，共 122 个） | Window > General > Test Runner > EditMode > Run All | `Tests/EditMode/` |

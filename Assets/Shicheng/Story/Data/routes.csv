@@ -1,6 +1,5 @@
 route_id,order,point_id,dwell_seconds
-fields,1,field_a,8
-fields,2,field_b,8
-yard,1,yard_a,5
-yard,2,yard_b,5
-yard,3,yard_c,5
+field_round,1,farmhouse_door,4
+field_round,2,farm_field,12
+night_return,1,farmhouse_door,4
+night_return,2,bed_side,5

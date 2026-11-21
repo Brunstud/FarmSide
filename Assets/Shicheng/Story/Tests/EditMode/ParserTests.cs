@@ -171,7 +171,8 @@ namespace FarmSide.Story.Tests
             string data = Path.Combine(Application.dataPath, "Shicheng/Story/Data");
             var lib = new StoryLibrary();
             lib.LoadLines(File.ReadAllText(Path.Combine(data, "lines.csv")), "lines.csv");
-            lib.AddScript("test_p1.story", File.ReadAllText(Path.Combine(data, "Scripts/test_p1.story")));
+            string fixture = Path.Combine(Application.dataPath, "Shicheng/Story/Tests/EditMode/Fixtures/test_p1.story");
+            lib.AddScript("test_p1.story", File.ReadAllText(fixture));
 
             var issues = StoryValidator.Validate(lib);
             Assert.IsEmpty(issues, string.Join("\n", issues));

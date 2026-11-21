@@ -138,6 +138,41 @@ public class NPCMotor : MonoBehaviour
 
     /// <summary>True when the agent can be given commands (enabled and on the NavMesh).</summary>
     bool AgentUsable => IsReady && Agent != null && Agent.isActiveAndEnabled && Agent.isOnNavMesh;
+    internal bool CanNavigate => AgentUsable;
+    bool resumedFromPerformance;
+
+    internal bool ResumeAtCurrentPose()
+    {
+        StopAllCoroutines();
+        resumedFromPerformance = true;
+        var filter = new NavMeshQueryFilter { agentTypeID = Agent.agentTypeID, areaMask = Agent.areaMask };
+        var position = transform.position;
+        const float bindingTolerance = 0.015f;
+        if (!NavMesh.SamplePosition(position, out var hit, bindingTolerance, filter) ||
+            (hit.position - position).sqrMagnitude > bindingTolerance * bindingTolerance)
+            return false;
+
+        // Register at the standing pose without letting the agent move the Transform on enable.
+        Agent.updatePosition = false;
+        Agent.enabled = true;
+        if (!Agent.isOnNavMesh)
+        {
+            Agent.enabled = false;
+            return false;
+        }
+        Agent.isStopped = true;
+        Agent.ResetPath();
+        traversingLink = turningInPlace = hasLastDestination = hasRequestedGoal = false;
+        currentTurn = 0;
+        goalVelocity = Vector3.zero;
+        GoalSpeed = CurrentSpeed = smoothedRootSpeed = 0f;
+        faceDirection = transform.forward;
+        lastPosition = position;
+        IsReady = true;
+        enabled = true;
+        return true;
+    }
+
     Vector3 lastDestination, goalVelocity, lastPosition;
     bool hasLastDestination;
 
@@ -187,7 +222,9 @@ public class NPCMotor : MonoBehaviour
                 if (p.nameHash == turnHash && p.type == AnimatorControllerParameterType.Int) hasTurnParam = true;
             }
         if (animator != null && !hasIsMovingParam)
-            Debug.LogWarning($"[NPCMotor] {name}: Animator has no '{isMovingParam}' bool. Run 'FarmSide/NPC/Build NPC Prefab'.");
+            Debug.LogWarning($"[NPCMotor] {name}: Animator has no '{isMovingParam}' bool. Run 'FarmSide/Tools/Build/NPC/Build NPC Prefab'.");
+
+        if (resumedFromPerformance) yield break;
 
         // Wait until a NavMesh exists under the NPC, then snap onto it.
         bool warned = false;
@@ -216,6 +253,13 @@ public class NPCMotor : MonoBehaviour
     {
         if (!IsReady || !Agent.isActiveAndEnabled) return false;
         if (!NavMesh.SamplePosition(worldPos, out var hit, 2.5f, NavMesh.AllAreas)) return false;
+        if (resumedFromPerformance)
+        {
+            var path = new NavMeshPath();
+            if (!Agent.CalculatePath(hit.position, path) || path.status != NavMeshPathStatus.PathComplete)
+                return false;
+            Agent.updatePosition = !useRootMotion;
+        }
         requestedGoal = worldPos;
         hasRequestedGoal = true;
         Agent.stoppingDistance = stopDistance;
@@ -255,7 +299,7 @@ public class NPCMotor : MonoBehaviour
     {
         if (!IsReady || !Agent.isActiveAndEnabled) return;
         float dt = Mathf.Max(Time.deltaTime, 1e-4f);
-        ResolveOverlapWithPlayer();
+        if (!resumedFromPerformance || hasRequestedGoal) ResolveOverlapWithPlayer();
 
         Vector3 moved = transform.position - lastPosition;
         moved.y = 0f;

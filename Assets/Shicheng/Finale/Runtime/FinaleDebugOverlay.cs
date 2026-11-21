@@ -46,18 +46,26 @@ namespace FarmSide.Finale
                 d?.audioHub?.ToggleMute();
             if (kb != null && kb.ctrlKey.isPressed && kb[cfg.debugLiquidationKey].wasPressedThisFrame)
                 controller.SimulateDeath();
+            bool managed = kb != null && kb.ctrlKey.isPressed &&
+                (kb[cfg.debugEscapeKey].wasPressedThisFrame || kb[cfg.debugReturnKey].wasPressedThisFrame) &&
+                FindAnyObjectByType<FarmSide.Menu.MenuSceneFlow>() != null;
+            if (managed)
+            {
+                if (kb[cfg.debugEscapeKey].wasPressedThisFrame) controller.PreviewEndingA();
+                else controller.PreviewEndingB();
+            }
             if (kb != null && IsDebugSession)
             {
                 if (kb[cfg.debugOverlayKey].wasPressedThisFrame) visible = !visible;
                 if (kb.ctrlKey.isPressed)
                 {
                     if (kb[cfg.debugCaughtKey].wasPressedThisFrame) controller.ForceCaught();
-                    if (kb[cfg.debugEscapeKey].wasPressedThisFrame) controller.ForceEscape();
+                    if (!managed && kb[cfg.debugEscapeKey].wasPressedThisFrame) controller.ForceEscape();
                     if (kb[cfg.debugRespawnKey].wasPressedThisFrame) controller.RespawnRound();
                     if (kb[cfg.debugFreezeKey].wasPressedThisFrame && d != null) d.ToggleFreezeAll();
                     if (kb[cfg.debugNoiseKey].wasPressedThisFrame) GameEvents.Raise("noise");
                     if (kb[cfg.debugReturnLightKey].wasPressedThisFrame) controller.LightReturnDoorNow();
-                    if (kb[cfg.debugReturnKey].wasPressedThisFrame) controller.ForceReturn();
+                    if (!managed && kb[cfg.debugReturnKey].wasPressedThisFrame) controller.ForceReturn();
                     if (kb[cfg.debugChaserKey].wasPressedThisFrame && d != null) d.CycleChaserMode();
                     if (kb[cfg.debugInvincibleKey].wasPressedThisFrame && d != null) d.ToggleInvincibility();
                 }
@@ -68,7 +76,8 @@ namespace FarmSide.Finale
                 AppendDebug(cfg, cfg.debugChaserLabel + " " + d.ChaserMode);
             if (d != null && d.Invincible) AppendDebug(cfg, cfg.debugInvincibleLabel);
             if (d != null && d.DebugFreezeAll) AppendDebug(cfg, cfg.debugFreezeLabel);
-            if (cfg.SkipGateRequirements) AppendDebug(cfg, cfg.debugSkipGateLabel);
+            if (cfg.SkipGateRequirements && controller.entryGate?.RequirePhysicalAccess != true)
+                AppendDebug(cfg, cfg.debugSkipGateLabel);
             if (bootstrap != null && bootstrap.StartedAtGate) AppendDebug(cfg, cfg.debugStartAtGateLabel);
             if (bootstrap != null && bootstrap.IsDevMode) AppendDebug(cfg, cfg.debugStandaloneLabel);
             string status = sb.ToString();

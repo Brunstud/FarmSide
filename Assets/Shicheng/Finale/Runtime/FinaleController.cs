@@ -1,4 +1,5 @@
 using System.Collections;
+using FarmSide.Menu;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.XR.Interaction.Toolkit.Interactors;
@@ -98,8 +99,14 @@ namespace FarmSide.Finale
             restartKeyboard?.Dispose();
         }
 
+        FarmSide.Menu.CreditsPlayer endingCredits;
+        internal void SetEndingCredits(FarmSide.Menu.CreditsPlayer credits) => endingCredits = credits;
+
         void Update()
         {
+            if (State == FinaleState.Returned && endingCredits != null && endingCredits.IsPlaying &&
+                (restartMenu.WasPressedThisFrame() || restartKeyboard?.WasPressedThisFrame() == true))
+                endingCredits.TrySkip();
             var cam = FinalePlayer.Camera;
             if (UpdateRestart(cam != null) || cam == null || config == null) return;
             Vector3 head = cam.transform.position;
@@ -114,8 +121,9 @@ namespace FarmSide.Finale
                 case FinaleState.Running:
                     if (returnDoor != null && !ReturnDoorLit && LocalZ(head) > config.returnDoorLightZ)
                         returnDoor.LightUp(config.returnDoorLightSeconds);
-                    if (Inside(exitTrigger, head)) StartCoroutine(EndingRoutine(false));
-                    else if (ReturnDoorLit && Inside(returnTrigger, head)) StartCoroutine(EndingRoutine(true));
+                    if (Inside(exitTrigger, head)) ChooseDoor(false);
+                    else if (ReturnDoorLit && Inside(returnTrigger, head)) ChooseDoor(true);
+                    else lastDoorIssue = null;
                     break;
             }
         }
@@ -176,6 +184,7 @@ namespace FarmSide.Finale
         public void LightReturnDoorNow()
         {
             if (returnDoor == null || ReturnDoorLit) return;
+            debugReturnLight = true;
             returnDoor.LightUp(config.returnDoorLightSeconds);
         }
 
@@ -262,6 +271,70 @@ namespace FarmSide.Finale
 
         /// <summary>Debug Ctrl+7 / external: return ending now (from Idle or Running).</summary>
         public void ForceReturn() => ForceEnding(true);
+
+        string lastDoorIssue;
+        bool debugReturnLight;
+        internal bool UsedDebugAccess(bool returned) =>
+            (returned && debugReturnLight) ||
+            (entryGate != null && entryGate.UsedDebugUnlock) ||
+            (darknessThreshold != null && darknessThreshold.UsedDebugAdmission) ||
+            (TryGetComponent<FinaleDevBootstrap>(out var bootstrap) && (bootstrap.IsDevMode || bootstrap.StartedAtGate));
+
+        void ChooseDoor(bool returned)
+        {
+            if (lastDoorIssue != null) return;
+            var flow = FindAnyObjectByType<MenuSceneFlow>();
+            if (flow == null) { ForceEnding(returned); return; }
+            string issue = flow.StartEnding(this, returned, preview: false);
+            if (issue != null) Debug.LogWarning("[Finale] " + issue, this);
+            lastDoorIssue = issue;
+        }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        [ContextMenu("Preview Ending A")]
+        public void PreviewEndingA() => ReportPreviewIssue(false);
+        [ContextMenu("Preview Ending B")]
+        public void PreviewEndingB() => ReportPreviewIssue(true);
+
+        void ReportPreviewIssue(bool returned)
+        {
+            var issue = TryPreviewEnding(returned);
+            if (issue != null) Debug.LogWarning($"[Finale] Preview Ending {(returned ? "B" : "A")}: {issue}", this);
+        }
+
+        public string TryPreviewEnding(bool returned)
+        {
+            if (!Application.isPlaying) return "Enter Play Mode from FarmSide > Open All Scenes.";
+            if (State != FinaleState.Idle && State != FinaleState.Running)
+                return $"Finale is in state {State}. Start a new Play session if an ending already ran.";
+
+            var flow = FindAnyObjectByType<MenuSceneFlow>();
+            return flow != null
+                ? flow.StartEnding(this, returned, true)
+                : "Main's MenuSceneFlow is unavailable. Enter Play Mode from FarmSide > Open All Scenes.";
+        }
+#endif
+
+        internal void CommitEnding(bool returned, bool preview)
+        {
+            bool running = State == FinaleState.Running;
+            State = returned ? FinaleState.Returned : FinaleState.Escaped;
+            director.Running = false;
+            director.ClearAll();
+            if (running && !preview) registry.EndRound();
+            if (vignette != null) vignette.Suppress();
+            if (darknessThreshold != null) darknessThreshold.enabled = false;
+        }
+
+        internal void RetireEndingEffects()
+        {
+            if (atmosphere != null) { atmosphere.Suppressed = true; atmosphere.Restore(); }
+            if (wristTag != null) Destroy(wristTag);
+            var lamp = HeldOrLastFlashlight();
+            PlaceFlashlightForEnding(FinalePlayer.Feet, FinalePlayer.FlatForward);
+            if (lamp != null && lamp.transform.parent == null && lamp.gameObject.scene != gameObject.scene)
+                UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(lamp.gameObject, gameObject.scene);
+        }
 
         void ForceEnding(bool returned)
         {

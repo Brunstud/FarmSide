@@ -166,9 +166,9 @@ namespace FarmSide.Story
         public string[] suspiciousItems = { "knife", "cellar_key", "matches", "lockpick" };
 
         [Header("Routine needs")]
-        public string sleepPoint = "bed";
+        public string sleepPoint = "";
         public string cookPoint = "kitchen_stove";
-        public string eatPoint = "dining_chair";
+        public string eatPoint = "dining_table";
         public float cookSeconds = 20f;
         public float eatSeconds = 15f;
 
