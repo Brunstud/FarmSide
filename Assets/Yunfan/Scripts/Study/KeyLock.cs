@@ -14,6 +14,7 @@ namespace Yunfan
         public Vector3 push;            // world impulse on the door, applied at pushAt
         public Transform pushAt;
         public GameObject[] switchOn;
+        public GameObject[] switchOff;  // e.g. the false wall over the cellar doorway
         public string missingHint;
         public string insertedMessage;
         public string openMessage;
@@ -66,6 +67,7 @@ namespace Yunfan
             TutorialPopup.CompleteFor(this);
             if (door != null) Release(door, push, pushAt.position);
             foreach (var go in switchOn) go.SetActive(true);
+            foreach (var go in switchOff) go.SetActive(false);
             if (taskId != "") TaskTracker.Report(taskGroup, taskId);
             if (openEvent != "") GameEvents.Raise(openEvent);
         }
