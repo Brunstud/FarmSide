@@ -5,12 +5,12 @@ using UnityEngine;
 namespace FarmSide.Story.Runtime
 {
     /// <summary>
-    /// Placeholder overhead label for activities, e.g. "[浇水]". World-space TextMeshPro that always faces the
-    /// player camera. Created on demand by NpcActor; can also be placed by hand.
+    /// Overhead label for activities, e.g. "Cooking…" (P1: English text without brackets, subtitle font). World-space
+    /// TextMeshPro that always faces the player camera. Created on demand by NpcActor; can also be placed by hand.
     /// </summary>
     public class ActivityLabel : MonoBehaviour
     {
-        [Tooltip("Font with CJK glyphs. Empty = the subtitle system's Chinese font (KuriSubtitle SubtitleFontSet).")]
+        [Tooltip("Empty = the subtitle system's English font (KuriSubtitle SubtitleFontSet, falls back to its CJK font).")]
         public TMP_FontAsset font;
         public float fontSize = 2.4f;
         public Color color = new Color(1f, 0.92f, 0.55f);
@@ -30,7 +30,7 @@ namespace FarmSide.Story.Runtime
                 go.transform.SetParent(transform, false);
                 text = go.AddComponent<TextMeshPro>();
             }
-            var f = font != null ? font : SubtitleFontSet.Resolve(null, SubtitleLanguage.Zh);
+            var f = font != null ? font : SubtitleFontSet.Resolve(null, SubtitleLanguage.En);
             if (f != null) text.font = f;
             text.fontSize = fontSize;
             text.color = color;

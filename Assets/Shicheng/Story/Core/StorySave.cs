@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using FarmSide.Story.Identity;
 using UnityEngine;
 
 namespace FarmSide.Story
@@ -55,19 +56,27 @@ namespace FarmSide.Story
         public bool hasNpc;
         public Vector3 npcPosition;
         public float npcYaw;
+        /// <summary>P1 (version 2): the control floor of this identity (raised by Tea deaths).</summary>
+        public float controlFloor;
+        /// <summary>P1 (version 2): the run's identities (SunshineRegistry): seed, names, deaths.</summary>
+        public bool hasIdentity;
+        public IdentitySnapshot identity = new IdentitySnapshot();
     }
 
     /// <summary>
     /// P3b: capture / restore of the story state. Pure data in and out (the file and the NavMesh warp are the
     /// Runtime's job): blackboard, the 8 NPC stats, once / cooldown history, reward once-records, the running story
     /// task, the GameClock hour and idle mode, and the NPC's pose.
+    /// P1 (version 2): the KuriStateSystem v1.1 stats (mood is derived and not saved), the control floor and the
+    /// identity run (SunshineRegistry). Version 1 files load: longing / mask_crack / mood are dropped with a warning,
+    /// the new stats (affection, control, anxiety) take their defaults for the current identity.
     /// </summary>
     public static class StorySave
     {
-        public const int CurrentVersion = 1;
+        public const int CurrentVersion = 2;
 
         public static StorySaveData Capture(Director director, Blackboard board, NpcStateModel state, RewardBook rewards,
-            StoryClock clock, bool hasNpc = false, Vector3 npcPosition = default, float npcYaw = 0f)
+            StoryClock clock, bool hasNpc = false, Vector3 npcPosition = default, float npcYaw = 0f, SunshineIdentity identity = null)
         {
             var data = new StorySaveData { version = CurrentVersion, savedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) };
 
@@ -78,8 +87,14 @@ namespace FarmSide.Story
                 data.blackboard.Add(new SaveValue { key = kv.Key, kind = KindName(kv.Value.Kind), value = Encode(kv.Value) });
             }
 
-            for (int i = 0; i < NpcStateModel.Count; i++)
+            for (int i = 0; i < NpcStateModel.StatCount; i++)
                 data.stats.Add(new SaveStat { name = NpcKeys.Stats[i], value = state.Get((NpcStat)i) });
+            data.controlFloor = state.ControlFloor;
+            if (identity != null)
+            {
+                data.hasIdentity = true;
+                data.identity = identity.Capture();
+            }
 
             data.completed.AddRange(director.Completed);
             data.completed.Sort(string.CompareOrdinal);
@@ -133,6 +148,7 @@ namespace FarmSide.Story
             if (data.rewardOnce == null) data.rewardOnce = new List<string>();
             if (data.currentStory == null) data.currentStory = "";
             if (data.idleMode == null) data.idleMode = "";
+            if (data.identity == null) data.identity = new IdentitySnapshot();
             if (data.version > CurrentVersion)
                 StoryLog.Warn($"[Story] save file version {data.version} is newer than this build ({CurrentVersion}); reading what is known, the rest is ignored.");
             return data;
@@ -142,8 +158,11 @@ namespace FarmSide.Story
         /// Restore the saved state into the running objects. Running tasks are aborted; the saved story task (if any)
         /// starts again from its first step on the next Tick. Missing fields keep their defaults (var declarations
         /// fill missing blackboard keys; no hour = the clock is left alone).
+        /// P1: restoreIdentity receives the saved identity run (version 2) and returns the restored run (NpcDirector:
+        /// SunshineRegistry.Restore); stats missing from the file take the defaults of that identity.
         /// </summary>
-        public static void Apply(StorySaveData data, Director director, Blackboard board, NpcStateModel state, RewardBook rewards, StoryClock clock)
+        public static void Apply(StorySaveData data, Director director, Blackboard board, NpcStateModel state, RewardBook rewards, StoryClock clock,
+            Func<IdentitySnapshot, SunshineIdentity> restoreIdentity = null)
         {
             if (data == null) return;
 
@@ -165,9 +184,10 @@ namespace FarmSide.Story
                 }
             director.Library.ApplyDefaults(board);
 
-            if (data.stats != null)
-                foreach (var s in data.stats)
-                    if (s != null && NpcKeys.TryStat(s.name, out var stat)) state.Set(stat, s.value, true);
+            // P1: identity first (the stat defaults depend on it).
+            SunshineIdentity run = null;
+            if (data.hasIdentity && data.identity != null && restoreIdentity != null) run = restoreIdentity(data.identity);
+            ApplyStats(data, state, run);
             state.WriteTo(board);
 
             if (rewards != null)
@@ -191,6 +211,49 @@ namespace FarmSide.Story
                 else
                     director.StartTaskById(data.currentStory);
             }
+        }
+
+        /// <summary>
+        /// P1: stats from the file; removed v1 stats (longing, mask_crack, stored mood) are dropped with a warning; stats
+        /// the file lacks take the defaults of the current identity (trust start, control floor).
+        /// </summary>
+        static void ApplyStats(StorySaveData data, NpcStateModel state, SunshineIdentity run)
+        {
+            if (data.stats == null || data.stats.Count == 0) return;   // no stats in the file: the model keeps its values
+            var s = state.Settings;
+            int index = run != null ? run.CurrentIndex : s.firstPlayerIndex;
+            int teaDeaths = run != null ? run.TeaDeaths : 0;
+            float floor = data.version >= 2 ? data.controlFloor : s.ControlFloor(teaDeaths);
+            state.SetControlFloor(floor);
+
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            var dropped = new List<string>();
+            if (data.stats != null)
+                foreach (var st in data.stats)
+                {
+                    if (st == null || string.IsNullOrEmpty(st.name)) continue;
+                    if (NpcKeys.TryStat(st.name, out var stat))
+                    {
+                        state.Set(stat, st.value, true);
+                        seen.Add(st.name);
+                    }
+                    else dropped.Add(st.name);
+                }
+            if (dropped.Count > 0)
+                StoryLog.Warn($"[Story] save (version {data.version}): dropped old stat(s) {string.Join(", ", dropped)} (state migration: longing -> anxiety, mask_crack -> control, mood is derived).");
+
+            var defaulted = new List<string>();
+            for (int i = 0; i < NpcStateModel.StatCount; i++)
+            {
+                var stat = (NpcStat)i;
+                if (seen.Contains(NpcKeys.Stats[i])) continue;
+                float v = stat == NpcStat.Trust ? s.TrustStart(index) : stat == NpcStat.Control ? floor : s.Start(stat);
+                state.Set(stat, v, true);
+                defaulted.Add(NpcKeys.Stats[i]);
+            }
+            if (defaulted.Count > 0 && data.stats != null && data.stats.Count > 0)
+                StoryLog.Warn($"[Story] save (version {data.version}): no value for {string.Join(", ", defaulted)}; using the defaults of identity #{index}.");
+            if (state.Get(NpcStat.Control) < floor) state.Set(NpcStat.Control, floor, true);
         }
 
         // ------------------------------------------------------------------ values

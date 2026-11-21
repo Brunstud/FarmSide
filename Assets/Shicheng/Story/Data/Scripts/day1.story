@@ -2,7 +2,8 @@
 # Entry: intro_wake (MenuSceneFlow -> NpcDirector.BeginDay1). Every beat is a once story task chained by d1.* keys.
 # Lines: English, invite never command, say where things are, no pointing, no demonstrations (KuriCharacterBible 2.2 / 26 / 27).
 # Each line is followed by a Chinese reference comment (中文对照).
-# affection is a script variable for now (state-system migration is P1; it will map onto the new stat).
+# affection is the NPC state stat (P1, KuriStateSystem v1.1): it starts at 30 for #5 and 'reward affection N' adds to it
+# (it only grows). Day 1-2 the story is its only writer.
 # B2 (P0 wrap-up): pose sit|lie|stand [at=<point>] (tea, stargazing), receive <item> (she takes the tea cup from the
 # player's hand and raises gift:tea_cup), release; the sleep transition (SleepController) subscribes to vision:drowsy /
 # sleep:request, adds a day and raises player_awake.
@@ -11,7 +12,6 @@
 #   (inner voice uses the think command: pale blue caption in front of the player, never voiced)
 # Signals from teammates are listed in Docs/Day1_BeatSheet.md ("需要队友的信号").
 
-var affection 30
 var day 1
 var d1.wake false
 var d1.dressed false

@@ -3,7 +3,7 @@
 > 版本：v1.1（2026-11-21，根据剧情总脉络 v0.2 修订） · 负责人：Shicheng
 > 依据：[KuriCharacterBible.md](KuriCharacterBible.md) V1.0（第 8 章「不服从容忍度与 Stats」、第 23 章「三层导演」）
 > 用途：这是 NPC 的**行为由什么决定、数值怎么算、怎样调整手感**的唯一依据。Reaction、查看玩家的系统、危险茶、追逐战 1 和结局 B 的行为都由本文的状态驱动。
-> 状态：**设计已定稿，代码待迁移**。现有代码仍是旧的 8 个状态：energy / hunger / trust / suspicion / longing / mood / detection / mask_crack。迁移方案见第 9 节。
+> 状态：**已实现（P1-a，2026-11-21）**。代码：`Story/Core/NpcState.cs`（状态模型）、`Story/Core/DailyRoutine.cs`（日常）、`Story/Identity/`（身份），接线在 `Story/Runtime/NpcDirector.cs`。标注 🅿2 的部分（找人和查看、尾随、闪现、危险茶、"嗯？"表现、委托系统）是 P2。实现中的取舍和偏差见第 10 节。
 
 ---
 
@@ -49,7 +49,7 @@
 
 ## 3. 每个状态的详细规则
 
-所有速率按**真实秒**计算，可在 `NpcStatsConfig` 中调整。括号里是默认值。
+所有速率按**真实秒**计算（体力例外：按游戏小时），可在 `NpcStatsConfig` 中调整。括号里是默认值。
 
 ### 3.1 energy（体力）
 - **初始值**：90。
@@ -275,7 +275,7 @@ mood = 50 + 0.3·(affection − 50) + 0.2·(trust − suspicion)
   - 在 Sandbox 用 `[` `]` 调整 suspicion，可以看到查看频率和方式的变化。
   - 把 control 调到 60、80、100，分别演示跟随、闪现、危险茶。
 
-## 9. 从旧状态迁移
+## 9. 从旧状态迁移（✅ P1-a 已完成）
 
 | 旧 | 新 | 处理 |
 |---|---|---|
@@ -296,3 +296,26 @@ mood = 50 + 0.3·(affection − 50) + 0.2·(trust − suspicion)
 - 调试面板
 - StorySave（版本号 +1，兼容旧档）
 - EditMode 测试
+
+---
+
+## 10. 实现说明与偏差（P1-a，2026-11-21）
+
+已实现：第 3 节全部规则（3.4 的委托任务只提供接口）、第 5 节的阶段、第 6 节的身份更替、第 8 节的调试面板（查看倒计时除外）、第 9 节的迁移。
+
+| 条目 | 实现 | 与设计的差别 / 说明 |
+| --- | --- | --- |
+| 阶段判定 | `StatPhase`：Story（正式剧情 Day 1–2）/ Free（`mode.free`，Day 3 起）/ Settled（Farm Life、Sandbox）/ EndingB（结局 B 交还 NPC 之后） | 追逐战 1 的冻结（suspicion、control）是 P3，现在没有单独的阶段 |
+| 体力 | 按游戏小时：GameClock 每帧走过的小时数 × 活动的 `energy_per_game_hour`（走路 / 无活动 −5，睡 +11） | 时钟**跳转**（入睡转场、剧情 `clock jump`）时不按当时的活动算，而按睡眠规则每 0.25 h 一步模拟。时钟不走时体力不变（Day 1–2 的 Fixed 时间里只在跳时间时变化） |
+| 睡眠硬规则 | 状态模型给出 `WantsSleep`，日常跟随 | 01:00–08:00 内睡足（≥ 90）起床后，同一晚不再被 01:00 规则拉回去睡；"到 08:00 必起"判定为时钟**经过** 08:00（所以白天小睡只会在 ≥ 90 时醒） |
+| 饥饿 | 按真实秒 +0.03/s | 时钟跳转不增加饥饿 |
+| affection 被动增长 | 她在做活动（不含睡觉、不在走路）且玩家 3 m 内 +0.02/s | 只在 Free / Settled；Day 1–2 只有剧情写入；rewards.csv 也只在 Day 3 起和 Farm Life / Sandbox 生效 |
+| anxiety | 共处 = 她看得见玩家（视野射线）且玩家视锥（±55°）里有她、距离 ≤ 6 m；或剧情层正在运行任务 | **Day 1–2 也积累**（第 5 节没有禁止；否则追逐战 1 前几乎都是低档）。互相可见只做一次射线（她→玩家），视线是对称的 |
+| detection | 可疑行为 = 在可疑区域（`suspiciousAreas` 或 `forbidden_*`）、拿着关键道具（`suspiciousItems`）、动门后 4 s 内 | 同时有多种行为时写入**最重的一项**，不累加。"她从没带你去过"现在用区域列表表示（没有"带去过"的记录），需要时再加 |
+| detection 50 | 发 `kuri:hm`，回到 0 才会再次发 | 表现是 P2 |
+| detection 100 | 按行为写 suspicion，发 `story:caught`，归零 | 旧的"被抓 trust −10 / suspicion +30"（rewards.csv `story:caught` 行）删除 |
+| control | 积分 + 下限；`control_tier` 0–5 | 等级行为是 P2；对话距离暂时固定 2.0 m（`talkDistance`），P2 按等级缩短 |
+| 只升的状态 | 脚本往下写被忽略并警告；调试面板可以强制 | 存档读取、身份更替也是强制写入 |
+| mood | 实时公式，不平滑 | 旧的"冷脸"（suspicion ≥ 40）和面具裂缝表情闪烁删除；保留 `env:flicker`（suspicion ≥ 70）和 `story:suspicion_max` 两个旧信号，场景可能已订阅 |
+| 存档 | StorySave 版本 2：8 个状态 + control 下限 + 身份（种子、历任名字、死亡记录） | 版本 1 存档：longing / mask_crack / mood 丢弃并警告；缺少的新状态取当前身份的默认值；文件里完全没有状态时不改动 |
+| 调试 | F1：8 个状态条 + mood、P 值、control 等级名、阶段、身份、是否想睡；Story Signal Panel「状态」区：每个状态一个滑条、模拟死亡 Tea / Chase1 / Finale | 查看倒计时是 P2 |

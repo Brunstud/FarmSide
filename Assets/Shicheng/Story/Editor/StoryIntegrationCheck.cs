@@ -36,7 +36,8 @@ namespace FarmSide.Story.EditorTools
         static readonly (string Signal, string Meaning)[] StateOutputs =
         {
             ("env:flicker", "suspicion ≥ 70，每 20 s 一次：场景实现灯光闪烁"),
-            ("story:caught", "detection 到 100：被抓"),
+            ("story:caught", "detection 到 100：被抓（P1：按行为写入 suspicion）"),
+            ("kuri:hm", "P1：detection 到 50：她「嗯？」一声（表现在 P2）"),
             ("story:suspicion_max", "suspicion 到 100"),
             ("task_done:<剧情/反应任务 id>", "剧情 / 反应任务正常结束（Director 自动发出）"),
         };
@@ -102,7 +103,7 @@ namespace FarmSide.Story.EditorTools
             // Signals the NPC itself produces (so they are not asked from teammates).
             var emitted = new SortedDictionary<string, Need>(StringComparer.Ordinal);
             foreach (var r in refs.SignalsEmitted) AddNeed(emitted, r.Id, $"{r.File}:{r.Line}");
-            var internalSignals = new List<string> { "env:flicker", "story:caught", "story:suspicion_max" };
+            var internalSignals = new List<string> { "env:flicker", "story:caught", "story:suspicion_max", "kuri:hm" };
             foreach (var t in lib.Tasks)
                 if (t.Priority != TaskPriority.Routine) internalSignals.Add("task_done:" + t.Id);
             internalSignals.AddRange(emitted.Keys);

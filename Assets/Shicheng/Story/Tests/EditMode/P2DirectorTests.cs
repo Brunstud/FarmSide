@@ -300,7 +300,7 @@ namespace FarmSide.Story.Tests
         }
 
         [Test]
-        public void ImpatientNudgeWhenLongingIsHigh()
+        public void ImpatientNudgeWhenAnxietyIsHigh()
         {
             var lib = Load(
                 "task t\n" +
@@ -314,7 +314,7 @@ namespace FarmSide.Story.Tests
             TickAt(runner, actor, 5);
             Assert.AreEqual(1, actor.Count("say L_n"));
 
-            board.Set("longing", 80f);
+            board.Set("anxiety", 80f);   // P1: longing was replaced by anxiety
             TickAt(runner, actor, 7.5);   // nudge 1 over
             TickAt(runner, actor, 12.5);  // second nudge, impatient
             Assert.AreEqual(1, actor.Count("say L_n_impatient"));
@@ -349,7 +349,7 @@ namespace FarmSide.Story.Tests
                 "task t priority=reaction cooldown=5 when player_idle and trust >= 30\n" +   // 1
                 "  set player_idle false\n" +                                              // 2 read-only
                 "  set door_tampered false\n" +                                            // 3 allowed
-                "  add mask_crack 3\n" +                                                   // 4 allowed
+                "  add control 3\n" +      // P1: was mask_crack                                                   // 4 allowed
                 "end\n");
             var issues = StoryValidator.Validate(lib);
             Assert.AreEqual(1, issues.Count, string.Join("\n", issues));

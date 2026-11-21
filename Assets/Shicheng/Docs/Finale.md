@@ -450,7 +450,7 @@ Main 上现有的 `MenuSceneFlow.Ending` 记录转场、欢迎、封门、Credit
 
 **M6 自由游玩与存档**。正式完成事件由 Main 在 Credits 交接及尝试写入之后发出，Preview 走同一控制交接。A 保留庭院，B 保留地下室和封门。详见 [EndingProgress.md](EndingProgress.md)。
 
-## M7 身份、机器人与线索（设计已定稿，代码待实现，2026-11-21）
+## M7 身份、机器人与线索（设计已定稿；M7.2 身份系统和名字来源已接入（P1-a，2026-11-21），M7.3 / M7.4 待实现（P3））
 
 与 [KuriStateSystem.md](KuriStateSystem.md) 第 6 节（换身份时的重置）、[TODO_Shicheng.md](TODO_Shicheng.md) 配套。本节**取代**旧设计中的 baseCount 4 / maxExtra 6 和"前 4 个机器人签名 UV 留言"的方案。
 
@@ -476,6 +476,25 @@ Main 上现有的 `MenuSceneFlow.Ending` 记录转场、欢迎、封门、Credit
   - `RecordDeath(cause)`，cause 为 Tea、Chase1 或 Finale
   - 事件 `OnIdentityChanged`、`OnDeathRecorded`
 - `CopyRegistry`、`WristTag`、`NameTag`、`NameWall`、`GraveyardBinder` 都从这里读数据。
+
+**已实现（P1-a，2026-11-21）**
+
+- 代码：`Story/Identity/SunshineIdentity.cs`（纯逻辑）、`SunshineRegistry.cs`（静态门面，`BeforeSceneLoad` 开一局）、`GraveyardSync.cs`；
+  `Story/Identity/FarmSide.Story.Identity.asmref` 把这个文件夹并入 `FarmSide.Story.Core` 程序集（测试可以直接用）。
+- 名字池：`Story/Resources/SunshineNames.csv`（45 个、多国、2–5 个字母为主，每行一个，`#` 注释），找不到时用代码里同样的内置列表。
+  每局用本局种子打乱一次：#1、#2、#3 取前三个，#4 固定 Sora，玩家 #5 取第四个，之后每次死亡取下一个，用完从头重复。
+- 菜单 Start / Restart（`MenuController.RequestFarmEntry`）调用 `SunshineRegistry.Reset()`：新种子、重新打乱、回到 #5。Farm Life 不重置。
+- 接口：`CurrentName`、`CurrentIndex`、`Seed`、`Predecessors`（#1–#3）、`History`（本局死者：name / index / cause）、`RecordDeath(Tea|Chase1|Finale)`、
+  `PreFinaleTeaDeaths`、`PreFinaleChase1Deaths`、`FinaleDeaths`；事件 `OnIdentityChanged`、`OnDeathRecorded`，以及 `OnRunStarted`（新的一局 / 读档恢复）。
+- 手表：`PlayerIdentity.Provider` = `SunshineRegistry.CurrentName`（`Story/Runtime/IdentityBindings.cs`）。
+- 终局：`CopyRegistry.CurrentName` 就是注册表的当前名字（WristTag / NameTag 都经过它）；`InitialNames` = #1–#3 + 本局终局前的死者（Tea / Chase1），
+  **数量仍是 FinaleConfig.InitialRobotCount（4）**，名字不够时循环使用（所以没死过时第 4 个机器人和名字墙会重复 #1 的名字，P3 分层后消失）；
+  终局内每次死亡（被抓、放弃、调试）调用 `RecordDeath(Finale)`。机器人数量、清算、UV 留言的行为没有改。`FinaleConfig.characterNames` 不再使用。
+- 墓园（Zijian 的 `IGraveyard`）：新的一局、读档恢复、或 `Graveyard.Registered` 时全量同步：`Reset(本局种子)` → `SetFixedNames("Sora", #1–#3)` →
+  按顺序对本局所有死者 `AddGrave`；之后每次死亡 `AddGrave(刚死去的名字)`（返回 false = 写进纪念碑，不用处理）。`Graveyard.Current` 为空时什么也不做，等注册后补发。
+- 状态：`OnIdentityChanged` 时 NpcDirector 按 KuriStateSystem 第 6 节重置。
+- 存档：StorySave 版本 2 保存种子、名字游标、#1–#3、当前名字和编号、死亡记录。
+- 调试：Story Signal Panel「状态」区的「模拟死亡 Tea / Chase1 / Finale」按钮，并显示当前身份、历任、墓园连接状态。
 
 | 死因 | 回到哪里 | 换名字 | 墓碑 | 机器人 | 名字墙清算 |
 |---|---|---|---|---|---|

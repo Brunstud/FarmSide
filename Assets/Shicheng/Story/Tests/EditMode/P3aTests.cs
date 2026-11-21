@@ -586,14 +586,15 @@ namespace FarmSide.Story.Tests
 
     public class RewardTests : P3aTestBase
     {
+        // P1: columns signal,affection,trust,suspicion,once,note.
         const string Csv =
-            "signal,trust,suspicion,longing,once,note\n" +
-            "lesson_done:*,5,0,0,true,完成教学\n" +
-            "task_done:indoor_*,3,-3,0,false,室内家务\n" +
-            "task_done:outdoor_*,3,-3,0,false,室外农活\n" +
-            "watered:*,1,0,0,false,浇水\n" +
-            "fed:*,1,0,0,false,喂动物\n" +
-            "story:caught,-10,30,0,false,被抓\n";
+            "signal,affection,trust,suspicion,once,note\n" +
+            "lesson_done:*,0,5,0,true,完成教学\n" +
+            "task_done:indoor_*,1,3,0,false,室内家务\n" +
+            "task_done:outdoor_*,1,3,0,false,室外农活\n" +
+            "watered:*,1,1,0,false,浇水\n" +
+            "fed:*,1,1,0,false,喂动物\n" +
+            "gift:carrot,4,0,0,false,她喜欢的菜\n";
 
         static RewardBook Book(Blackboard board, string csv = Csv)
         {
@@ -611,12 +612,15 @@ namespace FarmSide.Story.Tests
             Assert.AreEqual(6, book.Table.Rules.Count);
             Assert.AreEqual(1, book.OnSignal("watered:field_b", 1));
             Assert.AreEqual(1f, board.GetFloat("trust"), 1e-4f);
+            Assert.AreEqual(1f, board.GetFloat("affection"), 1e-4f);
             book.OnSignal("task_done:indoor_dishes", 2);
             Assert.AreEqual(4f, board.GetFloat("trust"), 1e-4f);
-            Assert.AreEqual(-3f, board.GetFloat("suspicion"), 1e-4f);
+            Assert.AreEqual(2f, board.GetFloat("affection"), 1e-4f);
             Assert.AreEqual(0, book.OnSignal("task_done:test_p2_morning", 3), "own story tasks are not chores");
             Assert.AreEqual("task_done:indoor_dishes", book.Recent[book.Recent.Count - 1].Source);
-            Assert.AreEqual("trust +3, suspicion -3", book.Recent[book.Recent.Count - 1].Change);
+            Assert.AreEqual("affection +1, trust +3", book.Recent[book.Recent.Count - 1].Change);
+            book.OnSignal("gift:carrot", 4);
+            Assert.AreEqual(6f, board.GetFloat("affection"), 1e-4f);
         }
 
         [Test]
@@ -636,14 +640,31 @@ namespace FarmSide.Story.Tests
         public void SeveralMatchingRowsAddUp()
         {
             var board = new Blackboard();
-            var book = Book(board, "signal,trust,suspicion,longing,once,note\nwatered:*,1,0,0,false,a\nwatered:field_b,2,-1,0.5,false,b\n");
+            var book = Book(board, "signal,affection,trust,suspicion,once,note\nwatered:*,0,1,0,false,a\nwatered:field_b,0.5,2,1,false,b\n");
             Assert.AreEqual(2, book.OnSignal("watered:field_b", 0));
             Assert.AreEqual(3f, board.GetFloat("trust"), 1e-4f);
-            Assert.AreEqual(-1f, board.GetFloat("suspicion"), 1e-4f);
-            Assert.AreEqual(0.5f, board.GetFloat("longing"), 1e-4f);
-            Assert.AreEqual("trust +3, suspicion -1, longing +0.5", book.Recent[0].Change);
+            Assert.AreEqual(1f, board.GetFloat("suspicion"), 1e-4f);
+            Assert.AreEqual(0.5f, board.GetFloat("affection"), 1e-4f);
+            Assert.AreEqual("affection +0.5, trust +3, suspicion +1", book.Recent[0].Change);
             for (int i = 0; i < 7; i++) book.OnSignal("watered:x", i);
             Assert.AreEqual(RewardBook.RecentCapacity, book.Recent.Count);
+        }
+
+        [Test]
+        public void OldColumnsStillLoadWithAWarning()
+        {
+            var errors = new List<StoryError>();
+            var table = RewardTable.Parse("signal,trust,suspicion,longing,once,note\nwatered:*,1,0,5,false,a\n", "rewards.csv", errors);
+            Assert.IsTrue(table.LegacyColumns);
+            Assert.AreEqual(1, errors.Count);
+            Assert.IsFalse(errors[0].IsError);
+            StringAssert.Contains("longing column is ignored", errors[0].Message);
+            var board = new Blackboard();
+            var book = new RewardBook(table, (k, d) => board.Add(k, d));
+            book.OnSignal("watered:a", 0);
+            Assert.AreEqual(1f, board.GetFloat("trust"), 1e-4f);
+            Assert.IsFalse(board.TryGet("longing", out _), "longing is not applied");
+            Assert.IsFalse(board.TryGet("affection", out _));
         }
 
         [Test]
@@ -656,7 +677,7 @@ namespace FarmSide.Story.Tests
             runner.Start(runner.Library.Find("t"));
             TickAt(runner, actor, 0);
             Assert.AreEqual(5f, board.GetFloat("trust"), 1e-4f);
-            Assert.AreEqual(-3f, board.GetFloat("suspicion"), 1e-4f);
+            Assert.AreEqual(-3f, board.GetFloat("suspicion"), 1e-4f, "a plain blackboard (no state model) takes any value");
             Assert.AreEqual(2, book.Recent.Count);
             Assert.AreEqual("script:t", book.Recent[0].Source);
             Assert.AreEqual("trust +5", book.Recent[0].Change);
@@ -664,15 +685,14 @@ namespace FarmSide.Story.Tests
         }
 
         [Test]
-        public void CaughtValuesComeFromTheTableWithTheSameEffect()
+        public void CaughtWritesSuspicionFromTheBehaviourNotFromTheTable()
         {
             var settings = new NpcStatsSettings();
-            var m = new NpcStateModel(settings) { ApplyCaughtPenalty = false };
+            var m = new NpcStateModel(settings) { Phase = StatPhase.Free };
             var board = new Blackboard();
             board.WriteInterceptor = (k, v) => m.HandleScriptWrite(k, v, board);
             m.WriteTo(board);
             var book = Book(board);
-            // Like NpcDirector.ApplyReward: stats go straight into the model (story:caught fires inside Tick).
             book.Apply = (k, delta) =>
             {
                 if (NpcKeys.TryStat(k, out var stat)) m.Add(stat, (float)delta);
@@ -680,22 +700,23 @@ namespace FarmSide.Story.Tests
             };
             m.Emitted += s => book.OnSignal(s, 0);
 
-            m.OnSignal("enter:forbidden_cellar", 0, 4f);
+            m.OnSignal("enter:forbidden_study", 0, 4f);
             double t = 0;
-            for (int i = 0; i < 80; i++)
+            for (int i = 0; i < 52; i++)
             {
                 t += 0.1;
-                m.Tick(0.1f, new NpcStateInput { Now = t, HasPlayer = true, PlayerDistance = 4f, SeesPlayer = true, ActivityEnergyRate = float.NaN });
+                m.Tick(0.1f, new NpcStateInput { Now = t, HasPlayer = true, PlayerDistance = 4f, SeesPlayer = true, ActivityEnergyPerHour = float.NaN, Hour = float.NaN });
             }
             Assert.AreEqual(1, m.CaughtCount);
-            Assert.AreEqual(settings.trust - 10f, m.Get(NpcStat.Trust), 0.01f, "trust -10 from rewards.csv");
-            Assert.Greater(m.Get(NpcStat.Suspicion), 15f + 30f - 1f, "suspicion +30 from rewards.csv");
+            Assert.AreEqual(70f, m.Get(NpcStat.Trust), 0.01f, "trust never drops");
+            Assert.AreEqual(10f, m.Get(NpcStat.Suspicion), 0.01f, "study +10");
 
-            // Chores no longer change trust in the state model itself.
+            // Chores and gifts do not change the state model directly (rewards.csv does).
             var plain = new NpcStateModel(settings);
             plain.OnSignal("watered:field_b", 0, 1f);
             plain.OnSignal("gift:flower", 0, 1f);
-            Assert.AreEqual(settings.trust, plain.Get(NpcStat.Trust), 1e-4f);
+            Assert.AreEqual(70f, plain.Get(NpcStat.Trust), 1e-4f);
+            Assert.AreEqual(30f, plain.Get(NpcStat.Affection), 1e-4f);
         }
     }
 

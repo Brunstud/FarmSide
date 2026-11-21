@@ -473,7 +473,7 @@ namespace FarmSide.Story.Runtime
                 go.transform.localPosition = new Vector3(0f, labelHeight, 0f);
                 activityLabel = go.AddComponent<ActivityLabel>();
             }
-            labelText = "[" + ActivityText(activity) + "]";
+            labelText = ActivityText(activity);   // P1: plain English label in the subtitle font, e.g. "Cooking…"
             activityLabel.Show(LabelWithHumming(), seconds);
             if (Activities != null && Activities.TryGet(activity, out var def)) TryPlayAnimation(def.AnimTag);
         }

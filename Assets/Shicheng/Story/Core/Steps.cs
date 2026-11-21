@@ -97,7 +97,7 @@ namespace FarmSide.Story.Steps
     public sealed class ApproachStep : Step
     {
         public string Target = "player";
-        /// <summary>Stop distance; negative = the NPC's current talk distance (P2: shrinks with mask_crack).</summary>
+        /// <summary>Stop distance; negative = the NPC's current talk distance (NpcStatsConfig.talkDistance; P2 will shrink it by control tier).</summary>
         public float Distance = -1f;
         /// <summary>P0: run (gait restored afterwards).</summary>
         public bool Run;
@@ -358,8 +358,8 @@ namespace FarmSide.Story.Steps
         // Let a nudge line finish before a graceful pause (P2).
         public override bool CanPauseNow(StepContext c) => c.Handle == 0 || !c.Actor.IsSpeaking(c.Handle);
 
-        /// <summary>Key and threshold for impatient nudges (P2): longing above it uses "&lt;else&gt;_impatient" if that line exists.</summary>
-        public static string ImpatienceKey = "longing";
+        /// <summary>Key and threshold for impatient nudges (P2; P1: longing was replaced by anxiety): above it uses "&lt;else&gt;_impatient" if that line exists.</summary>
+        public static string ImpatienceKey = "anxiety";
         public static float ImpatienceThreshold = 70f;
         public const string ImpatientSuffix = "_impatient";
 

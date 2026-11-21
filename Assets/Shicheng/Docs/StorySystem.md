@@ -144,7 +144,7 @@ GameEvents ►│ NpcStateModel.OnSignal / Tick  → 镜像到 Blackboard  │�
 | `lead <pointId> [near=3] [wait=6] [back=12] [chat=…] [require="…"] [else=id] [catchup=id] [run]` | （P0）领路，见第 16.4 节。 |
 | `face player\|none\|<pointId>`                               | 站立时身体朝向。`none` = 不再追踪目标（保持最后方向）。                                                   |
 | `look player\|none\|<pointId>`                               | 头+眼注视。`none` 取消。                                                                                  |
-| `approach player [距离] [run]`                             | 走到离玩家「路径距离」≤ 距离。**P2：省略距离 = 当前对话距离**（随 mask_crack 从 2.0 m 缩到 1.1 m）。P0：`run` 同 goto。 |
+| `approach player [距离] [run]`                             | 走到离玩家「路径距离」≤ 距离。**省略距离 = 当前对话距离**（P1：NpcStatsConfig.talkDistance，2.0 m；P2 按 control 等级缩短）。P0：`run` 同 goto。 |
 | `say <lineId> [nowait]`                                    | 播放 lines.csv（或脚本内联定义）的台词（字幕+表情+语音），默认等说完。                                      |
 | `say <lineId> "<带标签文本>" [nowait] [tone="…"]`          | （P3a）**内联台词**：在脚本里直接定义并播放。id 规则见下。P0：`tone=` 语气（Fish Audio S2 提示），见 16.3。 |
 | `think <lineId> ["文本"] [nowait]`                         | （P0）玩家心声（淡蓝字幕，不配音），见 16.6。 |
@@ -175,7 +175,7 @@ GameEvents ►│ NpcStateModel.OnSignal / Tick  → 镜像到 Blackboard  │�
 
 **timeout / else / nudges**：没有 timeout = 永远等；有 timeout 无 else = 超时继续；有 else：超时说提醒台词，说完重新计时，
 已提醒 nudges 次（默认 2）后再超时就继续。提醒期间条件满足也立即结束。
-**P2：急躁提醒**——longing > 70（NpcStatsConfig.impatientAbove）且台词表里有 `<else>_impatient` 时，改说这句。
+**P2：急躁提醒**——anxiety > 70（P1 起替代 longing；NpcStatsConfig.impatientAbove）且台词表里有 `<else>_impatient` 时，改说这句。
 `else=` 只能写台词 id（来自 lines.csv 或某处的内联定义）。
 
 **到不了的目标**：路径 Partial / Invalid、采样失败、或站着不动 4 s 都算不可达；连续不可达 15 s 后跳过该步骤并警告。
@@ -258,69 +258,91 @@ a and b   a or b   ( … )        字面量：true false 123 4.5 "字符串"
 
 ---
 
-## 3. NPC 状态（P2）
+## 3. NPC 状态（P1：KuriStateSystem v1.1，已实现）
 
-> **新设计已定稿，待迁移（2026-11-21）**：本节描述的是现有代码里的旧状态（longing、mask_crack、存储的 mood）。新设计中，longing 改为 anxiety、mask_crack 改为 control、新增 affection、mood 改为推导量，trust 和 suspicion 也改了规则。见 [KuriStateSystem.md](KuriStateSystem.md)，迁移完成后再改写本节。
-
-所有数值在 `Data/NpcStatsConfig.asset`（NpcStatsSettings），按**真实秒**计算，每帧镜像到黑板。
+设计依据是 [KuriStateSystem.md](KuriStateSystem.md)（规则、阶段、身份更替）。代码：`Core/NpcState.cs`（NpcStateModel、NpcStatsSettings）、
+`Core/DailyRoutine.cs`（自由模式日常）、`Story/Identity/`（身份），接线在 `Runtime/NpcDirector.cs`。所有参数在
+`Data/NpcStatsConfig.asset`。速率默认按**真实秒**，体力按**游戏小时**。每帧镜像到黑板。
 
 ### 3.1 状态（float 0–100，键名同下）
 
-| 键             | 规则（默认值）                                                                       | 影响                                                                                             |
-| -------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
-| `energy`     | 走路 −0.1/s；做活动时按 activities.csv 的 energy_rate（工作 −0.3、坐 +0.5、睡 +1） | <20 → 日程插入「去睡」，睡到 >90                                                                |
-| `hunger`     | +0.03/s；开始 `eat`（hunger_effect=reset）时归零                                   | >70 → 日程插入「做饭→吃饭」                                                                    |
-| `trust`      | **P3a：由 rewards.csv 驱动**（完成任务 / 家务 / 被抓）；她工作时玩家在 3 m 内被动增长 +0.05/s（trustWorkNearRate） | 剧情门槛 30 / 60                                                                                 |
-| `suspicion`  | 进禁区 +15、拿可疑物 +10、动门 +20、自然 −0.05/s；P3a：家务 / 被抓的增减在 rewards.csv | ≥40 冷脸、不哼歌；≥70 emit `env:flicker`（每 20 s 重复）；≥100 emit `story:suspicion_max` |
-| `longing`    | 看不见玩家 +0.15/s；看得见但 >6 m +0.05/s；3 m 内看得见或对话中 −0.5/s              | >70 反应 react_longing；急躁提醒                                                                 |
-| `mood`       | 平滑趋向 50 + (trust − suspicion)/2（energy<30 或 hunger>70 再 −15），时间常数 5 s | >65 joy、<35 sad、否则 neutral；>65 且不冷 = 哼歌                                                |
-| `detection`  | 看得见玩家且玩家在禁区：+40/s × (1 − 距离/8)；否则 −10/s                          | 到 100：emit `story:caught`（一次；降回 0 后才会再次结算）。被抓的 trust −10 / suspicion +30 来自 rewards.csv 的 `story:caught` 行（表里没有这一行时用 NpcStatsConfig 的旧数值） |
-| `mask_crack` | 只增不减；longing>80 或 suspicion>60 时 +0.02/s；剧情可 `add mask_crack N`         | 对话距离 = lerp(2.0, 1.1, mask_crack/100)；>50 偶发 0.3 s 表情闪烁（每 60–120 s，台词中不触发） |
+| 键 | 规则（默认值） | 一轮身份内 | 影响 |
+| --- | --- | --- | --- |
+| `energy` | 初始 90。按游戏小时：清醒 −5/h（活动按 activities.csv 的 `energy_per_game_hour`：重活 −8、轻活 −3、休息 −2），睡眠 +11/h。时钟跳转时按睡眠规则分段模拟 | 升降 | 硬规则：< 10 或到 01:00 必睡；睡眠中 ≥ 90 或到 08:00 必起（`WantsSleep`），白天可小睡 |
+| `hunger` | 初始 20，+0.03/s；开始 `eat` 时归零 | 升降 | > 70 插入做饭 → 吃饭；22:00–05:00 不做饭 |
+| `affection` | 初始 30。剧情 `reward affection N`；rewards.csv（家务 +1、喜欢的东西 +4/+5）；自由 / 设定模式下她做活动时玩家在 3 m 内 +0.02/s | 只升 | 门槛 34 熟悉 / 67 亲密；≥ 67 时 50% 邀请玩家喝茶 / 看星星；anxiety 的输入；结局 B 锁定 |
+| `trust` | 初始按身份：#5 = 70，之后每位 −10，最低 30。只由她交代的任务增加：`OnAssignedTaskCompleted(T, elapsed)` ≤T +8、≤2T +4、≤3T +1（委托系统是 P2） | 只升 | P 值（查看频率，P2） |
+| `suspicion` | 初始 0。**只能**由 detection 满 100 写入（按行为：书房 +10、地下室 +20、关键道具 +10、动门 +15，取当时最重的一项），以及剧情直接写入（D2 回场） | 只升 | P 值；control 的输入；≥ 70 仍发 `env:flicker`、100 发 `story:suspicion_max`（保留的旧信号） |
+| `detection` | Day 3 起：她看得见玩家**且**玩家在做可疑行为时 +40/s × (1 − 距离/8)，否则 −20/s；睡觉、Day 1–2、设定模式恒为 0 | 快升快降 | 50 发 `kuri:hm`（表现 P2）；100 写入 suspicion、发 `story:caught`、归零 |
+| `control` | d/dt = 0.15 × max(0, suspicion − 30)/70（Day 3 起）；不低于下限（每次 Tea 死亡 +20） | 只升 | 等级 0–5（none / request / remind / stalk / blink / danger tea，`control_tier`）；行为在 P2 |
+| `anxiety` | d/dt = 0.02 × affection/100，只在「共处」时：6 m 内且互相可见，或正在进行剧情任务（Day 1 起，设定模式不用） | 只升 | 追逐战 1 速度、哭戏（P3） |
 
-P3a 删除了 P2 里写死的「一起做家务 trust+5 / suspicion−5」和「送礼 trust +3~8」。送礼暂不加分（rewards.csv 不写 gift，
-react_gift 反应保留），**待手部交互完成**后再加。
+推导量（只读，不存档）：`mood` = 50 + 0.3(affection − 50) + 0.2(trust − suspicion) − 15[energy < 30] − 15[hunger > 70]，
+> 65 开心并哼歌、< 35 低落；`control_tier`（0–5）。P 值 = clamp01(0.5 + (suspicion − trust)/100) 只在调试面板显示。
+
+**阶段**（KuriStateSystem 第 5 节，NpcDirector 每帧判断）：
+
+| 阶段 | 何时 | 规则 |
+| --- | --- | --- |
+| Story | 正式剧情 Day 1–2 | 只有剧情写关系状态（affection；D2 回场可写 suspicion）；没有 detection / control 积分、没有被动 affection、rewards.csv 不生效；anxiety 照常积累；**没有日常** |
+| Free | 剧情 Day 3 起（`mode.free`） | 全部启用；日常表运行 |
+| Settled | Farm Life / Sandbox | trust = 100、suspicion = control = detection = 0、anxiety 不用；energy、hunger、affection、mood 正常 |
+| EndingB | 结局 B 自由生活 | 同 Settled，且 affection 锁定 |
+
+**身份更替**（SunshineRegistry.OnIdentityChanged）：affection → 30；trust → 该身份的起点；suspicion、detection、anxiety → 0；
+control → 下限；energy、hunger 保持。
 
 ### 3.2 标志（bool，每帧计算）
 
-| 键                          | 含义                                                                                                                   |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `player_idle`             | 玩家 20 s 内移动 < 0.5 m                                                                                               |
-| `in_forbidden_zone`       | 玩家在 areaId 以 `forbidden_` 开头的 AreaTrigger 内（enter/exit 信号维护）                                           |
-| `holding_suspicious_item` | 收到 `item_pickup:<id>` 且 id 在 suspiciousItems（knife / cellar_key / matches / lockpick），`item_drop:<id>` 清除 |
-| `player_out_of_sight`     | 她的视野（身体前方 110°、15 m、眼睛到玩家头部射线无遮挡）看不到玩家；睡觉时永远看不到                                 |
-| `noise_made`              | 收到 `noise` 后 2 s 内                                                                                               |
-| `player_spotted`          | 夜间（22–6 点）或玩家在禁区内时，她直接看到玩家                                                                       |
-| `door_tampered`           | 收到 `door_tamper:*` 后为真，直到剧情 `set door_tampered false`                                                    |
-| `near_exit`               | 玩家在 areaId 以 `exit_` 开头的区域内                                                                                |
+| 键 | 含义 |
+| --- | --- |
+| `player_idle` | 玩家 20 s 内移动 < 0.5 m |
+| `in_forbidden_zone` | 玩家在可疑区域内（NpcStatsConfig.suspiciousAreas，或 areaId 以 `forbidden_` 开头；enter/exit 信号维护） |
+| `holding_suspicious_item` | `item_pickup:<id>` 且 id 在 suspiciousItems（hand_mirror / fuse / study_key / gate_key / old_door_key 等），`item_drop:<id>` 清除 |
+| `player_out_of_sight` | 她的视野（身体前方 110°、15 m、眼睛到玩家头部射线无遮挡）看不到玩家；睡觉时永远看不到 |
+| `noise_made` | 收到 `noise` 后 2 s 内 |
+| `player_spotted` | 夜间（22–6 点）或玩家在可疑区域内时，她直接看到玩家 |
+| `door_tampered` | 收到 `door_tamper:*` 后为真，直到剧情 `set door_tampered false`；动门后 4 s 内算「正在做可疑行为」 |
+| `near_exit` | 玩家在 areaId 以 `exit_` 开头的区域内 |
 
-其他镜像键：`hour`（float，GameClock）、`is_night`、`humming`、`activity`（当前活动名）。
+其他镜像键：`hour`（float，GameClock）、`is_night`、`humming`、`activity`（当前活动名）、`mood`、`control_tier`。
 
-**写入规则**：脚本可以 `set` / `add` / `reward` 8 个状态（mask_crack 只能变大）和 `set door_tampered false`；其他镜像键只读（写入被忽略并警告，校验也会警告）。
+**写入规则**：脚本可以 `set` / `add` / `reward` 8 个状态和 `set door_tampered false`。affection、trust、suspicion、control、
+anxiety 只升：往下写会被忽略并警告；结局 B 里 affection 锁定。写已删除的 `longing` / `mask_crack` 会被忽略并警告。
+其他镜像键只读（写入被忽略并警告，校验也会警告）。调试面板的滑条和 `[` `]` 可以强制改。
 
 ### 3.3 键名表
 
-| 类别       | 键                                                                                                   | 谁写                     |
-| ---------- | ---------------------------------------------------------------------------------------------------- | ------------------------ |
-| 状态       | energy hunger trust suspicion longing mood detection mask_crack                                      | NpcStateModel（脚本可写） |
-| 标志       | player_idle in_forbidden_zone holding_suspicious_item player_out_of_sight noise_made player_spotted door_tampered near_exit | NpcStateModel（只读，door_tampered 可清除） |
-| 系统       | hour is_night humming activity                                                                       | NpcDirector（只读）       |
-| 反应用     | forbid_warned                                                                                        | reactions.story          |
-| 测试用     | p2_done、p3a_go / p3a_done、p3a_free_go                                                               | test_p2.story            |
+| 类别 | 键 | 谁写 |
+| --- | --- | --- |
+| 状态 | energy hunger affection trust suspicion detection control anxiety | NpcStateModel（脚本可写，规则见上） |
+| 推导 | mood control_tier | NpcStateModel（只读） |
+| 标志 | player_idle in_forbidden_zone holding_suspicious_item player_out_of_sight noise_made player_spotted door_tampered near_exit | NpcStateModel（只读，door_tampered 可清除） |
+| 系统 | hour is_night humming activity | NpcDirector（只读） |
+| 模式 | mode.free | Director（只读，B1） |
+| 反应用 | forbid_warned、bed_locked、wake.after_death、night.greeted | reactions.story |
+| 测试用 | p2_done、p3a_go / p3a_done、p3a_free_go | test_p2.story |
 
 ---
 
-## 4. 日程（P2）
+## 4. 日程（P1：自由模式日常表）
 
-| 文件                    | 列                                                | 说明                                                                                                                |
-| ----------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `Data/schedule.csv`   | start_hour,end_hour,activity,point_or_route,loop[,weight]  | 22,6 表示跨午夜。按文件顺序取第一个覆盖当前时刻的时段。P0：可选列 `weight`（总脉络第 8 节的随机权重，0 = 需求触发；P1 的权重随机挑选才会用到，现在只解析）。 |
-| `Data/routes.csv`     | route_id,order,point_id,dwell_seconds             | `route:<id>`：按 order 依次 goto + act（停留秒数，最少 1 s）；loop=true 时循环，否则停在最后一点继续做            |
-| `Data/activities.csv` | activity,label,anim_tag,energy_rate,hunger_effect | label = 头顶文字（P0：英文，例如 `Cooking…`）；anim_tag = Animator 同名 Trigger / 状态（没有就跳过）；hunger_effect = `reset` 或每秒额外饥饿值。P0 另有说明列 window / weight / game_minutes / energy_per_game_hour（第 8 节原值，解析器按表头取列，现在忽略） |
+**正式游戏**（自由模式：Day 3 起、Farm Life、Sandbox、结局 B）用 `Core/DailyPlanner`，表是 `Data/activities.csv`（StoryMasterOutline 第 8 节）：
 
-插入需求（优先级从高到低）：低能量去睡（`sleepPoint`，P0 默认 `study_room`）> 饿了做饭 20 s（`kitchen_stove`）+ 吃饭 15 s（`dining_table`）> 日程时段。点位和时长在 NpcStatsConfig。
+1. 需求优先：`WantsSleep`（体力 < 10、01:00 起、睡到 ≥ 90 或 08:00）→ 去 `sleepPoint`（study_room）睡；hunger > 70 且不在 22:00–05:00 → 做饭 → 吃饭。
+2. 否则在当前时段可做的活动里按 weight 加权随机挑一个，**不连续重复**（只剩它一个时允许重复）；任务 = [邀请] → 走到 point → 做 game_minutes 游戏分钟（按当前时钟速度换算成秒）。
+3. 邀请：affection ≥ 67 时，开始 tea / stargaze 前 50% 概率先 `call routine_invite_<活动>`（reactions.story，英文台词带 tone）。
+4. 头顶标签用字幕英文字体显示 label，不加方括号（例如 `Cooking…`）。stargaze 的 `clear` 需要晴天：黑板键 `weather.clear`（没有这个键 = 晴天）。
 
-P0 的日程（总脉络第 8 节的不重叠版本）：08–10 till（`route:field_round` = farmhouse_door → farm_field，循环）、10–12 feed `sheep_pen`、12 cook / 12:30 eat、13–14 sweep `living_room`、14–16 tea `fireplace`、16–18 tend_graves `cemetery`、18–19 return_home（`route:night_return` = farmhouse_door → study_room）、19 cook / 19:30 eat、20–21 read `study_room`、21–23 stargaze `stargazing_kuri`、23–24 read、00–08 sleep `study_room`。早安改由反应负责（不再有 6–7 点的 wake 时段）。
-跟随 GameClock.hour 切换。
+**正式剧情 Day 1–2 没有日常**（由剧情控制）。不在自由模式的单独测试场景仍用旧的 `schedule.csv`（RoutinePlanner，第一个覆盖当前时刻的时段）。
+
+| 文件 | 列 | 说明 |
+| --- | --- | --- |
+| `Data/activities.csv` | activity,label,anim_tag,energy_rate,hunger_effect,window,weight,game_minutes,energy_per_game_hour,point | window `07-18` / `21-01 clear`（其他写法 = 不参与随机）；weight `need` / 空 = 需求触发；energy_rate 是旧的每秒值，只在没有 energy_per_game_hour 时 ×60 使用 |
+| `Data/schedule.csv` | start_hour,end_hour,activity,point_or_route,loop[,weight] | **旧**：只给测试场景用 |
+| `Data/routes.csv` | route_id,order,point_id,dwell_seconds | **旧**：schedule.csv 的 `route:<id>` |
+
+调试面板 F1 显示当前日常模式（daily / schedule / off）、活动、原因和上次的候选列表。
 
 ---
 
@@ -361,24 +383,18 @@ P0 的日程（总脉络第 8 节的不重叠版本）：08–10 till（`route:f
 
 ---
 
-## 6. 奖励表（P3a，`Data/rewards.csv`）
+## 6. 奖励表（`Data/rewards.csv`）
 
-列：`signal,trust,suspicion,longing,once,note`
+列（P1）：`signal,affection,trust,suspicion,once,note`。旧表头 `signal,trust,suspicion,longing,once,note` 仍可读取：longing 列被忽略，并给出警告。
 
 - `signal` 支持通配 `*` `?`；一条信号匹配多行时**累加**。
-- `once=true`：每个**具体信号**只奖励一次（`lesson_done:water_crops` 和 `lesson_done:feed_chickens` 各一次）。记录在 RewardBook.OnceGiven（P3b 存档）。
-- 数值通过黑板写入 NPC 状态（与 `add` 相同的规则，0–100 截断）。
-- 脚本里 `reward trust 5` 等价于 `add trust 5`，但会出现在调试面板「最近奖励」里。
-- 当前内容：
-
-| signal | trust | suspicion | longing | once | note |
-| --- | --- | --- | --- | --- | --- |
-| `lesson_done:*` | 5 | 0 | 0 | true | 完成教学 |
-| `task_done:indoor_*` | 3 | −3 | 0 | false | 完成室内家务（Yunfan 发） |
-| `task_done:outdoor_*` | 3 | −3 | 0 | false | 完成室外农活（Zijian 发） |
-| `watered:*` | 1 | 0 | 0 | false | 浇水 |
-| `fed:*` | 1 | 0 | 0 | false | 喂动物 |
-| `story:caught` | −10 | 30 | 0 | false | 被抓 |
+- `once=true`：每个**具体信号**只奖励一次（记录在 RewardBook.OnceGiven，随存档保存）。
+- 数值通过 NPC 状态写入（与 `add` 相同的规则：只升的状态写负数无效）。
+- **只在 Day 3 起和 Farm Life / Sandbox 生效**（Day 1–2 只有剧情写状态）。
+- 脚本里 `reward affection 5` 等价于 `add affection 5`，但会出现在调试面板「最近奖励」里。
+- 被抓不再走奖励表：detection 满 100 时状态模型按行为写 suspicion。
+- 当前内容：家务 / 喂动物 affection +1（`watered:*`、`fed:*`、`task_done:indoor_*`、`task_done:outdoor_*`）；她喜欢的东西
+  `gift:carrot` / `gift:tomato` +4、`gift:honey` / `gift:sweets` +5。
 
 **新增奖励**：在 rewards.csv 加一行（UTF-8 保存），F10 热重载或重新 Play 生效。
 
@@ -468,7 +484,7 @@ Play 时在 Start 末尾**最先**应用（早于第一次导演选择），Cons
 | 1–6          | Raise 测试信号（P3a 默认：`watered:field_b`、`fed:chicken_1`、`task_done:indoor_dishes`、`item_pickup:knife`、`noise`、`door_tamper:cellar`；Inspector 可改；场景里仍是 P2 默认值的会自动换成新默认） |
 | F6            | GameClock 流速 ×10 开关（冻结任务期间会被压回）                                 |
 | F7            | （P2）循环选择一个状态（面板里黄色 `>`）                                       |
-| `[` / `]` | （P2）所选状态 −10 / +10（mask_crack 也可以减，仅调试）                         |
+| `[` / `]` | 所选状态 −10 / +10（只升的状态也可以减，仅调试）                         |
 | F8            | （P2）时钟跳到下一个日程时段开始（JumpTo，1 s）                                  |
 | Shift+1–8    | （P2）切换对应标志的强制值：无 → 强制 true → 强制 false → 无（序号同 3.2 表） |
 | F10           | （P3a，仅 Editor）热重载：从磁盘重新读取所有 .story、lines.csv、schedule / routes / activities / rewards.csv，重建任务库与日程；正在运行的任务全部中止，导演重新挑选；黑板、状态、once / cooldown、奖励 once 记录保留。解析失败则保留旧库并在 Console 报错 |

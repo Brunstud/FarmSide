@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using FarmSide.Story.Identity;
 using FarmSide.Story.Runtime;
 using UnityEditor;
 using UnityEngine;
@@ -18,6 +19,8 @@ namespace FarmSide.Story.EditorTools
     ///   Held      - held.* check boxes (item_pickup / item_drop).
     ///   Signals   - every signal of every .story (file -> task), searchable, one click to send.
     ///   Log       - last 50 signals with their source (panel / scene / system).
+    ///   State     - P1: one slider per stat (direct, forced write), mood / P / control tier, the identity run and
+    ///               "simulate death" buttons (Tea / Chase1 / Finale -&gt; SunshineRegistry.RecordDeath).
     /// </summary>
     public sealed class StorySignalPanel : EditorWindow
     {
@@ -28,7 +31,8 @@ namespace FarmSide.Story.EditorTools
 
         Vector2 scroll;
         string search = "";
-        bool showWaiting = true, showAdvance = true, showHeld = true, showSignals = true, showLog = true;
+        bool showWaiting = true, showAdvance = true, showHeld = true, showSignals = true, showLog = true, showState = true;
+        string setKey = "day", setValue = "3";
         bool prepareJump = true;
         int jumpIndex;
         string customSignal = "";
@@ -87,6 +91,8 @@ namespace FarmSide.Story.EditorTools
             if (showAdvance) DrawAdvance(c, live);
             showHeld = Section(showHeld, "手持物 Held");
             if (showHeld) DrawHeld(c, live);
+            showState = Section(showState, "状态 State");
+            if (showState) DrawState(c, live);
             showSignals = Section(showSignals, "全部信号 All signals");
             if (showSignals) DrawSignals(c, live);
             showLog = Section(showLog, "日志 Log (last 50)");
@@ -253,6 +259,56 @@ namespace FarmSide.Story.EditorTools
                 if (cat == null) continue;
                 foreach (var e in cat.items)
                     if (e != null && !string.IsNullOrEmpty(e.id)) yield return e.id;
+            }
+        }
+
+        // ------------------------------------------------------------------ P1: state
+
+        void DrawState(StoryDebugController c, bool live)
+        {
+            if (!live || c.director.State == null) { EditorGUILayout.HelpBox("Not playing.", MessageType.None); return; }
+            var d = c.director;
+            var st = d.State;
+            EditorGUILayout.LabelField(
+                $"phase <b>{st.Phase}</b> · mood <b>{st.Mood:0.0}</b> ({st.MoodExpression}) · P <b>{st.CheckP:0.00}</b> · control tier <b>{(int)st.Tier} {NpcKeys.TierName(st.Tier)}</b> (floor {st.ControlFloor:0}) · sleep {(st.WantsSleep ? "wanted" : "no")} · routine [{d.RoutineMode}]",
+                wrap);
+            for (int i = 0; i < NpcStateModel.StatCount; i++)
+            {
+                var stat = (NpcStat)i;
+                float v = st.Get(stat);
+                float next = EditorGUILayout.Slider(NpcKeys.Stats[i] + (NpcKeys.OnlyGrows(stat) ? " ↑" : ""), v, 0f, 100f);
+                if (Mathf.Abs(next - v) > 0.001f) d.SetStat(stat, next);
+            }
+            EditorGUILayout.LabelField("↑ = only grows within one identity (the slider forces it anyway). Day 1-2: only the story writes them.", small);
+
+            EditorGUILayout.Space(2);
+            var run = SunshineRegistry.Instance;
+            var pred = string.Join(", ", run.Predecessors.Select(r => $"#{r.Index} {r.Name} ({r.Cause})"));
+            var hist = run.History.Count == 0 ? "-" : string.Join(", ", run.History.Select(r => $"#{r.Index} {r.Name} ({r.Cause})"));
+            EditorGUILayout.LabelField($"You are <b>#{run.CurrentIndex} {run.CurrentName}</b> · seed {run.Seed}", wrap);
+            EditorGUILayout.LabelField($"Before you: {pred}, #4 {SunshineIdentity.FixedName}\nDied this run: {hist}", small);
+            EditorGUILayout.LabelField(IdentityBindings.GraveyardConnected
+                ? $"Graveyard connected: {IdentityBindings.GravesPlaced} grave(s), {IdentityBindings.MemorialNames} on the memorial."
+                : "No graveyard registered (graves are added when one registers).", small);
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                GUILayout.Label("Set key", GUILayout.Width(60));
+                setKey = EditorGUILayout.TextField(setKey, GUILayout.Width(120));
+                GUILayout.Label("=", GUILayout.Width(12));
+                setValue = EditorGUILayout.TextField(setValue, GUILayout.Width(80));
+                if (GUILayout.Button("Set", GUILayout.Width(50)) && !string.IsNullOrWhiteSpace(setKey))
+                {
+                    var v = StoryValue.TryParseLiteral(setValue.Trim(), out var parsed) ? parsed : StoryValue.From(setValue);
+                    d.Board.Set(setKey.Trim(), v);
+                }
+                GUILayout.Label("e.g. day = 3 (free mode)", small);
+            }
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                GUILayout.Label("模拟死亡 Simulate death:", GUILayout.Width(150));
+                if (GUILayout.Button("Tea")) d.SimulateDeath(DeathCause.Tea);
+                if (GUILayout.Button("Chase1")) d.SimulateDeath(DeathCause.Chase1);
+                if (GUILayout.Button("Finale")) d.SimulateDeath(DeathCause.Finale);
             }
         }
 

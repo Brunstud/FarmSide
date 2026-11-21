@@ -2,9 +2,12 @@
 # NpcDirector checks them every frame. A reaction pauses the routine (it resumes afterwards);
 # it never interrupts a story task unless it says interrupt=story.
 # Keys: the 8 stats / 8 flags mirrored by the NPC state (see Docs/StorySystem.md).
+# P1 (KuriStateSystem v1.1): stats are energy hunger affection trust suspicion detection control anxiety; mood and
+# control_tier are derived (read-only). longing and mask_crack were removed (-> anxiety / control).
 
 # 1. Player idles and she trusts them: comes over and offers a snack.
-task react_hungry_player priority=reaction cooldown=120 when player_idle and trust >= 30 and !player_out_of_sight
+#    P1: trust now starts at 70 (#5), so this would fire from the first minute; free mode only (Day 1-2 belong to the story).
+task react_hungry_player priority=reaction cooldown=120 when mode.free and player_idle and trust >= 30 and !player_out_of_sight
   approach player
   face player
   look player
@@ -35,33 +38,36 @@ task react_noise priority=reaction cooldown=30 when noise_made
   say L_r_noise
 end
 
-# 4. Missing the player: walks over, says one line, then the routine takes her away again.
-task react_longing priority=reaction cooldown=180 when longing > 70
-  approach player
-  face player
-  look player
-  say L_r_longing
-  wait 1
-end
+# 4. (P2 placeholder) Missing the player. P1 removed longing; "she comes to find you" becomes the P2 check-in system
+#    (KuriStateSystem 4: find-you timer from affection, check timer from P = 0.5 + (suspicion - trust) / 100, kuri:checkin).
+#    The old line L_r_longing stays in lines.csv for that system.
+# task react_longing priority=reaction cooldown=180 when longing > 70
+#   approach player
+#   face player
+#   look player
+#   say L_r_longing
+#   wait 1
+# end
 
 # 5. A gift (gift:<itemId>). P3a: no trust change for now (rewards.csv has no gift row until hand interaction is done).
 task react_gift priority=reaction cooldown=3 on=gift:*
   face player
   look player
   anim bow
-  if trust >= 60
+  if affection >= 67
     say L_r_gift_close
   else
     say L_r_gift
   end
 end
 
-# 6. Caught: detection reached 100 (state emits story:caught; rewards.csv: suspicion +30, trust -10). Interrupts story tasks.
+# 6. Caught: detection reached 100 (P1: the state writes suspicion by behaviour: study +10, basement +20, key item +10,
+#    door +15, and emits story:caught). Interrupts story tasks. (P2 placeholder: the reply by control tier -
+#    request / remind - replaces the old "add mask_crack 3"; control now grows from suspicion by itself.)
 task react_caught priority=reaction interrupt=story cooldown=20 on=story:caught
   face player
   look player
   say L_r_caught
-  add mask_crack 3
 end
 
 # 7. Someone tampered with a door.
@@ -141,4 +147,24 @@ task bedtime_drowsy priority=routine
     wait_until player_in_bed timeout=60
   end
   emit sleep:request
+end
+
+# ---------------------------------------------------------------- P1: daily routine invitations (StoryMasterOutline 8)
+# Called by the free-mode daily routine (DailyPlanner) before tea / stargaze when affection >= 67, half of the time
+# (NpcStatsConfig.inviteAbove / inviteChance). priority=routine = call only. She invites, never commands (0.2).
+
+task routine_invite_tea priority=routine
+  approach player
+  face player
+  look player
+  say L_r_invite_tea "[joy]I'm making tea by the fire, Sunshine. Want to sit with me for a bit?" tone="warm, hopeful"   # 我在壁炉边泡茶呢，Sunshine。要不要陪我坐一会儿？
+  look none
+end
+
+task routine_invite_stargaze priority=routine
+  approach player
+  face player
+  look player
+  say L_r_invite_stargaze "[shy]The sky's so clear tonight… Want to look at the stars with me?" tone="soft, a little shy"   # 今晚的天好晴……要不要和我一起看星星？
+  look none
 end

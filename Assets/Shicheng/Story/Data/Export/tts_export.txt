@@ -35,38 +35,86 @@ L_r_caught|……你在这里做什么？
 L_r_door|门怎么开着……是你动过吗？
 L_r_exit|别走太远哦，外面天黑得很快的。
 L_p3a_nudge|field_b 就在西南边……按 1 就当你浇好了哦。
-L_d1_wake_nudge|别站那么远嘛……过来，让我看看你有没有发烧。
-L_d1_chore_nudge|厨房在这边哦……碗都快凉了。
-L_d1_chore_hurry|不着急，慢慢洗。我就在旁边等你。
-L_d1_wake_1|啊，你醒啦！早上好，小禾。
-L_d1_wake_2|别这样看着我……我是说，你昨晚睡得还好吗？
-L_d1_wake_3|你还记得自己是怎么来到农场的吗？不记得也没关系，慢慢来。
-L_d1_wake_4|你叫小禾。这个名字，我一直记得很清楚。
-L_d1_wake_5|先去洗把脸吧，今天有好多事要教你呢。
-L_d1_wake_6|……不用问我是怎么知道的。你只管安心待在这里就好。
-L_d1_water_intro|来，我教你浇水。看好了，水要浇在根上，不是叶子上。
-L_d1_water_hint|旁边那块地，field_b，试着浇一浇？水壶就在你手边。
-L_d1_water_wrong|啊，这块我已经浇过啦。去隔壁那块吧，别担心，水不会白费的。
-L_d1_water_drop|水壶掉了呀。捡起来再试一次，不着急。
-L_d1_water_good|对，就是这样！你学得真快……好像本来就会一样。
-L_d1_water_skip|没关系，这次我来。你看着就好，下次再试。
-L_d1_feed_intro|接下来是喂鸡。它们每天这个时候都饿得咕咕叫。
-L_d1_feed_hint|去鸡舍那边撒点饲料吧，小鸡会自己围过来的。
-L_d1_feed_wrong|呀，那是公鸡，它可不吃这一份……换小鸡来，好不好？
-L_d1_feed_good|真棒！你看，它们都喜欢你。
-L_d1_feed_skip|好吧，今天我来……可是下次，你一定要自己试试哦。
-L_d1_chore_intro|累了吧？跟我来厨房，我们一起把碗洗了。
-L_d1_chore_start|你来洗，我来擦。两个人一起做的话，一下子就做完啦。
-L_d1_chore_done|谢谢你。有人陪着，连洗碗都不觉得无聊了。
-L_d1_dinner_sit|坐吧，今天的晚饭是我最拿手的炖菜。
-L_d1_dinner_warm|你知道吗，我好久没有和谁一起吃过晚饭了……真好。
-L_d1_dinner_plain|多吃点。你今天辛苦了。
-L_d1_dinner_end|对了，晚上不要去地窖那边。里面又乱又冷……听话，好不好？
-L_d1_crack_1|……你在这里做什么？
-L_d1_crack_2|那扇门后面什么都没有。真的……什么都没有。
-L_d1_crack_3|我明明说过的，不要过来。
-L_d1_crack_4|……啊，抱歉，吓到你了吧？我只是担心你。天晚了，我陪你回去睡觉。
-L_test_inline|内联台词测试
-L_p3a_ask|帮我去把 field_b 浇一下吧（按 1）。
-L_p3a_thanks|谢谢！今天的菜一定长得很好。
-L_p3a_free_done|浇完啦，时间过得真快。
+L_r_morning_after|[warm, perfectly calm] Good morning, Sunshine.
+L_r_morning|[bright, cheerful] Good morning, Sunshine!
+L_r_goodnight|[soft, sleepy, fond] Good night, Sunshine. Don't stay up too late.
+L_r_invite_tea|[warm, hopeful] I'm making tea by the fire, Sunshine. Want to sit with me for a bit?
+L_r_invite_stargaze|[soft, a little shy] The sky's so clear tonight… Want to look at the stars with me?
+L_d1_lead_wait|[cheerful, calling softly] Over here, Sunshine! Take your time~
+L_d1_lead_back|[relieved, warm] There you are! Let's go together.
+L_d1_chat_weather|[light, chatty] Isn't the weather lovely today?
+L_d1_chat_step|[playful, caring] Watch your step! The path gets a little bumpy here.
+L_d1_chat_lambs|[fond, a little proud] The lambs were born this spring. You'll love them.
+L_d1_wake_oh|[pleasantly surprised, bright] Oh! You're awake!
+L_d1_wake_morning|[warm, cheerful] Good morning, Sunshine!
+L_d1_wake_blank|[gentle, reassuring] Don't remember much? That's alright.
+L_d1_wake_name|[soft, a little shy] I'll call you Sunshine — is that okay?
+L_d1_wake_intro|[warm, calm] I'm Kuri. This is my farm. You're safe here.
+L_d1_dress_nudge|[patient, light] The switch is right by the bed, and your clothes are in the wardrobe~
+L_d1_dress_nudge_wardrobe|[encouraging, playful] Your work clothes are waiting in the wardrobe!
+L_d1_dress_light|[light, conversational] It's a little dark in here, isn't it? There's a light switch right by the bed.
+L_d1_dress_clothes|[bright, inviting] And your work clothes are in the wardrobe. Want to change? We've got a fun day ahead!
+L_d1_dress_better|[pleased, playful] Much better! Now, the wardrobe~
+L_d1_dress_found|[delighted, surprised] Oh, you found them already!
+L_d1_dress_follow|[cheerful, upbeat] Perfect! Follow me~
+L_d1_light_thanks|[light, grateful] Thanks!
+L_d1_sweep_nudge|[easygoing, warm] Take your time! The broom's leaning by the door, whenever you're ready.
+L_d1_windows_nudge|[light, helpful] The cloth is on the windowsill~
+L_d1_plants_nudge|[playful] The watering can's by the window. The plants are thirsty!
+L_d1_sweep_intro|[cheerful, energetic] Let's start with the floor! The broom's leaning by the door. I'll take this side.
+L_d1_sweep_good|[impressed, happy] The floor's spotless! Not a speck left.
+L_d1_windows_intro|[light, encouraging] The windows next? There's a cloth on the sill.
+L_d1_windows_good|[impressed, delighted] Look how clear they are!
+L_d1_plants_intro|[bright] Last one — the plants! The watering can's by the window.
+L_d1_plants_talk|[musing, half-joking] I talk to them sometimes. They never talk back…
+L_d1_plants_leave|[quiet, slow] …but they never leave either.
+L_d1_chores_done|[bright, quickly cheerful again] Hehe. The field's waiting for us!
+L_d1_mirror_found|[delighted, breathless] My mirror! I've been looking everywhere for it! Thank you, Sunshine!
+L_d1_mirror_place|[sweet, asking a small favour] Could you put it on the fireplace for now? We'll find it a proper home later.
+L_d1_mirror_later|[easygoing, light] I'll do it later.
+L_d1_walk_go|[excited, inviting] Come on, I'll show you the way!
+L_d1_sheep|[proud, affectionate] And these are my sheep!
+L_d1_sheep_oops|[sheepish, giggling] …Oh wait, the field's the other way. Hehe.
+L_d1_till_nudge|[encouraging, light] The hoe's by the seed table. Just a few swings is plenty!
+L_d1_fert_nudge|[helpful, light] The fertilizer's on the other side of the seed table~
+L_d1_fert_untilled|[playful, gentle correction] Till it first~
+L_d1_sow_nudge|[sweet, hopeful] Carrots and tomatoes, both on the seed table. I'd love to have both!
+L_d1_water_nudge|[playful, conspiratorial] Just toss some water onto the soil — that counts!
+L_d1_till|[inviting, warm] The hoe's right next to the seed table. Want to try tilling? It makes the soil nice and soft.
+L_d1_till_good|[pleased] Look at that, nice and soft!
+L_d1_fert|[light, cheerful] The fertilizer's on the other side. A little goes a long way!
+L_d1_sow|[excited, fond] Seeds are on the seed table — carrots and tomatoes. Let's plant both! I love both.
+L_d1_water|[playful, matter-of-fact] The watering can's by the seed table too. Just toss it onto the soil — that counts!
+L_d1_field_done|[proud, beaming] Look! We did it. They'll be ready by tomorrow.
+L_d1_tea_nudge_kettle|[patient, gentle] The kettle's sitting on the stove~
+L_d1_tea_nudge_fill|[patient, gentle] The tap's just by the stove. Hold the kettle under it~
+L_d1_tea_nudge_stove|[patient, gentle] The knob's on the front of the stove — turn it to the right~
+L_d1_tea_nudge_pour|[patient, gentle] The cups are on the table, right here with me~
+L_d1_tea_nudge_give|[soft, hopeful] I'm right here at the table~
+L_d1_tea_home|[calm, content] The sun's getting low. Let's head back inside.
+L_d1_tea_ask|[hesitant, hopeful, a little shy] Would you… make me some tea? I'd really like that.
+L_d1_tea_kettle|[gentle, guiding] The kettle's on the stove.
+L_d1_tea_fill|[gentle, guiding] Now let's fill it — the tap's right by the stove.
+L_d1_tea_stove|[gentle, guiding] Lovely. Back on the stove, then turn the knob to the right.
+L_d1_tea_boil|[cosy, playful] Now we wait for it to boil. It sings when it's ready~
+L_d1_tea_pour|[caring, soft] Could you pour it into a cup? Careful, it's hot.
+L_d1_tea_bring|[shy, happy] Is that for me?
+L_d1_tea_taste|[genuinely moved, soft] …Oh! This is lovely.
+L_d1_tea_honey|[tender, smiling] Honey would make it perfect — but this is perfect too.
+L_d1_tea_somewhere|[warm, a little mysterious] There's somewhere I'd like to show you.
+L_d1_graves_friends|[quiet, a little evasive] …Friends. Good friends.
+L_d1_graves_sora|[warm, quietly grieving] She stayed till the very end. She was the kindest person I ever knew.
+L_d1_graves_family|[steady, quietly proud] My family's been on this farm for a long, long time. I'm the only one left to look after it.
+L_d1_graves_alone|[soft, wistful] I like coming here. It makes me feel less alone.
+L_d1_graves_today|[gentle, warm] But I'm not sad. Not today. Today I have you.
+L_d1_graves_glad|[sincere, tender] I'm really glad you're here, Sunshine.
+L_d1_stars_come|[soft, inviting] There's room right here next to me~
+L_d1_stars_look|[soft, inviting, hushed] Look up… the sky's lovely tonight~
+L_d1_stars_follow|[hushed, excited] One more place. It's my favourite.
+L_d1_stars_lie|[soft, inviting, a little shy] Lie down with me?
+L_d1_stars_names|[playful, dreamy] See the bright one, just above the trees? I call it Biscuit. And the tiny one beside it is Crumb.
+L_d1_stars_before|[quiet, wondering] Do you ever feel like you've been somewhere before?
+L_d1_stars_hum|[humming softly, a gentle lullaby] Mm-mm, mm-mm-mm… mm-mm…
+L_d1_stars_glad|[sincere, almost a whisper] I'm glad you came.
+L_d1_stars_home|[soft, content] Let's go home.
+L_d1_goodnight|[warm, a little sleepy] Sleep well, Sunshine. See you in the morning~

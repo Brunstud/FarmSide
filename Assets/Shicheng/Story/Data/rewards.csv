@@ -1,7 +1,9 @@
-signal,trust,suspicion,longing,once,note
-lesson_done:*,5,0,0,true,完成教学
-task_done:indoor_*,3,-3,0,false,完成室内家务（Yunfan 发）
-task_done:outdoor_*,3,-3,0,false,完成室外农活（Zijian 发）
-watered:*,1,0,0,false,浇水
+signal,affection,trust,suspicion,once,note
+watered:*,1,0,0,false,玩家主动浇水（D3-01：玩家自己做的家务 affection +1）
+task_done:indoor_*,1,0,0,false,玩家主动做室内家务（Yunfan 发）
+task_done:outdoor_*,1,0,0,false,玩家主动做室外农活（Zijian 发）
 fed:*,1,0,0,false,喂动物
-story:caught,-10,30,0,false,被抓
+gift:carrot,4,0,0,false,她喜欢的东西（3.3：+3 到 +6）
+gift:tomato,4,0,0,false,她喜欢的东西
+gift:honey,5,0,0,false,她喜欢的东西
+gift:sweets,5,0,0,false,她喜欢的东西

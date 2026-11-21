@@ -1,6 +1,6 @@
 start_hour,end_hour,activity,point_or_route,loop,weight
-# StoryMasterOutline section 8. The current planner takes the first slot covering the hour (non-overlapping day plan).
-# weight = section 8 random-pick weight for the P1 weighted picker (0 = need-driven / fixed). Not used yet.
+# P1: LEGACY. The formal game uses the weighted daily routine of activities.csv (DailyPlanner, free mode only; Day 1-2 have
+# no routine). This fixed day plan is only used by stand-alone test scenes outside free mode (first slot covering the hour).
 8,10,till,route:field_round,true,3
 10,12,feed,sheep_pen,false,3
 12,12.5,cook,kitchen_stove,false,0

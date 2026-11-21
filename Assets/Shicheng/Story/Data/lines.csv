@@ -18,8 +18,8 @@ L_warm,kuri,"[shy]有你在真好。",,spec example (if branch)
 L_cold,kuri,"[neutral]……随便你吧。",,spec example (else branch)
 L_csv_demo,kuri,"[surprised]逗号, ""引号"" 和
 换行都可以写在一格里。",,"RFC 4180 demo: comma, ""quotes"", newline"
-L_p1_nudge_impatient,kuri,"[angry]……你到底要我等多久啊？快过来！",,P2: _impatient variant (longing > 70)
-L_p1_hurry_impatient,kuri,"[angry]我一个人在这里等好久了……快点到田里来！",,P2: _impatient variant (longing > 70)
+L_p1_nudge_impatient,kuri,"[angry]……你到底要我等多久啊？快过来！",,P2: _impatient variant (P1: anxiety > 70)
+L_p1_hurry_impatient,kuri,"[angry]我一个人在这里等好久了……快点到田里来！",,P2: _impatient variant (P1: anxiety > 70)
 L_p2_morning_1,kuri,"[joy]啊，你在这里！我刚翻完一半的地。",,test_p2: story interrupts till
 L_p2_morning_2,kuri,"[fun]等会儿一起去喂鸡吧，它们可吵了。",,test_p2
 L_p2_nudge,kuri,"[think]……再靠近一点嘛。",,test_p2: wait_player else
@@ -30,7 +30,7 @@ L_r_forbid_gentle,kuri,"[surprised]那边不能去哦……地窖里很危险的
 L_r_forbid_again,kuri,"[sad]我说过了，那里不可以去。",,reaction: forbidden zone again
 L_r_forbid_cold,kuri,"[neutral]……你在那里做什么。出来。",,reaction: forbidden zone with suspicion >= 40
 L_r_noise,kuri,"[surprised]刚才是什么声音？",,reaction: noise
-L_r_longing,kuri,"[shy]没什么事……就是想看看你在做什么。",,reaction: longing > 70
+L_r_longing,kuri,"[shy]没什么事……就是想看看你在做什么。",,P2 placeholder: check-in system (react_longing removed in P1)
 L_r_gift,kuri,"[joy]给我的吗？谢谢你！",,reaction: gift
 L_r_gift_close,kuri,"[shy]你总是记得我喜欢什么……我会好好收着的。",,reaction: gift with trust >= 60
 L_r_caught,kuri,"[angry]……你在这里做什么？",,reaction: caught (interrupt=story)

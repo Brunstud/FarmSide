@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text;
 using FarmSide.Menu;
 using DeskSide.Avatar;
+using FarmSide.Story.Identity;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -18,6 +19,9 @@ namespace FarmSide.Story.Runtime
     ///
     /// P3a: StoryClock (time rules over the shared GameClock: idle mode fixed / flow, time=frozen tasks),
     /// rewards.csv, F10 hot reload (Editor), debugStart (Editor / Development Build), F11 "satisfy the current wait".
+    /// P1: KuriStateSystem v1.1 state (phase per session / day, game-hour energy, identity reset on
+    /// SunshineRegistry.OnIdentityChanged), the free-mode daily routine (<see cref="DailyPlanner"/>; Day 1-2 of the
+    /// story have no routine) and the identity in the save.
     /// Right-click the component header for debug actions.
     /// </summary>
     [DefaultExecutionOrder(100)]
@@ -46,7 +50,7 @@ namespace FarmSide.Story.Runtime
         [Tooltip(".story files: story / reaction tasks (routine tasks come from the schedule).")]
         public TextAsset[] scripts;
         public TextAsset lines;
-        [Tooltip("P3a: Data/rewards.csv (signal,trust,suspicion,longing,once,note).")]
+        [Tooltip("P1: Data/rewards.csv (signal,affection,trust,suspicion,once,note).")]
         public TextAsset rewards;
 
         [Header("Routine")]
@@ -100,6 +104,12 @@ namespace FarmSide.Story.Runtime
         public NpcStateModel State { get; private set; }
         public RoutineData Routine { get; private set; }
         public RoutinePlanner Planner { get; private set; }
+        /// <summary>P1: free-mode daily routine (StoryMasterOutline section 8).</summary>
+        public DailyPlanner Daily { get; private set; }
+        /// <summary>P1: which state rules run now (KuriStateSystem section 5).</summary>
+        public StatPhase Phase => State != null ? State.Phase : StatPhase.Story;
+        /// <summary>P1: the routine in use now: "daily", "schedule" (legacy test scenes) or "off" (Day 1-2 of the story).</summary>
+        public string RoutineMode { get; private set; } = "-";
         public NpcFaceDriver Face { get; private set; }
         public NpcStatsSettings Settings { get; private set; }
         /// <summary>P3a: time rules over GameClock.</summary>
@@ -109,6 +119,8 @@ namespace FarmSide.Story.Runtime
         public IReadOnlyList<StoryError> Issues => issues;
         /// <summary>Last vision result (before overrides).</summary>
         public bool SeesPlayerRaw { get; private set; }
+        /// <summary>P1: she is inside the player's view cone (with SeesPlayerRaw: visible to each other).</summary>
+        public bool PlayerSeesNpc { get; private set; }
 
         List<StoryError> issues = new List<StoryError>();
         readonly RaycastHit[] hits = new RaycastHit[16];
@@ -119,6 +131,7 @@ namespace FarmSide.Story.Runtime
 
         bool postEndingControl;
         NavMeshPath postEndingPath;
+        float lastClockHour = float.NaN;
 
         bool CanNavigateRoutine(string id)
         {
@@ -269,9 +282,13 @@ namespace FarmSide.Story.Runtime
             Library = content.Library;
             Routine = content.Routine;
             Planner = new RoutinePlanner(Routine, Settings, managedFarmSession ? CanNavigateRoutine : null);
+            Daily = NewDailyPlanner();
 
-            // State + blackboard
+            // State + blackboard (P1: start values of the current identity, KuriStateSystem 6)
             State = new NpcStateModel(Settings, Environment.TickCount);
+            var run = SunshineRegistry.Instance;
+            State.ResetForIdentity(run.CurrentIndex, run.TeaDeaths);
+            State.Phase = ComputePhase();
             Board = new Blackboard();
             Library.ApplyDefaults(Board);
             Board.WriteInterceptor = (key, value) => State.HandleScriptWrite(key, value, Board);
@@ -282,7 +299,6 @@ namespace FarmSide.Story.Runtime
             // Rewards (P3a): stats go straight into the state model (the mirror may be a frame old: story:caught is
             // emitted inside State.Tick); other keys through the blackboard. The table applies story:caught when it has such a row.
             Rewards = new RewardBook(content.Rewards, ApplyReward);
-            State.ApplyCaughtPenalty = !Rewards.Table.Covers("story:caught");
 
             issues = content.Issues;
             LogIssues("director");
@@ -305,7 +321,7 @@ namespace FarmSide.Story.Runtime
                 FreeSession = freeSession,
                 PauseGrace = pauseGrace,
                 RoutineProvider = ChooseRoutine,
-                RoutineFinished = Planner.OnTaskFinished,
+                RoutineFinished = RoutineTaskFinished,
                 Clock = Clock,
                 Rewards = Rewards,
             };
@@ -319,6 +335,7 @@ namespace FarmSide.Story.Runtime
             StorySignalLog.Ensure();
             StoryBus.Signal += OnSignal;
             GameClock.OnHourPassed += OnHourPassed;
+            SunshineRegistry.OnIdentityChanged += OnIdentityChanged;   // P1: KuriStateSystem 6
 
             // Clock (P3a): the idle mode owns 'flowing'; the legacy startClockFlow only applies without clock control.
             if (controlClock)
@@ -359,6 +376,7 @@ namespace FarmSide.Story.Runtime
         internal void ResumeAfterEnding()
         {
             postEndingControl = true;
+            endingB = true;   // P1: only the returned ending (B) hands Kuri back to this director
             autoRunStory = false;
             farmStoryStarted = false;
             controlClock = false;
@@ -375,6 +393,7 @@ namespace FarmSide.Story.Runtime
         {
             StoryBus.Signal -= OnSignal;
             GameClock.OnHourPassed -= OnHourPassed;
+            SunshineRegistry.OnIdentityChanged -= OnIdentityChanged;
             if (Core != null)
             {
                 Core.Emitted -= StorySignalLog.RaiseSystem;
@@ -403,9 +422,38 @@ namespace FarmSide.Story.Runtime
         {
             if (State == null) return;
             State.OnSignal(signal, Time.timeAsDouble, actor.PlayerDistance);
-            Rewards.OnSignal(signal, Time.timeAsDouble);
+            // P1: Day 1-2 only the story writes the relationship stats (KuriStateSystem 5); rewards.csv from Day 3 / free sessions.
+            if (State.Phase != StatPhase.Story) Rewards.OnSignal(signal, Time.timeAsDouble);
             Core.PostSignal(signal);
         }
+
+        // ------------------------------------------------------------------ P1: phase, identity
+
+        bool endingB;
+
+        /// <summary>KuriStateSystem 5: ending B free life &gt; Farm Life / Sandbox &gt; Day 3+ (mode.free) &gt; Day 1-2.</summary>
+        StatPhase ComputePhase()
+        {
+            if (endingB) return StatPhase.EndingB;
+            if (freeSession) return StatPhase.Settled;
+            return StoryMode.Compute(false, Board) ? StatPhase.Free : StatPhase.Story;
+        }
+
+        void OnIdentityChanged(SunshineIdentity run)
+        {
+            if (State == null) return;
+            State.ResetForIdentity(run.CurrentIndex, run.TeaDeaths);
+            State.WriteTo(Board);
+            Debug.Log($"[Story] identity #{run.CurrentIndex} {run.CurrentName}: affection {State.Get(NpcStat.Affection):0}, trust {State.Get(NpcStat.Trust):0}, control floor {State.ControlFloor:0}.", this);
+        }
+
+        DailyPlanner NewDailyPlanner() => new DailyPlanner(Routine, Settings, managedFarmSession ? CanNavigateRoutine : null)
+        {
+            MinutesPerSecond = () => GameClock.I != null && GameClock.I.flowing && GameClock.I.gameMinutesPerSecond > 0f
+                ? GameClock.I.gameMinutesPerSecond : Settings.idleMinutesPerSecond,
+            ClearSky = () => Board == null || string.IsNullOrEmpty(Settings.clearSkyKey) || !Board.TryGet(Settings.clearSkyKey, out var v) || v.AsBool,
+            FindTask = id => Library?.Find(id),
+        };
 
         void OnHourPassed(int hour)
         {
@@ -462,7 +510,7 @@ namespace FarmSide.Story.Runtime
         {
             if (Core == null) return false;
             var t = actor.transform;
-            var data = StorySave.Capture(Core, Board, State, Rewards, Clock, true, t.position, t.eulerAngles.y);
+            var data = StorySave.Capture(Core, Board, State, Rewards, Clock, true, t.position, t.eulerAngles.y, SunshineRegistry.Instance);
             bool ok = StorySaveFile.Write(StorySave.ToJson(data));
             if (ok && reason == "manual") ownsSave = true;
             LastSaveInfo = ok
@@ -499,7 +547,12 @@ namespace FarmSide.Story.Runtime
             try
             {
                 actor.StopSpeaking();
-                StorySave.Apply(data, Core, Board, State, Rewards, Clock);
+                StorySave.Apply(data, Core, Board, State, Rewards, Clock, snap =>
+                {
+                    SunshineRegistry.Restore(snap);
+                    return SunshineRegistry.Instance;
+                });
+                Daily.Reset();
                 if (data.hasNpc) actor.WarpTo(data.npcPosition, data.npcYaw);
                 MirrorClock();
             }
@@ -523,10 +576,27 @@ namespace FarmSide.Story.Runtime
             Debug.Log($"[Story] {LastSaveInfo} ({StorySaveFile.Path})", this);
         }
 
+        /// <summary>
+        /// P1: free mode (Day 3+, Farm Life, Sandbox, ending B) -&gt; the daily routine; Day 1-2 of the formal story -&gt; none
+        /// (the story drives her); stand-alone test scenes outside free mode keep the legacy schedule.csv planner.
+        /// </summary>
         StoryTask ChooseRoutine()
         {
-            if (!routineEnabled) return null;
+            if (!routineEnabled) { RoutineMode = "off"; return null; }
+            if (postEndingControl || StoryMode.Compute(freeSession, Board))
+            {
+                RoutineMode = "daily";
+                return Daily.Choose(CurrentHour, State.WantsSleep, State.Get(NpcStat.Hunger), State.Get(NpcStat.Affection));
+            }
+            if (managedFarmSession) { RoutineMode = "off (Day 1-2)"; return null; }
+            RoutineMode = "schedule";
             return Planner.Choose(CurrentHour, State.Get(NpcStat.Energy), State.Get(NpcStat.Hunger));
+        }
+
+        void RoutineTaskFinished(StoryTask task)
+        {
+            Planner.OnTaskFinished(task);
+            Daily.OnTaskFinished(task);
         }
 
         public float CurrentHour => GameClock.I != null ? GameClock.I.hour : 12f;
@@ -616,14 +686,17 @@ namespace FarmSide.Story.Runtime
                 IsMoving = actor.motor != null && actor.motor.IsMoving,
                 IsSpeaking = actor.IsSpeakingNow,
                 Activity = actor.CurrentActivity,
-                ActivityEnergyRate = float.NaN,
+                ActivityEnergyPerHour = float.NaN,
+                InStoryTask = Core.Story.IsActive,
+                Hour = float.NaN,
             };
             if (input.Activity != null && Routine.Activities.TryGet(input.Activity, out var def))
             {
-                input.ActivityEnergyRate = def.EnergyRate;
+                input.ActivityEnergyPerHour = def.EnergyPerHour;
                 input.ActivityHungerRate = def.HungerRate;
                 input.ActivityResetsHunger = def.HungerReset;
             }
+            ReadClock(dt, ref input);
             if (FindPlayer())
             {
                 input.HasPlayer = true;
@@ -631,12 +704,16 @@ namespace FarmSide.Story.Runtime
                 input.PlayerDistance = actor.PlayerDistance;
                 SeesPlayerRaw = input.Activity != "sleep" && CanSeePlayer();
                 input.SeesPlayer = SeesPlayerRaw;
+                PlayerSeesNpc = PlayerLooksAtNpc();
+                input.PlayerSeesNpc = PlayerSeesNpc;
             }
             else
             {
                 SeesPlayerRaw = false;
+                PlayerSeesNpc = false;
             }
 
+            State.Phase = ComputePhase();
             State.Tick(dt, input);
             State.WriteTo(Board);
             MirrorClock();
@@ -653,6 +730,24 @@ namespace FarmSide.Story.Runtime
             Core.AutoRunStory = autoRunStory && (!managedFarmSession || farmStoryStarted);
             Core.AutoRunReactions = autoRunReactions;
             Core.Tick();   // also ticks the StoryClock (time=frozen)
+        }
+
+        /// <summary>P1: game hours since the last frame; a jump (faster than the flow) is simulated with the sleep rules.</summary>
+        void ReadClock(float dt, ref NpcStateInput input)
+        {
+            var clock = GameClock.I;
+            if (clock == null) { lastClockHour = float.NaN; return; }
+            float hour = clock.hour;
+            input.Hour = hour;
+            if (!float.IsNaN(lastClockHour))
+            {
+                float passed = Mathf.Repeat(hour - lastClockHour, 24f);
+                if (passed > 23.9f) passed = 0f;   // float noise just below the previous value (the clock only moves forward)
+                float expected = clock.flowing ? clock.gameMinutesPerSecond / 60f * dt : 0f;
+                input.GameHours = passed;
+                input.ClockJumped = passed > expected * 1.5f + 0.005f;
+            }
+            lastClockHour = hour;
         }
 
         void MirrorClock()
@@ -719,6 +814,14 @@ namespace FarmSide.Story.Runtime
                 if (hits[i].distance < dist - 0.15f) return false;
             }
             return true;
+        }
+
+        /// <summary>P1: her head is within the player's view cone (playerViewAngle). The line of sight is CanSeePlayer's.</summary>
+        bool PlayerLooksAtNpc()
+        {
+            Vector3 to = EyePosition() - playerHead.position;
+            if (to.sqrMagnitude < 1e-4f) return true;
+            return Vector3.Angle(playerHead.forward, to) <= Settings.playerViewAngle * 0.5f;
         }
 
         // ------------------------------------------------------------------ debug API (overlay / context menu)
@@ -795,16 +898,16 @@ namespace FarmSide.Story.Runtime
             Library = content.Library;
             Routine = content.Routine;
             Planner = new RoutinePlanner(Routine, Settings, managedFarmSession ? CanNavigateRoutine : null);
+            Daily = NewDailyPlanner();
             Library.ApplyDefaults(Board);
             Rewards.Table = content.Rewards;
-            State.ApplyCaughtPenalty = !Rewards.Table.Covers("story:caught");
             actor.StopSpeaking();
             actor.Lines = Library.Lines;
             actor.Activities = Routine.Activities;
             issues = content.Issues;
 
             Core.RoutineProvider = ChooseRoutine;
-            Core.RoutineFinished = Planner.OnTaskFinished;
+            Core.RoutineFinished = RoutineTaskFinished;
             Core.Reload(Library);
             LogIssues("F10 hot reload");
             return true;
@@ -872,13 +975,28 @@ namespace FarmSide.Story.Runtime
             Debug.Log($"[Story] F11: player moved {distance:0.0} m in front of {actor.name}.", this);
         }
 
-        /// <summary>Debug: change a stat by delta (mask_crack may go down here).</summary>
+        /// <summary>Debug: change a stat by delta (the one-way stats may go down here).</summary>
         public void AdjustStat(NpcStat stat, float delta)
         {
             if (State == null) return;
             State.Set(stat, State.Get(stat) + delta, true);
             State.WriteTo(Board);
             Debug.Log($"[Story] debug: {NpcKeys.Key(stat)} = {State.Get(stat):0.#}", this);
+        }
+
+        /// <summary>P1 debug (Story Signal Panel sliders): set a stat directly (forced: ignores the one-way rule).</summary>
+        public void SetStat(NpcStat stat, float value)
+        {
+            if (State == null) return;
+            State.Set(stat, value, true);
+            State.WriteTo(Board);
+        }
+
+        /// <summary>P1 debug: record a death in SunshineRegistry (name changes, grave, state reset via OnIdentityChanged).</summary>
+        public void SimulateDeath(DeathCause cause)
+        {
+            var record = SunshineRegistry.RecordDeath(cause);
+            Debug.Log($"[Story] debug: simulated death {record} -> #{SunshineRegistry.CurrentIndex} {SunshineRegistry.CurrentName}", this);
         }
 
         /// <summary>Debug: flag override cycle none -> forced true -> forced false -> none.</summary>

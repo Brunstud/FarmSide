@@ -9,6 +9,7 @@ namespace FarmSide.Story.Runtime
     ///   1-6 raise the test signals below      F6 GameClock flow x10 on / off
     /// Shows: task, step and source line, wait reason, every blackboard key, last 10 signals, GameClock time.
     /// P2 (with an NpcDirector): the three layers, 8 stat bars, 8 flags, current activity and time left, and
+    /// P1: the KuriStateSystem v1.1 stats, the derived mood, the check-in pressure P, the control tier and the identity,
     ///   F7 select a stat · [ / ] stat -10 / +10 · F8 jump to the next schedule slot · Shift+1-8 flag override
     ///   (none -> forced true -> forced false -> none).
     /// P3a: F10 hot reload (Editor) · F11 satisfy the current wait; panel shows the clock rules, recent rewards and
@@ -119,7 +120,7 @@ namespace FarmSide.Story.Runtime
             if (DebugKeys.Down(DebugKey.F2)) director.SkipStep();
             if (DebugKeys.Down(DebugKey.F3)) director.RestartTask();
             if (DebugKeys.Down(DebugKey.F4)) director.NextTask();
-            if (DebugKeys.Down(DebugKey.F7)) selectedStat = (selectedStat + 1) % NpcStateModel.Count;
+            if (DebugKeys.Down(DebugKey.F7)) selectedStat = (selectedStat + 1) % NpcStateModel.StatCount;
             if (DebugKeys.Down(DebugKey.LeftBracket)) director.AdjustStat((NpcStat)selectedStat, -10f);
             if (DebugKeys.Down(DebugKey.RightBracket)) director.AdjustStat((NpcStat)selectedStat, 10f);
             if (DebugKeys.Down(DebugKey.F8)) director.JumpToNextSlot();
@@ -318,9 +319,14 @@ namespace FarmSide.Story.Runtime
 
             var planner = d.Planner;
             var actor = d.actor;
-            sb.Append("Activity: <b>").Append(actor.CurrentActivity ?? "-").Append("</b>   routine: ").Append(planner.CurrentActivity ?? "-")
-              .Append(" (").Append(planner.Reason).Append(')');
-            if (planner.CurrentEntry != null)
+            var daily = d.Daily;
+            bool useDaily = d.RoutineMode == "daily" && daily != null;
+            sb.Append("Activity: <b>").Append(actor.CurrentActivity ?? "-").Append("</b>   routine <color=#aaa>[").Append(d.RoutineMode).Append("]</color>: ")
+              .Append(useDaily ? daily.CurrentActivity ?? "-" : planner.CurrentActivity ?? "-")
+              .Append(" (").Append(useDaily ? daily.Reason : planner.Reason).Append(')');
+            if (useDaily && daily.Inviting) sb.Append(" <color=#fc6>inviting</color>");
+            if (useDaily && daily.LastCandidates.Length > 0) sb.Append("\n  <color=#aaa>picked from: ").Append(daily.LastCandidates).Append("</color>");
+            if (!useDaily && planner.CurrentEntry != null)
             {
                 sb.Append("\n  slot ").Append(planner.CurrentEntry);
                 float left = d.SlotSecondsLeft;
@@ -330,13 +336,30 @@ namespace FarmSide.Story.Runtime
             sb.Append("\nNPC: move ").Append(actor.MoveStatus).Append(" · follow ").Append(actor.IsFollowing ? "on" : "off")
               .Append(" · player ").Append(float.IsInfinity(dist) ? "-" : dist.ToString("0.0") + " m")
               .Append(" · sees ").Append(d.SeesPlayerRaw ? "yes" : "no")
+              .Append(" · sees her ").Append(d.PlayerSeesNpc ? "yes" : "no")
               .Append("\nFace: ").Append(d.Face.Current).Append(" · talk dist ").Append(d.State.TalkDistance.ToString("0.00"))
               .Append(" m · humming ").Append(d.State.Humming ? "yes" : "no");
             GUILayout.Label(sb.ToString(), style);
 
+            // P1: phase, identity, derived values
+            var st = d.State;
+            var run = FarmSide.Story.Identity.SunshineRegistry.Instance;
+            sb.Clear();
+            sb.Append("<b>State</b> <color=#aaa>phase</color> ").Append(st.Phase)
+              .Append("   <color=#aaa>you are</color> #").Append(run.CurrentIndex).Append(' ').Append(run.CurrentName)
+              .Append(" <color=#aaa>(deaths tea ").Append(run.TeaDeaths).Append(" / chase ").Append(run.Chase1Deaths)
+              .Append(" / finale ").Append(run.FinaleDeaths).Append(")</color>\n")
+              .Append("mood <b>").Append(st.Mood.ToString("0.0")).Append("</b> (").Append(st.MoodExpression).Append(")")
+              .Append(" · P <b>").Append(st.CheckP.ToString("0.00")).Append("</b>")
+              .Append(" · control tier <b>").Append((int)st.Tier).Append(' ').Append(NpcKeys.TierName(st.Tier)).Append("</b>")
+              .Append(" <color=#aaa>(floor ").Append(st.ControlFloor.ToString("0")).Append(")</color>")
+              .Append(" · sleep ").Append(st.WantsSleep ? "<color=#8cf>wanted</color>" : "no")
+              .Append(" · caught ").Append(st.CaughtCount);
+            GUILayout.Label(sb.ToString(), style);
+
             // Stat bars
             GUILayout.Label("<b>Stats</b>", style);
-            for (int i = 0; i < NpcStateModel.Count; i++)
+            for (int i = 0; i < NpcStateModel.StatCount; i++)
             {
                 var stat = (NpcStat)i;
                 float v = d.State.Get(stat);
@@ -355,7 +378,7 @@ namespace FarmSide.Story.Runtime
             // Flags
             sb.Clear();
             sb.Append("<b>Flags</b> <color=#aaa>(Shift+n)</color>\n");
-            for (int i = 0; i < NpcStateModel.Count; i++)
+            for (int i = 0; i < NpcStateModel.FlagCount; i++)
             {
                 var flag = (NpcFlag)i;
                 bool on = d.State.GetFlag(flag);
@@ -397,8 +420,11 @@ namespace FarmSide.Story.Runtime
             {
                 case NpcStat.Suspicion:
                 case NpcStat.Detection:
-                case NpcStat.MaskCrack:
+                case NpcStat.Control:
                     return Color.Lerp(new Color(0.9f, 0.8f, 0.3f), new Color(0.95f, 0.25f, 0.2f), v / 100f);
+                case NpcStat.Affection:
+                case NpcStat.Anxiety:
+                    return Color.Lerp(new Color(1f, 0.7f, 0.8f), new Color(0.9f, 0.3f, 0.55f), v / 100f);
                 case NpcStat.Hunger:
                     return Color.Lerp(new Color(0.5f, 0.8f, 0.4f), new Color(0.95f, 0.5f, 0.2f), v / 100f);
                 default:

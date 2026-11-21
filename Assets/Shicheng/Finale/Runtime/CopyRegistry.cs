@@ -1,9 +1,18 @@
 ﻿using System;
 using System.Collections.Generic;
+using FarmSide.Story.Identity;
 using UnityEngine;
 
 namespace FarmSide.Finale
 {
+    /// <summary>
+    /// The Finale's record of the run: who the player is, the robots' names, the deaths inside the Finale (time, notes
+    /// read, place). P1: the names come from SunshineRegistry (Story/Identity) — CurrentName is the registry's current
+    /// Sunshine; InitialNames (the robots present from the start, count unchanged = FinaleConfig.InitialRobotCount) are
+    /// #1-#3 followed by this run's deaths before the Finale (Tea / Chase1), repeated when there are fewer names than
+    /// robots; a death in the Finale calls SunshineRegistry.RecordDeath(Finale). Robot counts, layers and the name wall
+    /// clearing are unchanged (A/B/C layers are P3).
+    /// </summary>
     public class CopyRegistry : MonoBehaviour
     {
         public enum DeathCause { None, Captured, GaveUp, Debug }
@@ -35,18 +44,28 @@ namespace FarmSide.Finale
 
         public FinaleConfig config;
 
-        public string CurrentName { get; private set; } = "";
+        /// <summary>P1: the registry's current Sunshine.</summary>
+        public string CurrentName => SunshineRegistry.CurrentName;
+        /// <summary>Deaths inside the Finale (this scene).</summary>
         public int Deaths => deaths.Count;
-        public int CopyNumber => InitialNames.Count + Deaths + 1;
-        public int PoolCount => pool.Count;
-        public int PoolPosition => PoolCount == 0 ? 0 : (CopyNumber - 1) % PoolCount + 1;
+        /// <summary>P1: the registry's Sunshine number (#5 = the first player identity).</summary>
+        public int CopyNumber => SunshineRegistry.CurrentIndex;
+        public int PoolCount => SunshineRegistry.Instance.Pool.Count;
+        public int PoolPosition => PoolCount == 0 ? 0 : (CopyNumber - SunshineIdentity.FirstPlayerIndex + SunshineIdentity.PredecessorCauses.Length) % PoolCount + 1;
         public int UVNotesRead => readNotes.Count;
-        public IReadOnlyList<string> InitialNames => initialNames;
+        public IReadOnlyList<string> InitialNames
+        {
+            get
+            {
+                RefreshInitialNames();
+                return initialNames;
+            }
+        }
         public IReadOnlyList<Round> Rounds => rounds;
         public IReadOnlyList<Round> DeathRecords => deaths;
 
-        readonly List<string> pool = new List<string>();
         readonly List<string> initialNames = new List<string>();
+        int initialVersion = -1;
         readonly List<Round> rounds = new List<Round>();
         readonly List<Round> deaths = new List<Round>();
         readonly HashSet<int> readNotes = new HashSet<int>();
@@ -57,35 +76,36 @@ namespace FarmSide.Finale
 
         public void ResetRun()
         {
-            pool.Clear();
             initialNames.Clear();
+            initialVersion = -1;
             rounds.Clear();
             deaths.Clear();
             readNotes.Clear();
             roundNotesRead = 0;
+            RefreshInitialNames();
+        }
 
-            var unique = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            if (config != null)
-            {
-                foreach (string candidate in config.characterNames)
-                {
-                    string name = candidate?.Trim();
-                    if (!string.IsNullOrEmpty(name) && !IsReservedName(name) && unique.Add(name))
-                        pool.Add(name);
-                }
-            }
-
-            // Seed independently of the robot spawn RNG and preserve this order across deaths.
-            var rng = new System.Random(Guid.NewGuid().GetHashCode());
-            for (int i = pool.Count - 1; i > 0; i--)
-            {
-                int j = rng.Next(i + 1);
-                (pool[i], pool[j]) = (pool[j], pool[i]);
-            }
-
+        /// <summary>P1: rebuild the robots' names when the registry changed (a Tea / Chase1 death before the Finale, a new run).</summary>
+        void RefreshInitialNames()
+        {
+            var run = SunshineRegistry.Instance;
+            if (initialVersion == run.Version && initialNames.Count > 0) return;
+            initialVersion = run.Version;
+            initialNames.Clear();
             int count = config != null ? config.InitialRobotCount : 0;
-            for (int i = 0; i < count; i++) initialNames.Add(NameAt(i));
-            CurrentName = NameAt(count);
+            var source = BuildNameSource(run);
+            for (int i = 0; i < count; i++) initialNames.Add(source.Count == 0 ? "?" : source[i % source.Count]);
+        }
+
+        /// <summary>#1-#3, then this run's deaths before the Finale (Tea / Chase1), oldest first. Sora never becomes a robot.</summary>
+        public static List<string> BuildNameSource(SunshineIdentity run)
+        {
+            var list = new List<string>();
+            if (run == null) return list;
+            foreach (var p in run.Predecessors) if (!IsReservedName(p.Name)) list.Add(p.Name);
+            foreach (var h in run.History)
+                if (h.Cause != FarmSide.Story.Identity.DeathCause.Finale && !IsReservedName(h.Name)) list.Add(h.Name);
+            return list;
         }
 
         public void BeginRound()
@@ -109,7 +129,8 @@ namespace FarmSide.Finale
             var round = CreateRound(cause, Deaths + 1, feet, forward);
             deaths.Add(round);
             rounds.Add(round);
-            CurrentName = NameAt(CopyNumber - 1);
+            // P1: every death inside the Finale is a Finale death for the identity system (new name, grave, state reset).
+            SunshineRegistry.RecordDeath(FarmSide.Story.Identity.DeathCause.Finale);
             return round;
         }
 
@@ -118,7 +139,5 @@ namespace FarmSide.Finale
 
         public static bool IsReservedName(string name) =>
             string.Equals(name, FinaleConfig.ReturnedName, StringComparison.OrdinalIgnoreCase);
-
-        string NameAt(int index) => pool.Count == 0 ? "?" : pool[index % pool.Count];
     }
 }

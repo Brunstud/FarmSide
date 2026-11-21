@@ -4,7 +4,8 @@ using UnityEngine;
 
 namespace FarmSide.Story
 {
-    public enum NpcStat { Energy, Hunger, Trust, Suspicion, Longing, Mood, Detection, MaskCrack }
+    /// <summary>P1 (KuriStateSystem v1.1): the 8 stored stats. mood is derived (<see cref="NpcStateModel.Mood"/>), never stored.</summary>
+    public enum NpcStat { Energy, Hunger, Affection, Trust, Suspicion, Detection, Control, Anxiety }
 
     public enum NpcFlag
     {
@@ -12,12 +13,24 @@ namespace FarmSide.Story
         NoiseMade, PlayerSpotted, DoorTampered, NearExit,
     }
 
+    /// <summary>
+    /// P1: which state rules apply (KuriStateSystem section 5).
+    /// Story = Day 1-2 (only scripts write the relationship stats; anxiety still integrates; no detection / control).
+    /// Free = Day 3 on in a story session (everything on).
+    /// Settled = Farm Life / Sandbox (trust 100, suspicion / control 0, detection off, anxiety unused; affection grows).
+    /// EndingB = the free life after ending B (as Settled, and affection is locked).
+    /// </summary>
+    public enum StatPhase { Story, Free, Settled, EndingB }
+
+    /// <summary>P1: control level (KuriStateSystem 3.7). The behaviours each tier unlocks are P2.</summary>
+    public enum ControlTier { None = 0, Request = 1, Remind = 2, Stalk = 3, Blink = 4, DangerTea = 5 }
+
     /// <summary>Blackboard keys owned by the NPC state model (read-only for scripts, except where noted).</summary>
     public static class NpcKeys
     {
         public static readonly string[] Stats =
         {
-            "energy", "hunger", "trust", "suspicion", "longing", "mood", "detection", "mask_crack",
+            "energy", "hunger", "affection", "trust", "suspicion", "detection", "control", "anxiety",
         };
 
         public static readonly string[] Flags =
@@ -30,15 +43,26 @@ namespace FarmSide.Story
         public const string IsNight = "is_night";
         public const string Humming = "humming";
         public const string Activity = "activity";
+        /// <summary>P1: derived mood (0-100), read-only, not saved.</summary>
+        public const string Mood = "mood";
+        /// <summary>P1: control tier 0-5 (int), read-only.</summary>
+        public const string ControlTierKey = "control_tier";
 
         /// <summary>Other mirrored keys: game hour (float), night (bool), humming (bool), current activity (string).</summary>
         public static readonly string[] SystemKeys = { Hour, IsNight, Humming, Activity };
+
+        /// <summary>P1: derived, read-only values mirrored every frame.</summary>
+        public static readonly string[] Derived = { Mood, ControlTierKey };
+
+        /// <summary>P1: keys removed by the migration (longing -&gt; anxiety, mask_crack -&gt; control). Writes are ignored with a warning.</summary>
+        public static readonly string[] Removed = { "longing", "mask_crack" };
 
         public static IEnumerable<string> All
         {
             get
             {
                 foreach (var k in Stats) yield return k;
+                foreach (var k in Derived) yield return k;
                 foreach (var k in Flags) yield return k;
                 foreach (var k in SystemKeys) yield return k;
             }
@@ -61,42 +85,163 @@ namespace FarmSide.Story
         public static string Key(NpcStat s) => Stats[(int)s];
         public static string Key(NpcFlag f) => Flags[(int)f];
 
-        /// <summary>Scripts may set / add stats (mask_crack only upward) and set door_tampered; everything else is read-only.</summary>
+        public static bool IsRemoved(string key) => Array.IndexOf(Removed, key) >= 0;
+
+        /// <summary>Scripts may set / add stats (the one-way ones only upward) and set door_tampered; everything else is read-only.</summary>
         public static bool IsScriptWritable(string key) => TryStat(key, out _) || key == "door_tampered";
 
         public static bool IsOwned(string key) =>
-            Array.IndexOf(Stats, key) >= 0 || Array.IndexOf(Flags, key) >= 0 || Array.IndexOf(SystemKeys, key) >= 0;
+            Array.IndexOf(Stats, key) >= 0 || Array.IndexOf(Flags, key) >= 0 || Array.IndexOf(SystemKeys, key) >= 0 ||
+            Array.IndexOf(Derived, key) >= 0;
+
+        /// <summary>KuriStateSystem 1.3: affection, trust, suspicion, control and anxiety only grow within one identity.</summary>
+        public static bool OnlyGrows(NpcStat s) =>
+            s == NpcStat.Affection || s == NpcStat.Trust || s == NpcStat.Suspicion || s == NpcStat.Control || s == NpcStat.Anxiety;
+
+        public static readonly string[] TierNames = { "none", "request", "remind", "stalk", "blink", "danger tea" };
+
+        public static string TierName(ControlTier tier) => TierNames[Mathf.Clamp((int)tier, 0, TierNames.Length - 1)];
+    }
+
+    /// <summary>P1: a suspicious place or item and how much suspicion it writes when she catches the player (KuriStateSystem 3.5).</summary>
+    [Serializable]
+    public class SuspiciousEntry
+    {
+        public string id;
+        public float suspicion;
+
+        public SuspiciousEntry() { }
+
+        public SuspiciousEntry(string id, float suspicion)
+        {
+            this.id = id;
+            this.suspicion = suspicion;
+        }
     }
 
     /// <summary>
-    /// Every tunable number of the NPC state model (real seconds). Lives in the NpcStatsConfig ScriptableObject
-    /// (Runtime); tests construct it directly.
+    /// Every tunable number of the NPC state model (KuriStateSystem v1.1, section 7). Lives in the NpcStatsConfig
+    /// ScriptableObject (Runtime); tests construct it directly. Rates are per real second unless the name says per hour
+    /// (energy uses game hours: 1 game hour = 60 real seconds at the Day 3 flow speed).
     /// </summary>
     [Serializable]
     public class NpcStatsSettings
     {
-        [Header("Start values (0-100)")]
-        public float energy = 80f;
+        [Header("Start values (0-100; trust and control depend on the identity, KuriStateSystem 6)")]
+        public float energy = 90f;
         public float hunger = 20f;
-        public float trust = 20f;
+        public float affection = 30f;
         public float suspicion = 0f;
-        public float longing = 20f;
-        public float mood = 50f;
         public float detection = 0f;
-        public float maskCrack = 0f;
+        public float anxiety = 0f;
 
-        [Header("Energy (per second; activities.csv energy_rate overrides while doing an activity)")]
-        public float energyWalk = -0.1f;
-        public float energyIdle = 0f;
-        [Tooltip("Below this the routine inserts 'go to sleep'.")]
-        public float sleepBelow = 20f;
-        [Tooltip("While in an inserted sleep, wake up above this.")]
+        [Header("Identity (KuriStateSystem 6)")]
+        [Tooltip("Index of the first Sunshine the player plays (#5).")]
+        public int firstPlayerIndex = 5;
+        [Tooltip("Trust at the start of the first player identity (#5).")]
+        public float trustFirst = 70f;
+        [Tooltip("Each later identity starts this much lower.")]
+        public float trustStepPerIdentity = 10f;
+        public float trustMin = 30f;
+        [Tooltip("Every Tea death raises the control floor by this much.")]
+        public float controlFloorPerTeaDeath = 20f;
+
+        [Header("Energy (per GAME hour; activities.csv energy_per_game_hour overrides while doing an activity)")]
+        [Tooltip("Awake without an activity, or walking.")]
+        public float energyAwakePerHour = -5f;
+        [Tooltip("Asleep (used when the sleep activity has no energy_per_game_hour, and during clock jumps).")]
+        public float energySleepPerHour = 11f;
+        [Tooltip("Below this she must sleep (a daytime nap is allowed).")]
+        public float sleepBelow = 10f;
+        [Tooltip("While asleep, at or above this she must get up.")]
         public float wakeAbove = 90f;
+        [Tooltip("Latest bedtime: from this hour she must sleep (unless she already woke up rested in this window).")]
+        public float latestSleepHour = 1f;
+        [Tooltip("Latest wake-up: reaching this hour asleep wakes her.")]
+        public float latestWakeHour = 8f;
+        [Tooltip("Clock jumps are simulated in steps of at most this many game hours (sleep rules applied per step).")]
+        public float jumpStepHours = 0.25f;
 
         [Header("Hunger")]
         public float hungerRate = 0.03f;
         [Tooltip("Above this the routine inserts cook + eat.")]
         public float hungryAbove = 70f;
+        [Tooltip("No cooking from this hour ...")]
+        public float noCookFrom = 22f;
+        [Tooltip("... until this hour.")]
+        public float noCookUntil = 5f;
+
+        [Header("Affection")]
+        [Tooltip("Passive affection per second while she does an activity and the player is within nearDistance (Day 3+, Farm Life, Sandbox).")]
+        public float affectionWorkNearRate = 0.02f;
+        public float nearDistance = 3f;
+        public float familiarAbove = 34f;
+        public float intimateAbove = 67f;
+
+        [Header("Trust (only from her assigned tasks, KuriStateSystem 3.4; the task board is P2)")]
+        public float trustWithinT = 8f;
+        public float trustWithin2T = 4f;
+        public float trustWithin3T = 1f;
+
+        [Header("Suspicion (written only when detection reaches 100, or by scripts)")]
+        [Tooltip("enter:<id> areas she never took the player to.")]
+        public SuspiciousEntry[] suspiciousAreas =
+        {
+            new SuspiciousEntry("forbidden_study", 10f), new SuspiciousEntry("study_room", 10f),
+            new SuspiciousEntry("forbidden_basement", 20f), new SuspiciousEntry("basement", 20f), new SuspiciousEntry("forbidden_cellar", 20f),
+        };
+        [Tooltip("Other enter:<prefix>* areas count as suspicious with suspicionForbiddenDefault.")]
+        public string forbiddenPrefix = "forbidden_";
+        public float suspicionForbiddenDefault = 10f;
+        [Tooltip("item_pickup:<id> key items (held.* until item_drop).")]
+        public SuspiciousEntry[] suspiciousItems =
+        {
+            new SuspiciousEntry("hand_mirror", 10f), new SuspiciousEntry("fuse", 10f), new SuspiciousEntry("study_key", 10f),
+            new SuspiciousEntry("gate_key", 10f), new SuspiciousEntry("old_door_key", 10f),
+            new SuspiciousEntry("knife", 10f), new SuspiciousEntry("cellar_key", 10f), new SuspiciousEntry("lockpick", 10f),
+        };
+        [Tooltip("door_tamper:* (touching / forcing a door).")]
+        public float suspicionDoor = 15f;
+        [Tooltip("A door_tamper counts as 'doing something suspicious' for this many seconds.")]
+        public float doorActSeconds = 4f;
+        [Tooltip("Legacy P2 signals kept for the scene: env:flicker at >= flickerAbove (every flickerRepeat s), story:suspicion_max at 100.")]
+        public float flickerAbove = 70f;
+        public float flickerRepeat = 20f;
+
+        [Header("Detection (KuriStateSystem 3.6)")]
+        [Tooltip("Per second at distance 0 while she sees the player doing something suspicious: gain * (1 - distance / detectionRange).")]
+        public float detectionGain = 40f;
+        public float detectionRange = 8f;
+        public float detectionDecay = 20f;
+        [Tooltip("At this value she goes 'hm?' (signal kuri:hm, once until detection is back to 0).")]
+        public float detectionWarnAt = 50f;
+
+        [Header("Control (KuriStateSystem 3.7)")]
+        [Tooltip("d(control)/dt = k * max(0, suspicion - from) / (100 - from).")]
+        public float controlRate = 0.15f;
+        public float controlSuspicionFrom = 30f;
+
+        [Header("Anxiety (KuriStateSystem 3.8)")]
+        [Tooltip("d(anxiety)/dt = r * affection / 100 while together.")]
+        public float anxietyRate = 0.02f;
+        [Tooltip("Together = within this distance and visible to each other, or in a story task.")]
+        public float togetherDistance = 6f;
+        [Tooltip("Player view cone (full angle) used for 'she is visible to the player'.")]
+        public float playerViewAngle = 110f;
+        [Tooltip("Above this, nudge lines use the '<id>_impatient' variant when it exists (key anxiety).")]
+        public float impatientAbove = 70f;
+
+        [Header("Mood (derived, KuriStateSystem 3.9)")]
+        public float moodLowEnergy = 30f;
+        public float moodPenalty = 15f;
+        public float joyAbove = 65f;
+        public float sadBelow = 35f;
+
+        [Header("Talk (P2: shrinks by control tier)")]
+        public float talkDistance = 2f;
+
+        [Header("Settled sessions (Farm Life / Sandbox / ending B)")]
+        public float settledTrust = 100f;
 
         [Header("Look up (PlayerGazeProbe -> player:look_up)")]
         [Tooltip("Camera pitch (degrees, upward) that counts as looking up.")]
@@ -106,60 +251,6 @@ namespace FarmSide.Story
         [Tooltip("After the signal fired, the pitch must drop below this before it can fire again.")]
         public float lookUpResetAngle = 30f;
 
-        [Header("Trust (P3a: chores, finished tasks and 'caught' are in Data/rewards.csv)")]
-        [Tooltip("Passive trust per second while she works and the player is within togetherDistance (Passive Dynamics demo).")]
-        public float trustWorkNearRate = 0.05f;
-        [Tooltip("Only used when rewards.csv has no story:caught row.")]
-        public float trustCaught = -10f;
-
-        [Header("Suspicion")]
-        public float suspicionForbiddenEnter = 15f;
-        public float suspicionItem = 10f;
-        public float suspicionDoor = 20f;
-        public float suspicionDecay = 0.05f;
-        [Tooltip(">= this: cold face, no humming.")]
-        public float coldAbove = 40f;
-        [Tooltip(">= this: emit env:flicker (again every flickerRepeat seconds).")]
-        public float flickerAbove = 70f;
-        public float flickerRepeat = 20f;
-
-        [Header("Longing")]
-        public float longingUnseen = 0.15f;
-        public float longingFar = 0.05f;
-        public float longingTogether = -0.5f;
-        [Tooltip("Visible but farther than this = 'far'.")]
-        public float farDistance = 6f;
-        [Tooltip("Within this (and visible, or talking) = 'together'; also the 'player near while working' range.")]
-        public float togetherDistance = 3f;
-        [Tooltip("Above this, nudge lines use the '<id>_impatient' variant when it exists.")]
-        public float impatientAbove = 70f;
-
-        [Header("Mood")]
-        [Tooltip("Time constant (s) of the move toward the target mood.")]
-        public float moodSmoothing = 5f;
-        public float moodLowEnergy = 30f;
-        public float moodPenalty = 15f;
-        public float joyAbove = 65f;
-        public float sadBelow = 35f;
-
-        [Header("Detection")]
-        public float detectionGain = 40f;
-        public float detectionRange = 8f;
-        public float detectionDecay = 10f;
-        [Tooltip("Only used when rewards.csv has no story:caught row.")]
-        public float caughtSuspicion = 30f;
-
-        [Header("Mask crack")]
-        public float maskCrackRate = 0.02f;
-        public float maskLongingAbove = 80f;
-        public float maskSuspicionAbove = 60f;
-        public float talkDistanceFar = 2.0f;
-        public float talkDistanceNear = 1.1f;
-        public float glitchAbove = 50f;
-        public float glitchIntervalMin = 60f;
-        public float glitchIntervalMax = 120f;
-        public float glitchDuration = 0.3f;
-
         [Header("Flags")]
         public float idleSeconds = 20f;
         public float idleDistance = 0.5f;
@@ -168,39 +259,82 @@ namespace FarmSide.Story
         public float nightEnd = 6f;
         public float visionAngle = 110f;
         public float visionRange = 15f;
-        public string forbiddenPrefix = "forbidden_";
         public string exitPrefix = "exit_";
-        [Tooltip("item_pickup:<id> with these ids sets holding_suspicious_item.")]
-        public string[] suspiciousItems = { "knife", "cellar_key", "matches", "lockpick" };
 
-        [Header("Routine needs")]
+        [Header("Routine (StoryMasterOutline 8)")]
         public string sleepPoint = "study_room";
         public string cookPoint = "kitchen_stove";
         public string eatPoint = "dining_table";
+        [Tooltip("Legacy schedule planner only (seconds).")]
         public float cookSeconds = 20f;
+        [Tooltip("Legacy schedule planner only (seconds).")]
         public float eatSeconds = 15f;
+        [Tooltip("At or above this affection she may invite the player before tea / stargaze.")]
+        public float inviteAbove = 67f;
+        [Range(0f, 1f)] public float inviteChance = 0.5f;
+        [Tooltip("Activities with an invitation: the task 'routine_invite_<activity>' in reactions.story.")]
+        public string[] inviteActivities = { "tea", "stargaze" };
+        [Tooltip("Stargazing needs a clear sky. Without a weather system it is always clear.")]
+        public string clearSkyKey = "weather.clear";
 
         [Header("Clock (P3a)")]
         [Tooltip("Speed of the 'flow' idle mode: game minutes per real second.")]
         public float idleMinutesPerSecond = 0.5f;
 
+        /// <summary>Start value of a stat for the first identity (trust: <see cref="TrustStart"/>; control: 0).</summary>
         public float Start(NpcStat s)
         {
             switch (s)
             {
                 case NpcStat.Energy: return energy;
                 case NpcStat.Hunger: return hunger;
-                case NpcStat.Trust: return trust;
+                case NpcStat.Affection: return affection;
+                case NpcStat.Trust: return TrustStart(firstPlayerIndex);
                 case NpcStat.Suspicion: return suspicion;
-                case NpcStat.Longing: return longing;
-                case NpcStat.Mood: return mood;
                 case NpcStat.Detection: return detection;
-                default: return maskCrack;
+                case NpcStat.Anxiety: return anxiety;
+                default: return 0f;
             }
         }
 
-        public bool IsNight(float hour) =>
-            nightStart > nightEnd ? hour >= nightStart || hour < nightEnd : hour >= nightStart && hour < nightEnd;
+        /// <summary>KuriStateSystem 6: #5 = 70, each later identity -10, at least 30.</summary>
+        public float TrustStart(int identityIndex) =>
+            Mathf.Max(trustMin, trustFirst - trustStepPerIdentity * Mathf.Max(0, identityIndex - firstPlayerIndex));
+
+        /// <summary>KuriStateSystem 6: every Tea death raises the floor by 20 (capped at 100).</summary>
+        public float ControlFloor(int teaDeaths) => Mathf.Clamp(controlFloorPerTeaDeath * Mathf.Max(0, teaDeaths), 0f, 100f);
+
+        public bool IsNight(float hour) => InWindow(hour, nightStart, nightEnd);
+
+        /// <summary>No cooking between noCookFrom and noCookUntil (22:00-05:00).</summary>
+        public bool CanCook(float hour) => float.IsNaN(hour) || !InWindow(hour, noCookFrom, noCookUntil);
+
+        /// <summary>hour in [from, to), wrapping past midnight when from &gt; to. from == to = never.</summary>
+        public static bool InWindow(float hour, float from, float to)
+        {
+            if (float.IsNaN(hour)) return false;
+            hour = ((hour % 24f) + 24f) % 24f;
+            if (from < to) return hour >= from && hour < to;
+            if (from > to) return hour >= from || hour < to;
+            return false;
+        }
+
+        public float AreaSuspicion(string area)
+        {
+            if (string.IsNullOrEmpty(area)) return 0f;
+            if (suspiciousAreas != null)
+                foreach (var e in suspiciousAreas)
+                    if (e != null && e.id == area) return e.suspicion;
+            return !string.IsNullOrEmpty(forbiddenPrefix) && area.StartsWith(forbiddenPrefix, StringComparison.Ordinal) ? suspicionForbiddenDefault : 0f;
+        }
+
+        public float ItemSuspicion(string item)
+        {
+            if (string.IsNullOrEmpty(item) || suspiciousItems == null) return 0f;
+            foreach (var e in suspiciousItems)
+                if (e != null && e.id == item) return e.suspicion;
+            return 0f;
+        }
     }
 
     /// <summary>Per-frame inputs from the scene (vision, player, clock, activity).</summary>
@@ -213,79 +347,116 @@ namespace FarmSide.Story
         public float PlayerDistance;
         /// <summary>Raw vision result (before the player_out_of_sight override).</summary>
         public bool SeesPlayer;
+        /// <summary>P1: she is inside the player's view cone with a clear line (anxiety: "visible to each other").</summary>
+        public bool PlayerSeesNpc;
+        /// <summary>P1: a story task is running (anxiety: "in the same story task").</summary>
+        public bool InStoryTask;
         public bool IsNight;
         public bool IsMoving;
-        /// <summary>A line is playing (talking counts as being together when the player is in range).</summary>
+        /// <summary>A line is playing.</summary>
         public bool IsSpeaking;
         /// <summary>Current activity name, or null.</summary>
         public string Activity;
-        /// <summary>Energy per second for that activity (NaN = no activity data).</summary>
-        public float ActivityEnergyRate;
+        /// <summary>P1: energy per game hour of that activity (NaN = no activity data).</summary>
+        public float ActivityEnergyPerHour;
         public float ActivityHungerRate;
         public bool ActivityResetsHunger;
+        /// <summary>P1: current game hour (NaN = no clock).</summary>
+        public float Hour;
+        /// <summary>P1: game hours that passed since the last tick (&gt;= 0).</summary>
+        public float GameHours;
+        /// <summary>P1: the clock jumped (faster than its flow): energy follows the sleep rules instead of the actual activity.</summary>
+        public bool ClockJumped;
+
+        public static NpcStateInput Empty(double now) =>
+            new NpcStateInput { Now = now, Hour = float.NaN, ActivityEnergyPerHour = float.NaN };
     }
 
     /// <summary>
-    /// The NPC's 8 stats (0-100) and 8 flags. Pure logic: fed with signals (<see cref="OnSignal"/>) and per-frame
-    /// inputs (<see cref="Tick"/>), mirrors itself into the blackboard (<see cref="WriteTo"/>), and emits
-    /// story:caught / env:flicker / story:suspicion_max through <see cref="Emitted"/>.
+    /// P1 (KuriStateSystem v1.1): the NPC's 8 stored stats (0-100), the derived mood and 8 flags. Pure logic: fed with
+    /// signals (<see cref="OnSignal"/>) and per-frame inputs (<see cref="Tick"/>), mirrors itself into the blackboard
+    /// (<see cref="WriteTo"/>) and emits kuri:hm / story:caught (and the legacy env:flicker / story:suspicion_max)
+    /// through <see cref="Emitted"/>. Which rules run depends on <see cref="Phase"/>.
     /// Flags can be forced for testing (<see cref="SetOverride"/>); the forced value is used everywhere.
     /// </summary>
     public sealed class NpcStateModel
     {
-        public const int Count = 8;
+        public const int StatCount = 8;
+        public const int FlagCount = 8;
+        /// <summary>Number of stored stats (kept for older callers; equals <see cref="StatCount"/>).</summary>
+        public const int Count = StatCount;
 
         public readonly NpcStatsSettings Settings;
         public event Action<string> Emitted;
 
-        readonly float[] values = new float[Count];
-        readonly bool[] rawFlags = new bool[Count];
-        readonly bool[] flags = new bool[Count];
-        readonly bool?[] overrides = new bool?[Count];
+        readonly float[] values = new float[StatCount];
+        readonly bool[] rawFlags = new bool[FlagCount];
+        readonly bool[] flags = new bool[FlagCount];
+        readonly bool?[] overrides = new bool?[FlagCount];
 
-        /// <summary>
-        /// P3a: when true (default, P2 behaviour) reaching detection 100 also applies caughtSuspicion / trustCaught.
-        /// NpcDirector turns it off when rewards.csv has a story:caught row, which then applies the values instead.
-        /// </summary>
-        public bool ApplyCaughtPenalty = true;
-
-        readonly HashSet<string> forbiddenAreas = new HashSet<string>(StringComparer.Ordinal);
+        readonly HashSet<string> suspiciousAreas = new HashSet<string>(StringComparer.Ordinal);
         readonly HashSet<string> exitAreas = new HashSet<string>(StringComparer.Ordinal);
         readonly HashSet<string> heldItems = new HashSet<string>(StringComparer.Ordinal);
         double noiseUntil = double.NegativeInfinity;
+        double doorActUntil = double.NegativeInfinity;
         bool doorTampered;
         Vector3 idleAnchor;
         double idleSince;
         bool hasIdleAnchor;
         string lastActivity;
-        bool caughtLatched, flickering, maxLatched;
+        bool warned, flickering, maxLatched;
         double nextFlicker;
+        float lastHour = float.NaN;
+        bool wokeInWindow;
+
+        /// <summary>Which rules run (set every frame by NpcDirector).</summary>
+        public StatPhase Phase = StatPhase.Story;
+
+        /// <summary>KuriStateSystem 5: affection is frozen in the ending B free life.</summary>
+        public bool AffectionLocked => Phase == StatPhase.EndingB;
+
+        /// <summary>Control never drops below this (raised by Tea deaths, KuriStateSystem 6).</summary>
+        public float ControlFloor { get; private set; }
 
         /// <summary>How many times detection reached 100 (story:caught).</summary>
         public int CaughtCount { get; private set; }
 
-        public bool Humming { get; private set; }
+        /// <summary>Suspicion written by the last catch.</summary>
+        public float LastCaughtSuspicion { get; private set; }
 
-        /// <param name="seed">Unused since P3a (gift trust moved to rewards.csv); kept for API compatibility.</param>
+        /// <summary>Sleep rules (KuriStateSystem 3.1): she should be asleep now. The routine follows it.</summary>
+        public bool WantsSleep { get; private set; }
+
+        /// <param name="seed">Unused since P3a; kept for API compatibility.</param>
         public NpcStateModel(NpcStatsSettings settings, int seed = 12345)
         {
             Settings = settings ?? new NpcStatsSettings();
-            for (int i = 0; i < Count; i++) values[i] = Mathf.Clamp(Settings.Start((NpcStat)i), 0f, 100f);
+            for (int i = 0; i < StatCount; i++) values[i] = Mathf.Clamp(Settings.Start((NpcStat)i), 0f, 100f);
         }
 
         // ------------------------------------------------------------------ access
 
         public float Get(NpcStat s) => values[(int)s];
 
-        /// <summary>Set a stat (clamped 0-100). mask_crack never goes down unless force is true (debug keys).</summary>
-        public void Set(NpcStat s, float value, bool force = false)
+        /// <summary>
+        /// Set a stat (clamped 0-100). The one-way stats (affection, trust, suspicion, control, anxiety) never go down,
+        /// control never below <see cref="ControlFloor"/> and affection does not change while locked, unless force is
+        /// true (debug panel, save loading, identity reset). Returns false when the write was refused.
+        /// </summary>
+        public bool Set(NpcStat s, float value, bool force = false)
         {
             value = Mathf.Clamp(value, 0f, 100f);
-            if (s == NpcStat.MaskCrack && !force && value < values[(int)s]) return;
+            if (!force)
+            {
+                if (NpcKeys.OnlyGrows(s) && value < values[(int)s]) return false;
+                if (s == NpcStat.Affection && AffectionLocked && value != values[(int)s]) return false;
+                if (s == NpcStat.Control) value = Mathf.Max(value, ControlFloor);
+            }
             values[(int)s] = value;
+            return true;
         }
 
-        public void Add(NpcStat s, float amount) => Set(s, Get(s) + amount);
+        public bool Add(NpcStat s, float amount) => Set(s, Get(s) + amount);
 
         /// <summary>Effective flag (forced value when overridden).</summary>
         public bool GetFlag(NpcFlag f) => flags[(int)f];
@@ -303,17 +474,104 @@ namespace FarmSide.Story
             set => doorTampered = value;
         }
 
-        public float TalkDistance => Mathf.Lerp(Settings.talkDistanceFar, Settings.talkDistanceNear, Get(NpcStat.MaskCrack) / 100f);
-        public bool IsCold => Get(NpcStat.Suspicion) >= Settings.coldAbove;
+        /// <summary>Stop distance for 'approach player' without a distance (P2 will shrink it by control tier).</summary>
+        public float TalkDistance => Settings.talkDistance;
+
+        /// <summary>KuriStateSystem 3.9: 50 + 0.3(affection-50) + 0.2(trust-suspicion) - 15[energy&lt;30] - 15[hunger&gt;70], 0-100.</summary>
+        public float Mood
+        {
+            get
+            {
+                var s = Settings;
+                float m = 50f + 0.3f * (Get(NpcStat.Affection) - 50f) + 0.2f * (Get(NpcStat.Trust) - Get(NpcStat.Suspicion));
+                if (Get(NpcStat.Energy) < s.moodLowEnergy) m -= s.moodPenalty;
+                if (Get(NpcStat.Hunger) > s.hungryAbove) m -= s.moodPenalty;
+                return Mathf.Clamp(m, 0f, 100f);
+            }
+        }
+
+        /// <summary>KuriStateSystem 4.1: check-in pressure P = clamp01(0.5 + (suspicion - trust) / 100).</summary>
+        public float CheckP => Mathf.Clamp01(0.5f + (Get(NpcStat.Suspicion) - Get(NpcStat.Trust)) / 100f);
+
+        public ControlTier Tier => TierOf(Get(NpcStat.Control));
+
+        public static ControlTier TierOf(float control)
+        {
+            if (control >= 100f) return ControlTier.DangerTea;
+            if (control >= 80f) return ControlTier.Blink;
+            if (control >= 60f) return ControlTier.Stalk;
+            if (control >= 40f) return ControlTier.Remind;
+            if (control >= 20f) return ControlTier.Request;
+            return ControlTier.None;
+        }
 
         /// <summary>Default face from mood: joy / sad / neutral.</summary>
         public string MoodExpression
         {
             get
             {
-                float m = Get(NpcStat.Mood);
+                float m = Mood;
                 return m > Settings.joyAbove ? "joy" : m < Settings.sadBelow ? "sad" : "neutral";
             }
+        }
+
+        /// <summary>KuriStateSystem 3.9: hums when mood &gt; 65.</summary>
+        public bool Humming => Mood > Settings.joyAbove;
+
+        /// <summary>Strongest suspicious behaviour going on right now (0 = none): area, held key item or a door just touched.</summary>
+        public float SuspiciousActNow(double now)
+        {
+            float best = 0f;
+            foreach (var a in suspiciousAreas) best = Mathf.Max(best, Settings.AreaSuspicion(a));
+            foreach (var i in heldItems) best = Mathf.Max(best, Settings.ItemSuspicion(i));
+            if (now < doorActUntil) best = Mathf.Max(best, Settings.suspicionDoor);
+            return best;
+        }
+
+        // ------------------------------------------------------------------ identity / tasks
+
+        /// <summary>
+        /// KuriStateSystem 6: a new Sunshine. affection -&gt; start (30); trust -&gt; start of this identity (70 for #5, -10 each,
+        /// at least 30); suspicion, detection, anxiety -&gt; 0; control -&gt; floor (20 per Tea death). energy and hunger stay.
+        /// </summary>
+        public void ResetForIdentity(int identityIndex, int teaDeaths)
+        {
+            var s = Settings;
+            ControlFloor = s.ControlFloor(teaDeaths);
+            Set(NpcStat.Affection, s.affection, true);
+            Set(NpcStat.Trust, s.TrustStart(identityIndex), true);
+            Set(NpcStat.Suspicion, 0f, true);
+            Set(NpcStat.Detection, 0f, true);
+            Set(NpcStat.Anxiety, 0f, true);
+            Set(NpcStat.Control, ControlFloor, true);
+            warned = false;
+            maxLatched = false;
+            flickering = false;
+            StoryLog.Info($"[Story] state: new identity #{identityIndex} (trust {Get(NpcStat.Trust):0}, control floor {ControlFloor:0}).");
+        }
+
+        /// <summary>Set the control floor without touching the other stats (loading a save).</summary>
+        public void SetControlFloor(float floor) => ControlFloor = Mathf.Clamp(floor, 0f, 100f);
+
+        /// <summary>
+        /// KuriStateSystem 3.4 (interface for the P2 task board): one of her assigned tasks was finished. expected = T
+        /// (seconds); &lt;= T +8, &lt;= 2T +4, &lt;= 3T +1, slower or abandoned (elapsed &lt; 0) +0. Returns the trust gained.
+        /// </summary>
+        public float OnAssignedTaskCompleted(float expected, float elapsed)
+        {
+            float gain = TrustForTask(Settings, expected, elapsed);
+            if (gain > 0f) Add(NpcStat.Trust, gain);
+            StoryLog.Info($"[Story] state: assigned task done in {elapsed:0.#}/{expected:0.#} s -> trust +{gain:0.#}");
+            return gain;
+        }
+
+        public static float TrustForTask(NpcStatsSettings s, float expected, float elapsed)
+        {
+            if (expected <= 0f || elapsed < 0f) return 0f;
+            if (elapsed <= expected) return s.trustWithinT;
+            if (elapsed <= 2f * expected) return s.trustWithin2T;
+            if (elapsed <= 3f * expected) return s.trustWithin3T;
+            return 0f;
         }
 
         // ------------------------------------------------------------------ signals
@@ -324,24 +582,17 @@ namespace FarmSide.Story
             var s = Settings;
             if (TryArg(signal, "enter:", out string area))
             {
-                if (area.StartsWith(s.forbiddenPrefix, StringComparison.Ordinal))
-                {
-                    if (forbiddenAreas.Add(area)) Add(NpcStat.Suspicion, s.suspicionForbiddenEnter);
-                }
+                if (s.AreaSuspicion(area) > 0f) suspiciousAreas.Add(area);
                 if (area.StartsWith(s.exitPrefix, StringComparison.Ordinal)) exitAreas.Add(area);
             }
             else if (TryArg(signal, "exit:", out area))
             {
-                forbiddenAreas.Remove(area);
+                suspiciousAreas.Remove(area);
                 exitAreas.Remove(area);
             }
             else if (TryArg(signal, "item_pickup:", out string item))
             {
-                if (Array.IndexOf(s.suspiciousItems, item) >= 0)
-                {
-                    heldItems.Add(item);
-                    Add(NpcStat.Suspicion, s.suspicionItem);
-                }
+                if (s.ItemSuspicion(item) > 0f) heldItems.Add(item);
             }
             else if (TryArg(signal, "item_drop:", out item))
             {
@@ -354,9 +605,9 @@ namespace FarmSide.Story
             else if (signal.StartsWith("door_tamper:", StringComparison.Ordinal))
             {
                 doorTampered = true;
-                Add(NpcStat.Suspicion, s.suspicionDoor);
+                doorActUntil = now + s.doorActSeconds;
             }
-            // P3a: chores (watered: / fed: / ...), task_done and gifts no longer change trust here: Data/rewards.csv does.
+            // P1: suspicion is written only when detection reaches 100 (KuriStateSystem 3.5); rewards.csv handles the rest.
         }
 
         static bool TryArg(string signal, string prefix, out string arg)
@@ -373,6 +624,7 @@ namespace FarmSide.Story
         {
             var s = Settings;
             double now = input.Now;
+            bool asleep = input.Activity == "sleep";
 
             // ---- flags (raw, then overrides) ----
             if (input.HasPlayer)
@@ -387,7 +639,7 @@ namespace FarmSide.Story
                 }
             }
             SetRaw(NpcFlag.PlayerIdle, input.HasPlayer && hasIdleAnchor && now - idleSince >= s.idleSeconds);
-            SetRaw(NpcFlag.InForbiddenZone, forbiddenAreas.Count > 0);
+            SetRaw(NpcFlag.InForbiddenZone, suspiciousAreas.Count > 0);
             SetRaw(NpcFlag.HoldingSuspiciousItem, heldItems.Count > 0);
             SetRaw(NpcFlag.PlayerOutOfSight, !(input.HasPlayer && input.SeesPlayer));
             SetRaw(NpcFlag.NoiseMade, now < noiseUntil);
@@ -397,56 +649,85 @@ namespace FarmSide.Story
             bool inForbidden = GetFlag(NpcFlag.InForbiddenZone);
             SetRaw(NpcFlag.PlayerSpotted, sees && (input.IsNight || inForbidden));
 
-            // ---- stats ----
-            bool hasActivity = !float.IsNaN(input.ActivityEnergyRate);
-            float energyRate = input.IsMoving ? s.energyWalk : hasActivity ? input.ActivityEnergyRate : s.energyIdle;
-            Add(NpcStat.Energy, energyRate * dt);
+            bool settled = Phase == StatPhase.Settled || Phase == StatPhase.EndingB;
+            float dist = input.HasPlayer ? input.PlayerDistance : float.PositiveInfinity;
 
+            // ---- energy (game hours) and the sleep rules ----
+            TickEnergy(input, asleep);
+
+            // ---- hunger ----
             if (input.Activity != lastActivity)
             {
                 lastActivity = input.Activity;
                 if (input.Activity != null && input.ActivityResetsHunger) Set(NpcStat.Hunger, 0f);
             }
-            Add(NpcStat.Hunger, (s.hungerRate + (hasActivity ? input.ActivityHungerRate : 0f)) * dt);
+            Add(NpcStat.Hunger, (s.hungerRate + input.ActivityHungerRate) * dt);
 
-            float dist = input.HasPlayer ? input.PlayerDistance : float.PositiveInfinity;
-            bool working = hasActivity && input.ActivityEnergyRate < 0f && !input.IsMoving;
-            if (working && dist <= s.togetherDistance) Add(NpcStat.Trust, s.trustWorkNearRate * dt);
+            // ---- affection: passive while she does something and the player is near (not in Day 1-2) ----
+            bool working = input.Activity != null && !asleep && !input.IsMoving;
+            if (Phase != StatPhase.Story && working && dist <= s.nearDistance)
+                Add(NpcStat.Affection, s.affectionWorkNearRate * dt);
 
-            Add(NpcStat.Suspicion, -s.suspicionDecay * dt);
-
-            bool together = (sees && dist <= s.togetherDistance) || (input.IsSpeaking && dist <= s.farDistance);
-            float longingRate = together ? s.longingTogether : !sees ? s.longingUnseen : dist > s.farDistance ? s.longingFar : 0f;
-            Add(NpcStat.Longing, longingRate * dt);
-
-            float target = 50f + (Get(NpcStat.Trust) - Get(NpcStat.Suspicion)) / 2f;
-            if (Get(NpcStat.Energy) < s.moodLowEnergy || Get(NpcStat.Hunger) > s.hungryAbove) target -= s.moodPenalty;
-            target = Mathf.Clamp(target, 0f, 100f);
-            float k = s.moodSmoothing > 1e-3f ? 1f - Mathf.Exp(-dt / s.moodSmoothing) : 1f;
-            Set(NpcStat.Mood, Get(NpcStat.Mood) + (target - Get(NpcStat.Mood)) * k);
-
-            float gain = sees && inForbidden ? s.detectionGain * (1f - dist / Mathf.Max(0.01f, s.detectionRange)) : 0f;
-            Add(NpcStat.Detection, gain > 0f ? gain * dt : -s.detectionDecay * dt);
-            if (Get(NpcStat.Detection) >= 100f && !caughtLatched)
+            // ---- anxiety: integral of affection over shared time (Day 1-2 and Day 3+) ----
+            if (Phase == StatPhase.Story || Phase == StatPhase.Free)
             {
-                caughtLatched = true;
-                CaughtCount++;
-                if (ApplyCaughtPenalty)
+                bool together = (sees && input.PlayerSeesNpc && dist <= s.togetherDistance) || input.InStoryTask;
+                if (together) Add(NpcStat.Anxiety, s.anxietyRate * Get(NpcStat.Affection) / 100f * dt);
+            }
+
+            // ---- detection -> suspicion (Day 3+ only; 0 while she sleeps) ----
+            if (Phase == StatPhase.Free && !asleep)
+            {
+                float act = SuspiciousActNow(now);
+                // Debug overrides (Shift+n) count as the behaviour too.
+                if (act <= 0f && (GetOverride(NpcFlag.InForbiddenZone) == true || GetOverride(NpcFlag.HoldingSuspiciousItem) == true))
+                    act = s.suspicionForbiddenDefault;
+                float gain = sees && act > 0f ? s.detectionGain * (1f - dist / Mathf.Max(0.01f, s.detectionRange)) : 0f;
+                Set(NpcStat.Detection, Get(NpcStat.Detection) + (gain > 0f ? gain * dt : -s.detectionDecay * dt));
+                float d = Get(NpcStat.Detection);
+                if (d >= s.detectionWarnAt && !warned)
                 {
-                    Add(NpcStat.Suspicion, s.caughtSuspicion);
-                    Add(NpcStat.Trust, s.trustCaught);
+                    warned = true;
+                    Emit("kuri:hm");
                 }
-                Emit("story:caught");   // P3a: rewards.csv "story:caught" applies the values when present
+                if (d >= 100f)
+                {
+                    LastCaughtSuspicion = act;
+                    CaughtCount++;
+                    Add(NpcStat.Suspicion, act);
+                    Set(NpcStat.Detection, 0f, true);
+                    warned = false;
+                    Emit("story:caught");
+                }
+                else if (d <= 0f)
+                {
+                    warned = false;
+                }
             }
-            else if (Get(NpcStat.Detection) <= 0f)
+            else
             {
-                caughtLatched = false;
+                Set(NpcStat.Detection, 0f, true);   // Day 1-2, settled sessions and sleep: detection is off
+                warned = false;
             }
 
-            if (Get(NpcStat.Longing) > s.maskLongingAbove || Get(NpcStat.Suspicion) > s.maskSuspicionAbove)
-                Add(NpcStat.MaskCrack, s.maskCrackRate * dt);
+            // ---- control: integral of suspicion above 30 (Day 3+ only) ----
+            if (Phase == StatPhase.Free)
+            {
+                float from = s.controlSuspicionFrom;
+                float over = Mathf.Max(0f, Get(NpcStat.Suspicion) - from) / Mathf.Max(1f, 100f - from);
+                if (over > 0f) Add(NpcStat.Control, s.controlRate * over * dt);
+            }
 
-            // ---- thresholds ----
+            // ---- settled sessions: fixed values ----
+            if (settled)
+            {
+                Set(NpcStat.Trust, s.settledTrust, true);
+                Set(NpcStat.Suspicion, 0f, true);
+                Set(NpcStat.Control, 0f, true);
+                Set(NpcStat.Detection, 0f, true);
+            }
+
+            // ---- legacy threshold signals (scene light flicker, P2 contract) ----
             float susp = Get(NpcStat.Suspicion);
             if (susp >= s.flickerAbove)
             {
@@ -462,7 +743,6 @@ namespace FarmSide.Story
                 flickering = false;
             }
 
-            // >= 99.5: the +30 that pushes it to 100 is followed by the natural decay in the same frame.
             if (susp >= 99.5f && !maxLatched)
             {
                 maxLatched = true;
@@ -472,8 +752,73 @@ namespace FarmSide.Story
             {
                 maxLatched = false;
             }
+        }
 
-            Humming = Get(NpcStat.Mood) > s.joyAbove && !IsCold;
+        void TickEnergy(NpcStateInput input, bool asleep)
+        {
+            var s = Settings;
+            float hours = Mathf.Max(0f, input.GameHours);
+            if (input.ClockJumped && hours > 0f && !float.IsNaN(input.Hour))
+            {
+                // A clock jump (sleep transition, day script, debug): simulate it in small steps, following the sleep
+                // rules instead of whatever she happens to be doing in this frame.
+                float step = Mathf.Max(0.01f, s.jumpStepHours);
+                float hour = input.Hour - hours;
+                float left = hours;
+                while (left > 1e-5f)
+                {
+                    float h = Mathf.Min(step, left);
+                    hour += h;
+                    left -= h;
+                    UpdateSleepRules(hour);
+                    Set(NpcStat.Energy, Get(NpcStat.Energy) + (WantsSleep ? s.energySleepPerHour : s.energyAwakePerHour) * h);
+                }
+                UpdateSleepRules(input.Hour);
+                return;
+            }
+
+            float rate;
+            if (input.IsMoving) rate = s.energyAwakePerHour;
+            else if (!float.IsNaN(input.ActivityEnergyPerHour)) rate = input.ActivityEnergyPerHour;
+            else rate = asleep ? s.energySleepPerHour : s.energyAwakePerHour;
+            if (hours > 0f) Set(NpcStat.Energy, Get(NpcStat.Energy) + rate * hours);
+            UpdateSleepRules(input.Hour);
+        }
+
+        /// <summary>
+        /// KuriStateSystem 3.1 hard rules. Awake: energy &lt; 10, or inside the latest-bedtime window (01:00-08:00) unless she
+        /// already woke up rested in this window -&gt; sleep. Asleep: energy &gt;= 90, or the clock passes 08:00 -&gt; get up.
+        /// </summary>
+        void UpdateSleepRules(float hour)
+        {
+            var s = Settings;
+            bool known = !float.IsNaN(hour);
+            bool inWindow = known && NpcStatsSettings.InWindow(hour, s.latestSleepHour, s.latestWakeHour);
+            bool crossedWake = known && !float.IsNaN(lastHour) && Crossed(lastHour, hour, s.latestWakeHour);
+            if (known) lastHour = hour;
+            if (!inWindow) wokeInWindow = false;
+
+            float energy = Get(NpcStat.Energy);
+            if (WantsSleep)
+            {
+                if (energy >= s.wakeAbove || crossedWake)
+                {
+                    WantsSleep = false;
+                    if (inWindow) wokeInWindow = true;
+                }
+            }
+            else if (energy < s.sleepBelow || (inWindow && !wokeInWindow))
+            {
+                WantsSleep = true;
+            }
+        }
+
+        /// <summary>Moving forward from 'from' to 'to' (wrapping) passes 'mark' (from excluded, to included).</summary>
+        public static bool Crossed(float from, float to, float mark)
+        {
+            float span = ((to - from) % 24f + 24f) % 24f;
+            float at = ((mark - from) % 24f + 24f) % 24f;
+            return span > 0f && at > 0f && at <= span;
         }
 
         void SetRaw(NpcFlag f, bool value)
@@ -490,29 +835,33 @@ namespace FarmSide.Story
 
         // ------------------------------------------------------------------ blackboard
 
-        /// <summary>Mirror stats (rounded to 0.01), flags and humming into the blackboard.</summary>
+        /// <summary>Mirror stats (rounded to 0.01), mood, control tier, flags and humming into the blackboard.</summary>
         public void WriteTo(Blackboard board)
         {
-            for (int i = 0; i < Count; i++)
-            {
-                board.SetSystem(NpcKeys.Stats[i], StoryValue.From(Math.Round(values[i], 2)));
-                board.SetSystem(NpcKeys.Flags[i], StoryValue.From(flags[i]));
-            }
+            for (int i = 0; i < StatCount; i++) board.SetSystem(NpcKeys.Stats[i], StoryValue.From(Math.Round(values[i], 2)));
+            for (int i = 0; i < FlagCount; i++) board.SetSystem(NpcKeys.Flags[i], StoryValue.From(flags[i]));
+            board.SetSystem(NpcKeys.Mood, StoryValue.From(Math.Round(Mood, 2)));
+            board.SetSystem(NpcKeys.ControlTierKey, StoryValue.From((int)Tier));
             board.SetSystem(NpcKeys.Humming, StoryValue.From(Humming));
         }
 
         /// <summary>
-        /// Blackboard.WriteInterceptor body: script writes to stats go into the model (mask_crack only upward),
-        /// door_tampered can be set, other owned keys are read-only (warning). Returns true when the key is owned.
+        /// Blackboard.WriteInterceptor body: script writes to stats go into the model (the one-way stats only upward),
+        /// door_tampered can be set, other owned keys are read-only (warning), removed keys (longing, mask_crack) are
+        /// ignored with a warning. Returns true when the key is owned.
         /// </summary>
         public bool HandleScriptWrite(string key, StoryValue value, Blackboard board)
         {
             if (NpcKeys.TryStat(key, out var stat))
             {
                 float before = Get(stat);
-                Set(stat, value.AsFloat);
-                if (stat == NpcStat.MaskCrack && value.AsFloat < before)
-                    StoryLog.Warn($"[Story] mask_crack only grows; ignored {key} = {value.ToLiteral()}.");
+                if (!Set(stat, value.AsFloat))
+                {
+                    if (stat == NpcStat.Affection && AffectionLocked)
+                        StoryLog.Warn($"[Story] affection is locked in the ending B free life; ignored {key} = {value.ToLiteral()}.");
+                    else
+                        StoryLog.Warn($"[Story] {key} only grows within one identity; ignored {key} = {value.ToLiteral()} (now {before:0.##}).");
+                }
                 board.SetSystem(key, StoryValue.From(Math.Round(Get(stat), 2)));
                 return true;
             }
@@ -521,6 +870,11 @@ namespace FarmSide.Story
                 doorTampered = value.AsBool;
                 SetRaw(NpcFlag.DoorTampered, doorTampered);
                 board.SetSystem(key, StoryValue.From(GetFlag(NpcFlag.DoorTampered)));
+                return true;
+            }
+            if (NpcKeys.IsRemoved(key))
+            {
+                StoryLog.Warn($"[Story] '{key}' was removed by the state migration (longing -> anxiety, mask_crack -> control); write ignored.");
                 return true;
             }
             if (NpcKeys.IsOwned(key))
