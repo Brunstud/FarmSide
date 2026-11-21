@@ -1,73 +1,104 @@
-# FarmSide 正式剧情点位（M4.8）
+# FarmSide 正式剧情点位（M4.9）
 
-**所有 FarmSide 剧情点位统一由 `Shicheng_NPC/StoryPoints` 管理。** 已有交互物和 Finale、Menu 的锚点继续由对应系统持有，本表记录它们的复用约定。剧情依据 [FarmSideNarrative.md](FarmSideNarrative.md) 和 [KuriCharacterBible.md](KuriCharacterBible.md)。后续实现 Day 1–3 前必须先阅读本页。
+**本页以 [StoryMasterOutline.md](StoryMasterOutline.md) 第 13 节为准，两者必须完全一致。** 增删点位时，先改总脉络，再同步本页，最后更新 `StoryPointsSetup.Points` 清单。
 
-路径从 `Assets/Shicheng/Scenes/Shicheng_NPC.unity` 的 `StoryPoints` 根节点起算。`PlayerSpawns` 是玩家脚底与水平朝向，`NPCNavigation` 需要同 ID 的 `NPCPoint` 和可达 NavMesh，`StoryAnchors` 与 `EndingAnchors` 是提示或演出参照。后三者中只有 `NPCNavigation` 上挂 `NPCPoint`。Spawn、Anchor 和 NPC 导航点均由 `StoryPointPlacement.PointId` 标识。状态如下：
+所有 FarmSide 剧情点位统一放在 `Assets/Shicheng/Scenes/Shicheng_NPC.unity` 的 `StoryPoints` 根节点下。已有的交互物、Finale 和 Menu 的锚点继续由各自的系统持有，本页只记录它们的复用约定。
 
-- **已摆放** 表示保存的场景里已有非零摆位。`Day1_PlayerSpawn` 和 `FarmLife_PlayerSpawn` 会在首次迁移时沿用已存位置并设为 Configured。`bed_side` 保留现有位置，需确认 NavMesh 和配置状态。
-- **待生成及摆放** 表示本轮只提交了生成器。用户执行 **Setup Story Points** 后，这些点位进入 **已生成、未摆放** 状态，世界坐标为 `(0,0,0)`、世界旋转为零、局部 Scale 为 1。移动后手动确认。原点也可以是经确认的有效位置。
-- **待设计** 表示仅有用途或接口约定，暂不生成。**复用** 表示由现有系统或交互物提供，具体可用性以表中注明的接线状态为准。
+- **`PlayerSpawns`**：玩家脚底的位置和水平朝向。
+- **`NPCNavigation`**：挂同 ID 的 `NPCPoint`，必须在可达的 NavMesh 上。
+- **`StoryAnchors` / `EndingAnchors`**：提示或演出用的参照点。
 
-## Day 1
+只有 `NPCNavigation` 挂 `NPCPoint`。所有点位都用 `StoryPointPlacement.PointId` 标识。
 
-| Point ID | 层级路径 | 类型／使用者／NavMesh | 状态 | 剧情节点、现有引用与摆放约定 |
-| --- | --- | --- | --- | --- |
-| `Day1_PlayerSpawn` | `PlayerSpawns/Day1_PlayerSpawn` | Spawn／玩家／否 | 已摆放 | Menu Start／Restart 用 `MenuFarmSpawn` 定位。床边脚底、蓝轴为起床后朝向。 |
-| `bed_side` | `NPCNavigation/bed_side` | 导航／栗子／是 | 已摆放，待确认 | 草案起床、整理与回屋终点。预留给未来 `intro_wake`。床旁留出玩家站位，别与玩家 Spawn 重叠。 |
-| `farmhouse_door` | `NPCNavigation/farmhouse_door` | 导航／栗子／是 | 待生成及摆放 | 出门引导。Routine `field_round`、`night_return` 共用的通行点，放在门扇扫掠区外。门的交互由场景持有。 |
-| `mirror_search` | `StoryAnchors/mirror_search` | Anchor／玩家提示／否 | 待生成及摆放 | 室内清扫时发现手镜的观察区域。手镜本体复用 `LivingRoom/HandMirror`，具体搜索摆位需对齐交互。暂无 Story／Event 绑定。 |
-| `farm_field` | `NPCNavigation/farm_field` | 导航／栗子／是 | 待生成及摆放 | 第一天田里教学、第二天收成，Routine `field_round` 的农田站位。选田边可走地面，农具和作物保持自己的交互位置。 |
-| `tea_table` | `StoryAnchors/tea_table` | Anchor／玩家与栗子／否 | 待生成及摆放 | 接水烧开后交杯的演出参照。按真实水壶、茶杯和托放面选点，具体摆台待确认。暂无运行引用。 |
-| `cemetery` | `NPCNavigation/cemetery` | 导航／栗子／是 | 待生成及摆放 | 照料墓园的 Routine 目的地，也预留给第二天夜间离场。放在墓园可走区域，午夜采用同一目的地。 |
-| `grave_memory` | `StoryAnchors/grave_memory` | Anchor／双方／否 | 待生成及摆放 | 墓园家人回忆的观察／面向参照。与 `cemetery` 的 NPC 到达站位分工，墓碑交互仍由场景持有。暂无运行引用。 |
-| `stargazing` | `StoryAnchors/stargazing` | Anchor／双方／否 | 待生成及摆放 | 屋后观星的演出参照。确认视野和躺姿空间后摆放。暂无姿态或 Story 绑定。 |
+**状态说明**
+- **已摆放**：保存的场景里已经有非零的位置。
+- **待生成及摆放**：执行 Setup Story Points 后生成在 `(0,0,0)`，需要手动移动，然后执行 Confirm。
+- **改名 / 合并**：需要先改代码常量（见本页末尾的"代码同步"），然后在场景里改名或迁移。
+- **删除**：总脉络里已经不用了，代码同步时从清单里移除，场景里的旧物体可以手动删掉。
 
-## Day 2
+---
 
-| Point ID | 层级路径或现有对象 | 类型／使用者／NavMesh | 状态 | 剧情节点、现有引用与摆放约定 |
-| --- | --- | --- | --- | --- |
-| `Day2_WakeSpawn` | `PlayerSpawns/Day2_WakeSpawn` | Spawn／玩家／否 | 待生成及摆放 | 第二天醒来，脚底靠床边。暂无睡醒初始化引用。 |
-| `sheep_pen` | `NPCNavigation/sheep_pen` | 导航／栗子／是 | 待生成及摆放 | 日程照顾羊群，在已有养殖区通道落点。牲畜的正式照料交互待接线。 |
-| `kitchen_stove` | `NPCNavigation/kitchen_stove` | 导航／栗子／是 | 待生成及摆放 | Routine 烹饪及 `NpcStatsConfig.cookPoint`。与 `Kitchen/Stove` 对齐，保留玩家操作空间。 |
-| `dining_table` | `NPCNavigation/dining_table` | 导航／栗子／是 | 待生成及摆放 | 双人用餐、Routine 和 `NpcStatsConfig.eatPoint`。使用餐桌旁可走位置，餐盘位置交给餐具交互。 |
-| `fireplace` | `NPCNavigation/fireplace` | 导航／栗子／是 | 待生成及摆放 | 壁炉、喝茶与收音机谈话的站位。Routine `tea`／`rest` 共用，避开炉体及蜡烛。 |
-| `midnight_cemetery` | `NPCNavigation/cemetery` | 复用导航／栗子／是 | 复用，待摆放 | 深夜离场采用同一墓园。未来若确认独立站位，再扩展目录。 |
-| `fireplace_card` | `LivingRoom/MirrorNote` | 交互／玩家／否 | 复用 | 手镜照出的壁炉卡片。现有 `SecretPanel` 依赖 `task_done:clue_mirror_note`，剧情等待由后续接线。 |
-| `red_book` | `LivingRoom/RedBook` | 交互／玩家／否 | 复用 | 书架抽书机关，引用原物件。 |
-| `music_box`、`study_key` | `Bedroom/MusicBox` 及其钥匙交互 | 交互／玩家／否 | 复用，钥匙接线待核实 | 关八音盒后取得钥匙。复用机关和实际钥匙出现处，有需要时再加演出锚点。 |
-| `study_room` | `NPCNavigation/study_room` | 导航／栗子／是 | 待生成及摆放 | 书房出口附近的发现／回屋演出参照，避开门扇。暂无 Story／Routine／Event 绑定。 |
-| `old_photos`、`lifetime_contract` | `Study` 中的 `Photo` 与 `Contract_*` | 交互／玩家／否 | 复用 | 开保险箱后调查原道具。卧室躺下的重试入口待设计，沿用现有卧室交互而不把 `LyingViewpoint` 当脚底 Spawn。 |
+## PlayerSpawns
 
-## Day 3 与 Chase 1
+| Point ID | 状态 | 用在哪 | 摆放约定 |
+| --- | --- | --- | --- |
+| `WakeSpawn` | **合并**：沿用 `Day1_PlayerSpawn` 已有的位置 | 每天早上醒来、Start / Restart、死亡后重生（危险茶）、Farm Life 开局 | 床边，脚底着地；蓝轴是起床后的朝向。别和 `bed_side` 重叠 |
+| `Chase1_Checkpoint` | 待生成及摆放 | 追逐战 1 被抓后重生 | 正门警报附近，避开门扇、碰撞体和重新触发警报的区域 |
+| `ending_return_spawn` | 已摆放，待确认 | 结局 B 回到地下室 | 地下室地面，旧门在玩家身后，玩家面向 `ending_b_kuri_wait` |
 
-| Point ID | 层级路径或现有对象 | 类型／使用者／NavMesh | 状态 | 剧情节点、现有引用与摆放约定 |
-| --- | --- | --- | --- | --- |
-| `Day3_WakeSpawn` | 未分配 | Spawn／玩家／否 | 待设计 | 大纲定义 Day 3 转自由时间，独立醒来转场未确定。 |
-| `basement_entrance` | `NPCNavigation/basement_entrance` | 导航／栗子／是 | 待生成及摆放 | 调查地下室时的 NPC 站位，待接视线条件，靠近地下室通路但让出门口。 |
-| `basement_fuse` | `Cellar/FuseBox`、`FuseSlot`，保险丝在 `Study` | 交互／玩家／否 | 复用 | 装保险丝推进线索，复用真实插槽与道具。正式主线接线待完成。 |
-| `front_gate` | `NPCNavigation/front_gate` | 导航／栗子／是 | 待生成及摆放 | 正门警报时栗子可到达的门内侧站位，实际正门使用 `Zijian_Outdoor/Front Key Gate`。 |
-| `front_gate_alarm` | `StoryAnchors/front_gate_alarm` | Anchor／警报演出／否 | 待生成及摆放 | 对齐正门报警来源，报警逻辑和事件待后续实现。 |
-| `Chase1_Checkpoint` | `PlayerSpawns/Chase1_Checkpoint` | Spawn／玩家／否 | 待生成及摆放 | Chase 1 被抓后回到报警处，脚底避开门、碰撞体和重触发区。暂无检查点调用。 |
-| `chase_gate` | 未分配 | 返回门／玩家／否 | 待设计 | 大纲要求迷宫绕回庄园另一扇门。具体门与钥匙拾取路线由场景所有者确认。 |
-| `finale_old_door` | `Shicheng_Finale` 的入口门，`FinaleConfig` 门禁 | 交互／玩家／否 | 复用 | Chase 1 获得的钥匙对应地下室旧门。开门用现有 `EntryGate`，入口对齐和剧情接线继续沿用 Finale 合同。 |
+## NPCNavigation
 
-## Finale 与 Farm Life
+| Point ID | 状态 | 剧情 / 日常用途 | 摆放约定 |
+| --- | --- | --- | --- |
+| `bedroom_door` | 待生成及摆放 | 早安时她从这里敲门进来 | 卧室**门外**，避开门扇扫过的范围，蓝轴朝向门 |
+| `bed_side` | 已摆放，待确认 | 早安、晚安、D1 开灯换衣 | 床边留出玩家的位置，蓝轴朝向床或玩家醒来的位置 |
+| `living_room` | 待生成及摆放 | D1 室内清扫；日常 sweep | 客厅中间可以走的地方，能看到扫帚、窗户和植物 |
+| `fireplace` | 待生成及摆放 | 手镜、D2 壁炉长谈（坐）；日常 tea | 壁炉旁的座位前，避开炉体和蜡烛；蓝轴是**坐下时的朝向** |
+| `farmhouse_door` | 待生成及摆放 | 领路、D2 离场 / 回场；路线 `field_round`、`night_return` | 门外，避开门扇扫过的范围 |
+| `sheep_pen` | 待生成及摆放 | D1 故意走错路、D2 小羊；日常 feed | 羊圈外的通道，蓝轴**面向羊圈** |
+| `farm_field` | 待生成及摆放 | D1 田间教学、D2 收获；日常 till | 种子台旁边可以走的地面，蓝轴面向田地 |
+| `kitchen_stove` | 待生成及摆放 | D1 泡茶、危险茶；日常 cook；`NpcStatsConfig.cookPoint` | 对着 `Kitchen/Stove`，留出玩家操作的空间 |
+| `kitchen_counter` | 待生成及摆放 | D2 做饭教学 | 切菜板旁边，**和 `kitchen_stove` 分开** |
+| `dining_table` | 待生成及摆放 | D1 泡茶（坐）、D2 吃饭（坐）；日常 eat；`NpcStatsConfig.eatPoint` | 她的椅子位置，蓝轴是坐下时的朝向；餐具交给交互系统处理 |
+| `house_back` | 待生成及摆放 | D1 去看星星时绕屋后的路线点 | 屋后可以走的空地 |
+| `stargazing_kuri` | 待生成及摆放 | D1 看星星（躺）；日常 stargaze | 草地上的平地，**蓝轴是她躺下后头部的朝向**；留出 2 m 让玩家站在旁边 |
+| `cemetery` | 待生成及摆放【墓地待补充】 | 扫墓、D2 离场的目的地；日常 tend_graves | 墓地中间可以走的空地 |
+| `study_room` | 待生成及摆放 | **她的夜间住处**（睡觉、阅读）、D2 回场的终点；`NpcStatsConfig.sleepPoint` | 书房里，避开门扇；蓝轴是她躺下或坐下时的朝向 |
+| `knife_rack` | 待生成及摆放 | 危险茶和追逐战 1 拿刀 | 厨房刀架前 |
+| `task_board_kuri` | 待生成及摆放 | D3 介绍任务板时她站的位置 | `task_board` 旁边，和玩家站的位置隔开约 1 m |
 
-| Point ID | 层级路径或现有接口 | 类型／使用者／NavMesh | 状态 | 剧情节点、现有引用与摆放约定 |
-| --- | --- | --- | --- | --- |
-| `Finale_Checkpoint` | `Shicheng_Finale/…/EntrancePoint` | 锚点／玩家／否 | 复用 | `FinaleController` 捕获或重来时使用既有入口。黑暗房间的机器人路径使用 Finale 自己烘焙的 NavMesh。 |
-| `ending_a_menu_return` | Main XR 菜单姿态 | Spawn／玩家／否 | 复用 | 冷白门进入 Ending A，由 Main 的菜单加载流程复位。 |
-| `ending_return_spawn` | `PlayerSpawns/ending_return_spawn` | Spawn／玩家／否 | 已摆放，磁盘记录仍待确认 | Ending B 玩家回归点（设计名 ending_b_player_return）。放于地下室地面、旧门负局部 Z 一侧。玩家朝向由回归点指向栗子的水平方向决定。 |
-| `ending_b_kuri_wait` | `EndingAnchors/ending_b_kuri_wait` | Anchor／栗子／否 | 已摆放并确认 | 暖门对白的静态站位。与玩家至少相隔 0.65 m，玩家面向栗子时旧门应在身后。两点均须人工确认。 |
-| `ending_b_sealed_door` | Finale 的 `EntryGate` | 实体门／玩家／否 | 复用 | 封板继承现有门框姿态。封闭门扇提供实体碰撞，禁止钥匙、推门及再次进入。 |
-| `FarmLife_PlayerSpawn` | `PlayerSpawns/FarmLife_PlayerSpawn` | Spawn／玩家／否 | 已摆放并确认 | Farm Life 的实际出生点，入场时由 Main 使用。Sandbox 仍从 Main 调试姿态进入。农活邀请、昼夜循环和栗子日常可复用农田、农舍和养殖区站位。 |
-| NPC 实际睡眠站位 | 未分配 | 导航／栗子／是 | 待设计 | 床侧的教学站位已经明确，栗子的专用睡位待确认。`NpcStatsConfig.sleepPoint` 为空，夜间休息在当前位置播放。 |
+## StoryAnchors
 
-## Routine 草案与维护
+| Point ID | 状态 | 用途 | 摆放约定 |
+| --- | --- | --- | --- |
+| `grave_memory` | 待生成及摆放【墓地待补充】 | 扫墓时她面向的墓碑 | 放在要讲的那块墓碑前 |
+| `stargazing_player` | 待生成及摆放 | 看星星时玩家的站位提示 | `stargazing_kuri` 旁 1–2 m，视野开阔 |
+| `task_board` | 待生成及摆放 | 任务板放置的位置和朝向 | 室内墙边，蓝轴是板面朝外的方向，中心高度约 1.4 m |
 
-`schedule.csv` 是当前通用自由日程草案。`routes.csv` 的 `field_round` 连接农舍门与农田，`night_return` 连接农舍门与床侧。`FarmNpcContent` 给 StoryGameplay 预留了成对的 `storySchedule`／`storyRoutes` 引用，留空时使用通用日程。待正式任务制作时可安排自己的时段或暂停 Routine；目前所有时刻仅服务日程演练。日程遇到缺失、未确认或未贴近 NavMesh 的导航点会跳过该站，每个 ID 每轮提示一次。在没有可用目的地时活动留在当前位置，Story > Reaction > Routine 的抢占语义继续有效。
+## EndingAnchors
 
-1. 用 **FarmSide → Open All Scenes** 加载农场，再执行 **Tools → Build → NPC → Setup Story Points**。命令支持 Undo，补齐后标记场景 Dirty。确认并保存由用户操作。
-2. 手动摆放后选中点位，执行 **Tools → Build → NPC → Confirm Selected Story Points**。再执行 **Tools → Validation → Story → Validate Story Points**，检查缺失、重复 ID、未确认点位、玩家出生重叠及从 NPC 起点是否有完整 NavMesh 路径。现有已摆放点位也应复核路径。
-3. 后续先复用目录中的 ID。确实需要新点时，扩展 `StoryPointsSetup` 清单及本页，按用途归入正确父节点，由用户手动摆放及确认。所有剧情点位集中于 Shicheng_NPC，Indoor、Outdoor 保留实际交互物和地面。旧 `field_a`、`yard_a` 等 ID 已退出运行日程。
-4. 新增 Story 或 Routine 引用前，检查使用者、脚底或交互面、朝向和点位间距。通过 Validation 下的 **Integration Check** 审核实际内容引用，再在 Unity 及 Quest 验证。现有剧情入口资源仍是 `Story/Data/Scripts/day1.story`。
+| Point ID | 状态 | 用途 | 摆放约定 |
+| --- | --- | --- | --- |
+| `ending_b_kuri_wait` | 已摆放并确认 | 终局入口的哭戏、结局 B 重逢 | 和玩家至少隔 0.65 m；玩家面向她时，旧门在玩家身后 |
+
+## 复用、不生成点位
+
+| 用途 | 对象 |
+| --- | --- |
+| 手镜 / 壁炉卡片 / 红书 | `LivingRoom/HandMirror`、`LivingRoom/MirrorNote`、`LivingRoom/RedBook` |
+| 八音盒、书房钥匙 | `Bedroom/MusicBox` 及其钥匙交互 |
+| 照片、合同、保险箱 | `Study` 里的对应道具 |
+| 保险丝 | `Cellar/FuseBox`、`FuseSlot`；保险丝本身在 `Study` |
+| 正门 | `Zijian_Outdoor/Front Key Gate` |
+| 旧门 | `Shicheng_Finale` 的 `EntryGate` |
+| 终局重生 | `Shicheng_Finale/…/EntrancePoint`（`Finale_Checkpoint`） |
+| 结局 A | Main 的菜单姿态 |
+
+## 相对 M4.8 的变化
+
+| 旧 ID | 处理 |
+| --- | --- |
+| `Day1_PlayerSpawn`、`Day2_WakeSpawn`、`FarmLife_PlayerSpawn` | **合并为 `WakeSpawn`**，沿用 Day1 的位置 |
+| `study_room` | 保留，用途改成她的夜间住处 |
+| `mirror_search`、`tea_table`、`stargazing`、`basement_entrance`、`front_gate`、`front_gate_alarm`、`midnight_cemetery` | **删除**。`stargazing` 改为 `stargazing_kuri` + `stargazing_player` |
+| — | **新增** `bedroom_door`、`kitchen_counter`、`house_back`、`stargazing_kuri`、`knife_rack`、`task_board_kuri`、`stargazing_player`、`task_board` |
+
+## 日程路线（routes.csv 需要同步）
+
+| route_id | 路线 |
+| --- | --- |
+| `field_round` | `farmhouse_door` → `farm_field` |
+| `night_return` | `farmhouse_door` → `study_room` |
+
+## 操作流程
+
+1. 用 **FarmSide → Open All Scenes** 加载农场，然后执行 **Tools → Build → NPC → Setup Story Points**（支持 Undo，保存由你操作）。
+2. 手动摆放后，选中这些点执行 **Confirm Selected Story Points**，再执行 **Validate Story Points**，检查缺失、重复的 ID、没有确认的点、玩家出生点重叠，以及 NavMesh 路径是否完整。
+3. 需要新的点位时，先改 StoryMasterOutline.md 第 13 节，再改本页，最后改 `StoryPointsSetup.Points`。
+
+## 代码同步（待做，见 TODO）
+
+- `StoryPointsSetup.Points`：按本页更新清单，加上 `WakeSpawn` 的迁移（沿用 Day1 的位置）。
+- `MenuFarmSpawn.Day1SpawnId`、Farm Life 的出生点引用：改为 `WakeSpawn`。
+- `NpcStatsConfig`：`cookPoint = kitchen_stove`、`eatPoint = dining_table`、`sleepPoint = study_room`。
+- `schedule.csv`、`routes.csv`：按 StoryMasterOutline 第 8 节更新。

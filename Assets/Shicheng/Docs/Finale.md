@@ -449,3 +449,81 @@ Main 上现有的 `MenuSceneFlow.Ending` 记录转场、欢迎、封门、Credit
 **Quest 打包前**。仓库默认构建列表目前仅含 Main、NPC、Indoor、Outdoor。由 Build Profile 所有者核对实际 Quest 配置，在 Main 保持首场景的前提下启用 Shicheng_Menu 和 Shicheng_Finale。Editor 的按路径加载不会验证 APK 已打包这两个场景。
 
 **M6 自由游玩与存档**。正式完成事件由 Main 在 Credits 交接及尝试写入之后发出，Preview 走同一控制交接。A 保留庭院，B 保留地下室和封门。详见 [EndingProgress.md](EndingProgress.md)。
+
+## M7 身份、机器人与线索（设计已定稿，代码待实现，2026-11-21）
+
+与 [KuriStateSystem.md](KuriStateSystem.md) 第 6 节（换身份时的重置）、[TODO_Shicheng.md](TODO_Shicheng.md) 配套。本节**取代**旧设计中的 baseCount 4 / maxExtra 6 和"前 4 个机器人签名 UV 留言"的方案。
+
+### M7.1 前任与童谣
+
+| # | 童谣 | 名字 | 死因 | 机器人层 |
+|---|---|---|---|---|
+| 1 | 小兔子（爱吃胡萝卜） | 每次运行随机 | 危险茶 | A |
+| 2 | 小鹿（春天要回家） | 每次运行随机 | 危险茶 | A |
+| 3 | 小狐狸（想看山那边） | 每次运行随机 | 追逐时被刀杀 | B |
+| 4 | 小白猫 | **Sora**（固定） | 走到终局门口又回来，陪她直到老死 | 没有机器人；名字不划掉；葬在花坡 |
+| 5 | 小羊 = 玩家 | 随机 | — | — |
+
+- 名字池：≥ 40 个，来自多个国家，名字简短。排除 Sora。每次运行打乱一次，用完就重复。
+- 童谣的出处：书房里的一本书（待埋设）。
+
+### M7.2 身份系统 `SunshineRegistry`
+
+- 静态服务，代码放在 `Assets/Shicheng/Story/Identity/`。用 `RuntimeInitializeOnLoadMethod` 初始化，不挂在任何场景上。Start / Restart 时调用 `Reset()`。
+- 接口：
+  - `CurrentName`、`CurrentIndex`
+  - `History`：每条记录包含 name、index、cause
+  - `RecordDeath(cause)`，cause 为 Tea、Chase1 或 Finale
+  - 事件 `OnIdentityChanged`、`OnDeathRecorded`
+- `CopyRegistry`、`WristTag`、`NameTag`、`NameWall`、`GraveyardBinder` 都从这里读数据。
+
+| 死因 | 回到哪里 | 换名字 | 墓碑 | 机器人 | 名字墙清算 |
+|---|---|---|---|---|---|
+| Tea | 当天早上床边 | ✓ | ✓ | A 层 +1（最多 1 次） | ✗ |
+| Chase1 | 警报检查点 | ✓ | ✓ | B 层 +1 | ✗ |
+| Finale | 终局入口内侧 | ✓ | ✓ | C 层 +1 | ✓ |
+
+### M7.3 机器人数量与速度
+
+| 层 | 来源 | 速度（相对玩家） | 数量规则 |
+|---|---|---|---|
+| A | #1、#2，加本轮的茶死亡 | ×1.15 | 2 + min(茶死亡次数, 1)，**最多 3** |
+| B | #3，加本轮追逐战 1 的死亡 | ×1.0 | 1 + 追逐战 1 死亡次数，且**进门时 A+B ≤ 6** |
+| C | 终局内死亡 | ×0.75 | 加入后**总数 ≤ 12** |
+
+- 完全没死过就进终局：3 个机器人（2 个 A + 1 个 B）。
+- **名字墙**：记录**全部**名字，包括 #1–#3、Sora 和本轮所有死者。名字多时自动分列、缩小字号。
+- **机器人身上的名字**：在同一层内，用最新的名字替换最旧的。
+- 第 2 次及以后的茶死亡：只记上名字墙、立墓碑，不再增加机器人。
+- **外观 = 死因 = 速度**：
+  - A 层：领口有茶渍，瓷面老旧。
+  - B 层：躯干上有刀痕。
+  - C 层：崭新干净。
+- 所有数字都放在 `FinaleConfig`：aCap=3、entryCap=6、totalCap=12、三层的速度倍率。
+
+### M7.4 线索（按"死在哪里，就在哪里留下字"的原则）
+
+| 线索 | 作者 | 位置 | 性质 |
+|---|---|---|---|
+| — | #1–#3 | — | 他们没走到地下室，所以**没有**留下线索 |
+| S | Sora | 名字墙旁，用 UV 看 | 故事：*"I'm not running anymore."* 加一句童谣片段 |
+| L1–L4 | 本轮终局前的死者（茶或刀） | **写在他们机器人的背上或手臂上**，用 UV 看 | 故事，**与攻略无关** |
+| K1–K6 | 本轮终局内的死者 | 名字墙上，伴随清算动画手写出来 | **攻略关键**，固定顺序 |
+
+**L 示例**（按死因选取）
+- 茶："The tea was sweet. She was smiling." / "I just got so sleepy."
+- 刀："She called me Sunshine. That isn't my name." / "The gate opens to the same garden."
+- 通用："There are always two bowls on the table."
+
+**K 的顺序**
+1. They can't move while the light is on them.
+2. Don't walk too close. They wake up.
+3. Press A. The purple light shows what we wrote.
+4. The stained ones are fast. The clean ones are slow.
+5. Hold B to see further. Flash if they get too close.
+6. Why is the door behind us always warm?
+
+**设计意图**
+- 要读机器人身上的 UV 字，就得在 UV 模式下照着它。需要确认 UV 光能否冻住机器人：如果不能，读线索本身就带风险。
+- 终局前死得多：故事看懂了，但仍然不会过关。
+- 终局内第一次死亡之前，玩家得不到任何攻略信息。

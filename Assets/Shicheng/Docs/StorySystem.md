@@ -248,6 +248,8 @@ a and b   a or b   ( … )        字面量：true false 123 4.5 "字符串"
 
 ## 3. NPC 状态（P2）
 
+> **新设计已定稿，待迁移（2026-11-21）**：本节描述的是现有代码里的旧状态（longing、mask_crack、存储的 mood）。新设计中，longing 改为 anxiety、mask_crack 改为 control、新增 affection、mood 改为推导量，trust 和 suspicion 也改了规则。见 [KuriStateSystem.md](KuriStateSystem.md)，迁移完成后再改写本节。
+
 所有数值在 `Data/NpcStatsConfig.asset`（NpcStatsSettings），按**真实秒**计算，每帧镜像到黑板。
 
 ### 3.1 状态（float 0–100，键名同下）
