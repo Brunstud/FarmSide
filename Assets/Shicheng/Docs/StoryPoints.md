@@ -1,4 +1,4 @@
-# FarmSide 正式剧情点位（M4.9）
+# FarmSide 正式剧情点位（M4.9，对应总脉络 v0.3）
 
 **本页以 [StoryMasterOutline.md](StoryMasterOutline.md) 第 13 节为准，两者必须完全一致。** 增删点位时，先改总脉络，再同步本页，最后更新 `StoryPointsSetup.Points` 清单。
 
@@ -30,7 +30,7 @@
 
 | Point ID | 状态 | 剧情 / 日常用途 | 摆放约定 |
 | --- | --- | --- | --- |
-| `bedroom_door` | 待生成及摆放 | 早安时她从这里敲门进来 | 卧室**门外**，避开门扇扫过的范围，蓝轴朝向门 |
+| `bedroom_door` | 待生成及摆放 | 早安时她从这里走进来 | 卧室**门外**，避开门扇扫过的范围，蓝轴朝向门 |
 | `bed_side` | 已摆放，待确认 | 早安、晚安、D1 开灯换衣 | 床边留出玩家的位置，蓝轴朝向床或玩家醒来的位置 |
 | `living_room` | 待生成及摆放 | D1 室内清扫；日常 sweep | 客厅中间可以走的地方，能看到扫帚、窗户和植物 |
 | `fireplace` | 待生成及摆放 | 手镜、D2 壁炉长谈（坐）；日常 tea | 壁炉旁的座位前，避开炉体和蜡烛；蓝轴是**坐下时的朝向** |
@@ -46,6 +46,9 @@
 | `study_room` | 待生成及摆放 | **她的夜间住处**（睡觉、阅读）、D2 回场的终点；`NpcStatsConfig.sleepPoint` | 书房里，避开门扇；蓝轴是她躺下或坐下时的朝向 |
 | `knife_rack` | 待生成及摆放 | 危险茶和追逐战 1 拿刀 | 厨房刀架前 |
 | `task_board_kuri` | 待生成及摆放 | D3 介绍任务板时她站的位置 | `task_board` 旁边，和玩家站的位置隔开约 1 m |
+| `basement_entrance` | 待生成及摆放 | 追逐时的巡航咽喉点 | 地下室入口外可以走的地方，避开门扇 |
+| `maze_entrance` | 待生成及摆放 | 追逐时的巡航咽喉点 | 正门外、迷宫入口处（Zijian 的室外 NavMesh 上） |
+| `maze_return_gate` | 待生成及摆放 | 追逐时的巡航咽喉点 | 迷宫绕回庄园的那扇门的内侧 |
 
 ## StoryAnchors
 
@@ -80,8 +83,13 @@
 | --- | --- |
 | `Day1_PlayerSpawn`、`Day2_WakeSpawn`、`FarmLife_PlayerSpawn` | **合并为 `WakeSpawn`**，沿用 Day1 的位置 |
 | `study_room` | 保留，用途改成她的夜间住处 |
-| `mirror_search`、`tea_table`、`stargazing`、`basement_entrance`、`front_gate`、`front_gate_alarm`、`midnight_cemetery` | **删除**。`stargazing` 改为 `stargazing_kuri` + `stargazing_player` |
-| — | **新增** `bedroom_door`、`kitchen_counter`、`house_back`、`stargazing_kuri`、`knife_rack`、`task_board_kuri`、`stargazing_player`、`task_board` |
+| `mirror_search`、`tea_table`、`stargazing`、`front_gate`、`front_gate_alarm`、`midnight_cemetery` | **删除**。`stargazing` 改为 `stargazing_kuri` + `stargazing_player` |
+| `basement_entrance` | 保留，用途改成追逐巡航的咽喉点 |
+| — | **新增** `bedroom_door`、`kitchen_counter`、`house_back`、`stargazing_kuri`、`knife_rack`、`task_board_kuri`、`maze_entrance`、`maze_return_gate`、`stargazing_player`、`task_board` |
+
+## 追逐巡航点图
+
+巡航点包括：`farmhouse_door`、`living_room`、`kitchen_stove`、`study_room`、`house_back`、`farm_field`、`sheep_pen`、`cemetery`、`basement_entrance`、`maze_entrance`、`maze_return_gate`。规则见 StoryMasterOutline 5.1。
 
 ## 日程路线（routes.csv 需要同步）
 
