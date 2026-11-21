@@ -26,8 +26,16 @@ namespace FarmSide.Menu
         const string LegacyProject = "SIM Project";
         const float LegacySubtitleHeight = 0.9f;
         static readonly Vector3 LegacyKuriPosition = new(0.62f, 0f, 1.27f);
+        // Phase 2 defaults that Phase 3 moved: the manor sat behind the signboard, the windmill behind Kuri.
+        static readonly Vector2 LegacyManorPlacement = new(-12f, 165f);
+        static readonly Vector2 LegacyWindmillPlacement = new(42f, 70f);
+        static readonly Vector2[] LegacyRoadPoints =
+        {
+            new(1.35f, 1.0f), new(2.2f, 3.6f), new(3.0f, 8f), new(2.0f, 16f), new(-1.5f, 30f),
+            new(-7f, 52f), new(-13f, 82f), new(-22f, 120f), new(-31f, 158f),
+        };
 
-        internal enum ButtonPlace { Crate, CreditsPlank }
+        internal enum ButtonPlace { Crate, CreditsPlank, Basket }
         internal enum CrateGoods { None, Tomatoes, SeedBags, HoneyJars, Empty, Carrots }
 
         internal readonly struct ButtonSpec
@@ -49,10 +57,11 @@ namespace FarmSide.Menu
         }
 
         // Every MenuButton command appears exactly once. Settings Back is the UGUI button of MenuAudioSettings.
-        // Crate slots run left to right; Farm Life sits left of Start/Restart, Quit is rightmost, next to Kuri.
+        // Four crates run left to right with Quit rightmost, next to Kuri. Farm Life is the plank on the
+        // tomato basket at the left end of the counter (Revealed only).
         internal static readonly ButtonSpec[] M7Buttons =
         {
-            new(MenuButton.Command.FarmLife, ButtonPlace.Crate, 0, "Farm Life", CrateGoods.Carrots),
+            new(MenuButton.Command.FarmLife, ButtonPlace.Basket, 0, "Farm Life", CrateGoods.None),
             new(MenuButton.Command.Start, ButtonPlace.Crate, 1, "Start", CrateGoods.Tomatoes),
             new(MenuButton.Command.Settings, ButtonPlace.Crate, 2, "Settings", CrateGoods.SeedBags),
             new(MenuButton.Command.Credits, ButtonPlace.Crate, 3, "Credits", CrateGoods.HoneyJars),
@@ -61,8 +70,26 @@ namespace FarmSide.Menu
             new(MenuButton.Command.Back, ButtonPlace.CreditsPlank, 1, "Back", CrateGoods.None),
         };
 
-        /// <summary>Crate angle in degrees (0 = straight ahead, + = right) before the Farm Life recentre.</summary>
+        /// <summary>Crate angle in degrees (0 = straight ahead, + = right). Slots 1-4 are centred on the spawn.</summary>
         internal static float SlotAngle(int slot, float slotDegrees) => (slot - 2.5f) * slotDegrees;
+
+        internal const string FarmLifeLabel = "Farm Life\n<size=48%>open every day~</size>";
+        /// <summary>Height of the Farm Life plank's centre above the counter top.</summary>
+        internal const float FarmLifeSignHeight = 0.19f;
+
+        // Home signboard layout (Sign Face space, metres). The report checks the Revealed rows against these.
+        internal static readonly Vector3 HomeTitlePosition = new(0f, 0.175f, 0f);
+        internal static readonly Vector3 HomeStatusPosition = new(0f, -0.115f, 0f);
+        static readonly Vector3 LegacyStatusPosition = new(0f, -0.075f, 0f);
+        internal const float RevealedTitleDrop = 0.125f, RevealedSubtitleDrop = 0.10f;
+        internal static readonly (MenuM7Art.Doodle doodle, Vector2 centre, float size)[] HomeDoodles =
+        {
+            (MenuM7Art.Doodle.Rabbit, new Vector2(-0.37f, 0.19f), 0.13f),
+            (MenuM7Art.Doodle.Cat, new Vector2(0.37f, 0.19f), 0.13f),
+            (MenuM7Art.Doodle.Deer, new Vector2(-0.30f, -0.205f), 0.16f),
+            (MenuM7Art.Doodle.Fox, new Vector2(0f, -0.215f), 0.16f),
+            (MenuM7Art.Doodle.Sheep, new Vector2(0.30f, -0.205f), 0.16f),
+        };
 
         [MenuItem(M7Command, true)]
         static bool CanBuildM7() => !EditorApplication.isPlayingOrWillChangePlaymode;
@@ -148,6 +175,37 @@ namespace FarmSide.Menu
                 config.subtitleHeight = 1.65f;
                 changed = true;
             }
+            var defaults = ScriptableObject.CreateInstance<MenuConfig>();
+            try
+            {
+                if (config.manorPlacement == LegacyManorPlacement)
+                {
+                    config.manorPlacement = defaults.manorPlacement;
+                    changed = true;
+                }
+                if (Mathf.Approximately(config.counterHalfAngle, 56f))
+                {
+                    // Room for the tomato basket and Farm Life plank at the left end of the counter.
+                    config.counterHalfAngle = defaults.counterHalfAngle;
+                    changed = true;
+                }
+                if (config.revealed != null && (config.revealed.farmLife == null || !config.revealed.farmLife.IsSet))
+                {
+                    config.revealed.farmLife = defaults.revealed.farmLife;
+                    changed = true;
+                }
+                if (config.windmillPlacement == LegacyWindmillPlacement)
+                {
+                    config.windmillPlacement = defaults.windmillPlacement;
+                    changed = true;
+                }
+                if (config.roadPoints != null && config.roadPoints.SequenceEqual(LegacyRoadPoints))
+                {
+                    config.roadPoints = (Vector2[])defaults.roadPoints.Clone();
+                    changed = true;
+                }
+            }
+            finally { ScriptableObject.DestroyImmediate(defaults); }
             if (changed) EditorUtility.SetDirty(config);
 
             var credits = config.credits;
@@ -168,7 +226,7 @@ namespace FarmSide.Menu
             }
         }
 
-        sealed class M7Build
+        sealed partial class M7Build
         {
             const float SlateDepth = 0.025f, FrameDepth = 0.05f, SignDepth = 0.016f, PlankDepth = 0.018f;
             const float PostCap = 0.10f;
@@ -228,7 +286,7 @@ namespace FarmSide.Menu
                 BuildCounterTop(counter);
                 var crates = Part(counter, "crates", "Crates", out _);
                 SetLocal(crates, Vector3.zero, Quaternion.identity);
-                var farmLifeCrate = BuildCrates(crates);
+                BuildCrates(crates);
                 var posts = BuildPosts();
                 var awning = BuildAwning();
                 BuildBoard();
@@ -245,6 +303,9 @@ namespace FarmSide.Menu
                 MigrateSettings(settingsPage.transform, settingsFace);
                 MigrateCredits(references, creditsPage.transform, creditsFace);
                 MigrateKuri(kuri);
+                BuildEnvironment();
+                var revealedProps = BuildRevealedProps(references, homeFace, counter);
+                ConfigureKuriNightFill(kuri);
 
                 var adapter = stand.GetComponent<MenuStandAdapter>();
                 if (adapter == null) adapter = Undo.AddComponent<MenuStandAdapter>(stand.gameObject);
@@ -252,12 +313,12 @@ namespace FarmSide.Menu
                 adapter.Configure(config, controller,
                     new[] { counter, crateSigns },
                     new[] { signboard, awning, homeFace, settingsFace, creditsFace },
-                    new[] { counterBase }, new[] { posts }, new[] { crates, crateSigns },
-                    farmLifeCrate, freeRoamColliders.ToArray(), PostCap);
+                    new[] { counterBase }, new[] { posts }, freshTag.ToArray(), freeRoamColliders.ToArray(), PostCap);
 
                 references.Update();
                 references.FindProperty("farmLifeSign").objectReferenceValue = buttons[MenuButton.Command.FarmLife];
                 references.FindProperty("stand").objectReferenceValue = adapter;
+                references.FindProperty("revealedProps").objectReferenceValue = revealedProps;
                 references.ApplyModifiedProperties();
 
                 // Edit-mode preview of the current default titles.
@@ -565,28 +626,36 @@ namespace FarmSide.Menu
                     MeshPart(counter, "counter.teacup", "Teacup", SaveMesh("M7_Teacup", cup), art.Props, false, cupAt, Facing(40f));
                 }
 
-                // "Fresh today" tag on the tomato basket.
-                const float basketAngle = -44f, basketRadius = 0.86f;
+                // "Fresh today" price tag on the tomato basket: decoration, replaced by the Farm Life plank when unlocked.
+                float basketAngle = config.farmLifeAngle;
+                var basketAt = Polar(basketAngle, config.basketRadius);
+                var tagKit = new MenuMeshKit();
+                tagKit.Paint(MenuM7Art.Cell(MenuM7Art.Paint.Twine)).Cylinder(new Vector3(0f, 0.06f, 0.052f), 0.004f, 0.004f, 0.10f, 5);
+                tagKit.Paint(MenuM7Art.Cell(MenuM7Art.Paint.Paper)).Panel(new Vector3(-0.055f, 0.15f, 0.05f), new Vector3(-0.055f, 0.21f, 0.05f),
+                    new Vector3(0.055f, 0.21f, 0.05f), new Vector3(0.055f, 0.15f, 0.05f));
+                var tagBoard = MeshPart(counter, "counter.tag", "Fresh Tag", SaveMesh("M7_FreshTag", tagKit), art.Props, false,
+                    basketAt, Facing(basketAngle));
                 var tag = TextPart(counter, "counter.tag.text", "Fresh Tag Text");
-                SetLocal(tag.transform, Polar(basketAngle, basketRadius) + Facing(basketAngle) * new Vector3(0f, 0.18f, 0.0585f),
-                    Facing(basketAngle));
-                StyleText(tag, art.ChalkFont, art.InkText, config.signInk, 0.24f, new Vector2(0.11f, 0.05f), true);
+                SetLocal(tag.transform, basketAt + Facing(basketAngle) * new Vector3(0f, 0.18f, 0.0485f), Facing(basketAngle));
+                StyleText(tag, art.ChalkFont, art.InkText, config.signInk, 0.24f, new Vector2(0.10f, 0.05f), true);
                 SetText(tag, "Fresh today");
+                freshTag.Clear();
+                freshTag.Add(tagBoard.gameObject);
+                freshTag.Add(tag.gameObject);
             }
+
+            readonly List<GameObject> freshTag = new();
 
             void BuildCounterGoods(MenuMeshKit kit)
             {
-                // Tomato basket with its price tag stake.
-                kit.At(Polar(-44f, 0.86f), Facing(-44f));
-                kit.Paint(MenuM7Art.Cell(MenuM7Art.Paint.Wicker)).Cylinder(Vector3.zero, 0.085f, 0.10f, 0.075f, 12, capTop: false);
-                kit.Paint(MenuM7Art.Cell(MenuM7Art.Paint.Soil)).Cylinder(new Vector3(0f, 0.05f, 0f), 0.094f, 0.094f, 0.002f, 12);
-                kit.Paint(MenuM7Art.Cell(MenuM7Art.Paint.Twine)).Cylinder(new Vector3(0f, 0.07f, 0f), 0.104f, 0.104f, 0.012f, 12);
-                var ring = new[] { new Vector3(-0.045f, 0.082f, 0.01f), new Vector3(0.045f, 0.082f, 0.012f), new Vector3(0f, 0.082f, -0.045f),
-                    new Vector3(-0.02f, 0.082f, 0.05f), new Vector3(0.03f, 0.082f, -0.02f), new Vector3(0f, 0.11f, 0.0f) };
-                foreach (var tomato in ring) Tomato(kit, tomato, 1f);
-                kit.Paint(MenuM7Art.Cell(MenuM7Art.Paint.Twine)).Cylinder(new Vector3(0f, 0.06f, 0.062f), 0.004f, 0.004f, 0.10f, 5);
-                kit.Paint(MenuM7Art.Cell(MenuM7Art.Paint.Paper)).Panel(new Vector3(-0.06f, 0.15f, 0.06f), new Vector3(-0.06f, 0.21f, 0.06f),
-                    new Vector3(0.06f, 0.21f, 0.06f), new Vector3(0.06f, 0.15f, 0.06f));
+                // Tomato basket at the front-left end of the counter, within reach (the Farm Life plank stands in front of it).
+                kit.At(Polar(config.farmLifeAngle, config.basketRadius), Facing(config.farmLifeAngle));
+                kit.Paint(MenuM7Art.Cell(MenuM7Art.Paint.Wicker)).Cylinder(Vector3.zero, 0.07f, 0.085f, 0.075f, 12, capTop: false);
+                kit.Paint(MenuM7Art.Cell(MenuM7Art.Paint.Soil)).Cylinder(new Vector3(0f, 0.05f, 0f), 0.08f, 0.08f, 0.002f, 12);
+                kit.Paint(MenuM7Art.Cell(MenuM7Art.Paint.Twine)).Cylinder(new Vector3(0f, 0.07f, 0f), 0.088f, 0.088f, 0.012f, 12);
+                var ring = new[] { new Vector3(-0.04f, 0.082f, 0.01f), new Vector3(0.04f, 0.082f, 0.012f), new Vector3(0f, 0.082f, -0.04f),
+                    new Vector3(-0.018f, 0.082f, 0.042f), new Vector3(0.026f, 0.082f, -0.018f), new Vector3(0f, 0.11f, 0.0f) };
+                foreach (var tomato in ring) Tomato(kit, tomato, 0.95f);
 
                 // A bundle of carrots tied with twine.
                 kit.At(Polar(-24f, 0.93f), Facing(-24f));
@@ -652,56 +721,34 @@ namespace FarmSide.Menu
 
             float CrateRadius => config.crateArcRadius + 0.02f + config.crateSize.z * 0.5f;
 
-            GameObject BuildCrates(Transform crates)
+            void BuildCrates(Transform crates)
             {
+                // The fifth (carrot) crate of the first M7 pass is gone; Farm Life is now the basket plank.
+                RemovePart("crates.farmlife");
                 var boxes = new MenuMeshKit().Local(3f);
                 var goods = new MenuMeshKit();
                 var colliders = ColliderGroup(crates, "crates.colliders", "Free Roam Colliders");
-                var farmLife = Part(crates, "crates.farmlife", "Farm Life Crate", out _);
-                SetLocal(farmLife, Vector3.zero, Quaternion.identity);
-                SetActive(farmLife.gameObject, false);
 
                 foreach (var spec in M7Buttons)
                 {
                     if (spec.place != ButtonPlace.Crate) continue;
                     float angle = SlotAngle(spec.slot, config.crateSlotDegrees);
                     var at = Polar(angle, CrateRadius);
-                    bool isFarmLife = spec.command == MenuButton.Command.FarmLife;
                     string id = "crate." + spec.command;
-                    var parent = isFarmLife ? farmLife : crates;
-
-                    if (!Override(parent, id, config.cratePrefab, at, Facing(angle)) && !isFarmLife)
+                    if (!Override(crates, id, config.cratePrefab, at, Facing(angle)))
                     {
                         boxes.At(at, Facing(angle));
                         CrateBox(boxes);
                     }
-                    if (!isFarmLife)
-                    {
-                        goods.At(at, Facing(angle));
-                        CrateContents(goods, spec.goods);
-                        BoxCollider(colliders, id + ".collider", at + Vector3.up * config.crateSize.y * 0.5f, config.crateSize, Facing(angle));
-                        continue;
-                    }
-
-                    // Farm Life gets its own renderers so it can be hidden with the crate row.
-                    if (config.cratePrefab == null)
-                    {
-                        var box = new MenuMeshKit().Local(3f);
-                        CrateBox(box);
-                        MeshPart(farmLife, id, "Crate Box", SaveMesh("M7_FarmLifeCrate", box), art.StandWood, false, at, Facing(angle));
-                    }
-                    var carrots = new MenuMeshKit();
-                    CrateContents(carrots, spec.goods);
-                    MeshPart(farmLife, id + ".goods", "Crate Goods", SaveMesh("M7_FarmLifeCrateGoods", carrots), art.Props, false, at, Facing(angle));
-                    var own = ColliderGroup(farmLife, "crates.farmlife.colliders", "Free Roam Colliders");
-                    BoxCollider(own, id + ".collider", at + Vector3.up * config.crateSize.y * 0.5f, config.crateSize, Facing(angle));
+                    goods.At(at, Facing(angle));
+                    CrateContents(goods, spec.goods);
+                    BoxCollider(colliders, id + ".collider", at + Vector3.up * config.crateSize.y * 0.5f, config.crateSize, Facing(angle));
                 }
 
                 if (config.cratePrefab == null)
                     MeshPart(crates, "crates.boxes", "Crate Boxes", SaveMesh("M7_CrateBoxes", boxes), art.StandWood, false);
                 else RemovePart("crates.boxes");
                 MeshPart(crates, "crates.goods", "Crate Goods", SaveMesh("M7_CrateGoods", goods), art.Props, false);
-                return farmLife.gameObject;
             }
 
             void CrateBox(MenuMeshKit kit)
@@ -872,38 +919,39 @@ namespace FarmSide.Menu
 
             void MigrateHome(SerializedObject references, Transform home, Transform face)
             {
-                ChalkText(Ref<TMP_Text>(references, "title"), "home.title", "Title", face, new Vector3(0f, 0.175f, 0f), 0.85f, new Vector2(0.58f, 0.11f));
+                ChalkText(Ref<TMP_Text>(references, "title"), "home.title", "Title", face, HomeTitlePosition, 0.85f, new Vector2(0.58f, 0.11f));
                 ChalkText(Ref<TMP_Text>(references, "subtitle"), "home.subtitle", "Subtitle", face, new Vector3(0f, 0.075f, 0f), 0.42f, new Vector2(0.58f, 0.06f));
                 ChalkText(Ref<TMP_Text>(references, "projectLabel"), "home.project", "Project", face, new Vector3(0f, 0.012f, 0f), 0.32f, new Vector2(0.5f, 0.05f));
-                ChalkText(Ref<TMP_Text>(references, "startStatus"), "home.status", "Start Status", face, new Vector3(0f, -0.075f, 0f), 0.28f, new Vector2(0.6f, 0.05f));
+                var status = Ref<TMP_Text>(references, "startStatus");
+                ChalkText(status, "home.status", "Start Status", face, HomeStatusPosition, 0.28f, new Vector2(0.6f, 0.05f));
+                // Below the Revealed tribute line, above the bottom doodles.
+                if (status != null && (status.transform.localPosition - LegacyStatusPosition).sqrMagnitude < 1e-6f)
+                    SetLocal(status.transform, HomeStatusPosition, Quaternion.identity);
 
-                var doodles = new (MenuM7Art.Doodle doodle, Vector2 centre, float size)[]
-                {
-                    (MenuM7Art.Doodle.Rabbit, new Vector2(-0.37f, 0.19f), 0.13f),
-                    (MenuM7Art.Doodle.Cat, new Vector2(0.37f, 0.19f), 0.13f),
-                    (MenuM7Art.Doodle.Deer, new Vector2(-0.30f, -0.205f), 0.16f),
-                    (MenuM7Art.Doodle.Fox, new Vector2(0f, -0.215f), 0.16f),
-                    (MenuM7Art.Doodle.Sheep, new Vector2(0.30f, -0.205f), 0.16f),
-                };
-                MeshPart(face, "home.doodles", "Nursery Rhyme Doodles", SaveDoodles("M7_Doodles", doodles), art.DoodleMat, false,
+                MeshPart(face, "home.doodles", "Nursery Rhyme Doodles", SaveDoodles("M7_Doodles", HomeDoodles), art.DoodleMat, false,
                     new Vector3(0f, 0f, 0.001f));
                 MoveLeftovers(home, face);
             }
 
-            static Mesh SaveDoodles(string name, (MenuM7Art.Doodle doodle, Vector2 centre, float size)[] items)
+            static Mesh SaveDoodles(string name, (MenuM7Art.Doodle doodle, Vector2 centre, float size)[] items) =>
+                SaveDoodles(name, items.Select(item => (item.doodle, item.centre, new Vector2(item.size, item.size), new Rect(0f, 0f, 1f, 1f))).ToArray());
+
+            /// <summary>Quads facing -Z; <c>part</c> selects a sub-rectangle of the doodle cell (0..1).</summary>
+            static Mesh SaveDoodles(string name, (MenuM7Art.Doodle doodle, Vector2 centre, Vector2 size, Rect part)[] items)
             {
                 var vertices = new List<Vector3>();
                 var uvs = new List<Vector2>();
                 var triangles = new List<int>();
-                foreach (var (doodle, centre, size) in items)
+                foreach (var (doodle, centre, size, part) in items)
                 {
-                    var rect = MenuM7Art.DoodleRect(doodle);
+                    var cell = MenuM7Art.DoodleRect(doodle);
+                    var rect = new Rect(cell.x + part.x * cell.width, cell.y + part.y * cell.height, part.width * cell.width, part.height * cell.height);
                     int i = vertices.Count;
-                    float h = size * 0.5f;
-                    vertices.Add(new Vector3(centre.x - h, centre.y - h, 0f));
-                    vertices.Add(new Vector3(centre.x - h, centre.y + h, 0f));
-                    vertices.Add(new Vector3(centre.x + h, centre.y + h, 0f));
-                    vertices.Add(new Vector3(centre.x + h, centre.y - h, 0f));
+                    float hx = size.x * 0.5f, hy = size.y * 0.5f;
+                    vertices.Add(new Vector3(centre.x - hx, centre.y - hy, 0f));
+                    vertices.Add(new Vector3(centre.x - hx, centre.y + hy, 0f));
+                    vertices.Add(new Vector3(centre.x + hx, centre.y + hy, 0f));
+                    vertices.Add(new Vector3(centre.x + hx, centre.y - hy, 0f));
                     uvs.Add(new Vector2(rect.xMin, rect.yMin));
                     uvs.Add(new Vector2(rect.xMin, rect.yMax));
                     uvs.Add(new Vector2(rect.xMax, rect.yMax));
@@ -959,7 +1007,8 @@ namespace FarmSide.Menu
                     found.TryGetValue(spec.command, out var button);
                     string id = "button." + spec.command;
                     bool crate = spec.place == ButtonPlace.Crate;
-                    var parent = crate ? crateSigns : creditsFace;
+                    bool basket = spec.place == ButtonPlace.Basket;
+                    var parent = crate || basket ? crateSigns : creditsFace;
                     bool firstTime;
                     if (button == null && parts.TryGetValue(id, out var marked) && marked != null)
                         button = marked.GetComponent<MenuButton>();
@@ -971,10 +1020,17 @@ namespace FarmSide.Menu
                         firstTime = true;
                     }
                     else Adopt(button.gameObject, id, spec.command + " Button", parent, out firstTime);
+                    // The first M7 pass put Farm Life on a fifth crate; move it to the basket once.
+                    if (basket && !firstTime && (button.transform.localPosition -
+                        Polar(SlotAngle(0, config.crateSlotDegrees), config.crateArcRadius, config.crateSize.y + 0.03f)).sqrMagnitude < 1e-4f)
+                        firstTime = true;
 
                     if (firstTime)
                     {
-                        if (crate)
+                        if (basket)
+                            SetLocal(button.transform, Polar(config.farmLifeAngle, config.crateArcRadius, FarmLifeSignHeight),
+                                Quaternion.Euler(config.crateSignTilt, config.farmLifeAngle, 0f));
+                        else if (crate)
                         {
                             float angle = SlotAngle(spec.slot, config.crateSlotDegrees);
                             SetLocal(button.transform, Polar(angle, config.crateArcRadius, config.crateSize.y + 0.03f),
@@ -984,9 +1040,25 @@ namespace FarmSide.Menu
                             SetLocal(button.transform, new Vector3(spec.slot * 0.15f, -config.signboardSize.y * 0.5f - 0.065f, -0.008f),
                                 Quaternion.identity);
                     }
-                    var size = crate ? config.crateSignSize : PlankSize;
-                    float depth = crate ? SignDepth : PlankDepth;
-                    DressButton(button, id, spec, size, depth, crate ? crateFace : plankFace, crate ? crateGlow : plankGlow, firstTime);
+                    if (basket)
+                    {
+                        var size = config.farmLifeSignSize;
+                        DressButton(button, id, spec, size, SignDepth, SaveMesh("M7_FarmLifePlank", SignMesh(size, SignDepth, true)),
+                            SaveMesh("M7_FarmLifePlankGlow", GlowMesh(size, SignDepth)), firstTime);
+                        var label = new SerializedObject(button).FindProperty("label").objectReferenceValue as TMP_Text;
+                        if (label != null && (firstTime || label.text != FarmLifeLabel))
+                        {
+                            // Big "Farm Life" with a small line under it.
+                            StyleText(label, art.ChalkFont, art.InkText, config.signInk, 0.46f, new Vector2(size.x - 0.014f, size.y - 0.008f), true);
+                            SetText(label, FarmLifeLabel);
+                        }
+                    }
+                    else
+                    {
+                        var size = crate ? config.crateSignSize : PlankSize;
+                        float depth = crate ? SignDepth : PlankDepth;
+                        DressButton(button, id, spec, size, depth, crate ? crateFace : plankFace, crate ? crateGlow : plankGlow, firstTime);
+                    }
                     found[spec.command] = button;
                 }
                 SetActive(found[MenuButton.Command.FarmLife].gameObject, false);
@@ -1132,6 +1204,98 @@ namespace FarmSide.Menu
                     content.rectTransform.sizeDelta = new Vector2(rect.sizeDelta.x - 16f, rect.sizeDelta.y);
                 }
                 MoveLeftovers(page, face);
+            }
+
+            // ---------- Revealed set dressing ----------
+
+            // Everything is saved inactive (Initial); MenuRevealedProps switches it with the title mode.
+            MenuRevealedProps BuildRevealedProps(SerializedObject references, Transform homeFace, Transform counter)
+            {
+                var props = stand.GetComponent<MenuRevealedProps>();
+                var title = Ref<TMP_Text>(references, "title");
+                var subtitle = Ref<TMP_Text>(references, "subtitle");
+                // The Initial layout is the authored one, unless the scene was saved while previewing Revealed.
+                var titleInitial = props != null && props.InitialTitle.IsSet && !props.ShowsInitialLayout ? props.InitialTitle : Capture(title);
+                var subtitleInitial = props != null && props.InitialSubtitle.IsSet && !props.ShowsInitialLayout ? props.InitialSubtitle : Capture(subtitle);
+                titleInitial.color = config.chalk;
+                subtitleInitial.color = config.chalk;
+
+                // Revealed: FarmSide one row below, larger, warm yellow chalk; the tribute one row below that.
+                float titleSize = titleInitial.size * config.revealedTitleScale;
+                var titleRevealed = new MenuRevealedProps.TextLayout
+                {
+                    position = titleInitial.position + Vector3.down * RevealedTitleDrop,
+                    size = titleSize,
+                    color = config.revealedTitleColor,
+                    box = new Vector2(0.72f, titleInitial.box.y * config.revealedTitleScale),
+                };
+                var subtitleRevealed = new MenuRevealedProps.TextLayout
+                {
+                    position = titleRevealed.position + Vector3.down * RevealedSubtitleDrop,
+                    size = config.revealedSubtitleSize,
+                    color = config.chalk,
+                    box = new Vector2(0.60f, 0.05f),
+                };
+
+                // The wiped-out "Sunshine Farm" stays in the original title row, pale and smeared sideways.
+                var erased = TextPart(homeFace, "home.title.erased", "Erased Title");
+                SetLocal(erased.transform, titleInitial.position + new Vector3(0f, 0f, 0.0006f), Quaternion.identity);
+                StyleText(erased, art.ChalkFont, art.ChalkText, config.erasedTitleColor, titleInitial.size, titleInitial.box, true);
+                SetText(erased, config.initialTitle);
+
+                var smudgeAt = new Vector2(titleInitial.position.x, titleInitial.position.y);
+                var chalk = MeshPart(homeFace, "home.revealed.chalk", "Revealed Chalk", SaveDoodles("M7_RevealedChalk", new[]
+                {
+                    (MenuM7Art.Doodle.Smudge, smudgeAt + new Vector2(0.005f, -0.005f), new Vector2(0.56f, 0.12f), new Rect(0f, 0.22f, 1f, 0.56f)),
+                    (MenuM7Art.Doodle.Flower, new Vector2(0.415f, 0.09f), new Vector2(0.07f, 0.07f), new Rect(0f, 0f, 1f, 1f)),
+                    (MenuM7Art.Doodle.Circle, new Vector2(0.30f, -0.205f), new Vector2(0.21f, 0.20f), new Rect(0f, 0f, 1f, 1f)),
+                }), art.DoodleMat, false, new Vector3(0f, 0f, 0.0008f));
+
+                // The second teacup: there is always a cup waiting for someone.
+                var cupAt = Polar(49f, 0.88f);
+                GameObject cup;
+                if (Override(counter, "counter.teacup2", config.teacupPrefab, cupAt, Facing(49f)))
+                    cup = parts["counter.teacup2.prefab"].gameObject;
+                else
+                {
+                    var kit = new MenuMeshKit();
+                    Teacup(kit, Vector3.zero);
+                    cup = MeshPart(counter, "counter.teacup2", "Second Teacup", SaveMesh("M7_Teacup", kit), art.Props, false, cupAt, Facing(49f)).gameObject;
+                }
+
+                var revealedOnly = new[] { erased.gameObject, chalk.gameObject, cup };
+                foreach (var item in revealedOnly) SetActive(item, false);
+                if (props == null) props = Undo.AddComponent<MenuRevealedProps>(stand.gameObject);
+                Undo.RecordObject(props, M7Undo);
+                props.Configure(config, revealedOnly, Array.Empty<GameObject>(), erased);
+                props.ConfigureTitles(title, subtitle, titleInitial, titleRevealed, subtitleInitial, subtitleRevealed);
+                // Save the scene in its Initial layout.
+                foreach (var text in new[] { title, subtitle })
+                    if (text != null)
+                    {
+                        Undo.RecordObject(text, M7Undo);
+                        Undo.RecordObject(text.rectTransform, M7Undo);
+                    }
+                props.Apply(MenuTitleMode.Initial);
+                foreach (var item in revealedOnly) SetActive(item, false);
+                return props;
+
+                static MenuRevealedProps.TextLayout Capture(TMP_Text text) => text == null ? default : new MenuRevealedProps.TextLayout
+                {
+                    position = text.rectTransform.localPosition,
+                    size = text.enableAutoSizing ? text.fontSizeMax : text.fontSize,
+                    color = text.color,
+                    box = text.rectTransform.sizeDelta,
+                };
+            }
+
+            void ConfigureKuriNightFill(MenuKuriPresenter kuri)
+            {
+                var look = kuri.GetComponent<MenuKuriLook>();
+                var atmosphere = root.GetComponentInChildren<MenuAtmosphere>(true);
+                if (look == null || atmosphere == null) return;
+                Undo.RecordObject(look, M7Undo);
+                look.ConfigureNightFill(atmosphere, config.kuriNightFill);
             }
 
             // ---------- Kuri and audio ----------

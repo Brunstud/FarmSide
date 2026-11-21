@@ -59,9 +59,13 @@ MonoBehaviour:
   initialProjectLabel: CS 417 Project
   revealedTitle: FarmSide
   revealedSubtitle: A Tribute to MiSide
+  revealedTitleColor: {r: 1, g: 0.878, b: 0.541, a: 1}
+  revealedTitleScale: 1.32
+  revealedSubtitleSize: 0.36
+  erasedTitleColor: {r: 0.8, g: 0.8, b: 0.76, a: 0.35}
   standPosition: {x: 0, y: 0, z: 0}
   counterRadii: {x: 0.53, y: 1.03}
-  counterHalfAngle: 56
+  counterHalfAngle: 60
   counterThickness: 0.05
   crateArcRadius: 0.55
   crateSlotDegrees: 21
@@ -80,6 +84,9 @@ MonoBehaviour:
   signWoodPressed: {r: 0.7, g: 0.55, b: 0.38, a: 1}
   signHighlight: {r: 1, g: 0.66, b: 0.24, a: 1}
   signInk: {r: 0.24, g: 0.13, b: 0.06, a: 1}
+  farmLifeAngle: -51.5
+  farmLifeSignSize: {x: 0.16, y: 0.1}
+  basketRadius: 0.66
   fitDesignEyeHeight: 1.65
   fitCounterBelowEye: 0.45
   fitCounterRange: {x: 0.8, y: 1.15}
@@ -94,6 +101,57 @@ MonoBehaviour:
   counterPrefab: {fileID: 0}
   cratePrefab: {fileID: 0}
   teacupPrefab: {fileID: 0}
+  boundaryDip: 0.15
+  meadowDescent: 22
+  meadowRolling: 3
+  meadowFarHills: 28
+  meadowHorizon: 420
+  meadowTint: {r: 0.86, g: 0.95, b: 0.78, a: 1}
+  meadowFarColor: {r: 0.4, g: 0.58, b: 0.22, a: 1}
+  meadowFarBlend: {x: 12, y: 80}
+  meadowFarSaturation: 0.35
+  grassRadius: 12
+  grassDensity: 5
+  grassMaxClumps: 2200
+  grassHeight: {x: 0.22, y: 0.38}
+  boundaryGrassBoost: 1.1
+  wildflowerCount: 360
+  grassBase: {r: 0.2, g: 0.36, b: 0.14, a: 1}
+  grassTip: {r: 0.64, g: 0.78, b: 0.36, a: 1}
+  windDirection: {x: 0.8, y: 0.6}
+  windStrength: 0.12
+  windSpeed: 1.3
+  treePlacement: {x: -58, y: 8.5}
+  windmillPlacement: {x: 53, y: 70}
+  manorPlacement: {x: -42, y: 165}
+  roadPoints:
+  - {x: 1.35, y: 1}
+  - {x: 2.2, y: 3.6}
+  - {x: 2.6, y: 8}
+  - {x: 0.5, y: 14}
+  - {x: -4, y: 21}
+  - {x: -14, y: 34}
+  - {x: -32, y: 52}
+  - {x: -56, y: 74}
+  - {x: -82, y: 98}
+  - {x: -110, y: 122}
+  roadWidth: 1.3
+  treePrefab: {fileID: 0}
+  windmillPrefab: {fileID: 0}
+  manorPrefab: {fileID: 0}
+  fogDensity: 0.0045
+  fogDayTint: {r: 0.7, g: 0.82, b: 0.76, a: 1}
+  fogNightTint: {r: 0.07, g: 0.1, b: 0.22, a: 1}
+  fogTintBlend: {x: 0.2, y: 0.7}
+  nightAmbient: {r: 0.26, g: 0.29, b: 0.4, a: 1}
+  nightThreshold: 0.35
+  windowGlow: {r: 1, g: 0.74, b: 0.38, a: 1}
+  kuriNightFill: {r: 0.42, g: 0.4, b: 0.4, a: 1}
+  dandelionMax: 40
+  fireflyMax: 30
+  ambienceDay: {fileID: 0}
+  ambienceNight: {fileID: 0}
+  ambienceVolume: 0.55
   pressFeedbackSeconds: 0.12
   clickDebounceSeconds: 0.32
   defaultReaction: 0
@@ -134,6 +192,13 @@ MonoBehaviour:
       line:
         text: Oh... leaving already?
         voice: {fileID: 0}
+    farmLife:
+      reaction: 0
+      strength: 0
+      gazeOffset: {x: 0, y: 0}
+      line:
+        text: 
+        voice: {fileID: 0}
   revealed:
     start:
       reaction: 1
@@ -162,6 +227,13 @@ MonoBehaviour:
       gazeOffset: {x: 0, y: 0}
       line:
         text: Leaving again?
+        voice: {fileID: 0}
+    farmLife:
+      reaction: 6
+      strength: 0.62
+      gazeOffset: {x: 0.04, y: -0.02}
+      line:
+        text: Just us and the farm. No rush.
         voice: {fileID: 0}
   welcomeDelay: 0.8
   hoverStability: 0.18

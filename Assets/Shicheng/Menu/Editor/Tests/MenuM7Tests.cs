@@ -29,15 +29,19 @@ namespace FarmSide.Menu.Tests
         }
 
         [Test]
-        public void CratesUseUniqueSlotsWithQuitRightmostAndFarmLifeBesideStart()
+        public void FourCratesWithQuitRightmostAndFarmLifeOnTheBasket()
         {
             var crates = MenuSceneBuilder.M7Buttons.Where(spec => spec.place == MenuSceneBuilder.ButtonPlace.Crate).ToArray();
-            Assert.AreEqual(5, crates.Length);
+            Assert.AreEqual(4, crates.Length);
+            CollectionAssert.AreEquivalent(new[] { MenuButton.Command.Start, MenuButton.Command.Settings, MenuButton.Command.Credits,
+                MenuButton.Command.Quit }, crates.Select(spec => spec.command));
             Assert.AreEqual(crates.Length, crates.Select(spec => spec.slot).Distinct().Count());
             int Slot(MenuButton.Command command) => crates.Single(spec => spec.command == command).slot;
             Assert.AreEqual(crates.Max(spec => spec.slot), Slot(MenuButton.Command.Quit), "Quit is next to Kuri.");
-            Assert.AreEqual(Slot(MenuButton.Command.Start) - 1, Slot(MenuButton.Command.FarmLife), "Farm Life sits left of Start/Restart.");
+            Assert.AreEqual(crates.Min(spec => spec.slot), Slot(MenuButton.Command.Start), "Start/Restart is leftmost.");
             Assert.IsTrue(crates.All(spec => spec.goods != MenuSceneBuilder.CrateGoods.None));
+            Assert.AreEqual(MenuSceneBuilder.ButtonPlace.Basket,
+                MenuSceneBuilder.M7Buttons.Single(spec => spec.command == MenuButton.Command.FarmLife).place);
         }
 
         [Test]
@@ -49,49 +53,72 @@ namespace FarmSide.Menu.Tests
         }
 
         [Test]
-        public void HoverPerformancesCoverOnlyTheFourHomeChoices()
+        public void HoverPerformancesCoverTheHomeChoicesAndRevealedFarmLife()
         {
             foreach (var set in new[] { config.initial, config.revealed })
             {
                 foreach (var command in new[] { MenuButton.Command.Start, MenuButton.Command.Settings,
                     MenuButton.Command.Credits, MenuButton.Command.Quit })
                     Assert.IsNotNull(set.For(command), command.ToString());
-                foreach (var command in new[] { MenuButton.Command.FarmLife, MenuButton.Command.Back,
-                    MenuButton.Command.ToggleCreditsPause })
+                foreach (var command in new[] { MenuButton.Command.Back, MenuButton.Command.ToggleCreditsPause })
                     Assert.IsNull(set.For(command), command.ToString());
             }
+            Assert.IsNull(config.initial.For(MenuButton.Command.FarmLife), "Farm Life only appears once Revealed.");
+            var farmLife = config.revealed.For(MenuButton.Command.FarmLife);
+            Assert.IsNotNull(farmLife);
+            Assert.AreEqual(KuriMenuReaction.Calm, farmLife.reaction);
+            Assert.AreEqual("Just us and the farm. No rush.", farmLife.line.text);
+        }
+
+        [Test]
+        public void AnEmptyFarmLifeEntryFromAnOldAssetGivesNoReaction()
+        {
+            // Unity creates an empty entry for a field missing from an older asset.
+            config.revealed.farmLife = new MenuConfig.HoverPerformance(KuriMenuReaction.Idle, 0f, Vector2.zero, null);
+            Assert.IsNull(config.revealed.For(MenuButton.Command.FarmLife));
         }
 
         // ---------- Crate arc reach ----------
 
+        static float HalfAngle(float halfWidth, float radius) => Mathf.Asin(halfWidth / radius) * Mathf.Rad2Deg;
+
         [Test]
-        public void EveryCrateSignIsWithinReachInBothRowLayouts()
+        public void EveryCrateSignIsWithinReachAndOnTheCounter()
         {
-            Assert.LessOrEqual(config.crateArcRadius, 0.6f, "Signs must be pokeable from the spawn point.");
-            foreach (bool farmLife in new[] { false, true })
+            Assert.LessOrEqual(config.crateArcRadius, 0.55f, "Signs must be pokeable from the spawn point.");
+            foreach (var spec in MenuSceneBuilder.M7Buttons.Where(spec => spec.place == MenuSceneBuilder.ButtonPlace.Crate))
             {
-                float turn = farmLife ? config.crateSlotDegrees * 0.5f : 0f;
-                var visible = MenuSceneBuilder.M7Buttons.Where(spec => spec.place == MenuSceneBuilder.ButtonPlace.Crate &&
-                    (farmLife || spec.command != MenuButton.Command.FarmLife));
-                foreach (var spec in visible)
-                {
-                    float angle = MenuSceneBuilder.SlotAngle(spec.slot, config.crateSlotDegrees) + turn;
-                    float halfWidth = Mathf.Asin(config.crateSize.x * 0.5f / config.crateArcRadius) * Mathf.Rad2Deg;
-                    Assert.LessOrEqual(Mathf.Abs(angle) + halfWidth, config.counterHalfAngle,
-                        $"{spec.command} overhangs the counter (farm life {farmLife}).");
-                }
+                float angle = MenuSceneBuilder.SlotAngle(spec.slot, config.crateSlotDegrees);
+                Assert.LessOrEqual(Mathf.Abs(angle) + HalfAngle(config.crateSignSize.x * 0.5f, config.crateArcRadius), config.counterHalfAngle,
+                    $"{spec.command} overhangs the counter.");
             }
         }
 
         [Test]
-        public void FarmLifeRecentresTheRowSymmetrically()
+        public void FourCratesAreCentred()
         {
             float slot = config.crateSlotDegrees;
-            float left = MenuSceneBuilder.SlotAngle(0, slot) + slot * 0.5f;
-            float right = MenuSceneBuilder.SlotAngle(4, slot) + slot * 0.5f;
-            Assert.AreEqual(-right, left, 1e-4f);
-            Assert.AreEqual(-MenuSceneBuilder.SlotAngle(4, slot), MenuSceneBuilder.SlotAngle(1, slot), 1e-4f,
-                "Without Farm Life the four crates are centred.");
+            Assert.AreEqual(-MenuSceneBuilder.SlotAngle(4, slot), MenuSceneBuilder.SlotAngle(1, slot), 1e-4f);
+        }
+
+        [Test]
+        public void FarmLifePlankIsWithinReachAndClearOfTheStartSign()
+        {
+            // The plank face sits on the crate arc, so it is no further than the crate signs (0.55 m).
+            Assert.LessOrEqual(config.crateArcRadius, 0.55f);
+            float plankHalf = HalfAngle(config.farmLifeSignSize.x * 0.5f, config.crateArcRadius);
+            float startEdge = MenuSceneBuilder.SlotAngle(1, config.crateSlotDegrees) - HalfAngle(config.crateSignSize.x * 0.5f, config.crateArcRadius);
+            Assert.Less(config.farmLifeAngle + plankHalf, startEdge - 0.5f, "a gap between the plank and the Start sign");
+            Assert.LessOrEqual(-(config.farmLifeAngle - plankHalf), config.counterHalfAngle, "the plank stays over the counter");
+
+            // The tomato basket behind it stays on the counter and clear of the Start crate's front corner.
+            const float basketRim = 0.088f;
+            float basketHalf = HalfAngle(basketRim, config.basketRadius);
+            float crateCorner = MenuSceneBuilder.SlotAngle(1, config.crateSlotDegrees) -
+                Mathf.Atan2(config.crateSize.x * 0.5f, config.crateArcRadius + 0.02f) * Mathf.Rad2Deg;
+            Assert.Less(config.farmLifeAngle + basketHalf, crateCorner);
+            Assert.LessOrEqual(-(config.farmLifeAngle - basketHalf), config.counterHalfAngle);
+            Assert.Greater(config.basketRadius - basketRim, config.crateArcRadius, "the plank stands in front of the basket");
         }
 
         // ---------- Height fit ----------
@@ -167,6 +194,9 @@ namespace FarmSide.Menu.Tests
             Assert.AreEqual("CS 417 Project", config.initialProjectLabel);
             Assert.AreEqual("FarmSide", config.revealedTitle);
             Assert.AreEqual("A Tribute to MiSide", config.revealedSubtitle);
+            Assert.GreaterOrEqual(config.revealedTitleScale, 1.3f);
+            Assert.AreEqual(new Color(1f, 0.878f, 0.541f), config.revealedTitleColor, "#FFE08A");
+            Assert.AreEqual(0.35f, config.erasedTitleColor.a, 1e-3f);
             var credits = ScriptableObject.CreateInstance<CreditsConfig>();
             try { Assert.AreEqual("Sunshine Farm", credits.initialTitle); }
             finally { UnityEngine.Object.DestroyImmediate(credits); }

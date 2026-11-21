@@ -2,7 +2,7 @@
 
 > 相关文档：[StoryMasterOutline.md](StoryMasterOutline.md)、[StoryPoints.md](StoryPoints.md)、[KuriStateSystem.md](KuriStateSystem.md)、[Finale.md](Finale.md) 的 M7 节。
 > 规则：每完成一项就删掉它；没完成的继续保留。每次开始新任务前先看一遍。按轻重缓急排序。
-> 最后更新：2026-11-21（剧情总脉络 v0.3）
+> 最后更新：2026-11-21（剧情总脉络 v0.3；菜单 M7 视觉重做完成）
 
 ## P0：Day 1 能跑起来的前提
 - [ ] 审定剧情总脉络 v0.3 → 出 Day 1 节拍表 → 写 `day1.story`（英文正式版，附中文对照和语气列）
@@ -51,12 +51,18 @@
 
 ## P4：表现和打磨
 - [ ] 🆕 **BGM 切换**：剧情发出 `bgm:<id>`（看星星、壁炉、追逐、结局），Main 的 BGM_Player 订阅（剧情系统做完之后再加，工作量小）
-- [ ] 菜单美化的详细设计讨论（路边农产品小摊方案），然后写提示词
-- [ ] 菜单标题 **Sunshine Farm** / *a cozy farm life sim · CS 417 project*；Revealed 状态时擦掉旧标题改写 FarmSide；同步更新 Credits
 - [ ] 🆕 自然的视线分配
 - [ ] NPC 换装（4 套）
 - [ ] **示范**（她亲自做一遍给你看），现在全部用口头说明，以后需要完善时再加
 - [ ] 跪姿（扫墓）、喝茶动作、坐下和起身的过渡、Look Around
+
+## 菜单 M7 遗留（详见 Menu.md「M7 视觉重做」）
+- [ ] **Quest 真机复测**：木牌 Poke 可达性（站姿和坐姿，含 Farm Life 出现时两端的木箱）；身高自适应（坐姿净空、Settings 的 Height 回到 Home 后才生效、重新定位）；Settings 滑块拖动；远山与天空交接无灰带、远处草甸不发灰；山谷庄园能认出是房子、夜间窗灯；栗子夜间补光（`LightProbeUsage.CustomProvided`）在 Quest 上生效；草 shader 在 Single Pass Instanced 下双眼一致
+- [ ] **性能实测**：Home 白天/夜晚、Settings、Revealed + Farm Life 的 draw calls、三角形、帧时间，填进 Menu.md 的实测表
+- [ ] **正式音效**：替换程序生成的木牌敲击声和白天/夜晚环境声（MenuConfig 的 `buttonPressClip`、`ambienceDay`、`ambienceNight`）
+- [ ] **真实模型（可选）**：摊台、木箱、茶杯、孤树、风车、庄园可用 MenuConfig 覆盖槽替换；换树后手动对齐秋千，换庄园后把 Window Glow 移到一扇窗上
+- [ ] 角色圣经 13.1「菜单场景采用路边农产品小摊的方案，具体设计待讨论」改为指向 Menu.md 的 M7 章节
+- [ ] `FarmLife_PlayerSpawn` 合并为 `WakeSpawn` 后，同步 `MenuSceneFlow` 的 Farm Life 出生点和 EndingProgress.md
 
 ## 待补充的剧情内容（【待补充】）
 - [ ] D1-07 / 墓地：墓碑做好以后调整 `cemetery`、`grave_memory`，补全台词
@@ -68,7 +74,6 @@
 - [ ] 栗子作息规律的线索（可以有多条），暗示 01:00–08:00 的潜行窗口
 - [ ] "时间很重要"的线索
 - [ ] 农田里关于她喜好的线索：胡萝卜、番茄、蜂蜜或甜食；总脉络里已经在 D1-05 和 D1-06 用台词埋了
-- [ ] 菜单小摊招牌上的童谣动物涂鸦
 
 ## 待讨论
 - [ ] UV 光能否冻住机器人

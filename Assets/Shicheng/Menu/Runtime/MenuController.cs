@@ -21,6 +21,8 @@ namespace FarmSide.Menu
         [SerializeField] MenuButton farmLifeSign;
         [Tooltip("M7 farm stand. Handles the crate row when Farm Life appears.")]
         [SerializeField] MenuStandAdapter stand;
+        [Tooltip("M7 set dressing that changes with the title mode (erased title, second teacup, doodles).")]
+        [SerializeField] MenuRevealedProps revealedProps;
 
         MenuButton[] buttons;
         MenuButton farmLifeButton;
@@ -70,6 +72,8 @@ namespace FarmSide.Menu
         public event Action<CreditsMode> CreditsFinished;
         public event Action EndingAWelcomeFinished;
         public event Action FarmEntryCompleted;
+        /// <summary>Raised after SetTitleMode has applied texts and props.</summary>
+        public event Action<MenuTitleMode> TitleModeChanged;
         public Page CurrentPage { get; private set; }
         public MenuTitleMode TitleMode { get; private set; }
         internal MenuConfig Config => config;
@@ -155,6 +159,8 @@ namespace FarmSide.Menu
             projectLabel.gameObject.SetActive(!revealed);
             projectLabel.text = config.initialProjectLabel;
             startButton.SetLabel(revealed ? "Restart" : "Start");
+            if (revealedProps != null) revealedProps.Apply(mode);
+            TitleModeChanged?.Invoke(mode);
             if (Application.isPlaying)
             {
                 kuri.SetTitleMode(mode);
@@ -402,6 +408,33 @@ namespace FarmSide.Menu
 
         [ContextMenu("Preview Ending A Return")]
         void PreviewEndingA() => PlayEndingAWelcome();
+
+        // Works in Edit Mode too (one Undo step). Switch back to Initial before saving the scene.
+        [ContextMenu("Preview Revealed Props/Initial")]
+        void PreviewPropsInitial() => PreviewProps(MenuTitleMode.Initial);
+
+        [ContextMenu("Preview Revealed Props/Revealed")]
+        void PreviewPropsRevealed() => PreviewProps(MenuTitleMode.Revealed);
+
+        // Revealed here means the full post-Ending-A look: titles, props and the Farm Life plank.
+        void PreviewProps(MenuTitleMode mode)
+        {
+            bool revealed = mode == MenuTitleMode.Revealed;
+            if (Application.isPlaying)
+            {
+                SetProgress(revealed, revealed);
+                return;
+            }
+            var targets = new List<UnityEngine.Object> { title, subtitle, projectLabel, projectLabel.gameObject };
+            targets.AddRange(startButton.GetComponentsInChildren<TMP_Text>(true));
+            if (revealedProps != null) targets.AddRange(revealedProps.RecordTargets);
+            if (farmLifeSign != null) targets.Add(farmLifeSign.gameObject);
+            if (stand != null) targets.AddRange(stand.FarmLifeToggled);
+            UnityEditor.Undo.RecordObjects(targets.ToArray(), "Preview Revealed Props");
+            SetTitleMode(mode);
+            if (farmLifeSign != null) farmLifeSign.gameObject.SetActive(revealed);
+            if (stand != null) stand.SetFarmLifeSlot(revealed);
+        }
 #endif
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD

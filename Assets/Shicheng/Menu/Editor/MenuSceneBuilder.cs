@@ -439,7 +439,8 @@ namespace FarmSide.Menu
             var lines = new[] { config.initialWelcome, config.revealedWelcome }
                 .Concat(config.endingAWelcome)
                 .Concat(new[] { config.initial.start, config.initial.settings, config.initial.credits, config.initial.quit,
-                    config.revealed.start, config.revealed.settings, config.revealed.credits, config.revealed.quit }
+                    config.revealed.start, config.revealed.settings, config.revealed.credits, config.revealed.quit,
+                    config.initial.farmLife, config.revealed.farmLife }
                     .Select(performance => performance?.line));
             if (lines.Any(line => line != null && line.voice != null))
             {

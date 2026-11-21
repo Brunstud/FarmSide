@@ -58,6 +58,31 @@ namespace FarmSide.Menu
         public Material ChalkText, InkText;
         public AudioClip WoodKnock;
 
+        // Environment (Phase 2).
+        public enum Land
+        {
+            Bark, LeafDark, Leaf, LeafLight, Rope, SeatWood, WallCream, WallStone,
+            RoofDark, RoofRed, WindowDark, Timber, Sail, Chimney, Door, Hay,
+        }
+
+        static readonly Color32[] LandColors =
+        {
+            new(92, 64, 42, 255), new(52, 92, 44, 255), new(78, 128, 56, 255), new(118, 160, 72, 255),
+            new(196, 170, 120, 255), new(150, 104, 64, 255), new(236, 226, 204, 255), new(150, 142, 132, 255),
+            new(64, 58, 66, 255), new(140, 70, 56, 255), new(40, 40, 52, 255), new(110, 80, 56, 255),
+            new(232, 222, 198, 255), new(120, 100, 92, 255), new(70, 50, 40, 255), new(214, 190, 120, 255),
+        };
+
+        public static Vector2 Cell(Land land)
+        {
+            int i = (int)land;
+            return new Vector2((i % 8 + 0.5f) / 8f, (i / 8 + 0.5f) / 8f);
+        }
+
+        public Texture2D MeadowGround, DirtRoad, LandPalette, SeedPuff, FireflyGlow;
+        public Material Meadow, Road, Landmarks, WindowGlow, Grass, Dandelion, Firefly;
+        public AudioClip AmbienceDay, AmbienceNight;
+
         public MenuM7Art(MenuConfig settings)
         {
             config = settings;
@@ -91,6 +116,107 @@ namespace FarmSide.Menu
             ChalkText = TextMaterial("M7_ChalkText", Chalk);
             InkText = TextMaterial("M7_InkText", null);
             WoodKnock = config.buttonPressClip != null ? config.buttonPressClip : AudioAsset("M7_WoodKnock", 0.22f, WoodKnockSample);
+
+            // Signs are interface: keep their ink readable at night, like the unlit slate.
+            foreach (var sign in new[] { SignRest, SignHover, SignPressed }) MakeUnlit(sign, unlit);
+
+            MeadowGround = TextureAsset("M7_MeadowGround", 256, 256, MeadowPixel, TextureWrapMode.Repeat, true, false);
+            DirtRoad = TextureAsset("M7_DirtRoad", 128, 256, RoadPixel, TextureWrapMode.Repeat, true, false);
+            LandPalette = TextureAsset("M7_LandPalette", 64, 64, LandPixel, TextureWrapMode.Clamp, false, false, FilterMode.Point);
+            SeedPuff = TextureAsset("M7_SeedPuff", 64, 64, PuffPixel, TextureWrapMode.Clamp, true, true);
+            FireflyGlow = TextureAsset("M7_FireflyGlow", 64, 64, GlowPixel, TextureWrapMode.Clamp, true, true);
+
+            Meadow = MeadowMaterial();
+            Road = MaterialAsset("M7_DirtRoad", simpleLit, DirtRoad, Color.white);
+            Landmarks = MaterialAsset("M7_Landmarks", simpleLit, LandPalette, Color.white);
+            WindowGlow = MaterialAsset("M7_WindowGlow", unlit, null, config.windowGlow);
+            Grass = GrassMaterial();
+            var particles = Require("Universal Render Pipeline/Particles/Unlit");
+            Dandelion = ParticleMaterial("M7_DandelionSeeds", particles, SeedPuff, false);
+            Firefly = ParticleMaterial("M7_Fireflies", particles, FireflyGlow, true);
+
+            AmbienceDay = config.ambienceDay != null ? config.ambienceDay : AudioLoop("M7_AmbienceDay", 12f, AmbienceDaySamples);
+            AmbienceNight = config.ambienceNight != null ? config.ambienceNight : AudioLoop("M7_AmbienceNight", 12f, AmbienceNightSamples);
+        }
+
+        static void MakeUnlit(Material material, Shader unlit)
+        {
+            if (material == null || material.shader == unlit || material.shader.name != "Universal Render Pipeline/Simple Lit") return;
+            var texture = material.GetTexture("_BaseMap");
+            var colour = material.GetColor("_BaseColor");
+            material.shader = unlit;
+            material.SetTexture("_BaseMap", texture);
+            material.SetColor("_BaseColor", colour);
+            EditorUtility.SetDirty(material);
+            AssetDatabase.SaveAssetIfDirty(material);
+            Debug.Log($"[Menu M7] {material.name} now uses URP Unlit so sign labels stay readable at night.", material);
+        }
+
+        Material GrassMaterial()
+        {
+            string path = $"{Root}/Materials/M7_MeadowGrass.mat";
+            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null)
+            {
+                material = new Material(Require("FarmSide/MenuGrass")) { name = "M7_MeadowGrass", enableInstancing = true };
+                AssetDatabase.CreateAsset(material, path);
+            }
+            // MenuGrassField copies this at runtime and applies the MenuConfig colours and wind.
+            material.SetColor("_BaseColor", config.grassBase);
+            material.SetColor("_TipColor", config.grassTip);
+            material.enableInstancing = true;
+            EditorUtility.SetDirty(material);
+            AssetDatabase.SaveAssetIfDirty(material);
+            return material;
+        }
+
+        // The ground fades to a low-frequency meadow colour with distance (FarmSide/MenuMeadow), so the
+        // mipmapped grass texture never averages to grey. Its far-colour settings follow MenuConfig on every build.
+        Material MeadowMaterial()
+        {
+            var shader = Require("FarmSide/MenuMeadow");
+            string path = $"{Root}/Materials/M7_Meadow.mat";
+            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null)
+            {
+                material = new Material(shader) { name = "M7_Meadow", enableInstancing = true };
+                material.SetColor("_BaseColor", config.meadowTint);
+                AssetDatabase.CreateAsset(material, path);
+            }
+            else if (material.shader.name == "Universal Render Pipeline/Simple Lit")
+            {
+                var tint = material.GetColor("_BaseColor");
+                material.shader = shader;
+                material.SetColor("_BaseColor", tint);
+                Debug.Log("[Menu M7] M7_Meadow now uses FarmSide/MenuMeadow (distance colour and saturation).", material);
+            }
+            if (material.GetTexture("_BaseMap") == null) material.SetTexture("_BaseMap", MeadowGround);
+            material.SetColor("_FarColor", config.meadowFarColor);
+            material.SetVector("_FarRange", new Vector4(config.meadowFarBlend.x, Mathf.Max(config.meadowFarBlend.x + 1f, config.meadowFarBlend.y), 0f, 0f));
+            material.SetFloat("_FarSaturation", config.meadowFarSaturation);
+            EditorUtility.SetDirty(material);
+            AssetDatabase.SaveAssetIfDirty(material);
+            return material;
+        }
+
+        static Material ParticleMaterial(string name, Shader shader, Texture texture, bool additive)
+        {
+            string path = $"{Root}/Materials/{name}.mat";
+            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material != null) return material;
+            material = new Material(shader) { name = name, enableInstancing = true };
+            material.SetTexture("_BaseMap", texture);
+            material.SetColor("_BaseColor", Color.white);
+            material.SetFloat("_Surface", 1f);
+            material.SetFloat("_Blend", additive ? 2f : 0f);
+            material.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            material.SetFloat("_DstBlend", (float)(additive ? BlendMode.One : BlendMode.OneMinusSrcAlpha));
+            material.SetFloat("_ZWrite", 0f);
+            material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            material.SetOverrideTag("RenderType", "Transparent");
+            material.renderQueue = (int)RenderQueue.Transparent;
+            AssetDatabase.CreateAsset(material, path);
+            return material;
         }
 
         static void Folder(string name)
@@ -228,6 +354,58 @@ namespace FarmSide.Menu
         {
             int i = Mathf.FloorToInt(v * 8f) * 8 + Mathf.FloorToInt(u * 8f);
             return i < PaintColors.Length ? (Color)PaintColors[i] : Color.magenta;
+        }
+
+        static Color MeadowPixel(float u, float v)
+        {
+            var dark = new Color(0.25f, 0.40f, 0.16f);
+            var light = new Color(0.46f, 0.60f, 0.26f);
+            float patches = Fbm(u, v, 2, 2, 3, 41);
+            float tufts = Fbm(u, v, 16, 16, 2, 43);
+            var colour = Color.Lerp(dark, light, Mathf.SmoothStep(0.2f, 0.8f, patches * 0.7f + tufts * 0.5f));
+            float speck = Hash(Mathf.FloorToInt(u * 256f), Mathf.FloorToInt(v * 256f), 45);
+            if (speck > 0.994f) colour = Color.Lerp(colour, new Color(0.96f, 0.90f, 0.55f), 0.7f);
+            else if (speck < 0.004f) colour = Color.Lerp(colour, Color.white, 0.6f);
+            return colour;
+        }
+
+        // Across the road (u): grassy verges, packed dirt and two worn tracks. Tiles along v.
+        static Color RoadPixel(float u, float v)
+        {
+            var dirt = new Color(0.56f, 0.45f, 0.32f);
+            var track = new Color(0.47f, 0.37f, 0.26f);
+            var verge = new Color(0.33f, 0.45f, 0.20f);
+            float wobble = (Fbm(0.5f, v, 1, 4, 2, 51) - 0.5f) * 0.12f;
+            float edge = Mathf.Abs(u - 0.5f) * 2f + wobble;
+            float tracks = Mathf.Exp(-Mathf.Pow((Mathf.Abs(u - 0.5f) - 0.2f) / 0.06f, 2f));
+            float grain = Fbm(u, v, 8, 16, 3, 53);
+            var colour = Color.Lerp(dirt, track, tracks * 0.8f) * (0.88f + grain * 0.24f);
+            float pebble = Hash(Mathf.FloorToInt(u * 128f), Mathf.FloorToInt(v * 256f), 55);
+            if (pebble > 0.992f) colour = Color.Lerp(colour, new Color(0.78f, 0.74f, 0.68f), 0.7f);
+            return Color.Lerp(colour, verge * (0.9f + grain * 0.2f), Mathf.SmoothStep(0.62f, 0.98f, edge));
+        }
+
+        static Color LandPixel(float u, float v)
+        {
+            int i = Mathf.FloorToInt(v * 8f) * 8 + Mathf.FloorToInt(u * 8f);
+            return i < LandColors.Length ? (Color)LandColors[i] : Color.magenta;
+        }
+
+        // A dandelion seed: a soft white tuft of fine radial hairs.
+        static Color PuffPixel(float u, float v)
+        {
+            var p = new Vector2(u - 0.5f, v - 0.5f) * 2f;
+            float r = p.magnitude;
+            float angle = Mathf.Atan2(p.y, p.x);
+            float hairs = Mathf.Pow(Mathf.Abs(Mathf.Cos(angle * 9f)), 12f) * Mathf.SmoothStep(1f, 0.3f, r);
+            float core = Mathf.Exp(-r * r * 40f);
+            return new Color(1f, 1f, 1f, Mathf.Clamp01(hairs * 0.8f + core + Mathf.SmoothStep(0.9f, 0.2f, r) * 0.15f));
+        }
+
+        static Color GlowPixel(float u, float v)
+        {
+            float r = new Vector2(u - 0.5f, v - 0.5f).magnitude * 2f;
+            return new Color(1f, 1f, 1f, Mathf.Clamp01(Mathf.Exp(-r * r * 6f) - 0.002f));
         }
 
         // ---------- Chalk doodles ----------
@@ -600,6 +778,95 @@ namespace FarmSide.Menu
                 + Mathf.Sin(2f * Mathf.PI * 1180f * t) * Mathf.Exp(-t * 110f) * 0.15f;
             float click = (Hash(Mathf.FloorToInt(t * 44100f), 0, 3) * 2f - 1f) * Mathf.Exp(-t * 400f) * 0.35f;
             return Mathf.Clamp(body + click, -1f, 1f) * 0.8f;
+        }
+
+        // Seamless placeholder ambience loops (22.05 kHz mono). The tail is cross-faded into the head.
+        static AudioClip AudioLoop(string name, float seconds, Func<int, int, float[]> generate)
+        {
+            string path = $"{Root}/Audio/{name}.wav";
+            if (!File.Exists(path))
+            {
+                const int rate = 22050;
+                int length = Mathf.CeilToInt(seconds * rate), fade = rate / 2;
+                var raw = generate(length + fade, rate);
+                var loop = new float[length];
+                for (int i = 0; i < length; i++)
+                {
+                    loop[i] = raw[i];
+                    if (i < fade) loop[i] = Mathf.Lerp(raw[length + i], raw[i], i / (float)fade);
+                }
+                WriteWav(path, loop, rate);
+                AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+            }
+            return AssetDatabase.LoadAssetAtPath<AudioClip>(path);
+        }
+
+        static float[] Wind(int count, int rate, int seed)
+        {
+            var random = new System.Random(seed);
+            var data = new float[count];
+            float brown = 0f, smooth = 0f, peak = 0.0001f;
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)rate;
+                brown = (brown + (float)(random.NextDouble() * 2.0 - 1.0) * 0.02f) / 1.02f;
+                smooth += (brown - smooth) * 0.08f;
+                // Gusts repeat on divisors of the 12 s loop, so the loop point is not audible.
+                float gust = 0.55f + 0.25f * Mathf.Sin(2f * Mathf.PI * t / 12f) + 0.2f * Mathf.Sin(2f * Mathf.PI * t / 4f + 1f);
+                data[i] = smooth * gust;
+                peak = Mathf.Max(peak, Mathf.Abs(data[i]));
+            }
+            for (int i = 0; i < count; i++) data[i] /= peak;
+            return data;
+        }
+
+        static float[] AmbienceDaySamples(int count, int rate)
+        {
+            var data = Wind(count, rate, 61);
+            for (int i = 0; i < count; i++) data[i] *= 0.45f;
+            var random = new System.Random(67);
+            // Short bursts of two or three chirps every few seconds.
+            for (float burst = 0.6f; burst < count / (float)rate; burst += 1.8f + (float)random.NextDouble() * 2.4f)
+            {
+                int chirps = 2 + random.Next(2);
+                float pitch = 2600f + (float)random.NextDouble() * 1800f;
+                float gain = 0.10f + (float)random.NextDouble() * 0.10f;
+                for (int c = 0; c < chirps; c++)
+                {
+                    float start = burst + c * 0.16f, length = 0.08f + (float)random.NextDouble() * 0.07f;
+                    float phase = 0f;
+                    for (int i = Mathf.FloorToInt(start * rate); i < Mathf.Min(count, (start + length) * rate); i++)
+                    {
+                        float u = (i / (float)rate - start) / length;
+                        float frequency = pitch * (1f + 0.35f * u) + 120f * Mathf.Sin(u * 40f);
+                        phase += 2f * Mathf.PI * frequency / rate;
+                        data[i] += Mathf.Sin(phase) * Mathf.Pow(Mathf.Sin(Mathf.PI * u), 2f) * gain;
+                    }
+                }
+            }
+            return data;
+        }
+
+        static float[] AmbienceNightSamples(int count, int rate)
+        {
+            var data = Wind(count, rate, 71);
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)rate;
+                data[i] *= 0.35f;
+                data[i] += Cricket(t, 4600f, 0.45f, 0f) * 0.07f + Cricket(t, 4150f, 0.62f, 0.21f) * 0.05f
+                    + Cricket(t, 5000f, 0.53f, 0.37f) * 0.03f;
+            }
+            return data;
+
+            // Three quick pulses per call.
+            static float Cricket(float t, float pitch, float period, float offset)
+            {
+                float local = Mathf.Repeat(t + offset, period);
+                float pulse = Mathf.Repeat(local, 0.04f);
+                bool on = local < 0.12f && pulse < 0.025f;
+                return on ? Mathf.Sin(2f * Mathf.PI * pitch * t) * Mathf.Sin(Mathf.PI * pulse / 0.025f) : 0f;
+            }
         }
 
         internal static void WriteWav(string path, IReadOnlyList<float> samples, int rate)

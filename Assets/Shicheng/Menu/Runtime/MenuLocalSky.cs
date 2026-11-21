@@ -42,6 +42,7 @@ namespace FarmSide.Menu
         public bool IsAttached => attached;
         public float LocalHour => hour;
         public float Night => night;
+        public Material SkyMaterial => runtimeSky;
 
         void Awake()
         {

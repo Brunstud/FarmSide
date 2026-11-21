@@ -46,9 +46,8 @@ namespace FarmSide.Menu
         [SerializeField] Transform[] counterScaled = System.Array.Empty<Transform>();
         [Tooltip("Pivot on the floor; Y scale follows the signboard top (posts).")]
         [SerializeField] Transform[] signScaled = System.Array.Empty<Transform>();
-        [Tooltip("Pivots at the crate arc centre. Rotated by half a slot when Farm Life is shown.")]
-        [SerializeField] Transform[] rowPivots = System.Array.Empty<Transform>();
-        [SerializeField] GameObject farmLifeCrate;
+        [Tooltip("Hidden while the Farm Life plank is shown (the decorative \"Fresh today\" tag on the tomato basket).")]
+        [SerializeField] GameObject[] hiddenWithFarmLife = System.Array.Empty<GameObject>();
         [Tooltip("Enabled only while the menu pages are hidden (Ending A free roam), so they never block rays.")]
         [SerializeField] GameObject[] freeRoamColliders = System.Array.Empty<GameObject>();
         [Tooltip("Height of the post tops above the signboard top.")]
@@ -57,7 +56,6 @@ namespace FarmSide.Menu
         static readonly List<XRInputSubsystem> inputs = new();
 
         Vector3[] counterBase, signBase, counterScaleBase, signScaleBase;
-        Quaternion[] rowBase;
         Layout design;
         float shownEye, targetEye, candidateEye, candidateSince = -1f, blendSpeed;
         int colliderState = -1;
@@ -66,7 +64,7 @@ namespace FarmSide.Menu
         public float CurrentEyeHeight => shownEye;
 
         public void Configure(MenuConfig settings, MenuController controller, Transform[] counter, Transform[] sign,
-            Transform[] scaledWithCounter, Transform[] scaledWithSign, Transform[] pivots, GameObject farmLifeProp,
+            Transform[] scaledWithCounter, Transform[] scaledWithSign, GameObject[] farmLifeHides,
             GameObject[] colliders, float postTopAboveSign)
         {
             config = settings;
@@ -75,10 +73,15 @@ namespace FarmSide.Menu
             signFollowers = sign;
             counterScaled = scaledWithCounter;
             signScaled = scaledWithSign;
-            rowPivots = pivots;
-            farmLifeCrate = farmLifeProp;
+            hiddenWithFarmLife = farmLifeHides;
             freeRoamColliders = colliders;
             postCap = postTopAboveSign;
+        }
+
+        /// <summary>Objects that swap out while the Farm Life plank is shown (for editor previews and Undo).</summary>
+        public System.Collections.Generic.IEnumerable<GameObject> FarmLifeToggled
+        {
+            get { foreach (var item in hiddenWithFarmLife) if (item != null) yield return item; }
         }
 
         void Awake()
@@ -112,9 +115,6 @@ namespace FarmSide.Menu
             signBase = Positions(signFollowers);
             counterScaleBase = Scales(counterScaled);
             signScaleBase = Scales(signScaled);
-            rowBase = new Quaternion[rowPivots.Length];
-            for (int i = 0; i < rowPivots.Length; i++)
-                rowBase[i] = rowPivots[i] != null ? rowPivots[i].localRotation : Quaternion.identity;
 
             static Vector3[] Positions(Transform[] items)
             {
@@ -131,16 +131,15 @@ namespace FarmSide.Menu
             }
         }
 
-        /// <summary>Shows the carrot crate and recentres the crate row by half a slot.</summary>
+        /// <summary>
+        /// The Farm Life plank replaces the decorative "Fresh today" tag on the tomato basket.
+        /// The four crates keep their arc; nothing is rotated.
+        /// </summary>
         public void SetFarmLifeSlot(bool visible)
         {
-            Capture();
-            if (config == null) return;
             farmLifeShown = visible;
-            if (farmLifeCrate != null) farmLifeCrate.SetActive(visible);
-            var turn = Quaternion.Euler(0f, visible ? config.crateSlotDegrees * 0.5f : 0f, 0f);
-            for (int i = 0; i < rowPivots.Length; i++)
-                if (rowPivots[i] != null) rowPivots[i].localRotation = turn * rowBase[i];
+            foreach (var item in hiddenWithFarmLife)
+                if (item != null && item.activeSelf == visible) item.SetActive(!visible);
         }
 
         internal bool FarmLifeShown => farmLifeShown;
