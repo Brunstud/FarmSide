@@ -135,12 +135,13 @@ namespace Yunfan.EditorTools
             sleep.sleepFeedback = Feedback(pillow.transform, "SleepFeedback", Vector3.zero, "sfx_done");
             Tutorial(pillow, "bed_sleep", "When the day's work is done and it is dark outside, grip the pillow to go to sleep.", new Vector3(0.3f, 0.35f, -0.2f));
 
-            // carved on the west wall beside the pillow: only readable with your head on the pillow
-            var view = Marker(g, "LyingViewpoint", Vector3.zero);
-            view.position = new Vector3(bx, pillowY + 0.15f, pz - 0.05f);
+            // carved on the west wall above the bed at standing eye height: readable only from straight in front
+            float wz = NorthZ - 1.05f;
+            var view = Marker(g, "ReadingViewpoint", Vector3.zero);
+            view.position = new Vector3(WestX + 1.5f, 1.45f, wz);
             var writing = new GameObject("WallWriting");
             writing.transform.SetParent(g, false);
-            writing.transform.position = new Vector3(WestX + 0.006f, mattressY + 0.28f, NorthZ - 0.95f);
+            writing.transform.position = new Vector3(WestX + 0.006f, 1.45f, wz);
             writing.transform.rotation = Quaternion.LookRotation(Vector3.left);
             var text = writing.AddComponent<TextMeshPro>();
             text.rectTransform.sizeDelta = new Vector2(0.6f, 0.12f);
@@ -151,12 +152,13 @@ namespace Yunfan.EditorTools
             text.textWrappingMode = TextWrappingModes.NoWrap;
             text.color = new Color(0.22f, 0.16f, 0.12f, 0.85f);
             text.text = "DON'T DRINK THE TEA";
-            // hidden by the shader unless seen along the line from the writing to the pillow
+            // hidden by the shader unless seen square-on; from the side it fades out
             Vector3 readable = (view.position - writing.transform.position).normalized;
-            text.fontSharedMaterial = InkMaterial("Bedroom_HiddenInk", Color.white, false, readable, 25f, 35f);
+            text.fontSharedMaterial = InkMaterial("Bedroom_HiddenInk", Color.white, false, readable, 15f, 22f);
             var reveal = writing.AddComponent<ViewpointReveal>();
             reveal.viewpoint = view;
-            reveal.maxAngle = 25f;
+            reveal.maxAngle = 15f;
+            reveal.maxDistance = 2.6f;
             reveal.taskGroup = ClueGroup;
             reveal.taskId = "clue_tea_warning";
             reveal.foundMessage = "Something is scratched into the wall... You found a clue.";
@@ -355,7 +357,7 @@ namespace Yunfan.EditorTools
             tracker.hideUndone = true;
             tracker.tasks = new List<TaskEntry>
             {
-                new TaskEntry { id = "clue_tea_warning", label = "Scratched by the bed: DON'T DRINK THE TEA" },
+                new TaskEntry { id = "clue_tea_warning", label = "Scratched above the bed: DON'T DRINK THE TEA" },
                 new TaskEntry { id = "clue_mirror_note", label = "Mirror note: third shelf, the red book" },
                 new TaskEntry { id = "clue_diary", label = "The old diary" },
             };
@@ -487,11 +489,6 @@ namespace Yunfan.EditorTools
             grab.trackRotation = false;
             grab.throwOnDetach = false;
             grab.useDynamicAttach = true;
-            var obstacle = door.AddComponent<NavMeshObstacle>();
-            obstacle.shape = NavMeshObstacleShape.Box;
-            obstacle.center = new Vector3(0f, height * 0.5f, width * 0.5f);
-            obstacle.size = new Vector3(0.1f, height, width);
-            obstacle.carving = true;
             Tutorial(door, "room_door", "Grab the door and pull or push it open.", new Vector3(-0.2f, 1.45f, width - 0.1f), true);
         }
 
