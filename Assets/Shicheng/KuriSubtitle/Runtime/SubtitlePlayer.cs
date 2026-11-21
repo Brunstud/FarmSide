@@ -60,6 +60,9 @@ namespace KuriSubtitle
 
         public Color? SpeakerTintOverride { get; set; }
 
+        /// <summary>字体集（P0：心声字幕复用同一套字体）。</summary>
+        public SubtitleFontSet FontSet => fontSet;
+
         public void ConfigureEnglish(SubtitleStyle style, SubtitleFontSet fonts)
         {
             styleEn = style;

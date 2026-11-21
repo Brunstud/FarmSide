@@ -277,11 +277,22 @@ namespace FarmSide.Menu
                 else if (farmLife)
                 {
                     var issues = new List<string>();
-                    var marker = EndingPoint(MenuFarmSpawn.FarmLifeSpawnId, "PlayerSpawns", issues);
+                    var marker = EndingPoint(MenuFarmSpawn.WakeSpawnId, "PlayerSpawns", issues);
+                    if (marker == null)
+                    {
+                        // Compatibility for one version: scenes saved before the WakeSpawn merge.
+                        foreach (var legacyId in new[] { MenuFarmSpawn.LegacyFarmLifeSpawnId, MenuFarmSpawn.LegacyDay1SpawnId })
+                        {
+                            marker = EndingPoint(legacyId, "PlayerSpawns", new List<string>());
+                            if (marker == null) continue;
+                            Debug.LogWarning($"[Menu] Farm Life uses legacy {legacyId} because {MenuFarmSpawn.WakeSpawnId} is missing. Run FarmSide > Tools > Build > NPC > Setup Story Points to migrate it, then save Shicheng_NPC.", marker);
+                            break;
+                        }
+                    }
                     if (marker == null) throw new InvalidOperationException(string.Join(" ", issues));
                     if (Vector3.ProjectOnPlane(marker.forward, Vector3.up).sqrMagnitude < 0.0001f ||
                         !FinalePlayer.TeleportTo(marker.position, marker.forward))
-                        throw new InvalidOperationException("Could not place Main's XR Origin at FarmLife_PlayerSpawn.");
+                        throw new InvalidOperationException($"Could not place Main's XR Origin at {marker.name}.");
                 }
                 else
                 {

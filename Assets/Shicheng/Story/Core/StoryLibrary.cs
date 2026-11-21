@@ -72,7 +72,16 @@ namespace FarmSide.Story
                 return;
             }
             if (existing == line) return;
-            if (LineTable.NormalizeText(existing.Text) == LineTable.NormalizeText(line.Text)) return;   // same text: the CSV row (with its audio column) wins
+            if (LineTable.NormalizeText(existing.Text) == LineTable.NormalizeText(line.Text))
+            {
+                // Same text: the CSV row (with its audio and tone columns) wins. P0: report a different tone once.
+                if (!string.IsNullOrEmpty(line.Tone) && (existing.Tone ?? "") != line.Tone &&
+                    reportedConflicts.Add("tone:" + line.Id + "@" + line.File + ":" + line.Line))
+                    Issues.Add(new StoryError(line.File, line.Line,
+                        $"line '{line.Id}' has tone \"{line.Tone}\" but {existing.File}:{existing.Line} has \"{existing.Tone}\"; the first definition is used",
+                        StorySeverity.Warning));
+                return;
+            }
             if (!reportedConflicts.Add(line.Id + "@" + line.File + ":" + line.Line)) return;
             Issues.Add(new StoryError(line.File, line.Line,
                 $"line '{line.Id}' has a different text than {existing.File}:{existing.Line} (\"{LineTable.NormalizeText(existing.Text)}\"); " +

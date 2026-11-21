@@ -65,6 +65,7 @@ namespace KuriSubtitle
         {
             new SpeakerColor { id = "kuri", color = new Color(1f, 0.66f, 0.24f, 1f) },  // 橙
             new SpeakerColor { id = "user", color = new Color(0.74f, 0.56f, 1f, 1f) },  // 紫
+            new SpeakerColor { id = "player_voice", color = new Color(0.749f, 0.847f, 1f, 1f) },  // 淡蓝 #BFD8FF（玩家心声）
         };
 
         [Tooltip("一行最多多宽（画布像素），超过就换行。")]

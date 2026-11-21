@@ -74,6 +74,7 @@ namespace FarmSide.Story
             foreach (var kv in board.Snapshot())
             {
                 if (NpcKeys.IsOwned(kv.Key)) continue;
+                if (!SignalMemory.IsSaved(kv.Key)) continue;   // P0: held.* is not saved
                 data.blackboard.Add(new SaveValue { key = kv.Key, kind = KindName(kv.Value.Kind), value = Encode(kv.Value) });
             }
 
@@ -158,8 +159,9 @@ namespace FarmSide.Story
             if (data.blackboard != null)
                 foreach (var v in data.blackboard)
                 {
-                    if (v == null || string.IsNullOrEmpty(v.key) || NpcKeys.IsOwned(v.key)) continue;
-                    board.Set(v.key, Decode(v));
+                    if (v == null || string.IsNullOrEmpty(v.key) || NpcKeys.IsOwned(v.key) || !SignalMemory.IsSaved(v.key)) continue;
+                    if (SignalMemory.IsSystemKey(v.key)) board.SetSystem(v.key, Decode(v));   // P0: seen.* is read-only for scripts
+                    else board.Set(v.key, Decode(v));
                 }
             director.Library.ApplyDefaults(board);
 

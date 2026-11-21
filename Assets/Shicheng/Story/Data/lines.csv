@@ -1,4 +1,4 @@
-id,speaker,text,audio,note
+id,speaker,text,audio,note,tone
 L_p1_wake,kuri,"[joy][wave]你醒啦！",,test_p1: at bed_side
 L_p1_come,kuri,"[fun]过来一点嘛，我有话跟你说。",,test_p1: say nowait
 L_p1_nudge,kuri,"[think]……你在那边发什么呆呀？过来呀。",,test_p1: wait_player else

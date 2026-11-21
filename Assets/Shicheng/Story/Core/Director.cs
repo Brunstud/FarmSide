@@ -71,6 +71,8 @@ namespace FarmSide.Story
         public float TriggerWindow = 10f;
         public bool AutoRunStory = true;
         public bool AutoRunReactions = true;
+        /// <summary>P0: record every posted signal on the blackboard (seen.* / held.*, see <see cref="SignalMemory"/>).</summary>
+        public bool RecordSignals = true;
 
         public Layer ActiveLayer { get; private set; } = Layer.None;
         /// <summary>Layer waiting for the current owner to finish pausing (None when not switching).</summary>
@@ -172,6 +174,8 @@ namespace FarmSide.Story
         public void PostSignal(string signal)
         {
             if (string.IsNullOrEmpty(signal)) return;
+            // P0: written before the layers see the signal, so a wait_until on seen.* / held.* sees it this tick.
+            if (RecordSignals) SignalMemory.Record(Board, signal);
             Story.PostSignal(signal);
             Reaction.PostSignal(signal);
             Routine.PostSignal(signal);

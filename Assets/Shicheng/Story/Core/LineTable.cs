@@ -19,16 +19,28 @@ namespace FarmSide.Story
         public bool Inline;
         /// <summary>P3a: inline line without an id (say "text"); its generated id is not stable, so it cannot be voiced.</summary>
         public bool Draft;
+        /// <summary>
+        /// P0: delivery hint in English ("softly, holding back tears"), exported as the Fish Audio S2 prompt "[tone] text".
+        /// lines.csv column "tone" (optional) or say ... tone="...". Empty = none.
+        /// </summary>
+        public string Tone = "";
     }
 
     /// <summary>
-    /// Line table loaded from CSV with the header id,speaker,text,audio,note (column order free,
-    /// header names case-insensitive; only id and text are required). Rows whose id starts with '#' are comments.
+    /// Line table loaded from CSV with the header id,speaker,text,audio,note[,tone] (column order free,
+    /// header names case-insensitive; only id and text are required; P0: tone is optional). Rows whose id starts with '#' are comments.
     /// </summary>
     public sealed class LineTable
     {
         /// <summary>P3a: speaker of inline lines.</summary>
         public const string DefaultSpeaker = "kuri";
+
+        /// <summary>P0: speaker of the player's inner voice (think). These lines are captions only: never exported to TTS.</summary>
+        public const string PlayerVoiceSpeaker = "player_voice";
+
+        /// <summary>P0: lines that get a voice clip (everything except the player's inner voice).</summary>
+        public static bool IsVoiced(LineEntry line) =>
+            line != null && !string.Equals(line.Speaker, PlayerVoiceSpeaker, StringComparison.OrdinalIgnoreCase);
 
         /// <summary>
         /// P3a: rule for line ids defined in scripts. Like blackboard keys, but upper case is allowed (L_ prefix) and
@@ -82,7 +94,7 @@ namespace FarmSide.Story
             }
 
             var header = records[0];
-            int idCol = -1, speakerCol = -1, textCol = -1, audioCol = -1, noteCol = -1;
+            int idCol = -1, speakerCol = -1, textCol = -1, audioCol = -1, noteCol = -1, toneCol = -1;
             for (int c = 0; c < header.Fields.Count; c++)
             {
                 switch (header.Fields[c].Trim().ToLowerInvariant())
@@ -92,6 +104,7 @@ namespace FarmSide.Story
                     case "text": textCol = c; break;
                     case "audio": audioCol = c; break;
                     case "note": noteCol = c; break;
+                    case "tone": toneCol = c; break;
                 }
             }
             if (idCol < 0 || textCol < 0)
@@ -122,6 +135,7 @@ namespace FarmSide.Story
                     Note = rec.Get(noteCol),
                     File = fileName,
                     Line = rec.Line,
+                    Tone = rec.Get(toneCol).Trim(),
                 };
                 if (!table.Add(entry))
                 {

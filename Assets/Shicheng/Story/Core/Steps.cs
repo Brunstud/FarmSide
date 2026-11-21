@@ -33,36 +33,78 @@ namespace FarmSide.Story.Steps
         }
     }
 
-    /// <summary>goto &lt;pointId&gt;</summary>
+    /// <summary>
+    /// P0: "run" option of goto / approach: run for this step only, then restore the gait she had before
+    /// (also when the step is interrupted). Bodies without <see cref="IGaitActor"/> walk (warned once).
+    /// </summary>
+    static class StepGait
+    {
+        sealed class Saved
+        {
+            public NpcGait Gait;
+            public float Speed;
+        }
+
+        static bool warned;
+
+        public static void Begin(StepContext c, bool run, string location)
+        {
+            if (!run) return;
+            if (!(c.Actor is IGaitActor body))
+            {
+                if (!warned) StoryLog.Warn($"[Story] {location} 'run': this NPC body cannot run (no IGaitActor); walking.");
+                warned = true;
+                return;
+            }
+            c.State = new Saved { Gait = body.Gait, Speed = body.GaitSpeed };
+            body.SetGait(NpcGait.Run, body.GaitSpeed);
+        }
+
+        public static void End(StepContext c)
+        {
+            if (!(c.State is Saved saved) || !(c.Actor is IGaitActor body)) return;
+            c.State = null;
+            body.SetGait(saved.Gait, saved.Speed);
+        }
+    }
+
+    /// <summary>goto &lt;pointId&gt; [run]</summary>
     public sealed class GotoStep : Step
     {
         public string PointId;
+        /// <summary>P0: run to the point (gait restored afterwards).</summary>
+        public bool Run;
 
         public override StepStatus Enter(StepContext c)
         {
+            StepGait.Begin(c, Run, Location);
             c.Actor.GoToPoint(PointId);
             return Tick(c);
         }
 
-        public override StepStatus Tick(StepContext c) => MoveWait.Tick(c, this, "walking to " + PointId);
+        public override StepStatus Tick(StepContext c) => MoveWait.Tick(c, this, (Run ? "running to " : "walking to ") + PointId);
 
         public override void Exit(StepContext c, bool interrupted)
         {
             if (interrupted) c.Actor.StopMoving();
+            StepGait.End(c);
         }
 
         public override void CollectRefs(StoryRefs refs) => refs.Point(PointId, this);
     }
 
-    /// <summary>approach player &lt;distance&gt;</summary>
+    /// <summary>approach player [distance] [run]</summary>
     public sealed class ApproachStep : Step
     {
         public string Target = "player";
         /// <summary>Stop distance; negative = the NPC's current talk distance (P2: shrinks with mask_crack).</summary>
         public float Distance = -1f;
+        /// <summary>P0: run (gait restored afterwards).</summary>
+        public bool Run;
 
         public override StepStatus Enter(StepContext c)
         {
+            StepGait.Begin(c, Run, Location);
             c.Actor.Approach(Target, Distance);
             return Tick(c);
         }
@@ -75,6 +117,28 @@ namespace FarmSide.Story.Steps
         public override void Exit(StepContext c, bool interrupted)
         {
             if (interrupted) c.Actor.StopMoving();
+            StepGait.End(c);
+        }
+    }
+
+    /// <summary>P0: gait run|walk [speed] — sets the gait until changed (speed = run playback multiplier 0.8–1.25).</summary>
+    public sealed class GaitStep : Step
+    {
+        public NpcGait Gait;
+        /// <summary>Run multiplier; &lt;= 0 keeps the current one.</summary>
+        public float Speed = -1f;
+
+        static bool warned;
+
+        public override StepStatus Enter(StepContext c)
+        {
+            if (c.Actor is IGaitActor body) body.SetGait(Gait, Speed);
+            else
+            {
+                if (!warned) StoryLog.Warn($"[Story] {Location} gait: this NPC body has no gait control (no IGaitActor); ignored.");
+                warned = true;
+            }
+            return StepStatus.Done;
         }
     }
 
@@ -130,6 +194,8 @@ namespace FarmSide.Story.Steps
         public string InlineText;
         /// <summary>P3a: written without an id; LineId is generated (draft_&lt;file&gt;_&lt;task&gt;_&lt;n&gt;).</summary>
         public bool Draft;
+        /// <summary>P0: tone="..." of an inline line (Fish Audio S2 prompt; stored in the line table), or null.</summary>
+        public string Tone;
 
         public override StepStatus Enter(StepContext c)
         {
@@ -155,6 +221,50 @@ namespace FarmSide.Story.Steps
         public override bool CanPauseNow(StepContext c) => NoWait || c.Handle == 0 || !c.Actor.IsSpeaking(c.Handle);
 
         // P3a: a line said again after a resume keeps the paused-signal buffer for the following wait.
+        public override bool KeepsSignalBuffer => true;
+
+        public override void CollectRefs(StoryRefs refs) => refs.Line(LineId, this);
+    }
+
+    /// <summary>
+    /// P0: think &lt;lineId&gt; ["text"] [nowait] — the player's inner voice (pale blue caption in front of the player,
+    /// not voiced). Waits until the caption has been shown unless nowait. Bodies without <see cref="IInnerVoice"/>
+    /// only log the line.
+    /// </summary>
+    public sealed class ThinkStep : Step
+    {
+        public string LineId;
+        public bool NoWait;
+        public string InlineText;
+        public bool Draft;
+
+        static bool warned;
+
+        public override StepStatus Enter(StepContext c)
+        {
+            if (!(c.Actor is IInnerVoice voice))
+            {
+                if (!warned) StoryLog.Warn($"[Story] {Location} think: this NPC body cannot show the player's inner voice (no IInnerVoice); logging it.");
+                warned = true;
+                string text = c.Library != null && c.Library.Lines.TryGet(LineId, out var line) ? line.Text : LineId;
+                StoryLog.Info($"[Story]   think {LineId}: {text}");
+                return StepStatus.Done;
+            }
+            if (!voice.Think(LineId, out int handle))
+            {
+                StoryLog.Warn($"[Story] {Location} could not think '{LineId}', continuing.");
+                return StepStatus.Done;
+            }
+            c.Handle = handle;
+            if (NoWait) return StepStatus.Done;
+            c.WaitReason = "thinking " + LineId;
+            return StepStatus.Running;
+        }
+
+        public override StepStatus Tick(StepContext c) =>
+            c.Actor is IInnerVoice voice && voice.IsThinking(c.Handle) ? StepStatus.Running : StepStatus.Done;
+
+        // The caption is the player's, not her body: a pause may cut in at once (the caption simply falls on its own).
         public override bool KeepsSignalBuffer => true;
 
         public override void CollectRefs(StoryRefs refs) => refs.Line(LineId, this);
@@ -306,8 +416,29 @@ namespace FarmSide.Story.Steps
             if (!c.Flag && SignalPattern.Match(Pattern, signal))
             {
                 c.Flag = true;
+                // P0: which signal finished the wait (useful for "a|b").
+                c.Board?.SetSystem(SignalMemory.WaitMatchedKey, StoryValue.From(signal));
                 StoryLog.Info($"[Story] {Location} got signal '{signal}'.");
             }
+        }
+    }
+
+    /// <summary>
+    /// P0: wait_until &lt;condition&gt; [timeout=s] [else=lineId] [nudges=n] — waits until the condition holds
+    /// (checked every tick; e.g. seen.* / held.* keys written by the Director). Same timeout / else / nudges rules as wait_signal.
+    /// </summary>
+    public sealed class WaitUntilStep : NudgeWaitStep
+    {
+        public Condition Condition;
+
+        protected override bool Satisfied(StepContext c) => Condition == null || Condition.Evaluate(c.Board);
+
+        protected override string Describe(StepContext c) => "wait until " + Condition;
+
+        public override void CollectRefs(StoryRefs refs)
+        {
+            base.CollectRefs(refs);
+            refs.Read(Condition, File, Line);
         }
     }
 

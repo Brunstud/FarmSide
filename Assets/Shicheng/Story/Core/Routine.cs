@@ -5,7 +5,7 @@ using FarmSide.Story.Steps;
 
 namespace FarmSide.Story
 {
-    /// <summary>One row of schedule.csv: start_hour,end_hour,activity,point_or_route,loop.</summary>
+    /// <summary>One row of schedule.csv: start_hour,end_hour,activity,point_or_route,loop[,weight].</summary>
     public sealed class ScheduleEntry
     {
         public float Start;
@@ -14,6 +14,8 @@ namespace FarmSide.Story
         /// <summary>NPCPoint id, or "route:&lt;id&gt;".</summary>
         public string Target;
         public bool Loop;
+        /// <summary>Optional column "weight" (StoryMasterOutline section 8). Default 1. Reserved for the P1 weighted picker.</summary>
+        public float Weight = 1f;
         public string File;
         public int Line;
 
@@ -63,11 +65,17 @@ namespace FarmSide.Story
         public static Schedule Parse(string csv, string file, List<StoryError> errors)
         {
             var schedule = new Schedule();
-            foreach (var row in RoutineCsv.Rows(csv, file, errors, "start_hour", "end_hour", "activity", "point_or_route", "loop"))
+            foreach (var row in RoutineCsv.Rows(csv, file, errors, "start_hour", "end_hour", "activity", "point_or_route", "loop", "weight?"))
             {
                 if (!RoutineCsv.Hour(row, 0, out float start, errors) | !RoutineCsv.Hour(row, 1, out float end, errors)) continue;
                 string activity = row.Get(2);
                 if (activity.Length == 0) { errors?.Add(row.Error("activity is empty")); continue; }
+                float weight = 1f;
+                if (row.Get(5).Length > 0 && (!RoutineCsv.TryFloat(row.Get(5), out weight) || weight < 0f))
+                {
+                    errors?.Add(row.Error($"bad weight '{row.Get(5)}' (a number >= 0)"));
+                    weight = 1f;
+                }
                 schedule.Entries.Add(new ScheduleEntry
                 {
                     Start = start,
@@ -75,6 +83,7 @@ namespace FarmSide.Story
                     Activity = activity,
                     Target = row.Get(3),
                     Loop = RoutineCsv.Bool(row.Get(4)),
+                    Weight = weight,
                     File = file,
                     Line = row.Line,
                 });
@@ -380,7 +389,10 @@ namespace FarmSide.Story
             public StoryError Error(string message) => new StoryError(File, Line, message);
         }
 
-        /// <summary>Rows with values in the order of the requested columns (looked up by header name, case-insensitive).</summary>
+        /// <summary>
+        /// Rows with values in the order of the requested columns (looked up by header name, case-insensitive).
+        /// A column name ending in '?' is optional: no error when the header lacks it (its values read as "").
+        /// </summary>
         public static IEnumerable<Row> Rows(string csv, string file, List<StoryError> errors, params string[] columns)
         {
             var records = Csv.Parse(csv, out string error, out int errorLine);
@@ -391,9 +403,11 @@ namespace FarmSide.Story
             for (int c = 0; c < columns.Length; c++)
             {
                 index[c] = -1;
+                bool optional = columns[c].EndsWith("?", StringComparison.Ordinal);
+                string column = optional ? columns[c].Substring(0, columns[c].Length - 1) : columns[c];
                 for (int h = 0; h < records[0].Fields.Count; h++)
-                    if (string.Equals(records[0].Fields[h].Trim(), columns[c], StringComparison.OrdinalIgnoreCase)) index[c] = h;
-                if (index[c] < 0) errors?.Add(new StoryError(file, records[0].Line, $"missing column '{columns[c]}'"));
+                    if (string.Equals(records[0].Fields[h].Trim(), column, StringComparison.OrdinalIgnoreCase)) index[c] = h;
+                if (index[c] < 0 && !optional) errors?.Add(new StoryError(file, records[0].Line, $"missing column '{column}'"));
             }
 
             for (int r = 1; r < records.Count; r++)

@@ -48,7 +48,7 @@
 - 前置：`FarmEntryBlocker(farmLife: true)` 要求 `FarmLifeAvailable`，否则在招牌上显示 `Farm entry is unavailable.`，Console 写 `Farm Life is locked.`。
 - 场景：Main + Indoor、Outdoor、NPC，**不加载 Finale**。NPC 场景中的 `FinaleSceneLoader` 与所有 `StoryRunner` 停用，导演以 sandbox 会话配置（无主线）。
 - 时间：Main GameClock 从 Sandbox 的起始时刻自由推进；`TimeRules` 不启用。
-- 出生点：`Shicheng_NPC/StoryPoints/PlayerSpawns/FarmLife_PlayerSpawn`，必须存在、启用并已 Confirm，且有水平朝向；否则转场回滚到菜单并在 Console 说明缺项。按 [StoryPoints.md](StoryPoints.md) 的计划，它将与 Day1 出生点合并为 `WakeSpawn`。
+- 出生点：`Shicheng_NPC/StoryPoints/PlayerSpawns/WakeSpawn`（P0 起与 Day 1 共用，见 [StoryPoints.md](StoryPoints.md)），必须存在、启用并已 Confirm，且有水平朝向；缺失时回退一个版本，依次使用旧的 `FarmLife_PlayerSpawn`、`Day1_PlayerSpawn` 并在 Console 警告；都没有时转场回滚到菜单并在 Console 说明缺项。
 
 ## 结局后的自由游玩
 
@@ -73,5 +73,5 @@
 2. 正式穿冷白门完成 A：回到 Revealed 菜单，三句祝贺后自动 Credits，进入自由游玩；重启后仍为 Revealed，并出现 Farm Life。
 3. 用 Preview Ending A 或调试访问后穿门：本次会话 Revealed，重启后恢复 Initial。
 4. 完成 B：重启后菜单不变（Initial），`endingBCompleted` 为 true（用 Log Free Roam State 查看）。
-5. Farm Life：进入无主线农场，不加载 Finale，出生在 `FarmLife_PlayerSpawn`；点位缺失时回滚到菜单并给出提示。
+5. Farm Life：进入无主线农场，不加载 Finale，出生在 `WakeSpawn`（旧场景回退到 `FarmLife_PlayerSpawn` / `Day1_PlayerSpawn` 并警告）；点位缺失时回滚到菜单并给出提示。
 6. 手动把进度文件改坏或删除主文件只留 `.bak`，确认警告与回退行为符合上表。

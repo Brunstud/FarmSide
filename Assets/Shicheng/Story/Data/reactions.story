@@ -77,3 +77,63 @@ task react_exit priority=reaction cooldown=90 when near_exit and !player_out_of_
   look player
   say L_r_exit
 end
+
+# ---------------------------------------------------------------- P0: daily morning / night (StoryMasterOutline 0.3, 0.4)
+# Sleep-state signals come from the bed / sleep transition (B2): player_in_bed, player_out_of_bed, sleep:start,
+# player_awake. The Director keeps the read-only keys player_in_bed and player_asleep (see StorySystem.md 16.7).
+# Day 1 and Day 2 greet the player inside their own story beats, so these reactions start on Day 3 (key day, set by
+# the day scripts). bed_locked is a script key: set it and emit bed:locked / bed:unlocked for the bed.
+
+var bed_locked false
+var wake.after_death false
+var night.greeted false
+
+# 9. Good morning: every time the player wakes up she comes in from the bedroom door (no knocking).
+#    After a death the player opens their eyes and she is already standing by the bed, watching.
+task react_good_morning priority=reaction interrupt=story cooldown=60 on=player_awake when day >= 3
+  set night.greeted false
+  if wake.after_death
+    # 待 B2：她已经站在床边看着你（开场前瞬移到 bed_side）；现在走过去
+    goto bed_side
+    face player
+    look player
+    wait 1.5
+    say L_r_morning_after "[joy]Good morning, Sunshine." tone="warm, perfectly calm"   # 早上好，Sunshine。
+    set wake.after_death false
+  else
+    goto bedroom_door
+    goto bed_side
+    face player
+    look player
+    say L_r_morning "[joy][wave]Good morning, Sunshine!" tone="bright, cheerful"   # 早上好呀，Sunshine！
+  end
+  look none
+end
+
+# 10. Good night: when she goes to sleep and the player is still up, she finds them first.
+task react_good_night priority=reaction cooldown=600 when day >= 3 and activity == "sleep" and !player_asleep and !player_in_bed and !night.greeted
+  approach player
+  face player
+  look player
+  say L_r_goodnight "[shy]Good night, Sunshine. Don't stay up too late." tone="soft, sleepy, fond"   # 晚安，Sunshine。别熬太晚哦。
+  set night.greeted true
+  look none
+end
+
+# 11. The bed refuses (bed_locked, e.g. Day 2 late night before the safe note is read). The bed raises bed_refused.
+task react_bed_refused priority=reaction cooldown=10 on=bed_refused when bed_locked
+  think L_r_think_bed_locked "I can't sleep… that mirror's still on my mind."   # 心声：我睡不着……那面镜子一直在我脑子里。
+end
+
+# Bedtime constraint for Day 1-2 (0.4), called by the day scripts after her good night (priority=routine = call only):
+# 60 s without getting into bed -> inner voice + dim the view edges; 60 s more -> close the eyes (sleep transition).
+# The drowsiness timing lives here; the visuals are requests (vision:drowsy, sleep:request) for VrEyeTransition (B2).
+task bedtime_drowsy priority=routine
+  wait_until player_in_bed timeout=60
+  if !player_in_bed
+    think L_r_think_tired "We did so much today… I'm so tired."   # 心声：今天做了好多事……我好累。
+    emit vision:drowsy
+    wait_until player_in_bed timeout=60
+  end
+  emit sleep:request
+end

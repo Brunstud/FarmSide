@@ -804,6 +804,13 @@ namespace FarmSide.Story.Runtime
                 case Steps.WaitPlayerStep waitPlayer:
                     TeleportPlayer(waitPlayer.Distance >= 1.5f ? 1.5f : Mathf.Max(0.3f, waitPlayer.Distance * 0.8f));
                     break;
+                case Steps.LeadStep lead:
+                    // P0: bring the player within near= (require= still has to hold; use the signal keys for that).
+                    TeleportPlayer(Mathf.Min(1.5f, lead.Near * 0.8f));
+                    break;
+                case Steps.WaitUntilStep waitUntil:
+                    Debug.Log($"[Story] F11: wait_until {waitUntil.Condition} cannot be satisfied automatically; raise the signals it reads (seen.* / held.*) or set the keys.", this);
+                    break;
                 case Steps.WaitHourStep waitHour:
                     if (GameClock.I == null) { Debug.LogWarning("[Story] F11: no GameClock.", this); break; }
                     Debug.Log($"[Story] F11: clock jump to {StoryClock.Format(waitHour.Hour)}", this);

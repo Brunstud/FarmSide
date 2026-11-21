@@ -52,7 +52,7 @@ namespace FarmSide.Menu
         [Range(0, 24)] public int borderPlants = 12;
 
         [Header("Farm Entry")]
-        [Tooltip("Player feet/forward path in Shicheng_NPC. Leave blank to use StoryPoints/PlayerSpawns/Day1_PlayerSpawn.")]
+        [Tooltip("Player feet/forward path in Shicheng_NPC. Leave blank to use StoryPoints/PlayerSpawns/WakeSpawn (falls back to the legacy Day1_PlayerSpawn with a warning).")]
         public string day1SpawnPath;
         [Min(0f)] public float eyeFadeOut = 1.2f;
         [Min(0f)] public float eyeFadeIn = 1.2f;

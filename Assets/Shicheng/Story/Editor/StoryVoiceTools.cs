@@ -50,10 +50,22 @@ namespace FarmSide.Story.EditorTools
                 EditorUtility.DisplayDialog("Story", "lines.csv has no header.", "OK");
                 return;
             }
-            var header = records[0].Fields;
+            var header = new List<string>(records[0].Fields);
 
             var assetOf = new Dictionary<string, string>();
             var lib = StoryMenus.LoadLibraryFromDisk(false, assetOf, out _);
+
+            // P0: make sure the tone column exists when an exported line has a tone (appended to the header line).
+            bool hasTone = header.Exists(h => h.Trim().ToLowerInvariant() == "tone");
+            bool addTone = !hasTone && lib.InlineLines.Exists(l => !l.Draft && !string.IsNullOrEmpty(l.Tone) && !table.Contains(l.Id));
+            if (addTone)
+            {
+                int end = csv.IndexOf('\n');
+                if (end < 0) end = csv.Length;
+                int cut = end > 0 && csv[end - 1] == '\r' ? end - 1 : end;
+                csv = csv.Substring(0, cut) + ",tone" + csv.Substring(cut);
+                header.Add("tone");
+            }
 
             var added = new List<string>();
             var skipped = new List<string>();
@@ -75,6 +87,7 @@ namespace FarmSide.Story.EditorTools
                         case "speaker": fields[c] = line.Speaker; break;
                         case "text": fields[c] = line.Text; break;
                         case "note": fields[c] = $"inline: {line.File}:{line.Line}"; break;
+                        case "tone": fields[c] = line.Tone ?? ""; break;
                         default: fields[c] = ""; break;
                     }
                 }
@@ -82,7 +95,7 @@ namespace FarmSide.Story.EditorTools
                 added.Add(line.Id);
             }
 
-            if (added.Count > 0)
+            if (added.Count > 0 || addTone)
             {
                 string text = csv;
                 if (text.Length > 0 && !text.EndsWith("\n", StringComparison.Ordinal)) text += newline;
@@ -92,6 +105,7 @@ namespace FarmSide.Story.EditorTools
             }
 
             string report = $"Added {added.Count} line(s) to lines.csv.\n" +
+                            (addTone ? "Added the 'tone' column to the header.\n" : "") +
                             (added.Count > 0 ? "  " + string.Join("\n  ", added) + "\n" : "") +
                             $"\nAlready in lines.csv (skipped): {skipped.Count}\n" +
                             (skipped.Count > 0 ? "  " + string.Join("\n  ", skipped) + "\n" : "") +

@@ -5,9 +5,36 @@ using UnityEngine;
 namespace FarmSide.Story.Tests
 {
     /// <summary>Scriptable INpcActor: records every call in <see cref="Log"/>; time is advanced by hand.</summary>
-    public sealed class FakeActor : INpcActor
+    public sealed class FakeActor : INpcActor, IGaitActor, ILeadActor, IInnerVoice
     {
         public readonly List<string> Log = new List<string>();
+
+        // P0: inner voice (think) — logged as "think L_x", shown for ThinkDuration seconds.
+        public double ThinkDuration = 1.5;
+        int thinkHandle;
+        double thinkEnd;
+        public bool Think(string lineId, out int handle)
+        {
+            handle = ++handles;
+            thinkHandle = handle;
+            thinkEnd = Now + ThinkDuration;
+            Log.Add("think " + lineId);
+            return true;
+        }
+        public bool IsThinking(int handle) => handle != 0 && handle == thinkHandle && Now < thinkEnd;
+
+        // P0: gait (logged as "gait run 1.1") and the player's walking distance to a lead target.
+        public NpcGait Gait { get; private set; } = NpcGait.Walk;
+        public float GaitSpeed { get; private set; } = GaitLimits.DefaultRunSpeed;
+        public void SetGait(NpcGait gait, float speed)
+        {
+            if (speed > 0f) GaitSpeed = GaitLimits.Clamp(speed);
+            Gait = gait;
+            Log.Add($"gait {(gait == NpcGait.Run ? "run" : "walk")} {GaitSpeed.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)}");
+        }
+        /// <summary>P0: what PlayerPathDistanceTo returns (any point).</summary>
+        public float PlayerToTarget = float.PositiveInfinity;
+        public float PlayerPathDistanceTo(string pointId) => PlayerToTarget;
 
         public bool IsReady { get; set; } = true;
         public double Now { get; set; }

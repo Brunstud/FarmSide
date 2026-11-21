@@ -225,6 +225,16 @@ namespace FarmSide.Story
 
                 // P3a: inline line definitions.
                 if (parsed is SayStep say) RegisterSay(say, fileName, lineNo, task.Id, result, Warn, () => ++draftCount);
+                // P0: inline inner-voice lines (speaker player_voice, never voiced).
+                if (parsed is ThinkStep think && think.InlineText != null)
+                {
+                    if (think.Draft)
+                    {
+                        think.LineId = DraftId(fileName, task.Id, ++draftCount);
+                        Warn($"draft inner-voice line without a stable id (auto id '{think.LineId}'); write think L_<id> \"...\"");
+                    }
+                    AddInline(result, think.LineId, think.InlineText, fileName, lineNo, think.Draft, null, LineTable.PlayerVoiceSpeaker);
+                }
             }
 
             if (task != null)
@@ -400,8 +410,44 @@ namespace FarmSide.Story
             switch (keyword)
             {
                 case "goto":
-                    if (!Args(1, 1, "goto <pointId>") || !NoAttrs()) return null;
-                    return new GotoStep { PointId = args[0].Text };
+                {
+                    if (!Args(1, 2, "goto <pointId> [run]") || !NoAttrs()) return null;
+                    bool run = args.Count == 2;
+                    if (run && args[1].Text != "run") { error($"goto <pointId> [run] (got '{args[1].Text}')"); return null; }
+                    return new GotoStep { PointId = args[0].Text, Run = run };
+                }
+
+                case "lead":
+                    return ParseLead(args, attrs, error);
+
+                case "think":
+                {
+                    // P0: the player's inner voice. Same forms as say (no tone: inner voice is not voiced).
+                    if (!NoAttrs()) return null;
+                    var say = ParseSay(args, error, "think <lineId> [\"text\"] [nowait]  or  think \"text\" [nowait]");
+                    if (say == null) return null;
+                    return new ThinkStep { LineId = say.LineId, InlineText = say.InlineText, Draft = say.Draft, NoWait = say.NoWait };
+                }
+
+                case "gait":
+                {
+                    if (!Args(1, 2, "gait run|walk [speed 0.8-1.25]") || !NoAttrs()) return null;
+                    NpcGait gait;
+                    if (args[0].Text == "run") gait = NpcGait.Run;
+                    else if (args[0].Text == "walk") gait = NpcGait.Walk;
+                    else { error($"gait run|walk (got '{args[0].Text}')"); return null; }
+                    float speed = -1f;
+                    if (args.Count == 2)
+                    {
+                        if (gait != NpcGait.Run) { error("gait walk takes no speed (the walk rate follows the distance to the goal)"); return null; }
+                        if (!TryFloat(args[1].Text, out speed) || speed < GaitLimits.MinRunSpeed - 1e-4f || speed > GaitLimits.MaxRunSpeed + 1e-4f)
+                        {
+                            error($"bad run speed '{args[1].Text}' ({GaitLimits.MinRunSpeed.ToString(CultureInfo.InvariantCulture)}-{GaitLimits.MaxRunSpeed.ToString(CultureInfo.InvariantCulture)}, a playback multiplier)");
+                            return null;
+                        }
+                    }
+                    return new GaitStep { Gait = gait, Speed = speed };
+                }
 
                 case "face":
                     if (!Args(1, 1, "face player|none|<pointId>") || !NoAttrs()) return null;
@@ -413,17 +459,22 @@ namespace FarmSide.Story
 
                 case "approach":
                 {
-                    if (!Args(1, 2, "approach player [distance]") || !NoAttrs()) return null;
+                    if (!Args(1, 3, "approach player [distance] [run]") || !NoAttrs()) return null;
                     if (args[0].Text != TargetNames.Player) { error($"approach only supports 'player' for now (got '{args[0].Text}'); use goto for points"); return null; }
+                    bool run = args.Count > 1 && args[args.Count - 1].Text == "run";
+                    if (run) args.RemoveAt(args.Count - 1);
+                    if (args.Count > 2) { error("too many arguments — usage: approach player [distance] [run]"); return null; }
                     float dist = -1f;   // omitted: the NPC's talk distance (P2)
                     if (args.Count == 2 && (!TryFloat(args[1].Text, out dist) || dist < 0)) { error($"bad distance '{args[1].Text}'"); return null; }
-                    return new ApproachStep { Target = args[0].Text, Distance = dist };
+                    return new ApproachStep { Target = args[0].Text, Distance = dist, Run = run };
                 }
 
                 case "say":
                 {
+                    string tone = TakeTone(attrs);
                     if (!NoAttrs()) return null;
-                    return ParseSay(args, error, SayUsage);
+                    var say = ParseSay(args, error, SayUsage);
+                    return ApplyTone(say, tone, error) ? say : null;
                 }
 
                 case "appear":
@@ -514,9 +565,21 @@ namespace FarmSide.Story
 
                 case "wait_signal":
                 {
-                    if (!Args(1, 1, "wait_signal <signal pattern> [timeout=s] [else=lineId] [nudges=n]")) return null;
+                    if (!Args(1, 1, "wait_signal <signal pattern>[|<pattern>...] [timeout=s] [else=lineId] [nudges=n]")) return null;
+                    if (SignalPattern.Alternatives(args[0].Text).Length == 0) { error("wait_signal needs a signal pattern"); return null; }
                     var step = new WaitSignalStep { Pattern = args[0].Text };
                     return ReadNudgeAttrs(step, attrs, error) ? step : null;
+                }
+
+                case "wait_until":
+                {
+                    // P0: the condition is free text (it may contain '==' or quotes); only trailing timeout= / else= / nudges= are options.
+                    const string usage = "wait_until <condition> [timeout=s] [else=lineId] [nudges=n]";
+                    string condText = SplitTrailingOptions(rest, NudgeOptions, out var options);
+                    if (condText.Length == 0) { error("missing condition — usage: " + usage); return null; }
+                    if (!Condition.TryParse(condText, out var cond, out var condError)) { error(condError); return null; }
+                    var step = new WaitUntilStep { Condition = cond };
+                    return ReadNudgeAttrs(step, options, error) ? step : null;
                 }
 
                 case "anim":
@@ -581,9 +644,146 @@ namespace FarmSide.Story
             }
         }
 
+        // ------------------------------------------------------------------ P0: lead
+
+        const string LeadUsage = "lead <pointId> [near=3] [wait=6] [back=12] [chat=<lineId prefix | id,id,...>] " +
+                                 "[require=\"<condition>\"] [else=lineId] [catchup=lineId] [run]";
+
+        static Step ParseLead(List<Token> args, Dictionary<string, string> attrs, Action<string> error)
+        {
+            if (args.Count < 1 || args.Count > 2 || args[0].Quoted) { error("usage: " + LeadUsage); return null; }
+            var step = new LeadStep { PointId = args[0].Text };
+            if (args.Count == 2)
+            {
+                if (args[1].Text != "run") { error($"unexpected '{args[1].Text}' — usage: {LeadUsage}"); return null; }
+                step.Run = true;
+            }
+            bool ok = true;
+            foreach (var kv in attrs)
+            {
+                switch (kv.Key)
+                {
+                    case "near":
+                    case "wait":
+                    case "back":
+                        if (!TryFloat(kv.Value, out float meters) || meters <= 0f) { error($"bad {kv.Key}= '{kv.Value}' (metres > 0)"); ok = false; break; }
+                        if (kv.Key == "near") step.Near = meters;
+                        else if (kv.Key == "wait") step.Wait = meters;
+                        else step.Back = meters;
+                        break;
+                    case "chat":
+                        if (string.IsNullOrEmpty(kv.Value)) { error("chat= needs a line id prefix or a list id,id,..."); ok = false; break; }
+                        if (kv.Value.IndexOf(',') >= 0)
+                        {
+                            step.ChatIds = new List<string>();
+                            foreach (var part in kv.Value.Split(','))
+                            {
+                                string id = part.Trim();
+                                if (id.Length == 0) continue;
+                                if (!LineTable.IsValidId(id)) { error($"bad line id '{id}' in chat="); ok = false; continue; }
+                                step.ChatIds.Add(id);
+                            }
+                        }
+                        else if (!LineTable.IsValidId(kv.Value)) { error($"bad chat= prefix '{kv.Value}' (letters, digits and '_')"); ok = false; }
+                        else step.ChatPrefix = kv.Value;
+                        break;
+                    case "require":
+                        if (!Condition.TryParse(kv.Value, out var cond, out var condError)) { error("require=: " + condError); ok = false; }
+                        else step.Require = cond;
+                        break;
+                    case "else":
+                    case "catchup":
+                        if (!LineTable.IsValidId(kv.Value)) { error($"bad line id '{kv.Value}' in {kv.Key}="); ok = false; break; }
+                        if (kv.Key == "else") step.ElseLine = kv.Value;
+                        else step.CatchUpLine = kv.Value;
+                        break;
+                    default:
+                        error($"unknown option '{kv.Key}=' — usage: {LeadUsage}");
+                        ok = false;
+                        break;
+                }
+            }
+            if (ok && !(step.Near <= step.Wait && step.Wait < step.Back))
+            {
+                error($"lead needs near <= wait < back (got near={step.Near.ToString(CultureInfo.InvariantCulture)} wait={step.Wait.ToString(CultureInfo.InvariantCulture)} back={step.Back.ToString(CultureInfo.InvariantCulture)})");
+                ok = false;
+            }
+            return ok ? step : null;
+        }
+
+        // ------------------------------------------------------------------ P0: options at the end of free text
+
+        static readonly string[] NudgeOptions = { "timeout", "else", "nudges" };
+
+        /// <summary>
+        /// P0: split "a == 1 and b timeout=30 else=L_x" into the leading text and trailing key=value options whose key
+        /// is in <paramref name="keys"/>. Quotes are respected; options must come last.
+        /// </summary>
+        static string SplitTrailingOptions(string text, string[] keys, out Dictionary<string, string> options)
+        {
+            options = new Dictionary<string, string>(StringComparer.Ordinal);
+            text = text ?? "";
+            var starts = new List<int>();
+            var words = new List<string>();
+            int i = 0;
+            while (i < text.Length)
+            {
+                if (char.IsWhiteSpace(text[i])) { i++; continue; }
+                int start = i;
+                bool quoted = false;
+                while (i < text.Length && (quoted || !char.IsWhiteSpace(text[i])))
+                {
+                    if (text[i] == '\\' && quoted && i + 1 < text.Length) { i += 2; continue; }
+                    if (text[i] == '"') quoted = !quoted;
+                    i++;
+                }
+                starts.Add(start);
+                words.Add(text.Substring(start, i - start));
+            }
+            int cut = text.Length;
+            for (int w = words.Count - 1; w >= 0; w--)
+            {
+                string word = words[w];
+                int eq = word.IndexOf('=');
+                if (eq <= 0 || eq + 1 < word.Length && word[eq + 1] == '=') break;
+                string key = word.Substring(0, eq);
+                if (Array.IndexOf(keys, key) < 0 || options.ContainsKey(key)) break;
+                string value = word.Substring(eq + 1);
+                if (value.Length >= 2 && value[0] == '"' && value[value.Length - 1] == '"') value = value.Substring(1, value.Length - 2);
+                options[key] = value;
+                cut = starts[w];
+            }
+            return text.Substring(0, cut).Trim();
+        }
+
         // ------------------------------------------------------------------ P3a/P3b: say, inline lines
 
-        const string SayUsage = "say <lineId> [\"text\"] [nowait]  or  say \"text\" [nowait]";
+        const string SayUsage = "say <lineId> [\"text\"] [nowait] [tone=\"...\"]  or  say \"text\" [nowait] [tone=\"...\"]";
+
+        /// <summary>P0: removes and returns the tone= option (null when absent).</summary>
+        static string TakeTone(Dictionary<string, string> attrs)
+        {
+            if (!attrs.TryGetValue("tone", out string tone)) return null;
+            attrs.Remove("tone");
+            return tone;
+        }
+
+        /// <summary>P0: tone="..." belongs to a line defined here (inline text); an empty tone is an error.</summary>
+        static bool ApplyTone(SayStep say, string tone, Action<string> error)
+        {
+            if (say == null) return false;
+            if (tone == null) return true;
+            tone = tone.Trim();
+            if (tone.Length == 0) { error("tone= is empty (write tone=\"softly\" or leave it out)"); return false; }
+            if (say.InlineText == null)
+            {
+                error($"tone= needs the line text here (say {say.LineId} \"...\" tone=\"...\"); for lines.csv rows use its tone column");
+                return false;
+            }
+            if (tone.IndexOf('[') >= 0 || tone.IndexOf(']') >= 0) { error("tone= must not contain '[' or ']' (it becomes the [tone] prompt)"); return false; }
+            say.Tone = tone;
+            return true;
+        }
 
         /// <summary>
         /// say &lt;lineId&gt; [nowait] | say &lt;lineId&gt; "text" [nowait] (inline) | say "text" [nowait] (draft).
@@ -638,26 +838,33 @@ namespace FarmSide.Story
                 warn($"draft line without a stable id (auto id '{say.LineId}'), it cannot be voiced " +
                      "(草稿台词无稳定 id，不能配音); write say L_<id> \"...\"");
             }
-            AddInline(result, say.LineId, say.InlineText, file, line, say.Draft);
+            AddInline(result, say.LineId, say.InlineText, file, line, say.Draft, say.Tone);
         }
 
         /// <summary>P3b: line &lt;lineId&gt; "text" — defines an inline line without playing it (for else= / hint= references).</summary>
         static void ParseLineDef(List<Token> tokens, string file, int line, ParseResult result, Action<string> error)
         {
-            const string usage = "line <lineId> \"text\" (defines a line without playing it)";
+            const string usage = "line <lineId> \"text\" [tone=\"...\"] (defines a line without playing it)";
+            string tone = null;
+            if (tokens.Count == 4 && tokens[3].AttrKey == "tone")
+            {
+                tone = tokens[3].AttrValue.Trim();
+                tokens = tokens.GetRange(0, 3);
+                if (tone.Length == 0 || tone.IndexOf('[') >= 0 || tone.IndexOf(']') >= 0) { error("tone= must be a non-empty text without '[' or ']'"); return; }
+            }
             if (tokens.Count != 3 || tokens[1].Quoted || tokens[1].AttrKey != null || !tokens[2].Quoted) { error("usage: " + usage); return; }
             string id = tokens[1].Text;
             if (!LineTable.IsValidId(id)) { error($"bad line id '{id}' (letters, digits and '_', starting with a letter or '_')"); return; }
             if (tokens[2].Text.Trim().Length == 0) { error("inline line text is empty"); return; }
-            AddInline(result, id, tokens[2].Text, file, line, false);
+            AddInline(result, id, tokens[2].Text, file, line, false, tone);
         }
 
-        static void AddInline(ParseResult result, string id, string text, string file, int line, bool draft)
+        static void AddInline(ParseResult result, string id, string text, string file, int line, bool draft, string tone = null, string speaker = null)
         {
             result.InlineLines.Add(new LineEntry
             {
                 Id = id,
-                Speaker = LineTable.DefaultSpeaker,
+                Speaker = speaker ?? LineTable.DefaultSpeaker,
                 Text = text,
                 Audio = "",
                 Note = draft ? "draft" : "inline",
@@ -665,6 +872,7 @@ namespace FarmSide.Story
                 Line = line,
                 Inline = true,
                 Draft = draft,
+                Tone = tone ?? "",
             });
         }
 
@@ -770,9 +978,10 @@ namespace FarmSide.Story
             {
                 case "intro":
                 {
+                    string tone = TakeTone(attrs);
                     if (!BeforeExpect() || !NoAttrs()) return;
-                    var say = ParseSay(args, error, "intro <lineId> [\"text\"]");
-                    if (say == null) return;
+                    var say = ParseSay(args, error, "intro <lineId> [\"text\"] [tone=\"...\"]");
+                    if (!ApplyTone(say, tone, error)) return;
                     Stamp(say, file, line, code, lb.Pre);
                     RegisterSay(say, file, line, lb.Id, result, warn, nextDraft);
                     return;
@@ -861,9 +1070,10 @@ namespace FarmSide.Story
                 case "praise":
                 case "fail_soft":
                 {
+                    string tone = TakeTone(attrs);
                     if (!NoAttrs()) return;
-                    var say = ParseSay(args, error, keyword + " <lineId> [\"text\"]");
-                    if (say == null) return;
+                    var say = ParseSay(args, error, keyword + " <lineId> [\"text\"] [tone=\"...\"]");
+                    if (!ApplyTone(say, tone, error)) return;
                     Stamp(say, file, line, code, null);
                     RegisterSay(say, file, line, lb.Id, result, warn, nextDraft);
                     if (keyword == "praise") lb.Praise = say;

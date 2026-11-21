@@ -24,6 +24,8 @@ MonoBehaviour:
     color: {r: 1, g: 0.66, b: 0.24, a: 1}
   - id: user
     color: {r: 0.74, g: 0.56, b: 1, a: 1}
+  - id: player_voice
+    color: {r: 0.7490196, g: 0.84705883, b: 1, a: 1}
   lineWidth: 520
   alignment: 1
   characterSpacing: 0

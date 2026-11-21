@@ -1,7 +1,7 @@
 # FarmSide 剧情系统（Story System）
 
 负责人：Shicheng（NPC）。代码全部在 `Assets/Shicheng/Story/`。
-本文件每个阶段结束时更新。最后更新：P3b。
+本文件每个阶段结束时更新。最后更新：P0（2026-11-21，DSL 扩展、跑步、领路、Day 1 草稿，见第 16 节）。
 
 ---
 
@@ -24,6 +24,9 @@ Assets/Shicheng/Story/
 │   ├─ Rewards   (P3a)              rewards.csv（RewardTable）+ RewardBook（应用、once 记录、最近 5 次）
 │   ├─ Voice     (P3a)              StoryAudioPaths、TtsScript（导出）、TtsManifest、VoiceCheck、TextEncodingCheck（UTF-8）
 │   ├─ LessonSteps (P3b)            lesson 编译出的步骤：LessonBegin / LessonExpect（提示、纠正、stay_near、fail_soft）/ LessonDone，AppearStep
+│   ├─ SignalMemory (P0)            收到的信号自动写黑板：seen.* / held.*（只读），wait.matched
+│   ├─ Gait (P0)                    NpcGait、可选身体接口 IGaitActor（跑步）
+│   ├─ LeadStep (P0)                lead 领路状态机 + 可选身体接口 ILeadActor（玩家到目标的路径距离）
 │   ├─ StorySave  (P3b)             存档数据（StorySaveData）+ Capture / Apply / JSON，不碰文件
 │   ├─ StoryValidator               静态校验
 │   ├─ INpcActor                    运行器驱动 NPC 身体的接口（P2：Capture/Restore/ResetBody）
@@ -46,7 +49,7 @@ Assets/Shicheng/Story/
 ├─ Editor/      StoryImporter（.story → TextAsset）、StoryMenus（校验 / 测试场景）、
 │               StoryVoiceTools（P3a：导出内联台词 / TTS 脚本、StoryAudioPostprocessor）、StoryIntegrationCheck（P3a）
 ├─ Resources/StoryAudio/   P3a：语音文件 <lineId>.wav / .mp3 / .ogg
-├─ Tests/EditMode/  asmdef FarmSide.Story.Tests（P1 39 + P2 27 + P3a 35 + P3b 21 = 122 个用例）
+├─ Tests/EditMode/  asmdef FarmSide.Story.Tests（P1 39 + P2 27 + P3a 35 + P3b 21 = 122 个用例；P0 新增 P0DslTests 25 + P0MoveTests 16 + P0Day1Tests 3 + P0DailyTests 7 = 51 个）
 └─ Data/
     ├─ lines.csv                台词表
     ├─ rewards.csv              奖励表（P3a）
@@ -55,7 +58,7 @@ Assets/Shicheng/Story/
     ├─ NpcStatsConfig.asset     状态数值（菜单 Create Story Test Scene 自动创建）
     ├─ StoryAudioConfig.asset   情绪 → TTS 前缀（P3a，第一次 Export TTS Script 时自动创建）
     ├─ Export/                  P3a：tts_export.csv / tts_export.txt / tts_manifest.json（不在 Resources 里）
-    └─ Scripts/*.story          day1（第一天，P3b）/ test_p1 / test_p2（P3a 测试任务也在 test_p2 里）
+    └─ Scripts/*.story          day1（正式 Day 1 草稿，P0；节拍表见 Docs/Day1_BeatSheet.md）
 ```
 
 ### 1.1 三层导演（P2）
@@ -118,7 +121,7 @@ GameEvents ►│ NpcStateModel.OnSignal / Tick  → 镜像到 Blackboard  │�
 | `var <key> <默认值>`                          | 声明黑板键及默认值（加载时若黑板没有该键就写入）。  |
 | `task <id> [选项…] [when <条件>]` … `end` | 任务块。when 可以写在同一行（P2），也可以单独一行。 |
 | `lesson <id> [选项…] [when <条件>]` … `end` | （P3b）教学块，编译成普通任务（默认 once）。见 2.2。 |
-| `line <lineId> "文本"`                        | （P3b）只定义一句内联台词、不播放（给 `else=` / `hint=` 引用；顶层或任务内都可以）。 |
+| `line <lineId> "文本" [tone="…"]`             | （P3b）只定义一句内联台词、不播放（给 `else=` / `hint=` / P0 `chat=` 引用；顶层或任务内都可以）。 |
 
 任务选项：
 
@@ -136,16 +139,20 @@ GameEvents ►│ NpcStateModel.OnSignal / Tick  → 镜像到 Blackboard  │�
 | 指令                                                         | 说明                                                                                                        |
 | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
 | `when <条件>`                                              | 启动条件，必须写在第一个步骤之前，最多一个。                                                                |
-| `goto <pointId>`                                           | 走到 NPCPoint，到达后转向该点的蓝色箭头（最多等 2.5 s 转身）。                                              |
+| `goto <pointId> [run]`                                     | 走到 NPCPoint，到达后转向该点的蓝色箭头（最多等 2.5 s 转身）。P0：`run` = 这一步跑过去，结束（或被打断）后恢复原步态。 |
+| `gait run\|walk [speed]`                                   | （P0）设置步态，直到再次改变。`speed` 只用于 run：Run 动画播放倍率 0.8–1.25（默认 1），跑速完全由根运动 × 倍率决定。 |
+| `lead <pointId> [near=3] [wait=6] [back=12] [chat=…] [require="…"] [else=id] [catchup=id] [run]` | （P0）领路，见第 16.4 节。 |
 | `face player\|none\|<pointId>`                               | 站立时身体朝向。`none` = 不再追踪目标（保持最后方向）。                                                   |
 | `look player\|none\|<pointId>`                               | 头+眼注视。`none` 取消。                                                                                  |
-| `approach player [距离]`                                   | 走到离玩家「路径距离」≤ 距离。**P2：省略距离 = 当前对话距离**（随 mask_crack 从 2.0 m 缩到 1.1 m）。 |
+| `approach player [距离] [run]`                             | 走到离玩家「路径距离」≤ 距离。**P2：省略距离 = 当前对话距离**（随 mask_crack 从 2.0 m 缩到 1.1 m）。P0：`run` 同 goto。 |
 | `say <lineId> [nowait]`                                    | 播放 lines.csv（或脚本内联定义）的台词（字幕+表情+语音），默认等说完。                                      |
-| `say <lineId> "<带标签文本>" [nowait]`                     | （P3a）**内联台词**：在脚本里直接定义并播放。id 规则见下。                                                 |
+| `say <lineId> "<带标签文本>" [nowait] [tone="…"]`          | （P3a）**内联台词**：在脚本里直接定义并播放。id 规则见下。P0：`tone=` 语气（Fish Audio S2 提示），见 16.3。 |
+| `think <lineId> ["文本"] [nowait]`                         | （P0）玩家心声（淡蓝字幕，不配音），见 16.6。 |
 | `say "<带标签文本>" [nowait]`                              | （P3a）**草稿台词**：自动 id `draft_<文件名>_<任务id>_<序号>`，校验警告「草稿台词无稳定 id，不能配音」。 |
 | `wait <秒>`                                                | 等待。                                                                                                      |
 | `wait_player <米> [timeout=秒] [else=lineId] [nudges=n]`   | 等玩家进入水平距离 ≤ 米。                                                                                  |
-| `wait_signal <模式> [timeout=秒] [else=lineId] [nudges=n]` | 等信号，支持通配 `*` `?`。只计步骤开始之后到达的信号（P3a：加上暂停期间缓冲的信号）。                      |
+| `wait_signal <模式> [timeout=秒] [else=lineId] [nudges=n]` | 等信号，支持通配 `*` `?`。只计步骤开始之后到达的信号（P3a：加上暂停期间缓冲的信号）。P0：`A\|B` 多选一，命中的信号写进 `wait.matched`。 |
+| `wait_until <条件> [timeout=秒] [else=lineId] [nudges=n]` | （P0）等条件成立（每帧判断）。条件是自由文本，只有末尾的 `timeout=` / `else=` / `nudges=` 是选项。常配合 `seen.*` / `held.*`。 |
 | `anim <tag>`                                               | 动作标签，转发给 `NpcLinePlayer.onAction`；P2：Animator 有同名 Trigger / 状态时也会播放。                 |
 | `act <活动> <秒>`                                          | 活动占位：头顶显示标签（来自 activities.csv），持续 N 秒。                                                  |
 | `follow on\|off`                                            | 启用 / 关闭 NPCFollowPlayer。                                                                               |
@@ -301,11 +308,13 @@ react_gift 反应保留），**待手部交互完成**后再加。
 
 | 文件                    | 列                                                | 说明                                                                                                                |
 | ----------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `Data/schedule.csv`   | start_hour,end_hour,activity,point_or_route,loop  | 22,6 表示跨午夜。按文件顺序取第一个覆盖当前时刻的时段。                                                             |
+| `Data/schedule.csv`   | start_hour,end_hour,activity,point_or_route,loop[,weight]  | 22,6 表示跨午夜。按文件顺序取第一个覆盖当前时刻的时段。P0：可选列 `weight`（总脉络第 8 节的随机权重，0 = 需求触发；P1 的权重随机挑选才会用到，现在只解析）。 |
 | `Data/routes.csv`     | route_id,order,point_id,dwell_seconds             | `route:<id>`：按 order 依次 goto + act（停留秒数，最少 1 s）；loop=true 时循环，否则停在最后一点继续做            |
-| `Data/activities.csv` | activity,label,anim_tag,energy_rate,hunger_effect | label = 头顶文字；anim_tag = Animator 同名 Trigger / 状态（没有就跳过）；hunger_effect = `reset` 或每秒额外饥饿值 |
+| `Data/activities.csv` | activity,label,anim_tag,energy_rate,hunger_effect | label = 头顶文字（P0：英文，例如 `Cooking…`）；anim_tag = Animator 同名 Trigger / 状态（没有就跳过）；hunger_effect = `reset` 或每秒额外饥饿值。P0 另有说明列 window / weight / game_minutes / energy_per_game_hour（第 8 节原值，解析器按表头取列，现在忽略） |
 
-插入需求（优先级从高到低）：低能量去睡（bed）> 饿了做饭 20 s（kitchen_stove）+ 吃饭 15 s（dining_chair）> 日程时段。点位和时长在 NpcStatsConfig。
+插入需求（优先级从高到低）：低能量去睡（`sleepPoint`，P0 默认 `study_room`）> 饿了做饭 20 s（`kitchen_stove`）+ 吃饭 15 s（`dining_table`）> 日程时段。点位和时长在 NpcStatsConfig。
+
+P0 的日程（总脉络第 8 节的不重叠版本）：08–10 till（`route:field_round` = farmhouse_door → farm_field，循环）、10–12 feed `sheep_pen`、12 cook / 12:30 eat、13–14 sweep `living_room`、14–16 tea `fireplace`、16–18 tend_graves `cemetery`、18–19 return_home（`route:night_return` = farmhouse_door → study_room）、19 cook / 19:30 eat、20–21 read `study_room`、21–23 stargaze `stargazing_kuri`、23–24 read、00–08 sleep `study_room`。早安改由反应负责（不再有 6–7 点的 wake 时段）。
 跟随 GameClock.hour 切换。
 
 ---
@@ -325,7 +334,11 @@ react_gift 反应保留），**待手部交互完成**后再加。
 | `env:flicker`                                                                 | 灯闪（suspicion ≥ 70，每 20 s） | NpcStateModel（自动）                | **场景实现灯光效果**                                               |
 | `unlock:<id>`                                                                 | 解锁                             | 剧情脚本 `unlock`；门 / 交互方订阅 |                                                                          |
 | `hint:<文本>`                                                                 | 提示文字                         | 剧情脚本 `hint`；UI 订阅           |                                                                          |
-| `item_pickup:<itemId>` / `item_drop:<itemId>`                               | 拿起 / 放下物品                  | 交互 / 物品系统（队友）              | 可疑物：holding_suspicious_item、suspicion +10                           |
+| `item_pickup:<itemId>` / `item_drop:<itemId>`                               | 拿起 / 放下物品                  | 交互 / 物品系统（队友）              | 可疑物：holding_suspicious_item、suspicion +10；P0：`held.<itemId>` = true / false |
+| `sowed:<plotId>:<crop>`                                                       | （P0）播种                       | 农田（Zijian）                        | 自动记 `seen.sowed.<plotId>.<crop>` 和 `seen.sowed.<crop>`（Day 1 两样都种） |
+| `player_in_bed` / `player_out_of_bed` / `sleep:start` / `player_awake`         | （P0）上床 / 下床 / 开始睡 / 醒来 | 床交互与睡眠转场（B2）               | 维护 `player_in_bed`、`player_asleep`；`player_awake` 触发早安（Day 3 起） |
+| `bed_refused` / `bed:locked` / `bed:unlocked`                                 | （P0）床拒绝入睡 / 剧情锁床 / 解锁 | 床（B2）/ 剧情 `emit`                | `bed_locked` 时心声                                                       |
+| `bgm:<id>` / `voice:<id>` / `vision:drowsy` / `sleep:request`                 | （P0）剧情占位：BGM 切换 / 心声 / 视野变暗 / 睡眠转场 | 剧情脚本 `emit`；订阅方待 B2 | 无                                                                        |
 | `gift:<itemId>`                                                               | 把物品交给 NPC                   | 交互系统（队友）                     | 触发 react_gift；**暂不加分**（待手部交互完成）                          |
 | `door_tamper:<doorId>`                                                        | 擅自开 / 撬门                    | 门交互（队友）                       | door_tampered、suspicion +20                                             |
 | `noise`                                                                       | 制造噪音                         | 交互 / 物理（队友）                  | noise_made 2 s                                                           |
@@ -480,9 +493,9 @@ NpcDirector 右键菜单：Start Task、Skip Step、Restart Task、Next Story Ta
 
 ---
 
-## 11. 第一天剧情（P3b，`Data/Scripts/day1.story`）
+## 11. 第一天剧情（P0 草稿，`Data/Scripts/day1.story`）
 
-本节记录已清理的 P3b 测试流程。`Assets/Shicheng/Story/Data/Scripts/day1.story` 现为正式 Day 1 的空占位，保留其 TextAsset 引用。正式开场就绪后在原文件中加入 `intro_wake`。缺少该任务时，Menu 仍进入 StoryGameplay，仍传送到 Day 1 出生点，并在 Console 提示跳过开场。
+**P0 起 day1.story 是正式 Day 1 的英文草稿**（入口 `intro_wake`，D1-01 ~ D1-09，77 句内联台词，全部带 tone 和中文注释）。逐节拍的触发、点位、信号、台词 id 和 affection 见 [Day1_BeatSheet.md](Day1_BeatSheet.md)。以下是 P3b 测试流程的历史记录（已被替换）。
 
 开局：NpcDirector 空闲模式 = **Fixed**，GameClock 06:00 不流动，时间只由脚本 `clock jump` 推进。每段 story 任务冻结时钟，段与段之间用 `when` 串联
 （空档里日程和反应照常运行）。台词全部内联，id 以 `L_d1_` 开头，共 31 句（用 Export TTS Script 一次导出）。
@@ -595,3 +608,109 @@ NpcDirector 右键菜单：Start Task、Skip Step、Restart Task、Next Story Ta
 ## M6 结局后导演交接
 
 StoryGameplay 与 SandboxGameplay 共用 Finale 的实际门触发。Sandbox 的 Day 1–3 自动调度仍关闭，实际穿门可以正式完成，Preview 或借助 Finale 调试访问只播放演出。B 的 Credits 后进入 EndingBFreeRoam，原导演恢复 Reaction 和 Routine，保持原来的人物位置、封门和自由时钟，主线与剧情时钟控制保持关闭。站位接不上 NavMesh 时保留站立日程和非移动反应。Farm Life 使用正式点位和 Sandbox 调度，结局 A 的既有菜单庭院暂保留菜单栗子。修改生命周期前请先读 [EndingProgress.md](EndingProgress.md)。
+
+
+## 16. P0 扩展（2026-11-21）
+
+### 16.1 多选一等待、等待条件
+
+```
+wait_signal light_on:bedroom|outfit:work timeout=45 else=L_nudge nudges=2
+if wait.matched == "light_on:bedroom"
+  say L_better "[joy]Much better! Now, the wardrobe~"
+end
+wait_until seen.outfit.work timeout=45 else=L_nudge2 nudges=2
+wait_until held.carrot and held.tomato
+```
+
+- `|` 分隔多个模式，**对所有信号模式都有效**（wait_signal、`on=`、rewards.csv、lesson 的 expect / on_wrong）。F11 取第一个分支；Integration Check 把每个分支列成一条需要队友 Raise 的信号。
+- wait_signal 命中时把**实际收到的信号**写进 `wait.matched`（字符串，每个 wait_signal 命中都会写）。
+- `wait_until <条件>`：每帧判断，timeout / else / nudges 规则和 wait_signal 相同。条件是自由文本（可以有 `==`、引号、空格），只有写在最后的 `timeout=` / `else=` / `nudges=` 被当成选项。F11 不能自动满足它（会打印提示）。
+
+### 16.2 信号自动记录：seen.* / held.*
+
+Director 每收到一个信号（在分发给各层之前）写黑板：
+
+| 键 | 规则 |
+|---|---|
+| `seen.<信号>` | = true。字母转小写，`:` 和 `[a-z0-9_]` 以外的字符转成 `.`，连续的点合并，首尾的点去掉：`sowed:plot_1:carrot` → `seen.sowed.plot_1.carrot`，`item_placed:hand_mirror@fireplace` → `seen.item_placed.hand_mirror.fireplace` |
+| `seen.<首段>.<末段>` | 有三段及以上的信号额外记一个：`sowed:plot_1:carrot` → `seen.sowed.carrot`（"任意地块"） |
+| `held.<物品>` | `item_pickup:<id>` → true，`item_drop:<id>` → false |
+| `player_in_bed` / `player_asleep` | 睡眠状态信号，见 16.7 |
+| `wait.matched` | 见 16.1 |
+
+- `hint:<文本>` 不记录；超过 96 个字符的键不记录。`Director.RecordSignals = false` 可以关闭。
+- **只读**：脚本 `set` / `add` / `reward` / `var` seen.* 或 held.* 会被忽略并警告（每个键一次），校验也会警告。系统写入走 `Blackboard.SetSystem`。
+- 读这些键不需要 `var` 声明（校验不会报"从未设置"）。
+- **存档**：包含 seen.*，不包含 held.*（读档后手里拿着什么由交互系统决定）。
+
+### 16.3 台词语气 tone 与 Fish Audio S2 导出
+
+- `say L_x "[sad]Please… don't go." tone="softly, holding back tears"`；`line`、lesson 的 `intro` / `praise` / `fail_soft` 也可以写 `tone=`。tone 只能跟在**本处定义文本**的台词后面（引用 lines.csv 的 `say L_x tone=…` 是错误），不能为空，不能含 `[` `]`。
+- lines.csv 新增可选列 `tone`（旧表没有这一列也能读）。同一 id 的内联文本与 CSV 相同但 tone 不同 → 警告，以先定义的那一行为准。
+- **Export Inline Lines To CSV** 带出 tone；表头没有 tone 列时自动在表头末尾加上。
+- **Export TTS Script**：有 tone 的台词导出为 Fish Audio S2 格式 `[tone] 去掉标签的文本`（先去掉 `[joy][wave]` 等内部标签，所以不会冲突），此时不再加 StoryAudioConfig 的 S1 情绪前缀；没有 tone 的行为不变。tts_export.csv 的列不变（提示写在 text 列里）。
+- manifest 哈希包含 tone：改 tone 也会提示"需要重新生成"；tone 为空时哈希与旧版完全相同。
+- Validate All Scripts：lines.csv 的 tone 含方括号 → 警告。
+
+### 16.4 领路 lead
+
+```
+lead kitchen_counter near=3 wait=6 back=12 chat=L_d1_chat_ require="held.carrot and held.tomato" else=L_need_both catchup=L_back
+```
+
+| 状态 | 条件（d = 她到玩家的路径距离） | 行为 |
+|---|---|---|
+| 前进 | d ≤ near（前进中 d ≤ wait 也继续） | 走向目标；每 8–12 s 从 chat 随机说一句（不连续重复、不打断正在说的话） |
+| 等待 | d > wait，或 require 不成立 | 停下、面向玩家；3 s 后（require：0.5 s）说一次 `else=`；d ≤ near 且 require 成立时继续前进 |
+| 回追 | d > back，或玩家到目标的路径距离比最近值大 0.5 m 以上并持续 3 s | 跑回玩家 2.5 m 处，说 `catchup=`（没写就用 `else=`），说完继续前进；回追结束后 4 s 内不再回追；回追不可达 15 s → 改为等待 |
+| 到达 | 到了目标 | 站定、面向玩家，等 d ≤ near 且 require 成立后结束（不回追） |
+
+- `chat=` 含逗号 = 台词 id 列表，否则 = id 前缀（校验：前缀找不到台词 → 警告）。`require=` 有空格时加引号。`run` = 整段跑着领路。要求 near ≤ wait < back。
+- 暂停：说话中先让这句说完（P2 规则），退出时停步、恢复步态；恢复后从「前进」重新开始。前进中目标不可达 15 s → 跳过本步（同 goto）。
+- 需要身体实现可选接口 `ILeadActor.PlayerPathDistanceTo(pointId)`（NpcActor 已实现，NavMesh 路径、0.25 s 缓存）；没有时不检测"往反方向走"。
+- F11：把测试玩家传送到她面前（满足 near）。
+
+### 16.5 跑步（根运动）
+
+- `NPCMotor.SetGait(Gait.Walk|Gait.Run, speed)`；`runSpeed`（0.8–1.25，默认 1）驱动 Animator 参数 `RunSpeed`（Run 状态的速度倍率）；`IsRunning`（bool）在步态为 Run 且离目标 > `runToWalkDistance`（1.6 m）时为 true，靠近目标先切回 Walk，再用原来的走路停步落点。跑速完全由 Run 片段的根运动 × 倍率决定，不用 In Place。
+- 菜单 **FarmSide/Tools/Build/NPC/Add Run To Locomotion Animator**：在 `Assets/Shicheng/Animations/` 找文件名含 "Run" 的模型（现在是 `X Bot@Running.fbx`），按 Walk 片段的流程设成 Humanoid（循环、旋转 / 高度烘焙、XZ 作根运动），加 `Run` 状态和过渡（Idle / StartWalk / Walk / StopWalk / Turn → Run 放在各状态过渡列表最前；Run → Walk、Run → StopWalk）。幂等，控制器改动可以 Undo（模型重新导入不能）。找不到片段时只加参数。**Build Locomotion Animator** 重建后也会自动把 Run 加回来。
+- Animator 没有 `IsRunning` 时 `SetGait(Run)` 警告一次并继续走路。
+- DSL：`gait run|walk [speed]`、`goto <id> run`、`approach player [距离] run`；身体通过可选接口 `IGaitActor`（NpcActor 已实现）。body 快照包含步态，层切换时 ResetBody 回到走路。
+
+### 16.6 玩家心声 think
+
+```
+think L_d2_mirror "…That mirror. And the card on the fireplace."
+think L_d2_mirror nowait
+```
+
+- 写法和 `say` 相同（内联定义 / 引用 / 草稿、`nowait`），但没有 `tone=`。内联心声台词的 speaker 是 `player_voice`：**不配音**（Export TTS Script 不导出，Validate 不报缺语音）。
+- 显示：`KuriSubtitle.PlayerVoiceSubtitle`（复用 SubtitlePlayer 和 NPC 字幕的英文样式 / 字体），淡蓝 #BFD8FF，出现在玩家视线前方 1.4 m、沿视线上方向低 0.15 m，**出现后位置固定**；默认等字出完并停留后（开始下落时）进入下一步。去掉 `[joy]` 等标签后显示。
+- SubtitleStyle 默认说话人表和 Style_En / Style_Zh 新增 `player_voice`（同色）。
+- Finale 适配：`PlayerVoiceSubtitle.Instance.Configure(style, fonts, color)` + `ConfigureLayout(innerVoiceDistance, innerVoiceHeightOffset, forceEnglish: true)` + `Speak(line, view, distance)` 与 EntryGate 现有的心声参数一一对应；EntryGate 暂未改用（行为不变）。
+- 身体通过可选接口 `IInnerVoice`（NpcActor 已实现）；没有时只打日志。
+
+### 16.7 早安 / 晚安 / 睡前犯困（reactions.story）
+
+| 信号（B2：床与睡眠转场） | 黑板（系统写，只读，不存档） |
+|---|---|
+| `player_in_bed` / `player_out_of_bed` | `player_in_bed` = true / false |
+| `sleep:start`（闭眼开始） | `player_asleep` = true |
+| `player_awake`（睡眠转场结束、重生） | `player_asleep` = false，`player_in_bed` = false |
+
+脚本键：`day`（day1.story 声明为 1，Day 1 睡前改为 2，以后的天由各自脚本写）、`bed_locked`（剧情写；同时 `emit bed:locked` / `bed:unlocked` 给床）、`wake.after_death`（死亡系统写）、`night.greeted`。
+
+| 任务 | 触发 | 内容 |
+|---|---|---|
+| `react_good_morning`（interrupt=story） | `on=player_awake`，`day >= 3`（Day 1、2 由剧情自己说早安） | 从 `bedroom_door` 走到 `bed_side` 说早安；`wake.after_death` 时直接在床边（待 B2：瞬移），停 1.5 s 再说 |
+| `react_good_night` | `day >= 3`、她的活动是 sleep、玩家没睡也没上床、今晚还没说过 | 找到玩家说 "Good night, Sunshine. Don't stay up too late."，然后日程带她回去睡 |
+| `react_bed_refused` | `on=bed_refused`，`bed_locked` | 心声 "I can't sleep… that mirror's still on my mind." |
+| `bedtime_drowsy`（priority=routine，只能被 call） | Day 1–2 的剧情在晚安后 `call` | 60 s 没上床 → 心声 + `emit vision:drowsy`；再 60 s → `emit sleep:request`；期间上床 → 立即 `emit sleep:request` |
+
+犯困只发事件请求，视野变暗和闭眼由 B2 的 VrEyeTransition 订阅 `vision:drowsy` / `sleep:request` 实现。
+
+### 16.8 兼容性
+
+- `INpcActor` 没有改动；新能力都是可选接口（`IGaitActor`、`ILeadActor`），旧实现照常工作（不能跑、不检测反方向）。
+- 现有 DSL、事件、CSV 都向后兼容：旧 lines.csv（没有 tone 列）、旧 schedule.csv（没有 weight 列）照常读取。

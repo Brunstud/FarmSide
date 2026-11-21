@@ -2,19 +2,18 @@
 
 > 相关文档：[StoryMasterOutline.md](StoryMasterOutline.md)、[StoryPoints.md](StoryPoints.md)、[KuriStateSystem.md](KuriStateSystem.md)、[Finale.md](Finale.md) 的 M7 节。
 > 规则：每完成一项就删掉它；没完成的继续保留。每次开始新任务前先看一遍。按轻重缓急排序。
-> 最后更新：2026-11-21（剧情总脉络 v0.3；菜单 M7 视觉重做完成）
+> 最后更新：2026-11-21（P0 无人值守：点位同步、DSL 扩展、跑步、领路、Day 1 草稿；进度见 [Progress_P0.md](Progress_P0.md)）
 
 ## P0：Day 1 能跑起来的前提
-- [ ] 审定剧情总脉络 v0.3 → 出 Day 1 节拍表 → 写 `day1.story`（英文正式版，附中文对照和语气列）
-- [ ] **代码同步点位**：按 StoryPoints.md 更新 `StoryPointsSetup.Points`；三个出生点合并成 `WakeSpawn`（改 `MenuFarmSpawn` 常量，沿用 Day1 的位置）；更新 `NpcStatsConfig` 的 cook、eat、sleep 点 → **然后提醒你摆放新点位**
-- [ ] 把 Day 1 需要的信号发给 Yunfan 和 Zijian（见 StoryMasterOutline 各节拍）
-- [ ] 🆕 DSL 扩展：`wait_signal A|B`（多选一）、`wait_until <条件>`、自动写入 `seen.<信号>` 和 `held.<物品>`、`lead … require=<条件>`
-- [ ] 🆕 **跑步**：Run 动画、NPCMotor 增加 `SetGait`
-- [ ] 🆕 **领路** `lead`：前进、等待、回追、到达，加上路上闲聊和 require
+- [ ] 审阅 [Day1_BeatSheet.md](Day1_BeatSheet.md) 和 `day1.story` 英文草稿（77 句，带 tone 和中文对照），在 Unity 里走一遍 Day 1
+- [ ] 在 Unity 里执行 **Setup Story Points**（WakeSpawn 迁移）并摆放新点位（见本页末尾）；执行 **Add Run To Locomotion Animator** 并检查 Run 状态和过渡
+- [ ] 把 Day 1 需要的信号发给 Yunfan 和 Zijian（清单见 Day1_BeatSheet.md 第 2 节；新约定 `sowed:<plotId>:<crop>`、`player_in_bed`）
+- [ ] Day 1 待补的信号（总脉络未定义）：看星星时"抬头 > 45° 保持 3 秒"、扫墓时"看向某块墓"、"对没耕过的地施肥"
+- [ ] DSL：非阻塞的 `act`（边做边等）；开场把她瞬移到 `bedroom_door` 的指令（现在是走过去）
 - [ ] 🆕 **门感应** NPCDoorSensor，放在 `_Shared`，需要授权；包括追逐时在门前停 0.8 秒的模式
 - [ ] 🆕 **坐、躺**两种姿态，加上**道具挂点**（茶杯）和**接物**
-- [ ] 🆕 **早安 / 晚安反应**（她从 `bedroom_door` 走进来，不做敲门）；第 1–2 天的**睡前犯困**约束（复用菜单的闭眼转场）；第 2 天深夜床不能用
-- [ ] 🆕 **玩家心声字幕**：复用 SubtitlePlayer，换一种颜色
+- [ ] 早安 / 晚安反应、睡前犯困、锁床心声：P0 已写进 reactions.story（见 StorySystem.md 16.7）。待 B2：床发 `player_in_bed` / `player_out_of_bed` / `bed_refused`，睡眠转场发 `sleep:start` / `player_awake` 并订阅 `vision:drowsy` / `sleep:request`；死后早晨"她已经在床边"需要瞬移；Farm Life 下 `day` 是 1，早安/晚安不触发（待定）
+- [ ] 玩家心声字幕（`think`，P0 已实现）：在 Quest 上确认位置 / 大小 / 颜色；决定 Finale 的 EntryGate 是否改用 PlayerVoiceSubtitle
 - [ ] 🆕 **睡眠转场**：上床（22:00 以后）→ 第二天 08:30 醒来
 - [ ] 🆕 **手表**：只有时针，下面刻名字
 - [ ] 动画清单（StoryMasterOutline 第 12 节）：你找到后，我来核对
@@ -22,13 +21,13 @@
 ## P1：Day 2 和状态系统
 - [ ] 状态系统迁移（按 KuriStateSystem v1.1）：NpcState、NpcStatsConfig、rewards.csv、reactions.story、调试面板、StorySave、测试
 - [ ] 作息：按游戏小时计算体力，最晚 01:00 睡、最晚 08:00 起，22:00–05:00 不做饭
-- [ ] 日常表：按时段和权重随机挑选活动、英文头顶标签、邀请玩家（StoryMasterOutline 第 8 节）；更新 schedule.csv、routes.csv、activities.csv
+- [ ] 日常表：按时段和权重随机挑选活动、邀请玩家（StoryMasterOutline 第 8 节）。表和英文标签 P0 已更新，`weight` 列已解析但还没用；头顶标签现在显示成 "[Cooking…]"，要不要去掉方括号待定
 - [ ] Day 2 节拍表和 `day2.story`（壁炉长谈要长、要打磨）
 - [ ] 🆕 **离场 / 回场**；D2 回场时的视野分支（走廊 +5 / 书房 +25）
 - [ ] 收音机自动换台：剧情发出 `radio:switch`，Yunfan 的收音机订阅
 - [ ] `SunshineRegistry` 身份系统，接上 WristTag 或手表、NameTag、CopyRegistry
 - [ ] 名字池：≥ 40 个名字，多国、简短，排除 Sora
-- [ ] **台词语气列**：lines.csv 加 `tone` 列，`say … tone="…"`；导出 TTS 时转成 Fish Audio S2 的 `[语气] 文本`
+
 
 ## P2：Day 3 的自由模式
 - [ ] 🆕 **任务板**（道具放在 `task_board`）和**委托系统**：最多 3 个任务；没有任务时布置任务是她的最高优先级；按完成速度分档加 trust；完成时加 affection
@@ -62,7 +61,7 @@
 - [ ] **正式音效**：替换程序生成的木牌敲击声和白天/夜晚环境声（MenuConfig 的 `buttonPressClip`、`ambienceDay`、`ambienceNight`）
 - [ ] **真实模型（可选）**：摊台、木箱、茶杯、孤树、风车、庄园可用 MenuConfig 覆盖槽替换；换树后手动对齐秋千，换庄园后把 Window Glow 移到一扇窗上
 - [ ] 角色圣经 13.1「菜单场景采用路边农产品小摊的方案，具体设计待讨论」改为指向 Menu.md 的 M7 章节
-- [ ] `FarmLife_PlayerSpawn` 合并为 `WakeSpawn` 后，同步 `MenuSceneFlow` 的 Farm Life 出生点和 EndingProgress.md
+- [ ] 下个版本删除旧出生点 ID 的回退（`MenuFarmSpawn.Legacy*`、MenuSceneFlow 的 Farm Life 回退）
 
 ## 待补充的剧情内容（【待补充】）
 - [ ] D1-07 / 墓地：墓碑做好以后调整 `cemetery`、`grave_memory`，补全台词

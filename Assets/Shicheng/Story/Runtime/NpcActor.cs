@@ -16,7 +16,7 @@ namespace FarmSide.Story.Runtime
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(NPCMotor))]
-    public class NpcActor : MonoBehaviour, INpcActor
+    public class NpcActor : MonoBehaviour, INpcActor, IGaitActor, ILeadActor, IInnerVoice
     {
         [Header("Wiring (auto-filled from this GameObject when empty)")]
         public NPCMotor motor;
@@ -595,18 +595,101 @@ namespace FarmSide.Story.Runtime
 
         // ------------------------------------------------------------------ P2: body snapshot / animation
 
+        // ------------------------------------------------------------------ P0: player's inner voice (think)
+
+        bool innerVoiceConfigured;
+
+        public bool Think(string lineId, out int handle)
+        {
+            handle = 0;
+            if (Lines == null || !Lines.TryGet(lineId, out var line))
+            {
+                Debug.LogWarning($"[Story] {name}: unknown inner-voice line id '{lineId}'.", this);
+                return false;
+            }
+            var caption = KuriSubtitle.PlayerVoiceSubtitle.Instance;
+            if (!innerVoiceConfigured)
+            {
+                // Same English style and fonts as her own subtitles; the colour stays the inner-voice blue.
+                innerVoiceConfigured = true;
+                var own = linePlayer != null ? linePlayer.subtitles : null;
+                if (own != null) caption.Configure(own.StyleFor(KuriSubtitle.SubtitleLanguage.En), own.FontSet);
+            }
+            string text = TagRegex.Replace(line.Text ?? "", "").Trim();
+            handle = caption.Speak(text);
+            StoryLog.Info($"[Story]   think {lineId}: {text}");
+            return handle != 0;
+        }
+
+        public bool IsThinking(int handle) => KuriSubtitle.PlayerVoiceSubtitle.Exists && KuriSubtitle.PlayerVoiceSubtitle.Instance.IsShowing(handle);
+
+        // ------------------------------------------------------------------ P0: lead query
+
+        NavMeshPath leadPath;
+        string leadPoint;
+        float leadDistance = float.PositiveInfinity, leadDistanceAt = -10f;
+
+        /// <summary>Walking distance from the player's feet to an NPCPoint (refreshed every 0.25 s); +Infinity when unknown.</summary>
+        public float PlayerPathDistanceTo(string pointId)
+        {
+            if (string.IsNullOrEmpty(pointId) || !FindPlayer() || !NPCPoint.All.TryGetValue(pointId, out var point) || point == null)
+                return float.PositiveInfinity;
+            if (pointId == leadPoint && Time.time - leadDistanceAt < 0.25f) return leadDistance;
+            leadPoint = pointId;
+            leadDistanceAt = Time.time;
+            leadDistance = float.PositiveInfinity;
+
+            var agent = motor != null ? motor.Agent : null;
+            var filter = new NavMeshQueryFilter
+            {
+                agentTypeID = agent != null ? agent.agentTypeID : 0,
+                areaMask = agent != null ? agent.areaMask : NavMesh.AllAreas,
+            };
+            if (!NavMesh.SamplePosition(PlayerFeet(), out var from, 2f, filter) ||
+                !NavMesh.SamplePosition(point.transform.position, out var to, 2f, filter)) return leadDistance;
+            if (leadPath == null) leadPath = new NavMeshPath();
+            if (!NavMesh.CalculatePath(from.position, to.position, filter, leadPath) || leadPath.status != NavMeshPathStatus.PathComplete)
+                return leadDistance;
+            int n = leadPath.GetCornersNonAlloc(corners);
+            if (n < 2 || n >= corners.Length) return leadDistance;
+            float sum = 0f;
+            for (int i = 1; i < n; i++) sum += Vector3.Distance(corners[i - 1], corners[i]);
+            leadDistance = sum;
+            return leadDistance;
+        }
+
+        // ------------------------------------------------------------------ P0: gait
+
+        public NpcGait Gait => motor != null && motor.CurrentGait == NPCMotor.Gait.Run ? NpcGait.Run : NpcGait.Walk;
+
+        public float GaitSpeed => motor != null ? motor.runSpeed : GaitLimits.DefaultRunSpeed;
+
+        public void SetGait(NpcGait gait, float speed)
+        {
+            if (motor == null) return;
+            var before = motor.CurrentGait;
+            motor.SetGait(gait == NpcGait.Run ? NPCMotor.Gait.Run : NPCMotor.Gait.Walk, speed > 0f ? GaitLimits.Clamp(speed) : -1f);
+            if (motor.CurrentGait != before) StoryLog.Info($"[Story] {name}: gait {gait.ToString().ToLowerInvariant()} (run x{motor.runSpeed:0.##})");
+        }
+
         sealed class BodySnapshot
         {
             public bool Follow;
             public string Face;
             public string Look;
+            public NpcGait Gait;
+            public float RunSpeed;
         }
 
-        public object CaptureBody() => new BodySnapshot { Follow = IsFollowing, Face = faceTargetName, Look = lookTargetName };
+        public object CaptureBody() => new BodySnapshot
+        {
+            Follow = IsFollowing, Face = faceTargetName, Look = lookTargetName, Gait = Gait, RunSpeed = GaitSpeed,
+        };
 
         public void RestoreBody(object snapshot)
         {
             if (!(snapshot is BodySnapshot b)) { ResetBody(); return; }
+            SetGait(b.Gait, b.RunSpeed);
             if (b.Follow)
             {
                 SetFollow(true);
@@ -619,6 +702,7 @@ namespace FarmSide.Story.Runtime
 
         public void ResetBody()
         {
+            SetGait(NpcGait.Walk, -1f);
             ReleaseFollow("layer change");
             if (motor != null) motor.SetFaceTarget(null);
             if (gaze != null) gaze.Clear();

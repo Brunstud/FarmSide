@@ -2,4 +2,4 @@ route_id,order,point_id,dwell_seconds
 field_round,1,farmhouse_door,4
 field_round,2,farm_field,12
 night_return,1,farmhouse_door,4
-night_return,2,bed_side,5
+night_return,2,study_room,5

@@ -13,7 +13,7 @@
 **状态说明**
 - **已摆放**：保存的场景里已经有非零的位置。
 - **待生成及摆放**：执行 Setup Story Points 后生成在 `(0,0,0)`，需要手动移动，然后执行 Confirm。
-- **改名 / 合并**：需要先改代码常量（见本页末尾的"代码同步"），然后在场景里改名或迁移。
+- **改名 / 合并**：代码已同步（P0）；执行 Setup Story Points 时自动迁移（见本页末尾的"代码同步"）。
 - **删除**：总脉络里已经不用了，代码同步时从清单里移除，场景里的旧物体可以手动删掉。
 
 ---
@@ -22,7 +22,7 @@
 
 | Point ID | 状态 | 用在哪 | 摆放约定 |
 | --- | --- | --- | --- |
-| `WakeSpawn` | **合并**：沿用 `Day1_PlayerSpawn` 已有的位置 | 每天早上醒来、Start / Restart、死亡后重生（危险茶）、Farm Life 开局 | 床边，脚底着地；蓝轴是起床后的朝向。别和 `bed_side` 重叠 |
+| `WakeSpawn` | **合并**：Setup 时由 `Day1_PlayerSpawn` 自动改名，沿用已有的位置和确认状态，待确认 | 每天早上醒来、Start / Restart、死亡后重生（危险茶）、Farm Life 开局 | 床边，脚底着地；蓝轴是起床后的朝向。别和 `bed_side` 重叠 |
 | `Chase1_Checkpoint` | 待生成及摆放 | 追逐战 1 被抓后重生 | 正门警报附近，避开门扇、碰撞体和重新触发警报的区域 |
 | `ending_return_spawn` | 已摆放，待确认 | 结局 B 回到地下室 | 地下室地面，旧门在玩家身后，玩家面向 `ending_b_kuri_wait` |
 
@@ -104,9 +104,11 @@
 2. 手动摆放后，选中这些点执行 **Confirm Selected Story Points**，再执行 **Validate Story Points**，检查缺失、重复的 ID、没有确认的点、玩家出生点重叠，以及 NavMesh 路径是否完整。
 3. 需要新的点位时，先改 StoryMasterOutline.md 第 13 节，再改本页，最后改 `StoryPointsSetup.Points`。
 
-## 代码同步（待做，见 TODO）
+## 代码同步（P0 已完成，2026-11-21）
 
-- `StoryPointsSetup.Points`：按本页更新清单，加上 `WakeSpawn` 的迁移（沿用 Day1 的位置）。
-- `MenuFarmSpawn.Day1SpawnId`、Farm Life 的出生点引用：改为 `WakeSpawn`。
-- `NpcStatsConfig`：`cookPoint = kitchen_stove`、`eatPoint = dining_table`、`sleepPoint = study_room`。
-- `schedule.csv`、`routes.csv`：按 StoryMasterOutline 第 8 节更新。
+- `StoryPointsSetup.Points`：26 个点位，与本页一致。
+- **WakeSpawn 迁移**：Setup 时如果场景里没有 `WakeSpawn`、只有一个 `Day1_PlayerSpawn`，就把它改名为 `WakeSpawn`（GameObject 名和 `StoryPointPlacement.PointId`），世界姿态和 configured 状态不变（可 Undo）。`Day2_WakeSpawn`、`FarmLife_PlayerSpawn` 如果和 `WakeSpawn` 在同一位置（1 cm 内）会被删除，否则只在 Console 报告，由你决定。
+- **删除的 ID**：Validate Story Points 发现场景里还有 `mirror_search`、`tea_table`、`stargazing`、`front_gate`、`front_gate_alarm`、`midnight_cemetery` 或三个旧出生点时会提示，可以手动删除。
+- `MenuFarmSpawn.WakeSpawnId = "WakeSpawn"`；`Day1SpawnId`、`FarmLifeSpawnId` 保留（值也是 WakeSpawn）。Day 1 和 Farm Life 都从 `WakeSpawn` 出生；找不到时**回退一个版本**：Day 1 用 `Day1_PlayerSpawn`，Farm Life 依次用 `FarmLife_PlayerSpawn`、`Day1_PlayerSpawn`，并在 Console 警告。`MenuConfig.day1SpawnPath` 留空 = `StoryPoints/PlayerSpawns/WakeSpawn`。
+- `NpcStatsConfig`：`cookPoint = kitchen_stove`、`eatPoint = dining_table`、`sleepPoint = study_room`（代码默认值已改；Setup 时只填空值，不覆盖）。
+- `schedule.csv`、`routes.csv`、`activities.csv`：按 StoryMasterOutline 第 8 节更新（英文标签；`night_return` 终点改为 `study_room`）。
