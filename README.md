@@ -35,13 +35,19 @@ You wake up on a quiet manor remembering nothing but your name. A kind farm girl
 
 ### Farm achievements
 
-Facing the farmhouse, a 15 × 12 m communal burial ground on the left matches the house footprint. Eleven adult-sized graves flank a central path, with a gap for an existing maple. On the right, a grassy hill has a level crest and a woven blanket with room for two to lie side by side and watch the sky. The achievement table stands in the meadow in front of the house. All three labeled trophies start dark. Earning one restores its colors and lights its gold trim. Progress lasts for the loaded farm and carries across day changes and **Return Items**.
+Facing the farmhouse, a 15 × 12 m communal burial ground on the left matches the house footprint. Sora and three predecessors have permanent graves. Each run reserves 20 adult-sized plots from 25 eligible cells. When those plots fill, the memorial lists the 12 most recent overflow names. On the right, a grassy hill has a level crest and a woven blanket with room for two to lie side by side and watch the sky. The achievement table stands in the meadow in front of the house. All three labeled trophies start dark. Earning one restores its colors and lights its gold trim. Progress lasts for the loaded farm and carries across day changes and **Return Items**.
 
 | Trophy | How to earn it | Reward or feedback |
 | --- | --- | --- |
 | Farmer Master | Pick three ripe plants in any combination of carrots and tomatoes. Each plant counts once. | The first three plants yield two vegetables each. Starting with the fourth, each plant yields four and returns one matching seed packet. |
 | Friend of Cow | Milk cows twice in total. Each cow can be milked once per farm day, so milking both cows on the same day qualifies. | Each successful milking produces pink hearts and a spatial moo. |
 | Friend of Sheep | Select sheep to shear them twice in total. Each sheep can be sheared once per day. | Each successful shearing produces pink hearts and a spatial baa. Shearing both sheep on the same day qualifies. |
+
+#### Cemetery integration for Shicheng
+
+In `Zijian_Outdoor`, the root is `Outdoor Structure/Communal burial ground`, at approximately world `(-17, 0, -4)`. The NPC destination is `NPCPoint.All["CemeterySora"]`, at approximately `(-17, 0, -1.5)`, facing Sora. A 2 × 2 m visiting area connects to the farmhouse via the central aisle.
+
+The headstones are `Assets/Zijian/Prefabs/Gravestone_Main.prefab` and `Assets/Zijian/Prefabs/Gravestone_Small.prefab`. After registration or a new run, call `Reset(seed)`, then `SetFixedNames("Sora", predecessors)`, then replay deaths in order with `AddGrave(name)`. The outdoor scene receives all names from the identity system. Use **FarmSide > Zijian > Validate cemetery in Play Mode** to check seeded replay, the memorial, grave carving, and the route to Sora.
 
 ### Zijian’s outdoor gameplay scorecard
 
