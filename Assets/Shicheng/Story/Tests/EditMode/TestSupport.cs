@@ -5,7 +5,7 @@ using UnityEngine;
 namespace FarmSide.Story.Tests
 {
     /// <summary>Scriptable INpcActor: records every call in <see cref="Log"/>; time is advanced by hand.</summary>
-    public sealed class FakeActor : INpcActor, IGaitActor, ILeadActor, IInnerVoice
+    public sealed class FakeActor : INpcActor, IGaitActor, ILeadActor, IInnerVoice, IWarpActor
     {
         public readonly List<string> Log = new List<string>();
 
@@ -35,6 +35,16 @@ namespace FarmSide.Story.Tests
         /// <summary>P0: what PlayerPathDistanceTo returns (any point).</summary>
         public float PlayerToTarget = float.PositiveInfinity;
         public float PlayerPathDistanceTo(string pointId) => PlayerToTarget;
+
+        // B1 patch: warp. Logged as "warp bed_side player" / "warp bed_side point"; Unseen decides IsOutOfPlayerView.
+        public bool Unseen = true;
+        public bool WarpResult = true;
+        public bool IsOutOfPlayerView(string pointId) => Unseen;
+        public bool WarpToPoint(string pointId, bool facePlayer)
+        {
+            Log.Add($"warp {pointId} {(facePlayer ? "player" : "point")}");
+            return WarpResult;
+        }
 
         public bool IsReady { get; set; } = true;
         public double Now { get; set; }

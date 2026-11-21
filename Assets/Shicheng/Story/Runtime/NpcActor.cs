@@ -16,7 +16,7 @@ namespace FarmSide.Story.Runtime
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(NPCMotor))]
-    public class NpcActor : MonoBehaviour, INpcActor, IGaitActor, ILeadActor, IInnerVoice
+    public class NpcActor : MonoBehaviour, INpcActor, IGaitActor, ILeadActor, IInnerVoice, IWarpActor
     {
         [Header("Wiring (auto-filled from this GameObject when empty)")]
         public NPCMotor motor;
@@ -622,6 +622,54 @@ namespace FarmSide.Story.Runtime
         }
 
         public bool IsThinking(int handle) => KuriSubtitle.PlayerVoiceSubtitle.Exists && KuriSubtitle.PlayerVoiceSubtitle.Instance.IsShowing(handle);
+
+        // ------------------------------------------------------------------ B1 patch: warp
+
+        readonly RaycastHit[] viewHits = new RaycastHit[16];
+
+        /// <summary>True when the world point is in the player's view cone (55 degrees) and no collider blocks the line of sight.</summary>
+        bool InPlayerView(Vector3 world)
+        {
+            var head = playerHead.position;
+            if (!ViewCone.Contains(head, playerHead.forward, world)) return false;
+            Vector3 to = world - head;
+            float distance = to.magnitude;
+            if (distance < 0.05f) return true;
+            int n = Physics.RaycastNonAlloc(head, to / distance, viewHits, distance, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++)
+            {
+                var other = viewHits[i].collider.transform;
+                if (other.IsChildOf(transform)) continue;                                  // her own body
+                if (playerRig != null && other.IsChildOf(playerRig.transform)) continue;   // the player's own rig
+                return false;                                                              // something is in the way
+            }
+            return true;
+        }
+
+        public bool IsOutOfPlayerView(string pointId)
+        {
+            if (!FindPlayer()) return true;
+            const float chest = 1.0f;   // aim at the torso, not the feet
+            if (InPlayerView(transform.position + Vector3.up * chest)) return false;
+            if (NPCPoint.All.TryGetValue(pointId ?? "", out var point) && point != null &&
+                InPlayerView(point.transform.position + Vector3.up * chest)) return false;
+            return true;
+        }
+
+        public bool WarpToPoint(string pointId, bool facePlayer)
+        {
+            if (!NPCPoint.All.TryGetValue(pointId ?? "", out var point) || point == null)
+            {
+                Debug.LogWarning($"[Story] {name}: NPCPoint '{pointId}' not found, warp skipped.", this);
+                return false;
+            }
+            if (!WarpTo(point.transform.position, point.transform.eulerAngles.y)) return false;
+            ReleaseFollow("warp");
+            if (facePlayer) Face("player");
+            else Face("none");   // the point's forward is already applied; do not keep turning toward an old target
+            StoryLog.Info($"[Story] {name}: warped to '{pointId}'{(facePlayer ? " facing the player" : "")}.");
+            return true;
+        }
 
         // ------------------------------------------------------------------ P0: lead query
 

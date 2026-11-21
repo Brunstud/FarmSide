@@ -98,6 +98,14 @@ namespace FarmSide.Story
         [Tooltip("Above this the routine inserts cook + eat.")]
         public float hungryAbove = 70f;
 
+        [Header("Look up (PlayerGazeProbe -> player:look_up)")]
+        [Tooltip("Camera pitch (degrees, upward) that counts as looking up.")]
+        public float lookUpAngle = 45f;
+        [Tooltip("Seconds the pitch must stay at or above lookUpAngle.")]
+        public float lookUpHoldSeconds = 3f;
+        [Tooltip("After the signal fired, the pitch must drop below this before it can fire again.")]
+        public float lookUpResetAngle = 30f;
+
         [Header("Trust (P3a: chores, finished tasks and 'caught' are in Data/rewards.csv)")]
         [Tooltip("Passive trust per second while she works and the player is within togetherDistance (Passive Dynamics demo).")]
         public float trustWorkNearRate = 0.05f;

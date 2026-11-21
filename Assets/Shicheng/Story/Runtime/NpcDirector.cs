@@ -130,9 +130,19 @@ namespace FarmSide.Story.Runtime
             return false;
         }
 
+        bool freeSession;
+
+        /// <summary>B1 patch: Farm Life / Sandbox sessions are free mode (blackboard key mode.free); a story session is free from Day 3 on.</summary>
+        public void SetFreeSession(bool free)
+        {
+            freeSession = free;
+            if (Core != null) Core.FreeSession = free;
+        }
+
         internal void ConfigureFarmSession(bool sandbox)
         {
             managedFarmSession = true;
+            SetFreeSession(sandbox);   // StoryGameplay = false; SandboxGameplay / Farm Life / free roam = true
             autoRunStory = false;
             controlClock = !sandbox;
             idleMode = sandbox ? IdleClockMode.Flow : IdleClockMode.Fixed;
@@ -286,6 +296,7 @@ namespace FarmSide.Story.Runtime
             {
                 AutoRunStory = autoRunStory,
                 AutoRunReactions = autoRunReactions,
+                FreeSession = freeSession,
                 PauseGrace = pauseGrace,
                 RoutineProvider = ChooseRoutine,
                 RoutineFinished = Planner.OnTaskFinished,
@@ -647,7 +658,15 @@ namespace FarmSide.Story.Runtime
             if (cam == null) return false;
             playerHead = cam.transform;
             playerRig = playerHead.GetComponentInParent<CharacterController>();
+            EnsureGazeProbe(cam);
             return true;
+        }
+
+        /// <summary>B1 patch: the look-up probe lives on the XR main camera (created once; it raises player:look_up).</summary>
+        void EnsureGazeProbe(Camera cam)
+        {
+            if (cam.TryGetComponent<PlayerGazeProbe>(out var probe)) probe.Configure(Settings);
+            else cam.gameObject.AddComponent<PlayerGazeProbe>().Configure(Settings);
         }
 
         /// <summary>Head position of the NPC (humanoid head bone if available).</summary>

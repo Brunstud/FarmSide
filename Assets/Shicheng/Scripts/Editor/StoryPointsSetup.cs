@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using FarmSide.Menu;
 using FarmSide.Story.Runtime;
@@ -50,9 +51,33 @@ static class StoryPointsSetup
     internal static readonly string[] MergedSpawnIds =
         { MenuFarmSpawn.LegacyDay1SpawnId, MenuFarmSpawn.LegacyDay2WakeSpawnId, MenuFarmSpawn.LegacyFarmLifeSpawnId };
 
-    /// <summary>IDs removed from the outline. Validate reports leftovers; the user deletes them by hand.</summary>
-    internal static readonly string[] RemovedIds =
-        { "mirror_search", "tea_table", "stargazing", "front_gate", "front_gate_alarm", "midnight_cemetery" };
+    /// <summary>
+    /// Retired IDs (StoryPoints.md "已废弃 ID"): removed from the outline, no code or script uses them.
+    /// Setup Story Points DELETES leftovers of these under the StoryPoints root (Undo-able); Validate warns about them.
+    /// Add an ID here when it is deleted from the docs. Never list an ID that is in <see cref="Points"/>.
+    /// </summary>
+    internal static readonly (string Id, string Reason)[] DeprecatedPoints =
+    {
+        ("mirror_search", "the hand mirror is found by sweeping (item_found:hand_mirror), no point needed"),
+        ("tea_table", "merged into dining_table"),
+        ("stargazing", "split into stargazing_kuri + stargazing_player"),
+        ("front_gate", "the front gate reuses Zijian_Outdoor/Front Key Gate; the chase uses maze_entrance"),
+        ("front_gate_alarm", "the alarm is a signal, not a point; the chase respawns at Chase1_Checkpoint"),
+        ("midnight_cemetery", "merged into cemetery"),
+    };
+
+    internal static IEnumerable<string> DeprecatedIds => DeprecatedPoints.Select(item => item.Id);
+
+    /// <summary>How an ID found under StoryPoints is treated.</summary>
+    internal enum PointStatus { Listed, Merged, Deprecated, Unknown }
+
+    internal static PointStatus Classify(string id)
+    {
+        if (Points.Any(point => point.Id == id)) return PointStatus.Listed;
+        if (MergedSpawnIds.Contains(id)) return PointStatus.Merged;
+        if (DeprecatedPoints.Any(item => item.Id == id)) return PointStatus.Deprecated;
+        return PointStatus.Unknown;
+    }
 
     const float SamePositionTolerance = 0.01f;
 
@@ -201,6 +226,23 @@ static class StoryPointsSetup
                         Debug.LogWarning($"[Story Points] '{legacyId}' was merged into {MenuFarmSpawn.WakeSpawnId}. It differs from {MenuFarmSpawn.WakeSpawnId}; check it and delete it by hand.", leftover);
                 }
 
+            // Retired IDs: delete them (only objects under the StoryPoints root, so a same-named object elsewhere is safe).
+            var deleted = new List<string>();
+            foreach (var (retiredId, reason) in DeprecatedPoints)
+                foreach (var leftover in MarkersUnder(story, retiredId))
+                {
+                    if (leftover.childCount > 0)
+                    {
+                        Debug.LogWarning($"[Story Points] '{retiredId}' is retired ({reason}) but has {leftover.childCount} child object(s); not deleted. Check it by hand.", leftover);
+                        continue;
+                    }
+                    deleted.Add($"{retiredId} ({reason})");
+                    Undo.DestroyObjectImmediate(leftover.gameObject);
+                    changed = true;
+                }
+            if (deleted.Count > 0)
+                Debug.Log($"[Story Points] Deleted {deleted.Count} retired point(s) (Ctrl+Z undoes Setup): {string.Join("; ", deleted)}.");
+
             if (changed) EditorSceneManager.MarkSceneDirty(scene);
             FillNpcStatsPoints();
             Undo.CollapseUndoOperations(undoGroup);
@@ -252,6 +294,21 @@ static class StoryPointsSetup
     static Transform[] AllTransforms(Scene scene) => scene.GetRootGameObjects()
         .SelectMany(root => root.GetComponentsInChildren<Transform>(true)).ToArray();
 
+    /// <summary>The point markers of an ID below the StoryPoints root (never the root or a group node).</summary>
+    static Transform[] MarkersUnder(Transform story, string id) => story == null ? new Transform[0] :
+        story.GetComponentsInChildren<Transform>(true)
+            .Where(item => item != story && item.parent != story && MarkerId(item) == id).ToArray();
+
+    /// <summary>The ID a marker carries: StoryPointPlacement.PointId, else NPCPoint.id, else null (plain objects are not markers).</summary>
+    static string MarkerId(Transform item)
+    {
+        string id = item.GetComponent<StoryPointPlacement>()?.PointId;
+        if (string.IsNullOrWhiteSpace(id)) id = item.GetComponent<NPCPoint>()?.id;
+        if (string.IsNullOrWhiteSpace(id) && (item.GetComponent<StoryPointPlacement>() != null || item.GetComponent<NPCPoint>() != null))
+            id = item.name;
+        return string.IsNullOrWhiteSpace(id) ? null : id;
+    }
+
     static Transform[] FindCandidates(Transform[] objects, string id) => objects.Where(item =>
         item.GetComponent<StoryPointPlacement>()?.PointId == id ||
         item.GetComponent<NPCPoint>()?.id == id || item.name == id).ToArray();
@@ -278,9 +335,17 @@ static class StoryPointsSetup
         foreach (var legacyId in MergedSpawnIds)
             foreach (var leftover in FindCandidates(all, legacyId))
                 Debug.LogWarning($"[Story Points] '{legacyId}' was merged into {MenuFarmSpawn.WakeSpawnId}. Run Setup Story Points to migrate, or delete it by hand.", leftover);
-        foreach (var removedId in RemovedIds)
-            foreach (var leftover in FindCandidates(all, removedId))
-                Debug.LogWarning($"[Story Points] '{removedId}' is no longer used by the story outline. You can delete it by hand.", leftover);
+        var storyRoot = scene.GetRootGameObjects().Select(root => root.transform).SingleOrDefault(root => root.name == "StoryPoints");
+        foreach (var (retiredId, reason) in DeprecatedPoints)
+            foreach (var leftover in MarkersUnder(storyRoot, retiredId))
+                Debug.LogWarning($"[Story Points] '{retiredId}' is retired ({reason}). Run Setup Story Points to delete it.", leftover);
+        if (storyRoot != null)
+            foreach (var item in storyRoot.GetComponentsInChildren<Transform>(true))
+            {
+                string markerId = item == storyRoot ? null : MarkerId(item);
+                if (markerId != null && Classify(markerId) == PointStatus.Unknown)
+                    Debug.LogWarning($"[Story Points] '{markerId}' is not in the point list (StoryPoints.md) and not in the retired list. Add it to StoryMasterOutline section 13 + StoryPoints.md + StoryPointsSetup.Points, or delete it.", item);
+            }
 
         var motor = all.Select(item => item.GetComponent<NPCMotor>()).FirstOrDefault(item => item != null);
         var agent = motor != null ? motor.GetComponent<NavMeshAgent>() : null;

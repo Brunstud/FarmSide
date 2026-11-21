@@ -14,6 +14,7 @@ namespace FarmSide.Story
     ///   player_in_bed -&gt; player_in_bed = true;  player_out_of_bed -&gt; player_in_bed = false;
     ///   sleep:start   -&gt; player_asleep = true;   player_awake -&gt; player_asleep = false, player_in_bed = false.
     /// Both keys are read-only for scripts and not saved (a loaded game starts awake, out of bed).
+    /// B1 patch: mode.free (read-only, derived, not saved) is true in free mode: Day 3 onward, Farm Life, Sandbox.
     /// Key conversion: ASCII letters are lower-cased, ':' and any character outside [a-z0-9_] become '.', repeated dots
     /// collapse and outer dots are trimmed. seen.* is saved, held.* is not (what the player holds is not restored).
     /// </summary>
@@ -32,6 +33,8 @@ namespace FarmSide.Story
 
         public const string PlayerInBedKey = "player_in_bed";
         public const string PlayerAsleepKey = "player_asleep";
+        /// <summary>B1 patch: read-only, derived, not saved. True in free mode (see <see cref="StoryMode"/>).</summary>
+        public const string ModeFreeKey = StoryMode.FreeKey;
         public const string SignalInBed = "player_in_bed";
         public const string SignalOutOfBed = "player_out_of_bed";
         public const string SignalSleepStart = "sleep:start";
@@ -50,11 +53,11 @@ namespace FarmSide.Story
         /// <summary>True for keys only the system writes (seen.*, held.*, player_in_bed, player_asleep).</summary>
         public static bool IsSystemKey(string key) => key != null &&
             (key.StartsWith(SeenPrefix, StringComparison.Ordinal) || key.StartsWith(HeldPrefix, StringComparison.Ordinal) ||
-             key == PlayerInBedKey || key == PlayerAsleepKey);
+             key == PlayerInBedKey || key == PlayerAsleepKey || key == ModeFreeKey);
 
         /// <summary>False for system keys that a save file must not keep (held.*, the sleep state).</summary>
         public static bool IsSaved(string key) => key == null ||
-            (!key.StartsWith(HeldPrefix, StringComparison.Ordinal) && key != PlayerInBedKey && key != PlayerAsleepKey);
+            (!key.StartsWith(HeldPrefix, StringComparison.Ordinal) && key != PlayerInBedKey && key != PlayerAsleepKey && key != ModeFreeKey);
 
         /// <summary>Keys scripts may read without declaring them (seen.*, held.*, wait.matched).</summary>
         public static bool IsKnownReadKey(string key) => IsSystemKey(key) || key == WaitMatchedKey;
@@ -142,6 +145,34 @@ namespace FarmSide.Story
                     any = true;
                 }
             return any;
+        }
+    }
+}
+
+namespace FarmSide.Story
+{
+    /// <summary>
+    /// B1 patch: the read-only blackboard key <c>mode.free</c> — "she lives by her routine, no fixed story beat is running".
+    /// True in Farm Life and Sandbox (the entrances call <c>NpcDirector.SetFreeSession(true)</c>) and from Day 3 on in the
+    /// story (the day scripts write <c>day</c>; Day 1-2 stay false so their own beats say good morning / good night).
+    /// Daily reactions (good morning / good night) use it instead of <c>day &gt;= 3</c>.
+    /// </summary>
+    public static class StoryMode
+    {
+        public const string FreeKey = "mode.free";
+        /// <summary>First story day that is free mode.</summary>
+        public const int FreeFromDay = 3;
+
+        public static bool Compute(bool freeSession, Blackboard board) =>
+            freeSession || (board != null && board.GetInt("day", 1) >= FreeFromDay);
+
+        /// <summary>Write mode.free (system write; the key is read-only for scripts).</summary>
+        public static void Mirror(Blackboard board, bool freeSession)
+        {
+            if (board == null) return;
+            bool free = Compute(freeSession, board);
+            if (!board.TryGet(FreeKey, out var current) || current.AsBool != free)
+                board.SetSystem(FreeKey, StoryValue.From(free));
         }
     }
 }

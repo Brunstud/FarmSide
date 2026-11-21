@@ -1,7 +1,7 @@
 # FarmSide 剧情系统（Story System）
 
 负责人：Shicheng（NPC）。代码全部在 `Assets/Shicheng/Story/`。
-本文件每个阶段结束时更新。最后更新：P0（2026-11-21，DSL 扩展、跑步、领路、Day 1 草稿，见第 16 节）。
+本文件每个阶段结束时更新。最后更新：P0 + B1 补丁（2026-11-21，DSL 扩展、跑步、领路、Day 1 草稿、warp、抬头检测、自由模式，见第 16 节）。
 
 ---
 
@@ -152,6 +152,7 @@ GameEvents ►│ NpcStateModel.OnSignal / Tick  → 镜像到 Blackboard  │�
 | `wait <秒>`                                                | 等待。                                                                                                      |
 | `wait_player <米> [timeout=秒] [else=lineId] [nudges=n]`   | 等玩家进入水平距离 ≤ 米。                                                                                  |
 | `wait_signal <模式> [timeout=秒] [else=lineId] [nudges=n]` | 等信号，支持通配 `*` `?`。只计步骤开始之后到达的信号（P3a：加上暂停期间缓冲的信号）。P0：`A\|B` 多选一，命中的信号写进 `wait.matched`。 |
+| `warp <pointId> [face=player\|point] [onlyUnseen=true\|false]` | （B1 补丁）把她瞬移到点位（`NavMeshAgent.Warp`）。`face=point`（默认）取点位的蓝轴朝向，`face=player` 朝向玩家。`onlyUnseen=true`（默认）：只有她当前位置**和**目标点都不在玩家视野里（视锥 ±55°，视线无遮挡）才执行；不满足每 0.25 s 重试，最长 5 s，超时后 warning 并改为走过去。`onlyUnseen=false` 立刻瞬移（用在黑屏中）。身体没有 `IWarpActor` 时直接走过去（警告一次）。 |
 | `wait_until <条件> [timeout=秒] [else=lineId] [nudges=n]` | （P0）等条件成立（每帧判断）。条件是自由文本，只有末尾的 `timeout=` / `else=` / `nudges=` 是选项。常配合 `seen.*` / `held.*`。 |
 | `anim <tag>`                                               | 动作标签，转发给 `NpcLinePlayer.onAction`；P2：Animator 有同名 Trigger / 状态时也会播放。                 |
 | `act <活动> <秒>`                                          | 活动占位：头顶显示标签（来自 activities.csv），持续 N 秒。                                                  |
@@ -337,6 +338,7 @@ P0 的日程（总脉络第 8 节的不重叠版本）：08–10 till（`route:f
 | `item_pickup:<itemId>` / `item_drop:<itemId>`                               | 拿起 / 放下物品                  | 交互 / 物品系统（队友）              | 可疑物：holding_suspicious_item、suspicion +10；P0：`held.<itemId>` = true / false |
 | `sowed:<plotId>:<crop>`                                                       | （P0）播种                       | 农田（Zijian）                        | 自动记 `seen.sowed.<plotId>.<crop>` 和 `seen.sowed.<crop>`（Day 1 两样都种） |
 | `player_in_bed` / `player_out_of_bed` / `sleep:start` / `player_awake`         | （P0）上床 / 下床 / 开始睡 / 醒来 | 床交互与睡眠转场（B2）               | 维护 `player_in_bed`、`player_asleep`；`player_awake` 触发早安（Day 3 起） |
+| `player:look_up`                                                               | （B1 补丁）玩家抬头：相机俯仰角 ≥ 45° 持续 3 s；低于 30° 后可以再次触发（阈值和时长在 NpcStatsConfig 的 Look up 里） | PlayerGazeProbe（自动，挂在 XR 主相机）|
 | `bed_refused` / `bed:locked` / `bed:unlocked`                                 | （P0）床拒绝入睡 / 剧情锁床 / 解锁 | 床（B2）/ 剧情 `emit`                | `bed_locked` 时心声                                                       |
 | `bgm:<id>` / `voice:<id>` / `vision:drowsy` / `sleep:request`                 | （P0）剧情占位：BGM 切换 / 心声 / 视野变暗 / 睡眠转场 | 剧情脚本 `emit`；订阅方待 B2 | 无                                                                        |
 | `gift:<itemId>`                                                               | 把物品交给 NPC                   | 交互系统（队友）                     | 触发 react_gift；**暂不加分**（待手部交互完成）                          |
@@ -703,8 +705,8 @@ think L_d2_mirror nowait
 
 | 任务 | 触发 | 内容 |
 |---|---|---|
-| `react_good_morning`（interrupt=story） | `on=player_awake`，`day >= 3`（Day 1、2 由剧情自己说早安） | 从 `bedroom_door` 走到 `bed_side` 说早安；`wake.after_death` 时直接在床边（待 B2：瞬移），停 1.5 s 再说 |
-| `react_good_night` | `day >= 3`、她的活动是 sleep、玩家没睡也没上床、今晚还没说过 | 找到玩家说 "Good night, Sunshine. Don't stay up too late."，然后日程带她回去睡 |
+| `react_good_morning`（interrupt=story） | `on=player_awake`，`mode.free`（自由模式；Day 1、2 由剧情自己说早安） | 从 `bedroom_door` 走到 `bed_side` 说早安；`wake.after_death` 时在黑屏期间 `warp bed_side face=player onlyUnseen=false`，她已经站在床边，停 1.5 s 再说 |
+| `react_good_night` | `mode.free`、她的活动是 sleep、玩家没睡也没上床、今晚还没说过 | 找到玩家说 "Good night, Sunshine. Don't stay up too late."，然后日程带她回去睡 |
 | `react_bed_refused` | `on=bed_refused`，`bed_locked` | 心声 "I can't sleep… that mirror's still on my mind." |
 | `bedtime_drowsy`（priority=routine，只能被 call） | Day 1–2 的剧情在晚安后 `call` | 60 s 没上床 → 心声 + `emit vision:drowsy`；再 60 s → `emit sleep:request`；期间上床 → 立即 `emit sleep:request` |
 
@@ -712,5 +714,28 @@ think L_d2_mirror nowait
 
 ### 16.8 兼容性
 
-- `INpcActor` 没有改动；新能力都是可选接口（`IGaitActor`、`ILeadActor`），旧实现照常工作（不能跑、不检测反方向）。
+- `INpcActor` 没有改动；新能力都是可选接口（`IGaitActor`、`ILeadActor`、`IWarpActor`），旧实现照常工作（不能跑、不检测反方向）。
 - 现有 DSL、事件、CSV 都向后兼容：旧 lines.csv（没有 tone 列）、旧 schedule.csv（没有 weight 列）照常读取。
+
+### 16.9 B1 补丁：warp、抬头检测、自由模式（2026-11-21）
+
+**warp 指令**（`Core/Warp.cs`，可选接口 `IWarpActor`，NpcActor 已实现）
+
+- 语法见第 2 节 DSL 表。`onlyUnseen` 的判断：玩家主相机的前方 ±55° 视锥内、并且从头部到目标没有碰撞体挡住（她自己的身体和玩家的 Rig 不算挡）才算"看得见"；她的胸口高度和目标点的胸口高度都要在视野外。没有玩家时算"看不见"。
+- 每 0.25 s 重试，最长 5 s；超时 → warning `…the player kept looking for 5 s; walking there instead` → 改成 `goto`（`face=player` 时再 `face player`）。瞬移本身失败（点位不存在、附近没有 NavMesh）也走同样的回退。
+- 步骤被打断（暂停）时，如果已经在走路回退，会停下。
+- 用在：`day1.story` 的 `intro_wake`（先 `warp bedroom_door`，再 `goto bed_side`）；`reactions.story` 的 `react_good_morning` 死后分支（`warp bed_side face=player onlyUnseen=false`，`player_awake` 到来时玩家还在黑屏）。
+- 测试：`FakeActor` 实现了 `IWarpActor`（`Unseen`、`WarpResult` 可设；日志 `warp <id> player|point`）。
+
+**抬头检测 `PlayerGazeProbe`**（`Runtime/PlayerGazeProbe.cs`，纯逻辑在 Core 的 `LookUpDetector`）
+
+- NpcDirector 找到玩家相机时自动把它挂到 XR 主相机上（已有就只更新配置）。
+- 相机俯仰角（由 `transform.forward` 算，向上为正）≥ `lookUpAngle`（45°）连续 `lookUpHoldSeconds`（3 s）→ `StoryBus.Raise("player:look_up")`；之后必须低于 `lookUpResetAngle`（30°）才重新计时、才能再次触发。中途低于 45° 会重新开始计时。
+- 三个数在 `NpcStatsConfig` 的 **Look up** 一栏（`NpcStatsSettings.lookUpAngle / lookUpHoldSeconds / lookUpResetAngle`）。
+- 用在：`d1_stars` 的 `wait_signal player:look_up timeout=45 else=L_d1_stars_look nudges=2`（超时轻轻提醒两次，之后照常继续）。`seen.player.look_up` 也会被自动记录。注意：信号只在**开始等待之后**发出才算数；玩家在她说"Lie down with me?"之前就已经盯着天空超过 3 s 时，要先低头再抬头。
+
+**自由模式 `mode.free`**（`StoryMode`，在 `SignalMemory.cs`）
+
+- 只读黑板键（脚本不能写，不存档，每帧由 Director 刷新）。`true` 的条件：`FreeSession`（Farm Life / Sandbox 入口：`MenuSceneFlow` 调 `NpcDirector.ConfigureFarmSession(sandbox)` → `SetFreeSession`）**或** 剧情里 `day >= 3`（Day 3 及以后；`day` 由各天脚本写）。Day 1–2 的剧情会话是 `false`，早安 / 晚安仍写在剧情节拍里。
+- `react_good_morning`、`react_good_night` 的条件从 `day >= 3` 改成 `mode.free`。校验器把 `mode.free` 当成已知读取键。
+

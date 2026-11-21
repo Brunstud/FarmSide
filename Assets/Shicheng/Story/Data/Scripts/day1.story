@@ -39,8 +39,8 @@ line L_d1_chat_lambs "[shy]The lambs were born this spring. You'll love them." t
 
 task intro_wake once when !d1.wake
   clock jump 8.5 0
-  # 待 B2：开场前把她放在 bedroom_door 门外（瞬移）；现在从当前位置走过去
-  goto bedroom_door
+  # 开场前把她瞬移到 bedroom_door 门外（只在她和门口都不在玩家视野里时；5 秒后还看得到就改成走过去），再走进房间
+  warp bedroom_door
   look player
   say L_d1_wake_oh "[surprised]Oh! You're awake!" tone="pleasantly surprised, bright"   # 噢！你醒啦！
   goto bed_side
@@ -266,6 +266,7 @@ end
 # ---------------------------------------------------------------- D1-08 看星星 21:00 ⭐ 剧情大高峰
 
 line L_d1_stars_come "[shy]There's room right here next to me~" tone="soft, inviting"   # 我旁边还有位置哦~
+line L_d1_stars_look "[shy]Look up… the sky's lovely tonight~" tone="soft, inviting, hushed"   # 抬头看看……今晚的天空很美~
 
 task d1_stars once when d1.graves_done and !d1.stars_done
   clock jump 21
@@ -279,8 +280,8 @@ task d1_stars once when d1.graves_done and !d1.stars_done
   anim lie
   say L_d1_stars_lie "[shy]Lie down with me?" tone="soft, inviting, a little shy"   # 和我一起躺下吧？
   wait_player 2.5 timeout=30 else=L_d1_stars_come nudges=2
-  # 待 B2：玩家在 stargazing_player 附近抬头超过 45° 并保持 3 秒的检测（信号未定义）；现在用「走到她身边后再等 3 秒」代替
-  wait 3
+  # 玩家抬头（俯仰角 ≥ 45° 持续 3 秒）时 PlayerGazeProbe 发出 player:look_up；45 秒没抬头就轻轻提醒（最多 2 次），之后照常继续
+  wait_signal player:look_up timeout=45 else=L_d1_stars_look nudges=2
   emit bgm:stargazing
   wait 5
   say L_d1_stars_names "[joy]See the bright one, just above the trees? I call it Biscuit. And the tiny one beside it is Crumb." tone="playful, dreamy"   # 看到树梢上那颗最亮的吗？我叫它饼干。旁边那颗小小的叫饼干屑。

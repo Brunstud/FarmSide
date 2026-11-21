@@ -21,13 +21,13 @@
 |---|---|
 | 触发 | `BeginDay1()` 直接启动；保险条件 `when !d1.wake` |
 | 点位 | `bedroom_door` → `bed_side`（玩家在 `WakeSpawn`） |
-| 她的行为 | `clock jump 8.5 0`（黑屏中瞬间跳）；走到门外 → 看到玩家 → 走到床边、面向玩家；不等回答；看一眼手表 |
+| 她的行为 | `clock jump 8.5 0`（黑屏中瞬间跳）；`warp bedroom_door`（B1 补丁：她和门口都不在玩家视野里时瞬移，5 s 后还看得到就改成走过去）→ 看到玩家 → 走到床边、面向玩家；不等回答；看一眼手表 |
 | 等待信号 | 无 |
 | 提示 / 超时 | 无 |
 | 台词 | `L_d1_wake_oh`、`L_d1_wake_morning`、`L_d1_wake_blank`、`L_d1_wake_name`、`L_d1_wake_intro` |
 | affection | +2；写 `d1.wake` |
 | 队友信号 | 无 |
-| 待 B2 | 开场前把她瞬移到 `bedroom_door`（现在是从她所在位置走过去，若离得远会走一段时间）；手表挂点（`anim glance_watch` 占位） |
+| 待 B2 | 手表挂点（`anim glance_watch` 占位） |
 
 ### D1-02 开灯（可选）、换工作服（必须） `d1_dress`
 
@@ -120,12 +120,12 @@
 | 触发 | `d1.graves_done and !d1.stars_done` |
 | 点位 | 领路 `house_back` → `stargazing_kuri`；玩家站位 `stargazing_player` |
 | 她的行为 | 躺下（占位）"Lie down with me?"；等玩家到身边；问答式、有停顿；哼童谣；"Let's go home." |
-| 等待信号 | `wait_player 2.5`（30 s × 2 次 `L_d1_stars_come`）；然后**用 3 s 等待代替"抬头 > 45° 保持 3 秒"** |
+| 等待信号 | `wait_player 2.5`（30 s × 2 次 `L_d1_stars_come`）；然后 `wait_signal player:look_up timeout=45 else=L_d1_stars_look nudges=2`（B1 补丁：PlayerGazeProbe 在相机俯仰角 ≥ 45° 持续 3 s 时发出；超时提醒两次后照常继续） |
 | BGM | `emit bgm:stargazing` |
-| 台词 | `L_d1_stars_follow`、`L_d1_stars_lie`、`L_d1_stars_names`、`L_d1_stars_before`、`L_d1_stars_hum`、`L_d1_stars_glad`、`L_d1_stars_home` |
+| 台词 | `L_d1_stars_follow`、`L_d1_stars_lie`、`L_d1_stars_look`（抬头提醒）、`L_d1_stars_names`、`L_d1_stars_before`、`L_d1_stars_hum`、`L_d1_stars_glad`、`L_d1_stars_home` |
 | 心声 | "…I'm getting sleepy."（`think L_d1_think_sleepy`，淡蓝心声字幕，不配音） |
 | affection | +15；写 `d1.stars_done` |
-| 待 B2 | 躺姿 `anim lie`、抬头检测（没有对应信号，需新增，见决策记录）、BGM_Player 订阅 `bgm:*`、哼唱音频 |
+| 待 B2 | 躺姿 `anim lie`、BGM_Player 订阅 `bgm:*`、哼唱音频 |
 
 ### D1-09 晚安 `d1_goodnight` + 睡前约束 `d1_bedtime`
 

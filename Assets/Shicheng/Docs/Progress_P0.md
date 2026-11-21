@@ -164,10 +164,81 @@
 
 - Day 1 依赖的队友信号（Day1_BeatSheet.md 第 2 节）都还没有；新约定 `sowed:<plotId>:<crop>`、`player_in_bed` 等需要发给 Yunfan / Zijian / B2。
 - 占位：坐 / 躺 / 跪 / 接物 / 歪头 / 看手表的 `anim`、`bgm:stargazing`、`vision:drowsy`、`sleep:request` 都没有订阅方，运行时什么也不发生（不会报错）。
-- 开场她从当前位置**走到** `bedroom_door`（没有瞬移指令）；死后早晨"已经在床边"同理。
-- 看星星的"抬头 45° 保持 3 秒"用 3 秒等待代替；墓地两句注视台词已定义未播放；"对没耕过的地施肥"没有信号。
+- ~~开场她从当前位置走到 `bedroom_door`；死后早晨"已经在床边"同理~~ → B1 补丁已用 `warp` 解决。
+- ~~看星星的抬头检测用 3 秒等待代替~~ → B1 补丁已改为 `player:look_up`；墓地两句注视台词已定义未播放；"对没耕过的地施肥"没有信号。
 - `act` 是阻塞的：清扫时她先扫 8 秒再等玩家，不能边扫边等。
 - 日程仍是"第一个覆盖当前时刻的时段"，`weight` 只解析未使用（P1）；头顶标签显示为 "[Cooking…]"（带方括号）。
-- Farm Life / Sandbox 下 `day` = 1，早安 / 晚安反应不会触发（只在 Day 3 起）。
+- ~~Farm Life / Sandbox 下早安 / 晚安不触发~~ → B1 补丁改用 `mode.free`。
 - Run 片段的脚步相位没有与 Walk 对齐（过渡 0.25–0.3 s 混合）；Run → 停止走的是 StopWalk 片段。需要在真机上看效果，必要时调 `runToWalkDistance`。
 - 状态系统仍是旧的（longing / mask_crack）；affection 只是脚本变量，等 P1 迁移。
+
+## 9. B1 补丁（2026-11-21）
+
+规则同前：只改 `Assets/Shicheng/`，不动 git，场景改动都是编辑器菜单命令。离线编译 0 错误；离线测试 **PASS 186 / FAIL 8**（失败的 8 个与基线相同，都是离线环境限制；新增 20 个用例全过）。
+
+### 9.1 完成了什么
+
+1. **warp 瞬移指令**：`warp <pointId> [face=player|point] [onlyUnseen=true|false]`。默认只在她和目标点都不在玩家视野（±55°、无遮挡）时瞬移；每 0.25 s 重试，最长 5 s，超时 warning 并改为走过去。用在 `day1.story` 开场（`warp bedroom_door` → `goto bed_side`）和死后早晨（`warp bed_side face=player onlyUnseen=false`）。
+2. **抬头检测**：新组件 `PlayerGazeProbe`（NpcDirector 自动挂到 XR 主相机）：俯仰角 ≥ 45° 持续 3 s 发 `player:look_up`，低于 30° 后可再触发；阈值在 NpcStatsConfig 的 Look up 一栏。`d1_stars` 用 `wait_signal player:look_up timeout=45 else=L_d1_stars_look nudges=2` 替换了 `wait 3`。
+3. **自由模式早晚安**：新只读黑板键 `mode.free`（Day 3 起、Farm Life、Sandbox）；`react_good_morning`、`react_good_night` 改用它。Day 1–2 的早晚安仍在剧情节拍里。
+4. **点位清理**：审计 26 个点位 + 场景残留，结果见下；`Setup Story Points` 现在会**删除**场景里残留的废弃点位（Undo 可撤销，Console 列出）；`Validate Story Points` 对"不在清单也不在废弃列表"的点位警告；StoryMasterOutline 第 13 节与 StoryPoints.md 的两张表逐字一致（`StoryPointsSetupTests` 检查）。
+5. **TODO**：P2 加了"任务板 prefab"。
+
+### 9.2 修改 / 新增文件
+
+- `Story/Core/Warp.cs`（新）：`IWarpActor`、`ViewCone`（±55°）、`LookUpDetector`、`WarpStep`。
+- `Story/Core/StoryParser.cs`：`warp` 指令（选项检查、错误提示）。
+- `Story/Core/SignalMemory.cs`：新增 `StoryMode`（`mode.free`）；`mode.free` 加入只读系统键（不存档，校验器当已知键）。
+- `Story/Core/Director.cs`：`FreeSession` 属性；每次 Tick 先刷新 `mode.free`。
+- `Story/Core/NpcState.cs`（`NpcStatsSettings`）：`lookUpAngle`（45）、`lookUpHoldSeconds`（3）、`lookUpResetAngle`（30）。
+- `Story/Runtime/PlayerGazeProbe.cs`（新）；`Story/Runtime/NpcActor.cs`：实现 `IWarpActor`（视锥 + 射线遮挡判断，`WarpTo` + 点位朝向）；`Story/Runtime/NpcDirector.cs`：`SetFreeSession`（`ConfigureFarmSession(sandbox)` 调用；Sandbox / Farm Life = 自由会话）、找到玩家时挂 `PlayerGazeProbe`。
+- `Story/Data/Scripts/day1.story`：开场 `warp bedroom_door`；看星星 `wait_signal player:look_up`；新增台词 `L_d1_stars_look`（带 tone）。
+- `Story/Data/reactions.story`：早安 / 晚安条件 `mode.free`；死后分支 `warp bed_side face=player onlyUnseen=false`。
+- `Scripts/Editor/StoryPointsSetup.cs`：`DeprecatedPoints`（替代 `RemovedIds`）、`Classify`、Setup 删除废弃点位、Validate 的"未知点位"警告。
+- `Story/Tests/EditMode/B1PatchTests.cs`（新，20 个用例）、`Story/Tests/EditMode/TestSupport.cs`（FakeActor 实现 `IWarpActor`）、`Story/Tests/EditMode/P0DailyTests.cs`（死后早晨改为断言 `warp`）、`Scripts/Editor/Tests/StoryPointsSetupTests.cs`（新，6 个用例，需在 Unity 里跑）。
+- 文档：`StorySystem.md`（DSL 表、信号表、16.7、新增 16.9）、`StoryPoints.md`、`StoryMasterOutline.md`（0.3、第 11、13 节）、`Day1_BeatSheet.md`、`TODO_Shicheng.md`、本文件。
+
+### 9.3 决策记录
+
+| 问题 | 选择 | 理由 |
+|---|---|---|
+| `mode.free` 由谁设置 | 入口（`ConfigureFarmSession`）设会话标志；Director 每帧 `= 会话标志 or day >= 3` | Day 3 起的"自由模式"没有单独的入口，`day` 本来就由各天脚本写；Farm Life / Sandbox 在入口设 |
+| `warp` 的"看得见" | 头部前向 ±55° 且射线无遮挡；她（胸口）和目标点（胸口高度）都要不可见 | 与总脉络里 stalk / blink 的 ±55° 视锥一致 |
+| 5 s 超时 | warning + `goto`（face=player 时再 face player） | 任务不能卡在瞬移上；与 goto 同样的不可达超时规则 |
+| 抬头计时 | 低于 45° 就重新计时；触发后必须低于 30° 才重新武装 | 规格"≥45° 持续 3 s、低于 30° 后重新计时" |
+| 抬头信号错过 | `wait_signal` 只认等待开始之后的信号 | 与现有信号语义一致；超时 else 兜底 |
+| 删除废弃点位的范围 | 只删 `StoryPoints` 根节点下、带 `StoryPointPlacement` / `NPCPoint` 的点位；有子物体的跳过并警告 | 不会误删场景里其他同名物体 |
+| `Day2_WakeSpawn` / `FarmLife_PlayerSpawn` | 仍走原来的迁移规则（同位置才删），不并入"直接删除" | 要求 WakeSpawn 迁移逻辑不变 |
+| 点位审计结论 | 26 个全部保留；没有"无使用方且无节拍"的点位 | 有 10 个点位暂时没有代码 / 脚本使用，但总脉络 v0.3 都有明确节拍（D1-07/08、D2-04、D3-00/01/04、第 5 节） |
+
+### 9.4 点位审计表
+
+保留（26，使用方和节拍见 StoryPoints.md「点位审计与已废弃 ID」）：
+
+| 有代码 / 脚本 / 配置在用（16） | 暂无使用方，总脉络有明确节拍（10） |
+|---|---|
+| WakeSpawn、ending_return_spawn、ending_b_kuri_wait、bedroom_door、bed_side、living_room、fireplace、farmhouse_door、sheep_pen、farm_field、kitchen_stove、dining_table、house_back、stargazing_kuri、cemetery、study_room | Chase1_Checkpoint（第 5 节）、kitchen_counter（D2-04）、knife_rack（D3-04 / 第 5 节）、task_board_kuri、task_board（D3-00/01）、basement_entrance、maze_entrance、maze_return_gate（5.1）、grave_memory（D1-07）、stargazing_player（D1-08） |
+
+删除（废弃 ID，Setup 时从场景里删）：
+
+| ID | 场景里现状 | 原因 |
+|---|---|---|
+| `mirror_search` | 在（有标记） | 手镜在扫地时被找到（`item_found:hand_mirror`），不需要点位 |
+| `tea_table` | 在 | 合并进 `dining_table` |
+| `stargazing` | 在 | 拆成 `stargazing_kuri` + `stargazing_player` |
+| `front_gate` | 在（标记 + NPCPoint） | 正门复用 `Zijian_Outdoor/Front Key Gate`；追逐入口是 `maze_entrance` |
+| `front_gate_alarm` | 在 | 警报是信号；追逐重生用 `Chase1_Checkpoint` |
+| `midnight_cemetery` | 场景里没有 | 合并进 `cemetery`（只留在废弃列表里防止以后又出现） |
+
+迁移 / 合并（逻辑不变）：`Day1_PlayerSpawn` → 改名 `WakeSpawn`；`Day2_WakeSpawn`、`FarmLife_PlayerSpawn` 与 WakeSpawn 同位置才自动删。
+
+### 9.5 需要在 Unity 里执行的命令与测试（按顺序）
+
+1. 等 Unity 重新编译，确认 Console 没有编译错误。
+2. **Test Runner → EditMode → Run All**：重点看新增的 `B1PatchTests`（20）、`StoryPointsSetupTests`（6，Editor 程序集）、`P0DailyTests.AfterADeathSheIsAlreadyByTheBed`（已改）；以及基线里离线跑不了的 8 个（SaveTests ×6、VoiceTests.ManifestJsonRoundTrip、ParserTests.ShippedTestScriptValidatesAgainstShippedLines）。
+3. **FarmSide → Open All Scenes**，然后 **FarmSide → Tools → Build → NPC → Setup Story Points**：Console 会列出被删除的废弃点位（`mirror_search`、`tea_table`、`stargazing`、`front_gate`、`front_gate_alarm`）；不对可以 Ctrl+Z 撤销；确认后保存 Shicheng_NPC。
+4. **FarmSide → Tools → Validation → Story → Validate Story Points**：不应再出现废弃 ID 或"不在清单"的警告（其余未摆放 / 未确认的点位警告是原有的）。
+5. **FarmSide → Tools → Validation → Story → Validate All Scripts**：day1.story、reactions.story 0 错误。
+6. 进 Play 走 Day 1 开场：她应该在你睁眼前出现在 `bedroom_door`（若 5 s 内一直被看到会警告并走过去）；到看星星时抬头 3 s 触发 `player:look_up`（StoryDebugOverlay 的信号列表能看到）。Quest 上实测 45° / 3 s 的手感，必要时改 NpcStatsConfig 的 Look up。
+7. 自由模式：Farm Life / Sandbox 里发 `player_awake` 信号（debug overlay）应触发早安；Day 1–2 不应触发。
+

@@ -70,6 +70,9 @@ namespace FarmSide.Story
         /// <summary>How long an on=&lt;signal&gt; trigger stays valid while the task cannot start yet.</summary>
         public float TriggerWindow = 10f;
         public bool AutoRunStory = true;
+
+        /// <summary>B1 patch: the session is Farm Life / Sandbox (free mode from the start). Feeds the read-only key mode.free (see <see cref="StoryMode"/>).</summary>
+        public bool FreeSession;
         public bool AutoRunReactions = true;
         /// <summary>P0: record every posted signal on the blackboard (seen.* / held.*, see <see cref="SignalMemory"/>).</summary>
         public bool RecordSignals = true;
@@ -218,6 +221,7 @@ namespace FarmSide.Story
 
         void TickLayers()
         {
+            StoryMode.Mirror(Board, FreeSession);   // mode.free: session flag or day >= 3 (before conditions are evaluated)
             if (!Actor.IsReady) return;
 
             // 1. candidates

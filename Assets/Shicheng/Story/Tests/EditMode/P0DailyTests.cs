@@ -80,7 +80,8 @@ namespace FarmSide.Story.Tests
             d.PostSignal("player_awake");
             d.Tick();
             Assert.AreEqual(0, actor.Count("goto bedroom_door"));
-            Assert.AreEqual(1, actor.Count("goto bed_side"));
+            Assert.AreEqual(0, actor.Count("goto bed_side"), "B1 patch: she is warped to the bed, not walking");
+            Assert.AreEqual(1, actor.Count("warp bed_side player"), "warp bed_side face=player onlyUnseen=false");
             actor.Now = 2;
             d.Tick();
             Assert.AreEqual(1, actor.Count("say L_r_morning_after"));

@@ -420,6 +420,21 @@ namespace FarmSide.Story
                 case "lead":
                     return ParseLead(args, attrs, error);
 
+                case "warp":
+                {
+                    // B1 patch: warp <pointId> [face=player|point] [onlyUnseen=true|false]
+                    const string usage = "warp <pointId> [face=player|point] [onlyUnseen=true|false]";
+                    if (!Args(1, 1, usage)) return null;
+                    var warp = new WarpStep { PointId = args[0].Text };
+                    foreach (var kv in attrs)
+                    {
+                        if (kv.Key == "face" && (kv.Value == "player" || kv.Value == "point")) warp.FacePlayer = kv.Value == "player";
+                        else if (kv.Key == "onlyUnseen" && (kv.Value == "true" || kv.Value == "false")) warp.OnlyUnseen = kv.Value == "true";
+                        else { error($"bad option '{kv.Key}={kv.Value}' — usage: {usage}"); return null; }
+                    }
+                    return warp;
+                }
+
                 case "think":
                 {
                     // P0: the player's inner voice. Same forms as say (no tone: inner voice is not voiced).

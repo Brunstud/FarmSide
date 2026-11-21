@@ -2,17 +2,17 @@
 
 > 相关文档：[StoryMasterOutline.md](StoryMasterOutline.md)、[StoryPoints.md](StoryPoints.md)、[KuriStateSystem.md](KuriStateSystem.md)、[Finale.md](Finale.md) 的 M7 节。
 > 规则：每完成一项就删掉它；没完成的继续保留。每次开始新任务前先看一遍。按轻重缓急排序。
-> 最后更新：2026-11-21（P0 无人值守：点位同步、DSL 扩展、跑步、领路、Day 1 草稿；进度见 [Progress_P0.md](Progress_P0.md)）
+> 最后更新：2026-11-21（P0 无人值守 + B1 补丁：warp、抬头检测、自由模式早晚安、点位清理；进度见 [Progress_P0.md](Progress_P0.md)）
 
 ## P0：Day 1 能跑起来的前提
 - [ ] 审阅 [Day1_BeatSheet.md](Day1_BeatSheet.md) 和 `day1.story` 英文草稿（77 句，带 tone 和中文对照），在 Unity 里走一遍 Day 1
 - [ ] 在 Unity 里执行 **Setup Story Points**（WakeSpawn 迁移）并摆放新点位（见本页末尾）；执行 **Add Run To Locomotion Animator** 并检查 Run 状态和过渡
 - [ ] 把 Day 1 需要的信号发给 Yunfan 和 Zijian（清单见 Day1_BeatSheet.md 第 2 节；新约定 `sowed:<plotId>:<crop>`、`player_in_bed`）
-- [ ] Day 1 待补的信号（总脉络未定义）：看星星时"抬头 > 45° 保持 3 秒"、扫墓时"看向某块墓"、"对没耕过的地施肥"
-- [ ] DSL：非阻塞的 `act`（边做边等）；开场把她瞬移到 `bedroom_door` 的指令（现在是走过去）
+- [ ] Day 1 待补的信号（总脉络未定义）：扫墓时"看向某块墓"、"对没耕过的地施肥"（看星星的"抬头 45° / 3 秒"已由 PlayerGazeProbe 实现，在 Quest 上实测阈值）
+- [ ] DSL：非阻塞的 `act`（边做边等）
 - [ ] 🆕 **门感应** NPCDoorSensor，放在 `_Shared`，需要授权；包括追逐时在门前停 0.8 秒的模式
 - [ ] 🆕 **坐、躺**两种姿态，加上**道具挂点**（茶杯）和**接物**
-- [ ] 早安 / 晚安反应、睡前犯困、锁床心声：P0 已写进 reactions.story（见 StorySystem.md 16.7）。待 B2：床发 `player_in_bed` / `player_out_of_bed` / `bed_refused`，睡眠转场发 `sleep:start` / `player_awake` 并订阅 `vision:drowsy` / `sleep:request`；死后早晨"她已经在床边"需要瞬移；Farm Life 下 `day` 是 1，早安/晚安不触发（待定）
+- [ ] 早安 / 晚安反应、睡前犯困、锁床心声：P0 已写进 reactions.story（见 StorySystem.md 16.7）。待 B2：床发 `player_in_bed` / `player_out_of_bed` / `bed_refused`，睡眠转场发 `sleep:start` / `player_awake` 并订阅 `vision:drowsy` / `sleep:request`；死后早晨"她已经在床边"（B1 补丁已用 `warp`，等 B2 在黑屏时发 `player_awake`）；Farm Life / Sandbox / Day 3 起的早晚安已改用 `mode.free`
 - [ ] 玩家心声字幕（`think`，P0 已实现）：在 Quest 上确认位置 / 大小 / 颜色；决定 Finale 的 EntryGate 是否改用 PlayerVoiceSubtitle
 - [ ] 🆕 **睡眠转场**：上床（22:00 以后）→ 第二天 08:30 醒来
 - [ ] 🆕 **手表**：只有时针，下面刻名字
@@ -30,6 +30,7 @@
 
 
 ## P2：Day 3 的自由模式
+- [ ] 🆕 **任务板 prefab**：板子模型 + 任务列表 UI，摆在 `task_board` 锚点上（朝向取锚点蓝轴，中心高度约 1.4 m）。目前只有点位（`task_board`、`task_board_kuri`），还没有 prefab，后面再做；外观和交互（只显示还是可点）见"待讨论"
 - [ ] 🆕 **任务板**（道具放在 `task_board`）和**委托系统**：最多 3 个任务；没有任务时布置任务是她的最高优先级；按完成速度分档加 trust；完成时加 affection
 - [ ] 🆕 **找人和查看**：两个独立计时器（affection / P 值）→ `kuri:checkin` → control 决定方式，affection 决定台词
 - [ ] 🆕 **"嗯？"警告**：detection 到 50 时

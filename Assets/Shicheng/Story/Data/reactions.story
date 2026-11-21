@@ -81,8 +81,8 @@ end
 # ---------------------------------------------------------------- P0: daily morning / night (StoryMasterOutline 0.3, 0.4)
 # Sleep-state signals come from the bed / sleep transition (B2): player_in_bed, player_out_of_bed, sleep:start,
 # player_awake. The Director keeps the read-only keys player_in_bed and player_asleep (see StorySystem.md 16.7).
-# Day 1 and Day 2 greet the player inside their own story beats, so these reactions start on Day 3 (key day, set by
-# the day scripts). bed_locked is a script key: set it and emit bed:locked / bed:unlocked for the bed.
+# Day 1 and Day 2 greet the player inside their own story beats, so these reactions only run in free mode: the read-only
+# key mode.free (Day 3 onward, Farm Life, Sandbox; see StorySystem.md 16.9). bed_locked is a script key: set it and emit bed:locked / bed:unlocked for the bed.
 
 var bed_locked false
 var wake.after_death false
@@ -90,11 +90,11 @@ var night.greeted false
 
 # 9. Good morning: every time the player wakes up she comes in from the bedroom door (no knocking).
 #    After a death the player opens their eyes and she is already standing by the bed, watching.
-task react_good_morning priority=reaction interrupt=story cooldown=60 on=player_awake when day >= 3
+task react_good_morning priority=reaction interrupt=story cooldown=60 on=player_awake when mode.free
   set night.greeted false
   if wake.after_death
-    # 待 B2：她已经站在床边看着你（开场前瞬移到 bed_side）；现在走过去
-    goto bed_side
+    # 死后的早晨：她已经站在床边看着你。玩家还在黑屏时直接瞬移到 bed_side（不检查视野），朝向玩家
+    warp bed_side face=player onlyUnseen=false
     face player
     look player
     wait 1.5
@@ -111,7 +111,7 @@ task react_good_morning priority=reaction interrupt=story cooldown=60 on=player_
 end
 
 # 10. Good night: when she goes to sleep and the player is still up, she finds them first.
-task react_good_night priority=reaction cooldown=600 when day >= 3 and activity == "sleep" and !player_asleep and !player_in_bed and !night.greeted
+task react_good_night priority=reaction cooldown=600 when mode.free and activity == "sleep" and !player_asleep and !player_in_bed and !night.greeted
   approach player
   face player
   look player
