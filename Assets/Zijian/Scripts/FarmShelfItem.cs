@@ -63,4 +63,12 @@ public sealed class FarmShelfItem : MonoBehaviour
         transform.SetParent(slot, false);
         transform.SetLocalPositionAndRotation(homePosition, homeRotation);
     }
+
+    internal void ReturnToSlot()
+    {
+        if (grab.isSelected) return;
+        FarmCare.ReturnBody(body, slot.TransformPoint(homePosition), slot.rotation * homeRotation);
+        body.isKinematic = true;
+        body.useGravity = false;
+    }
 }

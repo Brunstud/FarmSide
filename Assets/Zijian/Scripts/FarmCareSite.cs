@@ -190,6 +190,42 @@ public sealed class FarmCareSite : MonoBehaviour
         state.integrity += 20;
         FarmActionAudio.Play(FarmActionAudio.Cue.Repair, this, position);
         farm.Refresh();
+        if (state.integrity == 100)
+        {
+            PlayRoofSparkles(position);
+            farm.ShowRecovery("Shelter complete. All three sections repaired!", position);
+        }
+    }
+
+    void PlayRoofSparkles(Vector3 support)
+    {
+        var emitter = new GameObject("Roof completion sparkles");
+        emitter.transform.SetParent(transform, false);
+        emitter.transform.position = support + transform.up * .85f;
+        emitter.transform.rotation = Quaternion.LookRotation(transform.up, transform.forward);
+        var particles = emitter.AddComponent<ParticleSystem>();
+        particles.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
+        var main = particles.main;
+        main.loop = false;
+        main.playOnAwake = false;
+        main.duration = .1f;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(.55f, 1.1f);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(.35f, 1f);
+        main.startSize = new ParticleSystem.MinMaxCurve(.07f, .15f);
+        main.startRotation = new ParticleSystem.MinMaxCurve(-.45f, .45f);
+        main.stopAction = ParticleSystemStopAction.Destroy;
+        var shape = particles.shape;
+        shape.shapeType = ParticleSystemShapeType.Cone;
+        shape.angle = 42f;
+        shape.radius = .38f;
+        var emission = particles.emission;
+        emission.rateOverTime = 0;
+        var size = particles.sizeOverLifetime;
+        size.enabled = true;
+        size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0, 1, 1, 0));
+        particles.GetComponent<ParticleSystemRenderer>().sharedMaterial = Resources.Load<Material>("ShelterSparkle");
+        particles.Play();
+        particles.Emit(24);
     }
 
     public void Work()
@@ -208,8 +244,8 @@ public sealed class FarmCareSite : MonoBehaviour
                     }
                     return;
                 }
-                farm.CollectCrop(state.tomato, 2);
-                farm.Unlock(3, "Repair unlocked. Visit the shelter.", modelAnchor.position);
+                farm.CollectCrop(state.tomato, modelAnchor.position);
+                farm.Unlock(3, "Repair unlocked. Restore all three roof sections.", modelAnchor.position);
                 FarmActionAudio.Play(FarmActionAudio.Cue.Harvest, this, modelAnchor.position);
                 state = default;
                 break;

@@ -292,15 +292,16 @@ public static class FarmCarePlayValidation
     {
         var animals = farm.transform.root.GetComponentsInChildren<Animator>().Where(a =>
             a.runtimeAnimatorController && a.runtimeAnimatorController.name.EndsWith(" pasture")).ToArray();
-        Require(animals.Length == 3, "Animated cow and two sheep in the outdoor pen");
+        Require(animals.Length == 4, "Two animated cows and two sheep in the outdoor pen");
         foreach (var animal in animals)
         {
             animal.cullingMode = AnimatorCullingMode.AlwaysAnimate;
             var skin = animal.GetComponentInChildren<SkinnedMeshRenderer>();
             var bones = skin.bones;
+            bool cow = animal.name == "Cow";
             var clip = animal.runtimeAnimatorController.animationClips.Single(c =>
-                c.name.EndsWith(animal.name == "Cow" ? "|WalkSlow" : "|Jump"));
-            string state = clip.name.Split('|').Last();
+                cow ? c.name.EndsWith("|WalkSlow") : c.name == "Sheep walk");
+            string state = cow ? "WalkSlow" : "Walk";
             animal.Play(state, 0, .13f);
             animal.Update(0);
             var before = bones.Select(b => b.localRotation).ToArray();
@@ -312,7 +313,7 @@ public static class FarmCarePlayValidation
 
     static void VerifyCowWandering(FarmCare farm)
     {
-        var cow = farm.transform.root.GetComponentInChildren<FarmCowWalk>();
+        var cow = farm.transform.root.Find("Animal Area/Cow").GetComponent<FarmFeedingWalk>();
         var pen = cow.transform.parent.Find("Paddock Ground");
         var body = cow.GetComponent<BoxCollider>();
         var random = UnityEngine.Random.state;
@@ -432,6 +433,10 @@ public static class FarmCarePlayValidation
             var sites = farm.GetComponentsInChildren<FarmCareSite>();
             var beds = sites.Where(s => s.name.Contains("Bed")).ToArray();
             Require(beds.Length == 6, "Expected six beds");
+            // Reserve the bottom-left plot for the first-till discovery check below.
+            int clueIndex = Array.FindIndex(beds, b => b.transform.parent.name == "Planting Bed 01");
+            Require(clueIndex >= 0, "Bottom-left planting bed exists");
+            (beds[3], beds[clueIndex]) = (beds[clueIndex], beds[3]);
             var bed = beds[0];
             void ExpectHint(string text)
             {
@@ -556,7 +561,7 @@ public static class FarmCarePlayValidation
             HoverHint(PlantTarget(beds[1]), "Pick the ripe crop by hand.");
             HandHarvest(beds[1], direct);
             Require(farm.Tomatoes == 2 && farm.TomatoSeeds == 3 && farm.Carrots == 0, "Fertilized dry crop harvestable next morning");
-            ExpectHint("Repair unlocked. Visit the shelter.");
+            ExpectHint("Repair unlocked. Restore all three roof sections.");
             ExpectMastery(3);
             HoverHint(support, "Select post. Use 1 log + 1 stone.");
             Require(!compost.activeSelf, "Harvest clears compost");
@@ -584,6 +589,8 @@ public static class FarmCarePlayValidation
             var roof = farm.transform.root.Find("Animal Area/Prebuilt Animal Shelter/Repairable Roof");
             void ExpectRoof(int stages)
             {
+                Require(repairSite.GetComponentsInChildren<ParticleSystem>().Count(p => p.name == "Roof completion sparkles")
+                    == (stages == 3 ? 1 : 0), "One completion burst on the final repair only");
                 Require(repairAnchor.childCount == 0, "Repairs only build the roof");
                 Require(roof && roof.gameObject.activeInHierarchy == (stages > 0), "Roof visibility at repair " + stages);
                 Require(roof.GetComponentsInChildren<BoxCollider>(true).Count(c => c.enabled && c.gameObject.activeInHierarchy) == (stages > 0 ? 3 : 0),
@@ -671,7 +678,8 @@ public static class FarmCarePlayValidation
                 "Unlock sound is at the key");
             frontGate.TryUseKey(frontGate.RequiredKey);
             Require(Sounds("Unlock").Length == 1, "Repeated key contact is silent");
-            var clueBed = beds.Single(b => b.transform.parent.name == "Planting Bed 03");
+            Require(!farm.GetComponentInChildren<FarmBuriedNote>(), "Other tilled plots contain no clue");
+            var clueBed = beds[3];
             UseItem(clueBed, "Hoe");
             var note = farm.GetComponentsInChildren<FarmBuriedNote>().Single();
             var noteGrab = note.GetComponent<XRGrabInteractable>();

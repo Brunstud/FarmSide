@@ -87,14 +87,14 @@ public static class OutdoorNavMeshSetup
         int notWalkable = NavMesh.GetAreaFromName("Not Walkable");
         if (notWalkable < 0) throw new InvalidOperationException("Not Walkable navigation area is missing.");
         Physics.SyncTransforms();
-        // The outdoor level is flat. Elevated solid geometry must still obstruct
-        // paths, but its tops (mountains, roofs, walls, props) must not become paths.
+        // Explicitly authored walkable terrain can rise above the meadow.
         foreach (var solid in root.GetComponentsInChildren<Collider>(true))
         {
             if (!solid.enabled || solid.isTrigger || !solid.gameObject.activeInHierarchy
                 || solid.bounds.max.y <= root.position.y + .5f
                 || solid.GetComponentInParent<XRBaseInteractable>() != null) continue;
             var modifier = solid.GetComponent<NavMeshModifier>();
+            if (modifier != null && modifier.overrideArea && modifier.area == NavMesh.GetAreaFromName("Walkable")) continue;
             if (modifier == null) modifier = Undo.AddComponent<NavMeshModifier>(solid.gameObject);
             Undo.RecordObject(modifier, "Mark elevated outdoor geometry not walkable");
             modifier.overrideArea = true;

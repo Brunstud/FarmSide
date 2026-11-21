@@ -3,7 +3,7 @@ using UnityEngine.SceneManagement;
 
 internal static class FarmActionAudio
 {
-    internal enum Cue { Till, Plant, Water, Fertilize, Harvest, CollectLog, Mine, Repair, Equip, Unlock, Unbolt }
+    internal enum Cue { Till, Plant, Water, Fertilize, Harvest, CollectLog, Mine, Repair, Equip, Unlock, Unbolt, Moo, Baa }
 
     static readonly AudioClip[] clips = new AudioClip[System.Enum.GetValues(typeof(Cue)).Length];
 

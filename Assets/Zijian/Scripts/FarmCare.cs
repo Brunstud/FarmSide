@@ -4,6 +4,8 @@ public sealed class FarmCare : MonoBehaviour
 {
     [SerializeField] FarmSupplyShelf shelf;
     [SerializeField] FarmHarvestShelf harvestShelf;
+    [SerializeField] GameObject farmerTrophy, cowTrophy, sheepTrophy;
+    int plantsHarvested, milkings, shearings;
     public int Day { get; private set; } = 1;
     struct Stock
     {
@@ -21,6 +23,8 @@ public sealed class FarmCare : MonoBehaviour
     public int Stone => stock.stone;
     public int Fertilizer => stock.fertilizer;
     FarmCareSite[] sites;
+    FarmShelfItem[] pickups;
+    float nextVoidCheck;
 
     public int Mastery { get; private set; }
     internal bool CanPlant => Mastery >= 1;
@@ -70,15 +74,43 @@ public sealed class FarmCare : MonoBehaviour
 
     void Update()
     {
+        if (Time.unscaledTime >= nextVoidCheck)
+        {
+            nextVoidCheck = Time.unscaledTime + .5f;
+            RecoverPickups(transform.position.y - 30f);
+        }
         if (recoveryHint && recoveryHint.Visible && Time.unscaledTime >= hideHintAt)
             recoveryHint.Hide();
     }
 
     void Awake()
     {
+        pickups = GetComponentsInChildren<FarmShelfItem>(true);
         sites = GetComponentsInChildren<FarmCareSite>(true);
         foreach (var site in sites) site.Initialize(this);
         Refresh();
+    }
+
+    public void ResetOutdoorItems() => RecoverPickups(float.PositiveInfinity);
+
+    void RecoverPickups(float belowY)
+    {
+        foreach (var item in pickups)
+            if (item && item.isActiveAndEnabled && item.transform.position.y < belowY)
+                item.ReturnToSlot();
+        harvestShelf.RecoverItems(belowY);
+    }
+
+    internal static void ReturnBody(Rigidbody body, Vector3 position, Quaternion rotation)
+    {
+        if (!body.isKinematic)
+        {
+            body.linearVelocity = Vector3.zero;
+            body.angularVelocity = Vector3.zero;
+        }
+        body.transform.SetPositionAndRotation(position, rotation);
+        body.position = position;
+        body.rotation = rotation;
     }
 
     public void NextDay() => BeginDay(Day + 1);
@@ -110,9 +142,15 @@ public sealed class FarmCare : MonoBehaviour
 
     internal void CollectWood() => stock.wood++;
     internal void CollectStone() => stock.stone++;
-    internal void CollectCrop(bool tomato, int yield)
+    internal void CollectCrop(bool tomato, Vector3 position)
     {
+        int yield = plantsHarvested >= 3 ? 4 : 2;
         harvestShelf.Harvest(tomato, yield);
+        if (++plantsHarvested == 3)
+        {
+            if (farmerTrophy) farmerTrophy.GetComponent<FarmTrophy>().Illuminate();
+            ShowRecovery("Farmer Master! Future harvests give four.", position);
+        }
         if (tomato)
         {
             stock.tomatoes += yield;
@@ -123,6 +161,19 @@ public sealed class FarmCare : MonoBehaviour
             stock.carrots += yield;
             stock.carrotSeeds++;
         }
+    }
+
+    internal void RecordAnimalCare(bool milking, Vector3 position)
+    {
+        int count = milking ? ++milkings : ++shearings;
+        if (count == 2)
+        {
+            var trophy = milking ? cowTrophy : sheepTrophy;
+            if (trophy) trophy.GetComponent<FarmTrophy>().Illuminate();
+        }
+        string message = milking ? "Cow milked." : "Sheep sheared.";
+        if (count == 2) message += milking ? " Friend of Cow!" : " Friend of Sheep!";
+        ShowRecovery(message, position);
     }
 
     internal FarmCareSite BedFor(Collider collider)
