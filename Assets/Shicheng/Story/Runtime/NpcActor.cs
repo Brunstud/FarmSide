@@ -191,9 +191,20 @@ namespace FarmSide.Story.Runtime
             }
         }
 
+        bool postEndingControl;
+
+        internal void SetPostEndingControl() => postEndingControl = true;
+
         void SetGoal(GoalKind kind)
         {
             ReleaseFollow("story movement");
+            if (postEndingControl && !motor.CanNavigate)
+            {
+                // Stationary performances still deliver the remaining reaction steps.
+                StopMoving();
+                status = MoveStatus.Arrived;
+                return;
+            }
             goal = kind;
             issued = false;
             status = MoveStatus.Moving;
@@ -256,7 +267,15 @@ namespace FarmSide.Story.Runtime
                 default: return;
             }
             issued = true;
-            if (!ok) status = MoveStatus.Unreachable;
+            if (!ok)
+            {
+                if (postEndingControl)
+                {
+                    StopMoving();
+                    status = MoveStatus.Arrived;
+                }
+                else status = MoveStatus.Unreachable;
+            }
         }
 
         void Update()

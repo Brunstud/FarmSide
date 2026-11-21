@@ -22,6 +22,42 @@ namespace FarmSide.Finale
         public bool IsDevMode { get; private set; }
         public bool StartedAtGate { get; private set; }
 
+        internal void PrepareSandboxAccess()
+        {
+            if (gate == null || config == null) return;
+            if (FinaleConfig.DebugEnabled && config.devStartAtGate && isActiveAndEnabled) return;
+
+            // Provide the unfinished story's access items while keeping the real lock and light threshold.
+            gate.RequirePhysicalAccess = true;
+            Physics.SyncTransforms();
+            bool hasKey = System.Array.Exists(FindObjectsByType<KeyItem>(), item => item.keyId == config.gateKeyId);
+            if (!hasKey) PlaceSandboxPickup(keyPrefab, 0.3f, "key");
+            if (FlashlightBeam.All.Count == 0) PlaceSandboxPickup(flashlightPrefab, -0.3f, "flashlight");
+        }
+
+        void PlaceSandboxPickup(GameObject prefab, float side, string label)
+        {
+            // Probe the authored cellar floor on the approach side of the existing door.
+            var sample = gate.transform.TransformPoint(new Vector3(side, 0.6f, -2f));
+            var hits = Physics.RaycastAll(sample, Vector3.down, 1.3f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            float distance = float.PositiveInfinity;
+            Vector3 floor = default;
+            foreach (var hit in hits)
+            {
+                if (hit.collider.gameObject.scene.name != "Yunfan_Indoor" || hit.normal.y < 0.7f || hit.distance >= distance) continue;
+                distance = hit.distance;
+                floor = hit.point;
+            }
+            if (prefab == null || float.IsPositiveInfinity(distance))
+            {
+                Debug.LogWarning($"[Finale] Could not place the Sandbox {label}. Check the Finale prefab assignment and cellar floor near EntryGate.", this);
+                return;
+            }
+
+            var pickup = Instantiate(prefab, floor + Vector3.up * 0.15f, gate.transform.rotation);
+            SceneManager.MoveGameObjectToScene(pickup, gameObject.scene);
+        }
+
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         GameObject debugLamp, debugKey;
 #if UNITY_EDITOR

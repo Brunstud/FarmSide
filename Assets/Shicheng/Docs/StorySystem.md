@@ -589,3 +589,7 @@ NpcDirector 右键菜单：Start Task、Skip Step、Restart Task、Next Story Ta
 - P3b：存档的 NPC 位置读档时 Warp 到 NavMesh；`hour` 用 JumpTo(0 s) 恢复，会触发一次 OnHourPassed。
 - P3b：上一次会话的存档在 F9 / F5 / Shift+F9 之前不会被自动存档覆盖；没有存档文件时从第一个存档点起正常自动存档。
 - P3b：玩家名字「小禾」是占位，day1.story 里还没有按玩家实际名字替换的机制。
+
+## M6 结局后导演交接
+
+StoryGameplay 与 SandboxGameplay 共用 Finale 的实际门触发。Sandbox 的 Day 1–3 自动调度仍关闭，实际穿门可以正式完成，Preview 或借助 Finale 调试访问只播放演出。B 的 Credits 后进入 EndingBFreeRoam，原导演恢复 Reaction 和 Routine，保持原来的人物位置、封门和自由时钟，主线与剧情时钟控制保持关闭。站位接不上 NavMesh 时保留站立日程和非移动反应。Farm Life 使用正式点位和 Sandbox 调度，结局 A 的既有菜单庭院暂保留菜单栗子。修改生命周期前请先读 [EndingProgress.md](EndingProgress.md)。

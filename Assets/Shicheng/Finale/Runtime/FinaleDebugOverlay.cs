@@ -76,7 +76,8 @@ namespace FarmSide.Finale
                 AppendDebug(cfg, cfg.debugChaserLabel + " " + d.ChaserMode);
             if (d != null && d.Invincible) AppendDebug(cfg, cfg.debugInvincibleLabel);
             if (d != null && d.DebugFreezeAll) AppendDebug(cfg, cfg.debugFreezeLabel);
-            if (cfg.SkipGateRequirements) AppendDebug(cfg, cfg.debugSkipGateLabel);
+            if (cfg.SkipGateRequirements && controller.entryGate?.RequirePhysicalAccess != true)
+                AppendDebug(cfg, cfg.debugSkipGateLabel);
             if (bootstrap != null && bootstrap.StartedAtGate) AppendDebug(cfg, cfg.debugStartAtGateLabel);
             if (bootstrap != null && bootstrap.IsDevMode) AppendDebug(cfg, cfg.debugStandaloneLabel);
             string status = sb.ToString();

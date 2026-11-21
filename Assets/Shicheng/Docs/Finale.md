@@ -190,7 +190,7 @@ Idle ──(相机进入 EntryTrigger)──► Running ──(被碰到或主�
 
 **主动重来**。Running 时长按左手菜单键 2 秒（桌面 Home），左腕名牌旁的圆环显示进度。提前松开会取消，同一次长按最多触发一次。放弃时发 `finale:give_up`，写入同一套死亡记录并执行清算。清算期间的重复死亡输入会被当前状态挡住。
 
-**正式双门**。StoryGameplay 中冷白 ExitTrigger 和已点亮暖门的 ReturnTrigger 进入 M5 演出，详细接线与验收见下节。单独运行 Finale 的旧房间调试仍可使用本地传送与淡入流程。
+**正式双门**。StoryGameplay 和 SandboxGameplay 中冷白 ExitTrigger 和已点亮暖门的 ReturnTrigger 进入 M5 演出，详细接线与验收见下节。单独运行 Finale 的旧房间调试仍可使用本地传送与淡入流程。
 
 ### 4.1 SafeZone（回头是容易的，逃脱是困难的）
 
@@ -432,16 +432,20 @@ Main 上现有的 `MenuSceneFlow.Ending` 记录转场、欢迎、封门、Credit
 
 **Ending B**。暖色遮挡期间以 `FinalePlayer.TeleportTo` 调整唯一 XR Origin，玩家脚底落在 `PlayerSpawns/ending_return_spawn`，水平面向 `EndingAnchors/ending_b_kuri_wait`。两者在 Shicheng_NPC 的 StoryPoints 内按唯一 ID 查找，均须确认。栗子在静态表演期间释放导航控制，保留原模型、Animator、表情和空间字幕。Shicheng 的 EntryGate 关闭并恢复门扇碰撞，暖门光幕熄灭，木板、封条和钉子在睁眼前就位。地下室环境归 Yunfan，封闭的是 Shicheng_Finale 的旧门。请在叠加场景中检查门框与地下室通道的对齐。
 
-三句对白按惊讶、释然、微笑播放。门边 3D AudioSource 在对白后依次播放关门、敲击、拉封条和重击。最后一个声音结束后留六秒自由观察，再在当时水平视线前展示世界空间 EndingB Credits。完成后场景、封板与 CompleteB 状态保留。
+三句对白按惊讶、释然、微笑播放。门边 3D AudioSource 在对白后依次播放关门、敲击、拉封条和重击。最后一个声音结束后留六秒自由观察，再在当时水平视线前展示世界空间 EndingB Credits。完成后进入 EndingBFreeRoam。Main 原地恢复输入及 NPC 导演，保留地下室、农场、封板、碰撞和 Finale 的终局状态。
+
+**Sandbox 正常访问**。Open All Scenes 载入农场后，在地下室旧门外约两米处可拾取地下室钥匙和手电。若场景已有匹配物品则复用。手动插钥匙、推门并持亮灯越过门槛。冷白出口触发 A，深入房间让暖门点亮后折返触发 B。无需先完成 Day 1–3，也无需 Preview。选门开始后立即停用追捕和死亡结算。
+
+正常 Sandbox 会要求物理钥匙及亮灯，即便资产中编辑器的 Skip Gate Requirements 打开。显式启用 Dev Start At Gate 仍可走原调试入口。使用调试开门、无灯门槛、强制点亮暖门或调试出生后再穿门，仍可看完整演出，但不发正式结局事件或写入永久记录。Preview A/B 则直接启动演出，跳过实际门触发，同样不写入永久记录。
 
 **首次配置及测试**
 
 1. 在 Edit Mode 执行 `FarmSide/Tools/Build/Finale/Setup Ending B Presentation`。该命令在独立预览场景创建 `Assets/Shicheng/Prefabs/EndingBSet.prefab`，并绑定到现有 FinaleConfig 的 Ending B Set。已绑定时重复执行会直接返回。展示板复用 Menu Builder 的 Credits 布局及同一份 CreditsConfig。无需执行 Build Finale Scene。
 2. 可在 FinaleConfig 的 Seal Door Close、Seal Hammer、Seal Tape、Seal Final Hit 上绑定四个真实 AudioClip。留空时相应段落静音。封板和展示板共用上述 Prefab，无需手工拖入场景。
-3. 执行 Setup Story Points 补齐缺少的玩家回归点。在地下室摆放玩家与栗子两个点，使门位于玩家身后。选择这两个点执行 Confirm Selected Story Points，再手工保存。当前文件审计时栗子点尚未确认，玩家回归点尚未生成。A 可以先独立测试。详见 [StoryPoints.md](StoryPoints.md)。
-4. Open All Scenes → Play → `FarmSide/Tools/Debug/Finale/Preview Ending A`。检查白色遮挡、Hierarchy 仅余 Main + Menu、一个启用的 XR Origin / AudioListener / EventSystem、当地时间天空、三句空间字幕、滚动名单、Home 与 Restart。退出 Play，再进入并选 Preview Ending B。检查即时回头也已封门、门扇阻挡、字幕和声音方位、自由观察及地下室名单。重复触发时仍只完成一次。再进入新的 Sandbox 验证日程、Reaction 和 Finale 死亡重试。
-5. Editor / Development 的默认快捷键是 Ctrl+2 和 Ctrl+7。预览使用正式演出，跳过终局回合记录与正式选择、完成信号。正式包只由 StoryGameplay 的门触发。Quest 上另验双眼覆盖、物理转头、玩家脚底和空间声方向。
+3. 执行 Setup Story Points 补齐缺少的玩家回归点。在地下室摆放玩家与栗子两个点，使门位于玩家身后。选择这两个点执行 Confirm Selected Story Points，再手工保存。磁盘中的栗子点已确认，玩家回归点已摆放，若其 Configured 仍未保存则先确认并保存。A 可以先独立测试。详见 [StoryPoints.md](StoryPoints.md)。
+4. Open All Scenes → Play → `FarmSide/Tools/Debug/Finale/Preview Ending A`。检查白色遮挡、Hierarchy 仅余 Main + Menu、一个启用的 XR Origin / AudioListener / EventSystem、三句空间字幕和滚动名单。名单后检查庭院内原地恢复活动。退出 Play，再进入并选 Preview Ending B。检查即时回头也已封门、门扇阻挡、字幕和声音方位、自由观察及地下室名单。重复触发时仍只完成一次。再进入新的 Sandbox 验证日程、Reaction 和 Finale 死亡重试。
+5. Editor / Development 的默认快捷键是 Ctrl+2 和 Ctrl+7。预览使用正式演出，跳过终局回合记录与正式选择、完成信号。有 Main 的场景由 StoryGameplay 或 SandboxGameplay 的实际门触发正式演出。Quest 上另验双眼覆盖、物理转头、玩家脚底和空间声方向。
 
 **Quest 打包前**。仓库默认构建列表目前仅含 Main、NPC、Indoor、Outdoor。由 Build Profile 所有者核对实际 Quest 配置，在 Main 保持首场景的前提下启用 Shicheng_Menu 和 Shicheng_Finale。Editor 的按路径加载不会验证 APK 已打包这两个场景。
 
-**M6 接口**。正式 Credits 自然完成或允许的 Skip 后，GameEvents 发一次 `story:ending_a_complete` 或 `story:ending_b_complete`。菜单另有 `CreditsFinished(CreditsMode)`；独立展示板使用 CreditsPlayer 的 onComplete。Revealed 当前由 Main 在会话内保存。Restart 走 MenuController 既有 RequestFarmEntry；自由模式可复用 MenuSceneFlow 的 BootSandbox、StageFarmLoad 和 StartSandboxClock，其出生与正式进度策略由 M6 定义。
+**M6 自由游玩与存档**。正式完成事件由 Main 在 Credits 交接及尝试写入之后发出，Preview 走同一控制交接。A 保留庭院，B 保留地下室和封门。详见 [EndingProgress.md](EndingProgress.md)。

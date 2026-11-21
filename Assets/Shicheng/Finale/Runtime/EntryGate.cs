@@ -20,6 +20,8 @@ namespace FarmSide.Finale
 
         public GateState State { get; private set; }
         public bool CanUnlock => State == GateState.Locked && !opening;
+        internal bool RequirePhysicalAccess { get; set; }
+        internal bool UsedDebugUnlock { get; private set; }
 
         readonly Dictionary<string, float> voiceReadyAt = new();
         Transform leftHand, rightHand;
@@ -53,7 +55,8 @@ namespace FarmSide.Finale
             if (!PlayerIsPushing()) return;
             if (State == GateState.Locked)
             {
-                if (!config.SkipGateRequirements) { Speak(config.gateLockedText); return; }
+                if (RequirePhysicalAccess || !config.SkipGateRequirements) { Speak(config.gateLockedText); return; }
+                UsedDebugUnlock = true;
                 State = GateState.Unlocked;
             }
 

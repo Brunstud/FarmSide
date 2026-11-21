@@ -9,7 +9,7 @@ namespace FarmSide.Menu
     [RequireComponent(typeof(XRSimpleInteractable))]
     public sealed class MenuButton : MonoBehaviour
     {
-        public enum Command { Start, Settings, Credits, Quit, Back, ToggleCreditsPause }
+        public enum Command { Start, Settings, Credits, Quit, Back, ToggleCreditsPause, FarmLife }
 
         [SerializeField] Command command;
         [SerializeField] TMP_Text label;
@@ -35,6 +35,12 @@ namespace FarmSide.Menu
             restMaterial = rest;
             hoverMaterial = hover;
             pressedMaterial = pressed;
+        }
+
+        internal void SetCommand(Command value, string text)
+        {
+            command = value;
+            SetLabel(text);
         }
 
         public void SetLabel(string text) => label.text = text;

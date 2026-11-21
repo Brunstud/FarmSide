@@ -111,12 +111,18 @@ namespace FarmSide.Story.Runtime
         bool managedFarmSession, farmStoryStarted;
         readonly HashSet<string> reportedRoutinePoints = new();
 
+        bool postEndingControl;
+        NavMeshPath postEndingPath;
+
         bool CanNavigateRoutine(string id)
         {
+            if (postEndingControl && !actor.motor.CanNavigate) return false;
             if (NPCPoint.All.TryGetValue(id, out var point) && point != null && point.isActiveAndEnabled &&
                 point.gameObject.scene.path == MenuFarmSpawn.NpcScenePath &&
                 point.TryGetComponent<StoryPointPlacement>(out var placement) && placement.Configured &&
-                placement.PointId == id && NavMesh.SamplePosition(point.transform.position, out _, 0.25f, NavMesh.AllAreas))
+                placement.PointId == id && NavMesh.SamplePosition(point.transform.position, out var hit, 0.25f, NavMesh.AllAreas) &&
+                (!postEndingControl || (actor.motor.Agent.CalculatePath(hit.position, postEndingPath ??= new NavMeshPath()) &&
+                    postEndingPath.status == NavMeshPathStatus.PathComplete)))
                 return true;
 
             if (reportedRoutinePoints.Add(id))
@@ -324,6 +330,21 @@ namespace FarmSide.Story.Runtime
             GameClock.OnHourPassed -= OnHourPassed;
             Core?.AbortAll();
             enabled = false;
+        }
+
+        internal void ResumeAfterEnding()
+        {
+            postEndingControl = true;
+            autoRunStory = false;
+            farmStoryStarted = false;
+            controlClock = false;
+            autoSave = false;
+            Clock.ControlClock = false;
+            Core.AutoRunStory = false;
+            actor.SetPostEndingControl();
+            StoryBus.Signal += OnSignal;
+            GameClock.OnHourPassed += OnHourPassed;
+            enabled = true;
         }
 
         void OnDestroy()

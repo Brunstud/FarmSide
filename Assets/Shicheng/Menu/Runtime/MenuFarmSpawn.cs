@@ -14,6 +14,7 @@ namespace FarmSide.Menu
         public const string NpcScene = "Shicheng_NPC";
         public const string NpcScenePath = "Assets/Shicheng/Scenes/Shicheng_NPC.unity";
         public const string Day1SpawnId = "Day1_PlayerSpawn";
+        public const string FarmLifeSpawnId = "FarmLife_PlayerSpawn";
         public const string BedSideId = "bed_side";
         public const string DefaultDay1SpawnPath = "StoryPoints/PlayerSpawns/" + Day1SpawnId;
         public const float Day1StartHour = 6f;

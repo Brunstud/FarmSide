@@ -40,7 +40,7 @@ Main 提供唯一的 XR Origin、相机、AudioListener、`EventSystem + XRUIInp
 | --- | --- | --- |
 | `Menu` | Open Menu Scenes 或 APK 启动。Main + Shicheng_Menu，Menu 为活动场景。 | `MenuSceneFlow` 在 `Start` 前抑制共享 Bootstrap，暂停农场时钟、天空、时间信号规则和移动 provider。唯一 XR Origin 移到菜单原点，保留追踪、交互、Settings、Credits 和栗子呈现。菜单天空取设备当地时间。农场三个导演无场景可运行。 |
 | `StoryGameplay` | Start / Restart。Main + Indoor、Outdoor、NPC、Finale，Main 为活动场景。 | 黑屏中加性加载，使用已绑定的床边玩家锚点。以既有 Day 1 06:00、Fixed 规则开始，显式调用 `NpcDirector.BeginDay1()` 排入 `intro_wake`，随后交给 Story 调度。Reaction、Routine 一直沿用既有仲裁。 |
-| `SandboxGameplay` | Open All Scenes 或 Editor 的 Main Spawn 预览。使用同一农场场景组。 | 保留 Main 的原始 XR 出生姿态及现有 Finale 显式入口调试。GameClock 从 Main 配置的 10:00 起，以配置的 1 游戏分钟/秒自由推进。Story 自动调度、自动读档、启动调试任务及自动存档关闭。Reaction 和 Routine 仍可调度，Story 可通过导演的 Start Task 手动触发。 |
+| `SandboxGameplay` | Open All Scenes 或 Editor 的 Main Spawn 预览。使用同一农场场景组。 | 保留 Main 的原始 XR 出生姿态。可在地下室拾取钥匙和手电，经正规门禁进入 Finale，两扇门都可触发完整结局。GameClock 从 Main 配置的 10:00 起，以配置的 1 游戏分钟/秒自由推进。Story 自动调度、自动读档、启动调试任务及自动存档关闭。Reaction 和 Routine 仍可调度，Story 可通过导演的 Start Task 手动触发。 |
 
 `MenuSceneFlow.Mode` 是当前 Main 实例的运行状态。Main 在进入和退出农场时都存续。现有 `MenuSceneFlow` 统一加性加载与卸载，复用 `SceneBootstrap.Scenes` 的 Indoor → Outdoor → NPC 顺序，再处理 Finale。加载开始前检查所有缺项，已加载场景直接复用。转场锁从开始加载到淡亮、卸载 Menu 或回滚结束均有效。显式返回菜单后，同一 Main 可再次加载农场。共享 `SceneBootstrap.Start` 在这三种受管模式中始终关闭。仓库内没有其他脚本订阅它的 `AllScenesLoaded`。菜单调用方仍可用 `MenuController.FarmEntryCompleted` 接收农场就绪通知，该事件在淡亮结束并开始卸载 Menu 时触发。
 
@@ -145,19 +145,25 @@ Settings 复用 Main 的相机与 XRI EventSystem。World Space Canvas 使用 `T
 
 `CreditsPlayer` 通过世界空间 Canvas、`RectMask2D` 和单份 TMP 内容滚动，使用 unscaled delta time。Initial 手动模式显示 Cozy Farm Simulator 与课程项目，Revealed 手动和两个自动模式显示 FarmSide 与致敬文字。它们共用成员名单，也不改变 Menu 的标题状态。
 
-- 菜单端调用 `MenuController.PlayCredits(CreditsMode, Action onComplete)`，返回值表示是否开始。自然结束或允许的 Skip 会调用一次 `onComplete`，并发出 `CreditsFinished(CreditsMode)`。页面销毁、中止或手动 Back 会取消当前播放。Ending A 自然结束或 Skip 后显示 Home。
+- 菜单端调用 `MenuController.PlayCredits(CreditsMode, Action onComplete)`，返回值表示是否开始。自然结束或允许的 Skip 会调用一次 `onComplete`，并发出 `CreditsFinished(CreditsMode)`。页面销毁、中止或手动 Back 会取消当前播放。手动 Credits 保留 Back，正式或显式预览的 Ending A 自动进入庭院自由游玩。
 
 ## M5 双结局与菜单
 
 冷白出口由 Main 上的 `MenuSceneFlow` 接管。它复用 `ReturnToMenu` 的内部 `EnterMenu` 协程。先遮住 Main 相机，再 Additive 加载并暂时隐藏菜单。菜单已有的 ScreenFader 接手同一张不透明遮罩后，流程停用农场、停止 GameClock，依次卸载 Finale、Indoor、Outdoor、NPC。最后激活菜单、复位同一个 XR Origin 并把相机和共享天空交还 MenuRig。MenuLocalSky 恢复设备当地时间。
 
-菜单显示 FarmSide / A Tribute to MiSide / Restart，屏幕恢复可见后调用 `PlayEndingAWelcome()`。Main 监听 `EndingAWelcomeFinished`，三句空间对白结束后调用 `PlayCredits(CreditsMode.EndingA, onComplete)`。完成或允许的 Skip 回到 Home。Revealed 属于当前会话。Restart 继续使用已有 Day 1 入口。
+启动菜单仍正常显示栗子。从农场进入 Ending A 的正式剧情重逢只由 Finale 冷白门触发，StoryGameplay 和 SandboxGameplay 均适用。
+
+菜单显示 FarmSide / A Tribute to MiSide / Restart，屏幕恢复可见后调用 `PlayEndingAWelcome()`。Main 监听 `EndingAWelcomeFinished`，三句空间对白结束后调用 `PlayCredits(CreditsMode.EndingA, onComplete)`。完成或允许的 Skip 进入庭院自由游玩。正式 A 将 Revealed 和 Farm Life 一起写入永久进度，正常穿门后的正式完成在两种农场模式中均可保存。Preview 和使用 Finale 调试访问后的穿门只影响当前会话。Restart 继续使用已有 Day 1 入口。
 
 暖门的 Credits 直接在地下室使用同一 CreditsConfig 和 CreditsPlayer。测试入口、点位、可选音效及 M6 完成信号见 [Finale.md](Finale.md)。Editor 与 Quest 需分别验证遮罩、字幕和回归后的每个菜单按钮。
 
 - **Day 1 出生点已摆放。** `bed_side` 及新增日程点需按 [StoryPoints.md](StoryPoints.md) 确认配置和 NavMesh。正式剧情开场仍待制作。
 - Start 和 Restart 共用新一轮 Day 1 入口。重新载入 NPC 场景会生成新一轮黑板、状态、任务历史及触发缓存。沿用存档保护策略，保留已有剧情文件和永久解锁数据，且对新一轮入口跳过自动读档。Finale 死亡检查点重试仍在 Finale 内处理。
 - 完整 Start、Restart 和日程巡游依赖上述场景点位，APK 依赖 Build Profile 注册。代码中的重复加载入口已接通，三种模式转换、巡游和 Quest 表现须实测验收。
+
+## M6 启动与菜单解锁
+
+启动时 Main 读取永久进度。未完成正式 A 时显示 Initial 菜单及 Start。完成 A 后显示 FarmSide、A Tribute to MiSide、Restart 和 Farm Life。Farm Life 复用黑板的 XR 按钮，和 Restart 共用主按钮行，独立进入无主线农场。状态、场景限制和验收见 [EndingProgress.md](EndingProgress.md)。
 
 ## M4 庭院与远景
 

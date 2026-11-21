@@ -21,7 +21,8 @@ namespace FarmSide.Finale
 
         FinaleConfig Config => gate != null ? gate.config : null;
         bool GateOpen => gate != null && gate.State == EntryGate.GateState.Open;
-        bool HasLight => Config.SkipDarknessThreshold || FlashlightBeam.HeldOnAny;
+        bool HasLight => FlashlightBeam.HeldOnAny || (!gate.RequirePhysicalAccess && Config.SkipDarknessThreshold);
+        internal bool UsedDebugAdmission { get; private set; }
         float StopZ => -Config.darknessThresholdSetback;
 
         void OnEnable() => Application.onBeforeRender += BeforeRender;
@@ -69,6 +70,7 @@ namespace FarmSide.Finale
                 atBoundary |= inOpening || CrossesBoundary(previousHead, raw);
                 if (GateOpen && HasLight && atBoundary && raw.z >= 0f)
                 {
+                    UsedDebugAdmission |= !FlashlightBeam.HeldOnAny;
                     admitted = true;
                     atBoundary = false;
                 }

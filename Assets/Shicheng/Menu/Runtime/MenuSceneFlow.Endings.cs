@@ -9,17 +9,19 @@ namespace FarmSide.Menu
 {
     public sealed partial class MenuSceneFlow
     {
-        public enum EndingStage { None, Transition, WelcomeA, CreditsA, CompleteA, WelcomeB, Sealing, CreditsB, CompleteB, Failed }
+        public enum EndingStage { None, Transition, WelcomeA, CreditsA, WelcomeB, Sealing, CreditsB, PostCreditsHandoff, FreeRoam, Failed }
         public const string EndingAComplete = "story:ending_a_complete";
         public const string EndingBComplete = "story:ending_b_complete";
         public EndingStage Ending { get; private set; }
         bool revealedThisSession;
 
+        enum EndingEntry { Door, DebugDoor, Preview }
+
         internal string StartEnding(FinaleController finale, bool returned, bool preview)
         {
             if (busy || Ending != EndingStage.None) return "A scene change or ending is already in progress.";
-            if (Mode != FarmRunMode.StoryGameplay && !(preview && Mode == FarmRunMode.SandboxGameplay))
-                return "Start Story Gameplay or use an explicit Sandbox preview.";
+            if (Mode != FarmRunMode.StoryGameplay && Mode != FarmRunMode.SandboxGameplay)
+                return "Finale endings require Story Gameplay or Sandbox Gameplay.";
             if (finale.fader == null || finale.config == null || finale.director == null || origin.Camera == null || FinalePlayer.Camera != origin.Camera)
                 return "The Finale fader, director, configuration and Main XR camera are required.";
             if (!returned && SceneManager.GetSceneByPath(MenuPath).isLoaded) return "Menu is already loaded.";
@@ -51,9 +53,10 @@ namespace FarmSide.Menu
             }
 
             Ending = EndingStage.Transition;
-            if (preview && director != null) director.autoSave = false;
+            var entry = preview ? EndingEntry.Preview : finale.UsedDebugAccess(returned) ? EndingEntry.DebugDoor : EndingEntry.Door;
+            if (entry != EndingEntry.Door && director != null) director.autoSave = false;
             finale.CommitEnding(returned, preview);
-            StartCoroutine(RunEnding(finale, returned, preview, player, kuri));
+            StartCoroutine(RunEnding(finale, returned, entry, player, kuri));
             return null;
         }
 
@@ -78,7 +81,7 @@ namespace FarmSide.Menu
             return null;
         }
 
-        IEnumerator RunEnding(FinaleController finale, bool returned, bool preview, Transform player, Transform kuri)
+        IEnumerator RunEnding(FinaleController finale, bool returned, EndingEntry entry, Transform player, Transform kuri)
         {
             var screen = finale.fader;
             float openSeconds = finale.config.fadeFromEndingSeconds;
@@ -89,7 +92,7 @@ namespace FarmSide.Menu
             if (!returned)
             {
                 MenuController menu = null;
-                if (!preview) GameEvents.Raise(FinaleController.SignalEscaped);
+                if (entry == EndingEntry.Door) GameEvents.Raise(FinaleController.SignalEscaped);
                 // Main drives both coroutines and the opaque quad stays on Main's camera.
                 yield return EnterMenu(screen);
                 if (Mode == FarmRunMode.Menu) menu = FindInScene<MenuController>(menuScene);
@@ -115,7 +118,7 @@ namespace FarmSide.Menu
                 }
                 finally { if (menu != null) menu.EndingAWelcomeFinished -= WelcomeFinished; }
                 Ending = EndingStage.CreditsA;
-                if (!finished || !menu.PlayCredits(CreditsMode.EndingA, () => Complete(false, preview)))
+                if (!finished || !menu.PlayCredits(CreditsMode.EndingA, () => CompleteEnding(false, entry, menu), postEndingHandoff: true))
                     FailEnding("Ending A welcome or credits could not play.");
                 yield break;
             }
@@ -157,7 +160,7 @@ namespace FarmSide.Menu
             var set = Instantiate(finale.config.endingBSet, gate.transform, false);
             var credits = set.GetComponentInChildren<CreditsPlayer>(true);
             var speaker = set.GetComponent<AudioSource>();
-            if (!preview) GameEvents.Raise(FinaleController.SignalReturned);
+            if (entry == EndingEntry.Door) GameEvents.Raise(FinaleController.SignalReturned);
             yield return screen.FadeIn(openSeconds);
             Ending = EndingStage.WelcomeB;
             foreach (string line in new[] { "[surprised]You came back.", "[fun]I'm so glad.", "[joy]Let's live like this, together." })
@@ -187,8 +190,9 @@ namespace FarmSide.Menu
             if (!credits.PlayCredits(CreditsMode.EndingB, () =>
             {
                 board.gameObject.SetActive(false);
-                Complete(true, preview);
+                CompleteEnding(true, entry, null);
             })) FailEnding("Ending B credits could not play.");
+            else finale.SetEndingCredits(credits);
         }
 
         void PlaceBasementCredits(Transform board)
@@ -207,14 +211,6 @@ namespace FarmSide.Menu
             }
             board.localScale *= distance / desiredDistance;
             board.SetPositionAndRotation(head + forward * distance, rotation);
-        }
-
-        void Complete(bool returned, bool preview)
-        {
-            if (Ending != (returned ? EndingStage.CreditsB : EndingStage.CreditsA)) return;
-            Ending = returned ? EndingStage.CompleteB : EndingStage.CompleteA;
-            if (!preview) GameEvents.Raise(returned ? EndingBComplete : EndingAComplete);
-            Debug.Log($"[Finale] {Ending} (preview={preview}).", this);
         }
 
         void FailEnding(string message)

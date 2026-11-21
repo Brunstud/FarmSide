@@ -99,8 +99,14 @@ namespace FarmSide.Finale
             restartKeyboard?.Dispose();
         }
 
+        FarmSide.Menu.CreditsPlayer endingCredits;
+        internal void SetEndingCredits(FarmSide.Menu.CreditsPlayer credits) => endingCredits = credits;
+
         void Update()
         {
+            if (State == FinaleState.Returned && endingCredits != null && endingCredits.IsPlaying &&
+                (restartMenu.WasPressedThisFrame() || restartKeyboard?.WasPressedThisFrame() == true))
+                endingCredits.TrySkip();
             var cam = FinalePlayer.Camera;
             if (UpdateRestart(cam != null) || cam == null || config == null) return;
             Vector3 head = cam.transform.position;
@@ -178,6 +184,7 @@ namespace FarmSide.Finale
         public void LightReturnDoorNow()
         {
             if (returnDoor == null || ReturnDoorLit) return;
+            debugReturnLight = true;
             returnDoor.LightUp(config.returnDoorLightSeconds);
         }
 
@@ -266,19 +273,20 @@ namespace FarmSide.Finale
         public void ForceReturn() => ForceEnding(true);
 
         string lastDoorIssue;
+        bool debugReturnLight;
+        internal bool UsedDebugAccess(bool returned) =>
+            (returned && debugReturnLight) ||
+            (entryGate != null && entryGate.UsedDebugUnlock) ||
+            (darknessThreshold != null && darknessThreshold.UsedDebugAdmission) ||
+            (TryGetComponent<FinaleDevBootstrap>(out var bootstrap) && (bootstrap.IsDevMode || bootstrap.StartedAtGate));
+
         void ChooseDoor(bool returned)
         {
             if (lastDoorIssue != null) return;
             var flow = FindAnyObjectByType<MenuSceneFlow>();
             if (flow == null) { ForceEnding(returned); return; }
-            if (flow.Mode == FarmRunMode.StoryGameplay) RequestPresentation(flow, returned, false);
-        }
-
-        void RequestPresentation(MenuSceneFlow flow, bool returned, bool preview)
-        {
-            if (State != FinaleState.Idle && State != FinaleState.Running) return;
-            string issue = flow.StartEnding(this, returned, preview);
-            if (issue != null && issue != lastDoorIssue) Debug.LogWarning("[Finale] " + issue, this);
+            string issue = flow.StartEnding(this, returned, preview: false);
+            if (issue != null) Debug.LogWarning("[Finale] " + issue, this);
             lastDoorIssue = issue;
         }
 

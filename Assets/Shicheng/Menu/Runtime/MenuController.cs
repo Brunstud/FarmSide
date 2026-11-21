@@ -8,7 +8,7 @@ namespace FarmSide.Menu
 {
     public sealed class MenuController : MonoBehaviour
     {
-        public enum Page { Home, Settings, Credits }
+        public enum Page { Home, Settings, Credits, Hidden }
 
         [SerializeField] MenuConfig config;
         [SerializeField] GameObject home, settings, credits;
@@ -19,6 +19,34 @@ namespace FarmSide.Menu
         [SerializeField] MenuButton creditsPause, creditsBack;
 
         MenuButton[] buttons;
+        MenuButton farmLifeButton;
+        Vector3 startPosition, startScale;
+
+        internal void SetProgress(bool revealed, bool farmLife)
+        {
+            SetTitleMode(revealed ? MenuTitleMode.Revealed : MenuTitleMode.Initial);
+            if (farmLifeButton == null) return;
+            startButton.transform.localScale = farmLife ? new Vector3(startScale.x * 0.72f, startScale.y, startScale.z) : startScale;
+            startButton.transform.localPosition = farmLife ? startPosition + Vector3.left * config.buttonSize.x * 0.38f : startPosition;
+            farmLifeButton.transform.localScale = startButton.transform.localScale;
+            farmLifeButton.transform.localPosition = startPosition + Vector3.right * config.buttonSize.x * 0.38f;
+            farmLifeButton.gameObject.SetActive(farmLife);
+        }
+
+        internal Transform KuriTransform => kuri.transform;
+        internal Animator KuriAnimator => kuri.GetComponentInChildren<Animator>();
+        internal string KuriExpression => kuri.Reaction.ToString();
+
+        internal void HideEndingPages()
+        {
+            CurrentPage = Page.Hidden;
+            pendingButton = null;
+            hovered.Clear();
+            home.SetActive(false);
+            settings.SetActive(false);
+            credits.SetActive(false);
+        }
+        internal void RestoreHome() => ShowPage(Page.Home);
         readonly List<MenuButton> hovered = new(4);
         MenuButton pendingButton;
         float executeAt, nextClickAt;
@@ -63,6 +91,12 @@ namespace FarmSide.Menu
 
         void Awake()
         {
+            startPosition = startButton.transform.localPosition;
+            startScale = startButton.transform.localScale;
+            farmLifeButton = Instantiate(startButton, startButton.transform.parent);
+            farmLifeButton.gameObject.name = "Farm Life Button";
+            farmLifeButton.SetCommand(MenuButton.Command.FarmLife, "Farm Life");
+            farmLifeButton.gameObject.SetActive(false);
             buttons = GetComponentsInChildren<MenuButton>(true);
             eyeTransition = GetComponent<VrEyeTransition>();
             SetTitleMode(config.defaultTitleMode);
@@ -163,7 +197,7 @@ namespace FarmSide.Menu
                 if (button.transform.IsChildOf(home.transform)) button.SetInputEnabled(enabled);
         }
 
-        public bool PlayCredits(CreditsMode mode, Action onComplete = null)
+        public bool PlayCredits(CreditsMode mode, Action onComplete = null, bool postEndingHandoff = false)
         {
             if (!Application.isPlaying || !isActiveAndEnabled || creditsPlayer == null ||
                 automaticCredits || kuri.IsEndingWelcomePlaying || transitioning) return false;
@@ -180,9 +214,9 @@ namespace FarmSide.Menu
             {
                 automaticCredits = false;
                 RefreshCreditsControls();
-                if (mode == CreditsMode.EndingA) ShowPage(Page.Home);
-                CreditsFinished?.Invoke(mode);
-                onComplete?.Invoke();
+                if (mode == CreditsMode.EndingA && !postEndingHandoff) ShowPage(Page.Home);
+                try { CreditsFinished?.Invoke(mode); }
+                finally { onComplete?.Invoke(); }
             }, TitleMode == MenuTitleMode.Revealed);
             automaticCredits = started && mode != CreditsMode.Manual;
             RefreshCreditsControls();
@@ -227,6 +261,9 @@ namespace FarmSide.Menu
                 case MenuButton.Command.Start:
                     RequestFarmEntry();
                     break;
+                case MenuButton.Command.FarmLife:
+                    RequestFarmEntry(farmLife: true);
+                    break;
                 case MenuButton.Command.Settings:
                     ShowPage(Page.Settings);
                     break;
@@ -255,28 +292,28 @@ namespace FarmSide.Menu
 
         internal void BindSceneFlow(MenuSceneFlow flow) => sceneFlow = flow;
 
-        void RequestFarmEntry(bool preview = false)
+        void RequestFarmEntry(bool preview = false, bool farmLife = false)
         {
-            if (!preview) StartRequested?.Invoke();
+            if (!preview && !farmLife) StartRequested?.Invoke();
             bool managed = sceneFlow != null && prepareFarm == null;
-            if (!managed && prepareFarm == null)
+            if (!managed && (prepareFarm == null || farmLife))
             {
                 ReportFarmFailure("Farm entry is unavailable.", "This Menu is missing Main's farm entry binding.");
                 return;
             }
 
-            var blocker = managed ? sceneFlow.FarmEntryBlocker() : null;
+            var blocker = managed ? sceneFlow.FarmEntryBlocker(farmLife) : null;
             if (blocker != null)
             {
                 ReportFarmFailure("Farm entry is unavailable.", blocker);
                 return;
             }
 
-            if (!TryEyeTransition(() => managed ? sceneFlow.PrepareFarm(this, eyeTransition, preview) : PrepareAndPlace(), success =>
+            if (!TryEyeTransition(() => managed ? sceneFlow.PrepareFarm(this, eyeTransition, preview, farmLife) : PrepareAndPlace(), success =>
                 {
                     if (managed) sceneFlow.FinishFarmEntry(success);
                     if (success) FarmEntryCompleted?.Invoke();
-                    else ReportFarmFailure("Could not enter the farm.", "Day 1 preparation or placement failed. See the transition error.");
+                    else ReportFarmFailure("Could not enter the farm.", "Farm preparation or placement failed. See the transition error.");
                 }))
                 ReportFarmFailure("Could not start the transition.", "A camera and an idle, configured VR fader are required.");
         }
