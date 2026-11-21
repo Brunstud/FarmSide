@@ -44,7 +44,9 @@ namespace FarmSide.Menu
             else
             {
                 menu.HideEndingPages();
-                if (menu.TryGetComponent<MenuLocalSky>(out var localSky)) localSky.ReleaseSky();
+                // MenuLocalSky lives on Environment, below Menu_root.
+                var localSky = menu.GetComponentInChildren<MenuLocalSky>(true);
+                if (localSky != null) localSky.ReleaseSky();
                 EnsureCourtyardBounds(menu);
                 // The authored farm occupies the courtyard footprint. Keep the same set and visible performer.
                 Debug.Log("[Finale] Ending A free roam retains the courtyard and its original Kuri.", this);

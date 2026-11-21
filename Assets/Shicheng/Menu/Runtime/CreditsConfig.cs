@@ -20,7 +20,7 @@ namespace FarmSide.Menu
             public Entry[] entries;
         }
 
-        public string initialTitle = "Cozy Farm Simulator";
+        public string initialTitle = "Sunshine Farm";
         public string revealedTitle = "FarmSide";
         public string tribute = "A Tribute to MiSide";
         public string course = "CS 417 · Intro to Extended Reality";

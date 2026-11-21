@@ -19,6 +19,7 @@ MonoBehaviour:
   houseMixer: {fileID: 24100000, guid: 5090b33ec6ff6964d847a81bb2718745, type: 2}
   settingsHandFont: {fileID: 11400000, guid: 463e357711d7ccc439a0ab2184f47230, type: 2}
   credits: {fileID: 11400000, guid: e6215c6247bc4698bfdda8846dfe1a65, type: 2}
+  creditsPreview: 0
   skySyncSeconds: 60
   nightSkyTint: {r: 0.18, g: 0.24, b: 0.45, a: 1}
   nightGroundTint: {r: 0.08, g: 0.1, b: 0.18, a: 1}
@@ -32,9 +33,19 @@ MonoBehaviour:
   buttonDepth: 0.032
   buttonGap: 0.018
   kuriPosition: {x: 0.62, y: 0, z: 1.27}
+  kuriYawOffset: 0
   kuriScale: 1
   groundSize: {x: 5, y: 5}
   groundDepth: 0.18
+  meadowRadius: 95
+  meadowRise: 5
+  fenceHeight: 0.66
+  borderPlants: 12
+  day1SpawnPath: 
+  eyeFadeOut: 1.2
+  eyeFadeIn: 1.2
+  eyeClosedTimeout: 35
+  previewEyeOnStart: 0
   grass: {r: 0.39, g: 0.54, b: 0.25, a: 1}
   wood: {r: 0.48, g: 0.28, b: 0.15, a: 1}
   slate: {r: 0.075, g: 0.19, b: 0.15, a: 1}
@@ -43,12 +54,135 @@ MonoBehaviour:
   buttonHover: {r: 0.31, g: 0.46, b: 0.3, a: 1}
   buttonPressed: {r: 0.43, g: 0.29, b: 0.15, a: 1}
   defaultTitleMode: 0
-  initialTitle: Cozy Farm Simulator
-  initialSubtitle: "CS 417 \xB7 Intro to Extended Reality"
-  initialProjectLabel: SIM Project
+  initialTitle: Sunshine Farm
+  initialSubtitle: a cozy farm life sim
+  initialProjectLabel: CS 417 Project
   revealedTitle: FarmSide
   revealedSubtitle: A Tribute to MiSide
+  standPosition: {x: 0, y: 0, z: 0}
+  counterRadii: {x: 0.53, y: 1.03}
+  counterHalfAngle: 56
+  counterThickness: 0.05
+  crateArcRadius: 0.55
+  crateSlotDegrees: 21
+  crateSize: {x: 0.2, y: 0.12, z: 0.16}
+  crateSignSize: {x: 0.2, y: 0.11}
+  crateSignTilt: 20
+  signboardPosition: {x: -0.12, y: 0, z: 1.12}
+  signboardSize: {x: 1, y: 0.74}
+  signboardFrame: 0.04
+  standKuriPosition: {x: 0.74, y: 0, z: 1.16}
+  signHoverOffset: {x: 0, y: 0.012, z: -0.004}
+  signPressedOffset: {x: 0, y: -0.006, z: 0.006}
+  standWood: {r: 0.62, g: 0.42, b: 0.26, a: 1}
+  signWood: {r: 0.93, g: 0.8, b: 0.62, a: 1}
+  signWoodHover: {r: 1, g: 0.9, b: 0.7, a: 1}
+  signWoodPressed: {r: 0.7, g: 0.55, b: 0.38, a: 1}
+  signHighlight: {r: 1, g: 0.66, b: 0.24, a: 1}
+  signInk: {r: 0.24, g: 0.13, b: 0.06, a: 1}
+  fitDesignEyeHeight: 1.65
+  fitCounterBelowEye: 0.45
+  fitCounterRange: {x: 0.8, y: 1.15}
+  fitSignAboveEye: 0.1
+  fitSignClearance: 0.3
+  fitStableSeconds: 1
+  fitStableTolerance: 0.03
+  fitTrackedEyeRange: {x: 0.9, y: 2.3}
+  fitBlendSeconds: 0.5
+  chalkFont: {fileID: 0}
+  buttonPressClip: {fileID: 0}
+  counterPrefab: {fileID: 0}
+  cratePrefab: {fileID: 0}
+  teacupPrefab: {fileID: 0}
   pressFeedbackSeconds: 0.12
   clickDebounceSeconds: 0.32
   defaultReaction: 0
   idleSmile: 0.25
+  expressionFade: 0.28
+  welcomeSmile: 0.58
+  congratulationsSmile: 0.9
+  standingIdle: {fileID: 0}
+  weightShiftIdle: {fileID: 0}
+  shiftInterval: {x: 15, y: 25}
+  animationFade: 0.45
+  initial:
+    start:
+      reaction: 1
+      strength: 0.67
+      gazeOffset: {x: 0, y: 0.05}
+      line:
+        text: Ready, Sunshine?
+        voice: {fileID: 0}
+    settings:
+      reaction: 4
+      strength: 0.38
+      gazeOffset: {x: 0.13, y: -0.04}
+      line:
+        text: Take your time!
+        voice: {fileID: 0}
+    credits:
+      reaction: 5
+      strength: 0.9
+      gazeOffset: {x: -0.24, y: -0.1}
+      line:
+        text: We made this with love.
+        voice: {fileID: 0}
+    quit:
+      reaction: 2
+      strength: 0.34
+      gazeOffset: {x: 0, y: -0.15}
+      line:
+        text: Oh... leaving already?
+        voice: {fileID: 0}
+  revealed:
+    start:
+      reaction: 1
+      strength: 0.9
+      gazeOffset: {x: 0, y: 0.08}
+      line:
+        text: Another day together?
+        voice: {fileID: 0}
+    settings:
+      reaction: 6
+      strength: 0.43
+      gazeOffset: {x: 0.07, y: -0.03}
+      line:
+        text: Make yourself comfortable.
+        voice: {fileID: 0}
+    credits:
+      reaction: 7
+      strength: 0.58
+      gazeOffset: {x: -0.09, y: 0.07}
+      line:
+        text: That was quite an adventure, wasn't it?
+        voice: {fileID: 0}
+    quit:
+      reaction: 8
+      strength: 0.32
+      gazeOffset: {x: 0, y: 0}
+      line:
+        text: Leaving again?
+        voice: {fileID: 0}
+  welcomeDelay: 0.8
+  hoverStability: 0.18
+  hoverDialogueDelay: 2.2
+  dialogueCooldown: 8
+  subtitleHeight: 1.65
+  subtitleRadius: 0.32
+  subtitleReferenceDistance: 1.6
+  subtitleMaxScale: 1.7
+  subtitleScale: 0.0015
+  initialWelcome:
+    text: Welcome to FarmSide. I've been waiting for you so long.
+    voice: {fileID: 0}
+  playRevealedWelcome: 0
+  revealedWelcome:
+    text: Welcome back, Sunshine.
+    voice: {fileID: 0}
+  endingAWelcome:
+  - text: You made it, Sunshine!
+    voice: {fileID: 0}
+  - text: I'm so proud of you.
+    voice: {fileID: 0}
+  - text: Welcome back.
+    voice: {fileID: 0}

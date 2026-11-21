@@ -518,7 +518,9 @@ namespace FarmSide.Menu
                 if (courtyardMenu == null) throw new InvalidOperationException("The courtyard MenuController is unavailable.");
                 flow.SetFarmSystems(false);
                 if (flow.courtyardBounds != null) flow.courtyardBounds.SetActive(false);
-                if (courtyardMenu.TryGetComponent<MenuLocalSky>(out var localSky)) localSky.enabled = true;
+                // MenuLocalSky lives on Environment, below Menu_root.
+                var localSky = courtyardMenu.GetComponentInChildren<MenuLocalSky>(true);
+                if (localSky != null) localSky.enabled = true;
                 flow.Mode = FarmRunMode.Menu;
                 flow.ApplyMenuProgress(courtyardMenu);
                 courtyardMenu.RestoreHome();

@@ -17,6 +17,10 @@ namespace FarmSide.Menu
         [SerializeField] MenuKuriPresenter kuri;
         [SerializeField] CreditsPlayer creditsPlayer;
         [SerializeField] MenuButton creditsPause, creditsBack;
+        [Tooltip("Authored Farm Life button (M7 carrot crate). Empty keeps the legacy clone of Start.")]
+        [SerializeField] MenuButton farmLifeSign;
+        [Tooltip("M7 farm stand. Handles the crate row when Farm Life appears.")]
+        [SerializeField] MenuStandAdapter stand;
 
         MenuButton[] buttons;
         MenuButton farmLifeButton;
@@ -26,6 +30,12 @@ namespace FarmSide.Menu
         {
             SetTitleMode(revealed ? MenuTitleMode.Revealed : MenuTitleMode.Initial);
             if (farmLifeButton == null) return;
+            if (stand != null && farmLifeButton == farmLifeSign)
+            {
+                farmLifeButton.gameObject.SetActive(farmLife);
+                stand.SetFarmLifeSlot(farmLife);
+                return;
+            }
             startButton.transform.localScale = farmLife ? new Vector3(startScale.x * 0.72f, startScale.y, startScale.z) : startScale;
             startButton.transform.localPosition = farmLife ? startPosition + Vector3.left * config.buttonSize.x * 0.38f : startPosition;
             farmLifeButton.transform.localScale = startButton.transform.localScale;
@@ -93,9 +103,14 @@ namespace FarmSide.Menu
         {
             startPosition = startButton.transform.localPosition;
             startScale = startButton.transform.localScale;
-            farmLifeButton = Instantiate(startButton, startButton.transform.parent);
-            farmLifeButton.gameObject.name = "Farm Life Button";
-            farmLifeButton.SetCommand(MenuButton.Command.FarmLife, "Farm Life");
+            if (farmLifeSign != null)
+                farmLifeButton = farmLifeSign;
+            else
+            {
+                farmLifeButton = Instantiate(startButton, startButton.transform.parent);
+                farmLifeButton.gameObject.name = "Farm Life Button";
+                farmLifeButton.SetCommand(MenuButton.Command.FarmLife, "Farm Life");
+            }
             farmLifeButton.gameObject.SetActive(false);
             buttons = GetComponentsInChildren<MenuButton>(true);
             eyeTransition = GetComponent<VrEyeTransition>();

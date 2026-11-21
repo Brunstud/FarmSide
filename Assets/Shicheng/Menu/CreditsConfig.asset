@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 649c86a012cf24744a10d90e6abd4bfe, type: 3}
   m_Name: CreditsConfig
   m_EditorClassIdentifier: Assembly-CSharp::FarmSide.Menu.CreditsConfig
-  initialTitle: Cozy Farm Simulator
+  initialTitle: Sunshine Farm
   revealedTitle: FarmSide
   tribute: A Tribute to MiSide
   course: "CS 417 \xB7 Intro to Extended Reality"
@@ -22,13 +22,13 @@ MonoBehaviour:
     entries:
     - name: Shicheng
       contribution: NPC Design and Behavior
-      description:
+      description: 
     - name: Yunfan
       contribution: Indoor Scene and Tasks
-      description:
+      description: 
     - name: Zijian
       contribution: Outdoor Scene and Tasks
-      description:
+      description: 
   scrollSpeed: 33
   openingHold: 2
   endingHold: 3

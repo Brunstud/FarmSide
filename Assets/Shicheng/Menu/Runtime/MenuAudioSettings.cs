@@ -15,6 +15,8 @@ namespace FarmSide.Menu
         const string MasterVolume = "MasterVolume";
         static readonly Color PanelColor = new(0.08f, 0.17f, 0.14f);
         static readonly Color TrackColor = new(0.26f, 0.42f, 0.35f);
+        // Settings Back reads as a small wooden plank on the M7 signboard.
+        static readonly Color PlankColor = new(0.45f, 0.30f, 0.17f);
 
         [SerializeField] AudioMixer mixer;
         [SerializeField] Canvas canvas;
@@ -90,7 +92,7 @@ namespace FarmSide.Menu
             preview.alignment = TextAlignmentOptions.Center;
             preview.font = board.handFont;
 
-            var back = Image(area, "Back", new Vector2(x, footerY), new Vector2(column, 54f), TrackColor, true);
+            var back = Image(area, "Back", new Vector2(x, footerY), new Vector2(column, 54f), PlankColor, true);
             var backButton = back.gameObject.AddComponent<Button>();
             Style(backButton, back);
             backButton.onClick.AddListener(menu.CloseSettings);

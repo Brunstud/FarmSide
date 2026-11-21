@@ -38,6 +38,11 @@ namespace FarmSide.Menu
 
         public void Configure(MenuConfig settings) => config = settings;
 
+        // Read-only views for menu presentation (fog, night props). They do not change ownership or timing.
+        public bool IsAttached => attached;
+        public float LocalHour => hour;
+        public float Night => night;
+
         void Awake()
         {
             display = new MaterialPropertyBlock();

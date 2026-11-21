@@ -71,11 +71,74 @@ namespace FarmSide.Menu
 
         [Header("Titles")]
         public MenuTitleMode defaultTitleMode = MenuTitleMode.Initial;
-        public string initialTitle = "Cozy Farm Simulator";
-        public string initialSubtitle = "CS 417 · Intro to Extended Reality";
-        public string initialProjectLabel = "SIM Project";
+        public string initialTitle = "Sunshine Farm";
+        public string initialSubtitle = "a cozy farm life sim";
+        public string initialProjectLabel = "CS 417 Project";
         public string revealedTitle = "FarmSide";
         public string revealedSubtitle = "A Tribute to MiSide";
+
+        [Header("M7 Farm Stand (metres, Menu_root space)")]
+        [Tooltip("Farm Stand root. The crate arc is centred here, so keep it at the player spawn.")]
+        public Vector3 standPosition = Vector3.zero;
+        [Tooltip("Inner (front) and outer (back) radius of the curved counter.")]
+        public Vector2 counterRadii = new(0.53f, 1.03f);
+        [Range(30f, 80f)] public float counterHalfAngle = 56f;
+        [Min(0.02f)] public float counterThickness = 0.05f;
+        [Tooltip("Distance from the arc centre to the face of each crate sign.")]
+        [Min(0.3f)] public float crateArcRadius = 0.55f;
+        [Range(12f, 30f)] public float crateSlotDegrees = 21f;
+        public Vector3 crateSize = new(0.20f, 0.12f, 0.16f);
+        public Vector2 crateSignSize = new(0.20f, 0.11f);
+        [Range(0f, 40f)] public float crateSignTilt = 20f;
+        [Tooltip("x and z of the chalk signboard. Its height comes from the height fit.")]
+        public Vector3 signboardPosition = new(-0.12f, 0f, 1.12f);
+        public Vector2 signboardSize = new(1.00f, 0.74f);
+        [Min(0.015f)] public float signboardFrame = 0.04f;
+        [Tooltip("Kuri's spot as the shopkeeper, behind the right side of the counter.")]
+        public Vector3 standKuriPosition = new(0.74f, 0f, 1.16f);
+        public Vector3 signHoverOffset = new(0f, 0.012f, -0.004f);
+        public Vector3 signPressedOffset = new(0f, -0.006f, 0.006f);
+        public Color standWood = new(0.62f, 0.42f, 0.26f);
+        public Color signWood = new(0.93f, 0.80f, 0.62f);
+        public Color signWoodHover = new(1f, 0.90f, 0.70f);
+        public Color signWoodPressed = new(0.70f, 0.55f, 0.38f);
+        public Color signHighlight = new(1f, 0.66f, 0.24f);
+        public Color signInk = new(0.24f, 0.13f, 0.06f);
+
+        [Header("M7 Height Fit")]
+        [Tooltip("Eye height the generated layout is authored for.")]
+        [Min(0.5f)] public float fitDesignEyeHeight = 1.65f;
+        public float fitCounterBelowEye = 0.45f;
+        public Vector2 fitCounterRange = new(0.80f, 1.15f);
+        public float fitSignAboveEye = 0.10f;
+        [Tooltip("Minimum gap between the counter top and the bottom of the signboard.")]
+        public float fitSignClearance = 0.30f;
+        [Min(0f)] public float fitStableSeconds = 1f;
+        [Min(0.005f)] public float fitStableTolerance = 0.03f;
+        [Tooltip("Head heights outside this range are treated as untracked.")]
+        public Vector2 fitTrackedEyeRange = new(0.9f, 2.3f);
+        [Min(0.01f)] public float fitBlendSeconds = 0.5f;
+
+        [Header("M7 Art (empty = procedural)")]
+        [Tooltip("Static chalk SDF font. The builder creates one from PatrickHand when empty.")]
+        public TMP_FontAsset chalkFont;
+        public AudioClip buttonPressClip;
+        [Tooltip("Replaces the counter body. Pivot at the counter-top surface above the arc centre.")]
+        public GameObject counterPrefab;
+        [Tooltip("Replaces each crate box. Pivot at the crate bottom centre, front facing -Z.")]
+        public GameObject cratePrefab;
+        [Tooltip("Replaces the teacup. Pivot at the cup bottom.")]
+        public GameObject teacupPrefab;
+
+        public MenuStandAdapter.Fit StandFit => new()
+        {
+            counterBelowEye = fitCounterBelowEye,
+            counterMin = fitCounterRange.x,
+            counterMax = fitCounterRange.y,
+            signAboveEye = fitSignAboveEye,
+            signClearance = fitSignClearance,
+            signHalfHeight = signboardSize.y * 0.5f,
+        };
 
         [Header("Input and Kuri")]
         [Min(0.05f)] public float pressFeedbackSeconds = 0.12f;
@@ -151,7 +214,8 @@ namespace FarmSide.Menu
         [Min(0f)] public float hoverStability = 0.18f;
         [Min(0f)] public float hoverDialogueDelay = 2.2f;
         [Min(0f)] public float dialogueCooldown = 8f;
-        [Min(0.25f)] public float subtitleHeight = 0.9f;
+        [Tooltip("Above the counter and below the awning when Kuri stands behind the farm stand.")]
+        [Min(0.25f)] public float subtitleHeight = 1.65f;
         [Min(0.1f)] public float subtitleRadius = 0.32f;
         [Min(0.2f)] public float subtitleReferenceDistance = 1.6f;
         [Min(1f)] public float subtitleMaxScale = 1.7f;

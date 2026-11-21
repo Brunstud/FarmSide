@@ -17,8 +17,17 @@ namespace FarmSide.Menu
         [SerializeField] Renderer faceRenderer;
         [SerializeField] Material restMaterial, hoverMaterial, pressedMaterial;
 
+        // Optional M7 feedback. The defaults reproduce the original inset-only behaviour.
+        [SerializeField] GameObject hoverHighlight;
+        [SerializeField] Vector3 hoverOffset;
+        [SerializeField] Vector3 pressedOffset = new(0f, 0f, 0.005f);
+        [SerializeField] AudioSource pressSource;
+        [SerializeField] AudioClip pressClip;
+
         XRSimpleInteractable interactable;
         float pressedUntil;
+        Vector3 faceRest;
+        bool faceRestKnown;
 
         public event Action<MenuButton> HoverChanged;
         public event Action<MenuButton> Selected;
@@ -37,6 +46,15 @@ namespace FarmSide.Menu
             pressedMaterial = pressed;
         }
 
+        public void ConfigureFeedback(GameObject highlight, Vector3 hover, Vector3 pressed, AudioSource source, AudioClip clip)
+        {
+            hoverHighlight = highlight;
+            hoverOffset = hover;
+            pressedOffset = pressed;
+            pressSource = source;
+            pressClip = clip;
+        }
+
         internal void SetCommand(Command value, string text)
         {
             command = value;
@@ -49,7 +67,7 @@ namespace FarmSide.Menu
         {
             if (interactable == null) interactable = GetComponent<XRSimpleInteractable>();
             interactable.enabled = enabled;
-            if (!enabled) SetAppearance(restMaterial, 0f);
+            if (!enabled) SetAppearance(restMaterial, Vector3.zero, false);
         }
 
         void Awake() => interactable = GetComponent<XRSimpleInteractable>();
@@ -70,7 +88,7 @@ namespace FarmSide.Menu
             interactable.selectEntered.RemoveListener(OnSelected);
             interactable.selectExited.RemoveListener(OnReleased);
             pressedUntil = 0f;
-            SetAppearance(restMaterial, 0f);
+            SetAppearance(restMaterial, Vector3.zero, false);
         }
 
         void Update()
@@ -83,6 +101,8 @@ namespace FarmSide.Menu
         public void ShowPress(float duration)
         {
             pressedUntil = Time.unscaledTime + duration;
+            if (pressSource != null && (pressClip != null || pressSource.clip != null))
+                pressSource.PlayOneShot(pressClip != null ? pressClip : pressSource.clip);
             RefreshAppearance();
         }
 
@@ -104,16 +124,24 @@ namespace FarmSide.Menu
 
         void RefreshAppearance()
         {
+            bool hovered = IsHovered;
             if (interactable.isSelected || pressedUntil > 0f)
-                SetAppearance(pressedMaterial, 0.005f);
+                SetAppearance(pressedMaterial, pressedOffset, hovered);
             else
-                SetAppearance(IsHovered ? hoverMaterial : restMaterial, 0f);
+                SetAppearance(hovered ? hoverMaterial : restMaterial, hovered ? hoverOffset : Vector3.zero, hovered);
         }
 
-        void SetAppearance(Material material, float inset)
+        void SetAppearance(Material material, Vector3 offset, bool highlight)
         {
+            // The first call happens at rest, before any hover or press offset is applied.
+            if (!faceRestKnown)
+            {
+                faceRest = face.localPosition;
+                faceRestKnown = true;
+            }
             faceRenderer.sharedMaterial = material;
-            face.localPosition = Vector3.forward * inset;
+            face.localPosition = faceRest + offset;
+            if (hoverHighlight != null && hoverHighlight.activeSelf != highlight) hoverHighlight.SetActive(highlight);
         }
     }
 }
