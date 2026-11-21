@@ -12,8 +12,8 @@ namespace Yunfan.EditorTools
         const string MaterialFolder = "Assets/Yunfan/Materials";
 
         // Player rig for testing in the sandbox scene. Both prefabs are placed as-is.
-        const string XrOriginPrefab = "Assets/Samples/XR Interaction Toolkit/3.5.1/Starter Assets/Prefabs/XR Origin (XR Rig).prefab";
-        const string XrSimulatorPrefab = "Assets/Samples/XR Interaction Toolkit/3.5.1/XR Device Simulator/XR Device Simulator.prefab";
+        public const string XrOriginPrefab ="Assets/Samples/XR Interaction Toolkit/3.5.1/Starter Assets/Prefabs/XR Origin (XR Rig).prefab";
+        public const string XrSimulatorPrefab ="Assets/Samples/XR Interaction Toolkit/3.5.1/XR Device Simulator/XR Device Simulator.prefab";
         static readonly Vector3 PlayerStart = new Vector3(0f, 0f, -4.5f); // living room, just inside the front door, facing +Z
 
         // Footprint and shared sizes (metres).
@@ -112,7 +112,7 @@ namespace Yunfan.EditorTools
             return root;
         }
 
-        static bool PlacePrefab(string path, Vector3? position)
+        public static bool PlacePrefab(string path, Vector3? position)
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
             if (prefab == null)

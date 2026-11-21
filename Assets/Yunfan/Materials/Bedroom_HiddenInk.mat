@@ -31,11 +31,11 @@ Material:
     m_Floats:
     - _Blacklight: 0
     - _FaceAngle: 30
-    - _InnerAngle: 25
-    - _OuterAngle: 35
+    - _InnerAngle: 15
+    - _OuterAngle: 22
     - _Range: 1.5
     m_Colors:
     - _InkColor: {r: 1, g: 1, b: 1, a: 1}
-    - _ViewDir: {r: 0.6981037, g: -0.117724404, b: 0.7062522, a: 0}
+    - _ViewDir: {r: 1, g: 0, b: 0, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

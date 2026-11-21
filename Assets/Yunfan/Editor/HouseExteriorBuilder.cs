@@ -55,6 +55,10 @@ namespace Yunfan.EditorTools
             foreach (float z in WestShutters) ShutWindow(fixedParts, new Vector3(-HX - Skin, 0f, z), -90f);
             foreach (float z in EastShutters) ShutWindow(fixedParts, new Vector3(HX + Skin, 0f, z), 90f);
             SetStatic(fixedParts.gameObject);
+            // nobody walks on the roof
+            foreach (Transform t in fixedParts)
+                if (t.name.StartsWith("Roof_") || t.name.StartsWith("Gable_") || t.name == "Porch_Roof" || t.name == "Porch_Beam" || t.name.StartsWith("Chimney"))
+                    NavIgnore(t.gameObject, true);
 
             FrontDoor(g);
 
@@ -228,11 +232,7 @@ namespace Yunfan.EditorTools
                 Prim(PrimitiveType.Sphere, "Knob", door.transform, new Vector3(width - 0.1f, 1.02f, sz * (thick * 0.5f + 0.035f)), Vector3.one * 0.07f, brass, 0);
 
             HingedDoor(door, Vector3.zero, Vector3.up, -100f, 100f, 12f, false, leaf.GetComponent<Collider>());
-            var obstacle = door.AddComponent<NavMeshObstacle>();
-            obstacle.shape = NavMeshObstacleShape.Box;
-            obstacle.center = new Vector3(width * 0.5f, 0.05f + height * 0.5f, 0f);
-            obstacle.size = new Vector3(width, height, 0.1f);
-            obstacle.carving = true;
+            NavIgnore(door, true);
             Tutorial(door, "room_door", "Grab the door and pull or push it open.", new Vector3(width - 0.1f, 1.45f, 0.2f), true);
         }
 

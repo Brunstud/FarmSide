@@ -174,11 +174,6 @@ namespace Yunfan.EditorTools
             SetStatic(frame.gameObject);
 
             var rb = HingedDoor(door, Vector3.zero, Vector3.up, -100f, 100f, 12f, true, leaf.GetComponent<Collider>());
-            var obstacle = door.AddComponent<NavMeshObstacle>();
-            obstacle.shape = NavMeshObstacleShape.Box;
-            obstacle.center = new Vector3(0f, height * 0.5f, -width * 0.5f);
-            obstacle.size = new Vector3(0.1f, height, width);
-            obstacle.carving = true;
 
             var keyLock = keyhole.AddComponent<KeyLock>();
             keyLock.requiredTool = "study_key";
@@ -188,6 +183,7 @@ namespace Yunfan.EditorTools
             keyLock.push = Vector3.right * 3f;       // swings into the study
             keyLock.pushAt = Marker(t, "PushPoint", new Vector3(0f, 1.0f, -width + 0.05f));
             keyLock.switchOn = new GameObject[0];
+            keyLock.switchOff = new GameObject[0];
             keyLock.missingHint = "The door is locked. Maybe the key is hidden somewhere.";
             keyLock.insertedMessage = "The key fits. Now push the handle down.";
             keyLock.openMessage = "The study door is open.";
@@ -419,9 +415,17 @@ namespace Yunfan.EditorTools
             GripPose(map, new Vector3(0.13f, 0f, -0.10f), new Vector3(45f, 0f, 0f));
             var flat = Quaternion.LookRotation(Vector3.down, Vector3.forward);
             var drawing = Unlit("Study_Map", Color.white, MapTexture());
-            Prim(PrimitiveType.Quad, "Drawing", t, new Vector3(-0.058f, 0.0026f, 0f), new Vector3(0.17f, 0.20f, 1f), drawing, 0, flat);
-            var print = Label(t, "SmallPrint", new Vector3(-0.058f, 0.0032f, -0.075f), flat, new Vector2(0.16f, 0.05f), 0.03f, new Color(0.15f, 0.08f, 0.05f),
-                "Gate key: under the trough in the barn.\nTunnel: in the cellar, behind the boards. Go at night.", TextAlignmentOptions.Center);
+            Prim(PrimitiveType.Quad, "Drawing", t, new Vector3(MapQuadX, 0.0026f, 0f), new Vector3(MapQuadW, MapQuadH, 1f), drawing, 0, flat);
+            Color mapInk = new Color(0.20f, 0.12f, 0.08f), mapRed = new Color(0.55f, 0.08f, 0.06f);
+            var names = new (string, float, float, Color)[]
+            {
+                ("House", 0f, 8.6f, mapInk), ("Garden", -14f, -10.6f, mapInk), ("Animals", 14.7f, -21f, mapInk),
+                ("Front gate", 10.5f, -33f, mapRed), ("Key: cellar", 14f, -1.5f, mapRed), ("No way out", 22.5f, -6.5f, mapInk),
+            };
+            foreach (var (text, x, z, colour) in names)
+                Label(t, "Name_" + text, OnMap(x, z), flat, new Vector2(0.06f, 0.012f), 0.055f, colour, text, TextAlignmentOptions.Center);
+            var print = Label(t, "SmallPrint", OnMap(-13f, 23.5f), flat, new Vector2(0.11f, 0.02f), 0.03f, new Color(0.15f, 0.08f, 0.05f),
+                "The front gate is locked. Its key lies in the cellar.\nNo light down there. Take the spare fuse.", TextAlignmentOptions.Center);
             smallPrint = print.transform;
             var board = Label(t, "Checklist", new Vector3(0.09f, 0.0032f, 0f), flat, new Vector2(0.105f, 0.2f), 0.075f, new Color(0.12f, 0.10f, 0.08f), "<b>Way out</b>");
 
@@ -430,13 +434,12 @@ namespace Yunfan.EditorTools
             tracker.title = "Way out";
             tracker.tasks = new List<TaskEntry>
             {
-                new TaskEntry { id = "get_flashlight", label = "A torch that works" },
                 new TaskEntry { id = "read_map", label = "Read the small print" },
-                new TaskEntry { id = "restore_power", label = "Power in the cellar" },
-                new TaskEntry { id = "find_tunnel", label = "Find the tunnel" },
+                new TaskEntry { id = "restore_power", label = "Fuse in, lights on" },
+                new TaskEntry { id = "get_gate_key", label = "Take the gate key" },
             };
             tracker.allDoneEvent = "task_done:escape_ready";
-            tracker.allDoneMessage = "Ready. Wait for the right moment.";
+            tracker.allDoneMessage = "Go. Out the front door, south to the gate.";
             tracker.board = board;
             tracker.tick = Feedback(t, "TickFeedback", Vector3.zero, "sfx_done");
 
@@ -458,32 +461,82 @@ namespace Yunfan.EditorTools
             Prim(PrimitiveType.Cylinder, "CapR", parent, new Vector3(0.03f, 0f, 0f), new Vector3(0.026f, 0.007f, 0.026f), matMetal, 0, side);
         }
 
+        // Map sheet: world x -32..32, z -47.5..27.5.
+        const int MapW = 512, MapH = 600;
+        const float MapScale = 8f, MapMinX = -32f, MapMinZ = -47.5f;
+        const float MapQuadW = 0.17f, MapQuadH = 0.20f, MapQuadX = -0.058f;
+
+        // world position -> position on the map sheet (local to the map object)
+        static Vector3 OnMap(float x, float z)
+        {
+            return new Vector3(MapQuadX + ((x - MapMinX) * MapScale / MapW - 0.5f) * MapQuadW, 0.0032f,
+                               ((z - MapMinZ) * MapScale / MapH - 0.5f) * MapQuadH);
+        }
+
         static Texture2D MapTexture()
         {
             const string path = "Assets/Yunfan/Textures/FarmMap.png";
-            const int w = 256, h = 300;
+            // Drawn from the real layout: house at the origin, farm to the south, 8 pixels to the metre, north up.
+            const int w = MapW, h = MapH;
             var px = new Color[w * h];
             void Fill(int x0, int y0, int x1, int y1, Color c)
             {
                 for (int y = Mathf.Max(0, y0); y < Mathf.Min(h, y1); y++)
                     for (int x = Mathf.Max(0, x0); x < Mathf.Min(w, x1); x++) px[y * w + x] = c;
             }
-            Color parchment = new Color(0.90f, 0.84f, 0.68f), ink = new Color(0.25f, 0.16f, 0.10f);
-            Fill(0, 0, w, h, parchment);
-            // fence with the gate gap at the bottom
-            Fill(20, 20, 236, 23, ink); Fill(20, 277, 236, 280, ink); Fill(20, 20, 23, 280, ink); Fill(233, 20, 236, 280, ink);
-            Fill(110, 18, 146, 26, parchment); Fill(106, 16, 111, 28, new Color(0.6f, 0.15f, 0.1f)); Fill(145, 16, 150, 28, new Color(0.6f, 0.15f, 0.1f));
-            // house, barn, well
-            Fill(60, 60, 150, 130, new Color(0.50f, 0.35f, 0.22f)); Fill(64, 64, 146, 126, new Color(0.66f, 0.50f, 0.34f)); Fill(98, 56, 112, 62, ink);
-            Fill(165, 200, 222, 262, new Color(0.60f, 0.16f, 0.12f)); Fill(186, 196, 200, 202, ink);
-            Fill(176, 140, 190, 154, new Color(0.25f, 0.40f, 0.60f));
-            // field rows
-            for (int y = 160; y < 262; y += 12) Fill(38, y, 140, y + 6, new Color(0.35f, 0.50f, 0.24f));
-            // path from the house door to the gate, dotted
-            for (int y = 28; y < 56; y += 8) Fill(126, y, 130, y + 4, ink);
-            // tunnel: dashes from the house, under the fence, to a cross outside
-            for (int x = 150; x < 246; x += 10) Fill(x, 84, x + 6, 87, new Color(0.6f, 0.1f, 0.1f));
-            for (int i = -5; i <= 5; i++) { Fill(246 + i, 85 + i, 248 + i, 87 + i, ink); Fill(246 + i, 85 - i, 248 + i, 87 - i, ink); }
+            // rectangle in world metres
+            void W(float x0, float z0, float x1, float z1, Color c)
+            {
+                Fill(Mathf.RoundToInt((x0 - MapMinX) * MapScale), Mathf.RoundToInt((z0 - MapMinZ) * MapScale),
+                     Mathf.RoundToInt((x1 - MapMinX) * MapScale), Mathf.RoundToInt((z1 - MapMinZ) * MapScale), c);
+            }
+            Color parchment = new Color(0.90f, 0.84f, 0.68f), ink = new Color(0.25f, 0.16f, 0.10f), red = new Color(0.66f, 0.12f, 0.10f);
+            Color rock = new Color(0.72f, 0.64f, 0.48f), rockDark = new Color(0.58f, 0.50f, 0.36f), track = new Color(0.78f, 0.68f, 0.48f);
+            Color green = new Color(0.36f, 0.52f, 0.25f), soil = new Color(0.62f, 0.48f, 0.32f), grass = new Color(0.80f, 0.82f, 0.58f);
+
+            // mountains all round, with a scatter of peaks
+            Fill(0, 0, w, h, rock);
+            for (int y = 8; y < h; y += 22)
+                for (int x = (y / 22 % 2) * 14 + 6; x < w; x += 28) { Fill(x, y, x + 10, y + 2, rockDark); Fill(x + 3, y + 2, x + 7, y + 5, rockDark); }
+            // the valley
+            W(-30.4f, -36.4f, 30.4f, 16.4f, ink); W(-30f, -36f, 30f, 16f, parchment);
+            // paths: the way south through the mountain, the farm path, the two side paths, the east trail
+            W(-2.5f, MapMinZ, 2.5f, -36f, track); W(-1.5f, -36f, 1.5f, -6f, track);
+            W(-19f, -24f, 0f, -22f, track); W(0f, -25.6f, 19f, -23.6f, track);
+            W(7.5f, -11.5f, MapMinX + MapW / MapScale, -8.5f, track);
+            // garden: six beds
+            W(-19f, -21f, -9f, -13f, soil);
+            foreach (float bx in new[] { -17f, -14f, -11f })
+                foreach (float bz in new[] { -19f, -15f }) W(bx - 0.7f, bz - 1.35f, bx + 0.7f, bz + 1.35f, green);
+            // animal yard: fence, shelter, two troughs
+            W(2.7f, -23.3f, 26.7f, -13.3f, ink); W(3f, -23f, 26.4f, -13.6f, grass);
+            W(11.3f, -18.5f, 16.7f, -15.1f, red); W(11.7f, -18.1f, 16.3f, -15.5f, new Color(0.78f, 0.36f, 0.28f));
+            W(22.2f, -17.7f, 23.2f, -15.5f, new Color(0.25f, 0.40f, 0.60f)); W(5.6f, -17.8f, 6.6f, -15.6f, soil);
+            // house with its rooms, porch and chimney
+            W(-1.7f, -7.7f, 1.7f, -6f, soil);
+            W(-7.5f, -6f, 7.5f, 6f, ink); W(-7.2f, -5.7f, 7.2f, 5.7f, new Color(0.74f, 0.62f, 0.46f));
+            W(-7.2f, -0.15f, 7.2f, 0.15f, ink); W(1.1f, -5.7f, 1.4f, 0f, ink); W(-1.95f, 0f, -1.65f, 5.7f, ink); W(2.45f, 0f, 2.75f, 5.7f, ink);
+            W(-0.6f, -6f, 0.6f, -5.7f, parchment); W(-8.2f, -3.5f, -7.5f, -2.4f, red);
+            // the cellar under the kitchen, and where the key lies
+            for (float x = 1.6f; x < 6.9f; x += 0.9f) { W(x, -5.55f, x + 0.5f, -5.3f, red); W(x, -0.55f, x + 0.5f, -0.3f, red); }
+            for (float z = -5.3f; z < -0.6f; z += 0.9f) { W(1.6f, z, 1.85f, z + 0.5f, red); W(6.65f, z, 6.9f, z + 0.5f, red); }
+            W(5.3f, -3.4f, 6.4f, -2.3f, red); W(5.6f, -3.1f, 6.1f, -2.6f, parchment); W(3.6f, -3.0f, 5.3f, -2.7f, red);
+            W(3.9f, -3.4f, 4.2f, -3.0f, red); W(4.5f, -3.4f, 4.8f, -3.0f, red);
+            // gates: the front one takes the key, the east one only opens from outside
+            W(-3f, -33.5f, 3f, -32.5f, red); W(-0.35f, -33.9f, 0.35f, -32.1f, ink);
+            W(27.6f, -12.5f, 28.4f, -7.5f, ink);
+            for (int i = -6; i <= 6; i++)
+            {
+                int cx = Mathf.RoundToInt((28f - MapMinX) * MapScale), cy = Mathf.RoundToInt((-10f - MapMinZ) * MapScale);
+                Fill(cx + i * 2 - 1, cy + i * 2 - 1, cx + i * 2 + 2, cy + i * 2 + 2, red); Fill(cx + i * 2 - 1, cy - i * 2 - 1, cx + i * 2 + 2, cy - i * 2 + 2, red);
+            }
+            // the way out: dots from the front door down the path, an arrow through the gate
+            for (float z = -8.5f; z > -31.5f; z -= 2f) W(-0.4f, z - 0.8f, 0.4f, z, red);
+            for (int i = 0; i < 6; i++) W(-1.5f + i * 0.25f, -36.5f - i * 0.3f, 1.5f - i * 0.25f, -36.2f - i * 0.3f, red);
+            W(-0.4f, -36.3f, 0.4f, -34.5f, red);
+            // north arrow
+            W(-27.3f, 9f, -26.7f, 13f, ink);
+            for (int i = 0; i < 5; i++) W(-28.2f + i * 0.3f, 13f + i * 0.3f, -25.8f - i * 0.3f, 13.3f + i * 0.3f, ink);
 
             var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
             tex.SetPixels(px);
@@ -541,7 +594,7 @@ namespace Yunfan.EditorTools
             lens.noteRange = 0.35f;
             lens.taskGroup = EscapeGroup;
             lens.taskId = "read_map";
-            lens.foundMessage = "The small print: the gate key is under the barn trough, and a tunnel starts from a doorway in the cellar's south wall.";
+            lens.foundMessage = "The small print: the front gate is locked and its key lies in the cellar. No light down there, so take the spare fuse.";
             lens.foundFeedback = Feedback(mt, "FoundFeedback", Vector3.zero, "sfx_ding");
             Tutorial(glassGo, "magnifier", "A magnifying glass. Hold it over small print to read it.", new Vector3(0f, 0.3f, 0f));
 
@@ -601,11 +654,6 @@ namespace Yunfan.EditorTools
             var c2 = ColliderBox(t, new Vector3(x0, 0.02f, kz), new Vector3(px1, 2.08f, kz + 0.02f));
 
             var rb = HingedDoor(door, Vector3.zero, Vector3.up, -175f, 0f, 20f, true, c1, c2);
-            var obstacle = door.AddComponent<NavMeshObstacle>();
-            obstacle.shape = NavMeshObstacleShape.Box;
-            obstacle.center = new Vector3(0.56f, 1.0f, -0.25f);
-            obstacle.size = new Vector3(1.1f, 2.0f, 0.55f);
-            obstacle.carving = true;
             Tutorial(door, "secret_door", "The bookcase has come loose. Grab it and pull it open.", new Vector3(0.55f, 1.5f, 0.25f), true);
             door.GetComponent<TutorialPopup>().enabled = false;
             door.GetComponent<TutorialPopup>().distance = 2.5f;

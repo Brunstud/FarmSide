@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using TMPro;
+using Unity.AI.Navigation;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Audio;
@@ -116,6 +117,28 @@ namespace Yunfan.EditorTools
                 if (paper != null) tracker.paper = paper.GetComponent<Renderer>();
             }
             report.AppendLine(Tag + " handwriting font on " + texts + " texts");
+
+            // Doors, lids and loose props must not shape the baked NavMesh; neither may trigger volumes.
+            int ignored = 0;
+            foreach (var rb in root.GetComponentsInChildren<Rigidbody>(true)) ignored += NavIgnore(rb.gameObject, true);
+            foreach (var c in root.GetComponentsInChildren<Collider>(true))
+            {
+                if (!c.isTrigger) continue;
+                bool solid = false;
+                foreach (var other in c.GetComponents<Collider>()) solid |= !other.isTrigger;
+                if (!solid) ignored += NavIgnore(c.gameObject, false);
+            }
+            report.AppendLine(Tag + " left out of the NavMesh bake: " + ignored + " objects");
+        }
+
+        public static int NavIgnore(GameObject go, bool children)
+        {
+            foreach (var m in go.GetComponentsInParent<NavMeshModifier>(true))
+                if (m.gameObject == go || m.applyToChildren) return 0;
+            var mod = go.AddComponent<NavMeshModifier>();
+            mod.ignoreFromBuild = true;
+            mod.applyToChildren = children;
+            return 1;
         }
 
         public static TMP_FontAsset HandFont()

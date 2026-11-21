@@ -18,11 +18,11 @@ namespace Yunfan.EditorTools
         // Stair opening in the hallway floor.
         const float HoleMinX = 1.5f, HoleMaxX = 2.5f, HoleMinZ = 0.1f, HoleMaxZ = 4.6f;
         const float HatchMinZ = 1.2f;       // south of this the opening is boarded over (2 m headroom below)
-        // Open doorway in the south wall into the finale basement; the wall itself is cut by the shell builder.
-        static readonly Vector3 TunnelCentre = new Vector3(HouseGreyboxBuilder.TunnelX, FloorY, MinZ);
-        static readonly Vector3 TunnelOut = Vector3.forward;    // from the wall into the room
+        // The doorway in the south wall into the finale basement is cut by the shell builder.
+        const float KeyZ = -2.85f;          // gate key shelf on the east wall
 
         static Transform cellar;
+        static GameObject falseWall;
 
         public static Transform Build(Transform indoor)
         {
@@ -31,12 +31,13 @@ namespace Yunfan.EditorTools
 
             BuildHatch();
             BuildStorage();
+            BuildGateKey();
             var lightsOn = BuildLightsAndTunnel();
             BuildFuseBox(lightsOn);
 
             Finish(cellar.gameObject);
             PrefabUtility.SaveAsPrefabAssetAndConnect(cellar.gameObject, PrefabPath, InteractionMode.AutomatedAction);
-            report.AppendLine("[Cellar] prefab=" + PrefabPath + " tunnel doorway at " + TunnelCentre);
+            report.AppendLine("[Cellar] prefab=" + PrefabPath + " gate key shelf at z=" + KeyZ);
             return cellar;
         }
 
@@ -70,11 +71,6 @@ namespace Yunfan.EditorTools
             gc.size = new Vector3(0.06f, 0.05f, 0.2f);
 
             HingedDoor(hatch, Vector3.zero, Vector3.back, 0f, 90f, 15f, false, slab.GetComponent<Collider>(), gc);
-            var obstacle = hatch.AddComponent<NavMeshObstacle>();
-            obstacle.shape = NavMeshObstacleShape.Box;
-            obstacle.center = new Vector3(-width * 0.5f, 0f, 0f);
-            obstacle.size = new Vector3(width, 0.2f, length);
-            obstacle.carving = true;
             Tutorial(hatch, "trapdoor", "A cellar hatch. Grab the ring and lift it up towards the wall.", new Vector3(hx, 0.7f, hz), true);
             hatch.GetComponent<TutorialPopup>().distance = 2.5f;
         }
@@ -90,7 +86,50 @@ namespace Yunfan.EditorTools
             FurnitureSized(g, "CrateB", "cardboardBoxClosed", new Vector3(6.3f, FloorY, -0.9f), new Vector3(0.6f, 0.5f, 0.6f));
             FurnitureSized(g, "CrateC", "cardboardBoxOpen", new Vector3(1.6f, FloorY, MinZ + 0.1f), new Vector3(0.7f, 0.5f, 0.7f));
             FurnitureSized(g, "CrateD", "cardboardBoxClosed", new Vector3(3.6f, FloorY, -3.2f), new Vector3(0.8f, 0.7f, 0.8f));
-            FurnitureSized(g, "Barrel", "trashcan", new Vector3(6.4f, FloorY, -3.1f), new Vector3(0.5f, 0.8f, 0.5f));
+            FurnitureSized(g, "Barrel", "trashcan", new Vector3(6.4f, FloorY, -4.4f), new Vector3(0.5f, 0.8f, 0.5f));
+        }
+
+        // ------------------------------------------------------------- gate key
+
+        // Small shelf on the east wall where the key to the farm's front gate lies.
+        static void BuildGateKey()
+        {
+            var g = Group(cellar, "GateKey");
+            float y = FloorY + 1.05f;
+            var shelf = Block(g, "KeyShelf", new Vector3(MaxX - 0.26f, y - 0.03f, KeyZ - 0.3f), new Vector3(MaxX, y, KeyZ + 0.3f), matPlank);
+            shelf.isStatic = true;
+            foreach (float z in new[] { KeyZ - 0.24f, KeyZ + 0.24f })
+                Block(g, "Bracket", new Vector3(MaxX - 0.2f, y - 0.2f, z - 0.015f), new Vector3(MaxX, y - 0.03f, z + 0.015f), matWoodDark, false);
+            Block(g, "Plate", new Vector3(MaxX - 0.012f, y + 0.3f, KeyZ - 0.16f), new Vector3(MaxX, y + 0.4f, KeyZ + 0.16f), matBrass, false);
+            Label(g, "PlateText", new Vector3(MaxX - 0.014f, y + 0.35f, KeyZ), Quaternion.LookRotation(Vector3.right), new Vector2(0.3f, 0.09f), 0.55f,
+                new Color(0.12f, 0.08f, 0.04f), "FRONT GATE", TMPro.TextAlignmentOptions.Center);
+
+            // lying flat along the shelf
+            var spot = Root("GateKeySpot", g, new Vector3(MaxX - 0.13f, y + 0.04f, KeyZ), 0f);
+            spot.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+
+            var key = Root("GateKey_StandIn", g, spot.transform.position, 0f);
+            key.transform.rotation = spot.transform.rotation;
+            var t = key.transform;
+            Prim(PrimitiveType.Cube, "Stem", t, new Vector3(0f, -0.1f, 0f), new Vector3(0.025f, 0.23f, 0.025f), matBrass, 0);
+            foreach (float s in new[] { -1f, 1f })
+            {
+                Prim(PrimitiveType.Cube, "RingSide", t, new Vector3(s * 0.06f, 0.075f, 0f), new Vector3(0.025f, 0.15f, 0.025f), matBrass, 0);
+                Prim(PrimitiveType.Cube, "RingBar", t, new Vector3(0f, 0.075f + s * 0.0625f, 0f), new Vector3(0.145f, 0.025f, 0.025f), matBrass, 0);
+            }
+            foreach (float ty in new[] { -0.13f, -0.19f })
+                Prim(PrimitiveType.Cube, "Tooth", t, new Vector3(0.025f, ty, 0f), new Vector3(0.06f, 0.025f, 0.025f), matBrass, 0);
+            var box = key.AddComponent<BoxCollider>();
+            box.center = new Vector3(0f, -0.04f, 0f);
+            box.size = new Vector3(0.19f, 0.36f, 0.07f);
+            Grabbable(key, 0.15f);
+
+            var keySpot = spot.AddComponent<GateKeySpot>();
+            keySpot.standIn = key.GetComponent<XRGrabInteractable>();
+            keySpot.taskGroup = EscapeGroup;
+            keySpot.taskId = "get_gate_key";
+            keySpot.foundMessage = "The key to the front gate. The gate is south of the house, at the end of the path.";
+            keySpot.foundFeedback = Feedback(spot.transform, "FoundFeedback", Vector3.zero, "sfx_ding");
         }
 
         // --------------------------------------------------- lights and tunnel
@@ -108,19 +147,11 @@ namespace Yunfan.EditorTools
                 RoomLight(on.transform, "CellarLight", p + Vector3.down * 0.1f, 8f, 5f).enabled = true;
             }
 
-            // finding the doorway only counts once the lights are on
-            var spot = new GameObject("TunnelSpot");
-            spot.transform.SetParent(on.transform, false);
-            spot.transform.position = TunnelCentre + Vector3.up * 1.05f + TunnelOut * 0.1f;
-            var find = spot.AddComponent<ViewpointReveal>();
-            find.viewpoint = Marker(spot.transform, "Viewpoint", Vector3.zero);
-            find.viewpoint.position = spot.transform.position + TunnelOut * 1.5f + Vector3.up * 0.5f;
-            find.maxAngle = 45f;
-            find.maxDistance = 2.5f;
-            find.taskGroup = EscapeGroup;
-            find.taskId = "find_tunnel";
-            find.foundMessage = "A doorway in the cellar wall... This must be the tunnel on the map.";
-            find.foundFeedback = Feedback(spot.transform, "FoundFeedback", Vector3.zero, "sfx_ding");
+            // The doorway to the finale basement looks like plain wall until the power comes back.
+            float tl = HouseGreyboxBuilder.TunnelX - HouseGreyboxBuilder.TunnelW * 0.5f, tr = tl + HouseGreyboxBuilder.TunnelW;
+            var wallMat = AssetDatabase.LoadAssetAtPath<Material>(MaterialFolder + "/Greybox_Wall.mat");
+            falseWall = Block(g, "FalseWall", new Vector3(tl, FloorY, MinZ - HouseGreyboxBuilder.T), new Vector3(tr, FloorY + HouseGreyboxBuilder.TunnelH, MinZ), wallMat);
+            NavIgnore(falseWall, true);
 
             on.SetActive(false);
             return on;
@@ -184,9 +215,10 @@ namespace Yunfan.EditorTools
             keyLock.placed = placed;
             keyLock.handle = turn;
             keyLock.switchOn = new[] { lightsOn };
+            keyLock.switchOff = new[] { falseWall };
             keyLock.missingHint = "Nothing happens. The fuse box is empty.";
             keyLock.insertedMessage = "The fuse is in. Now pull the breaker.";
-            keyLock.openMessage = "The lights hum back on.";
+            keyLock.openMessage = "The lights hum back on. Something in the south wall slides away.";
             keyLock.taskGroup = EscapeGroup;
             keyLock.taskId = "restore_power";
             keyLock.openEvent = "";
