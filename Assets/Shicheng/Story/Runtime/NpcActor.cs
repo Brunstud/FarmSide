@@ -16,7 +16,7 @@ namespace FarmSide.Story.Runtime
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(NPCMotor))]
-    public class NpcActor : MonoBehaviour, INpcActor, IGaitActor, ILeadActor, IInnerVoice, IWarpActor
+    public partial class NpcActor : MonoBehaviour, INpcActor, IGaitActor, ILeadActor, IInnerVoice, IWarpActor
     {
         [Header("Wiring (auto-filled from this GameObject when empty)")]
         public NPCMotor motor;
@@ -254,6 +254,7 @@ namespace FarmSide.Story.Runtime
         void Issue()
         {
             if (!motor.IsReady) return;
+            if (!ReadyToWalk()) return;   // B2: sitting / lying -> stand up first, issue afterwards
             bool ok;
             switch (goal)
             {
@@ -455,6 +456,7 @@ namespace FarmSide.Story.Runtime
         public void PlayAction(string tag)
         {
             StoryLog.Info($"[Story]   anim {tag}");
+            if (RouteLegacyPoseTag(tag)) return;   // B2: anim sit / lie / stand = pose (backward compatible)
             if (linePlayer != null) linePlayer.onAction.Invoke(tag);
             TryPlayAnimation(tag);
         }
@@ -558,6 +560,7 @@ namespace FarmSide.Story.Runtime
         public bool WarpTo(Vector3 position, float yawDegrees)
         {
             if (motor == null || motor.Agent == null) return false;
+            ForceStand();   // B2: a teleport ends any pose at once
             if (!NavMesh.SamplePosition(position, out var hit, 2.5f, NavMesh.AllAreas))
             {
                 Debug.LogWarning($"[Story] {name}: no NavMesh near {position}, warp skipped.", this);
@@ -727,17 +730,21 @@ namespace FarmSide.Story.Runtime
             public string Look;
             public NpcGait Gait;
             public float RunSpeed;
+            public NpcPose Pose;
+            public string PosePoint;
         }
 
         public object CaptureBody() => new BodySnapshot
         {
             Follow = IsFollowing, Face = faceTargetName, Look = lookTargetName, Gait = Gait, RunSpeed = GaitSpeed,
+            Pose = pose, PosePoint = posePoint,
         };
 
         public void RestoreBody(object snapshot)
         {
             if (!(snapshot is BodySnapshot b)) { ResetBody(); return; }
             SetGait(b.Gait, b.RunSpeed);
+            RestorePose(b.Pose, b.PosePoint);
             if (b.Follow)
             {
                 SetFollow(true);
@@ -780,6 +787,13 @@ namespace FarmSide.Story.Runtime
                 if (p.nameHash == hash && p.type == AnimatorControllerParameterType.Trigger)
                 {
                     anim.SetTrigger(hash);
+                    return true;
+                }
+            // B2: "anim stab" / "anim cry" -> triggers Stab / Cry (case-insensitive fallback).
+            foreach (var p in anim.parameters)
+                if (p.type == AnimatorControllerParameterType.Trigger && string.Equals(p.name, tag, StringComparison.OrdinalIgnoreCase))
+                {
+                    anim.SetTrigger(p.nameHash);
                     return true;
                 }
             for (int layer = 0; layer < anim.layerCount; layer++)

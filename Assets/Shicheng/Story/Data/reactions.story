@@ -125,6 +125,11 @@ task react_bed_refused priority=reaction cooldown=10 on=bed_refused when bed_loc
   think L_r_think_bed_locked "I can't sleep… that mirror's still on my mind."   # 心声：我睡不着……那面镜子一直在我脑子里。
 end
 
+# 11b. B2: getting into bed before 22:00 (and the story did not set sleep.allowed): SleepController raises bed_too_early.
+task react_bed_early priority=reaction cooldown=20 on=bed_too_early
+  think L_r_think_not_sleepy "I'm not sleepy yet."   # 心声：我还不困。
+end
+
 # Bedtime constraint for Day 1-2 (0.4), called by the day scripts after her good night (priority=routine = call only):
 # 60 s without getting into bed -> inner voice + dim the view edges; 60 s more -> close the eyes (sleep transition).
 # The drowsiness timing lives here; the visuals are requests (vision:drowsy, sleep:request) for VrEyeTransition (B2).

@@ -316,6 +316,8 @@ public static class NPCSetup
 
         // P0: the rebuild clears the base layer, so put the Run state back (no-op without a Run clip).
         string runInfo = NPCRunSetup.Apply(controller, false);
+        // B2: and the pose states (Sit / Lie / Stab / Crying).
+        runInfo += " " + NPCPoseSetup.Apply(controller, false);
 
         EditorUtility.SetDirty(controller);
         AssetDatabase.SaveAssets();

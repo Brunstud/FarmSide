@@ -1,0 +1,214 @@
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+using System;
+using System.Collections.Generic;
+using FarmSide.Finale;
+using UnityEngine;
+
+namespace FarmSide.Story.Runtime
+{
+    /// <summary>
+    /// P0 wrap-up (Editor and Development Builds only): the actions behind the Story Signal Panel (Editor window) and the
+    /// VR debug panel. Attached at runtime by NpcDirector (never saved in a scene).
+    ///   - Needs: what the director's layers wait for (<see cref="WaitInspector"/>), with the actions that satisfy them.
+    ///   - Perform: raise a signal (logged as "panel"), write a key, move the player in front of her, jump the clock.
+    ///   - SkipCurrent: satisfy the body owner's wait and continue (falls back to skipping the step).
+    ///   - Auto Advance: every wait is satisfied <see cref="autoDelay"/> seconds after it started.
+    ///   - JumpTo: <see cref="Director.JumpToTask"/>.
+    /// </summary>
+    [DisallowMultipleComponent]
+    public sealed class StoryDebugController : MonoBehaviour
+    {
+        public static StoryDebugController Instance { get; private set; }
+
+        public NpcDirector director;
+        [Tooltip("Satisfy every wait this many seconds after it starts.")]
+        public bool autoAdvance;
+        [Min(0f)] public float autoDelay = 2f;
+        [Tooltip("Create the world-space VR panel (left menu button held 0.8 s, or F12).")]
+        public bool vrPanel = true;
+
+        public event Action<string> Notice;
+        /// <summary>Last action, for the panels.</summary>
+        public string LastNotice { get; private set; } = "";
+
+        readonly AutoAdvanceTimer timer = new AutoAdvanceTimer();
+        StoryLibrary catalogFor;
+        SignalCatalog catalog;
+        List<string> known = new List<string>();
+
+        public static StoryDebugController Attach(NpcDirector director)
+        {
+            if (director == null) return null;
+            if (!director.TryGetComponent<StoryDebugController>(out var c)) c = director.gameObject.AddComponent<StoryDebugController>();
+            c.director = director;
+            return c;
+        }
+
+        void OnEnable()
+        {
+            Instance = this;
+            StorySignalLog.Ensure();
+        }
+
+        void OnDisable()
+        {
+            if (Instance == this) Instance = null;
+        }
+
+        void Start()
+        {
+            if (vrPanel && GetComponent<StoryDebugVrPanel>() == null) gameObject.AddComponent<StoryDebugVrPanel>().controller = this;
+        }
+
+        public Director Core => director != null ? director.Core : null;
+        public bool Ready => Application.isPlaying && Core != null;
+
+        /// <summary>Signals named in the loaded scripts (used to map seen.* keys back to signals).</summary>
+        public SignalCatalog Catalog
+        {
+            get
+            {
+                var lib = director != null ? director.Library : null;
+                if (lib != catalogFor || catalog == null)
+                {
+                    catalogFor = lib;
+                    catalog = SignalCatalog.FromLibrary(lib);
+                    known = catalog.ConcreteSignals();
+                }
+                return catalog;
+            }
+        }
+
+        public List<WaitNeed> Needs()
+        {
+            if (!Ready) return new List<WaitNeed>();
+            _ = Catalog;
+            return WaitInspector.Inspect(Core, known);
+        }
+
+        public WaitNeed CurrentNeed()
+        {
+            if (!Ready) return null;
+            _ = Catalog;
+            return WaitInspector.Current(Core, known);
+        }
+
+        void Update()
+        {
+            if (!Ready) return;
+            timer.Delay = autoDelay;
+            if (!autoAdvance) { timer.Reset(); return; }
+            var need = CurrentNeed();
+            if (timer.Update(need, Time.timeAsDouble)) Satisfy(need, "auto");
+        }
+
+        /// <summary>Seconds the body owner's current wait has been running (auto advance clock).</summary>
+        public double AutoWaited => timer.WaitingFor(Time.timeAsDouble);
+
+        // ------------------------------------------------------------------ actions
+
+        /// <summary>Skip Current Step: satisfy the owner's wait (signals / keys / teleport / clock), or skip the step.</summary>
+        public void SkipCurrent()
+        {
+            if (!Ready) return;
+            var need = CurrentNeed();
+            if (need != null && need.IsWaiting && need.CanSatisfy) Satisfy(need, "skip");
+            else
+            {
+                string what = need != null ? $"{need.Location} {need.Source}" : "-";
+                Core.SkipStep();
+                Report("skipped step " + what);
+            }
+        }
+
+        void Satisfy(WaitNeed need, string why)
+        {
+            foreach (var a in need.Satisfy) Perform(a, null, false);
+            Report($"{why}: {need.What} ← {string.Join(", ", need.Satisfy.ConvertAll(a => a.ToString()))}");
+        }
+
+        /// <summary>Run one action. signalOverride replaces the signal (edited wildcard parameters).</summary>
+        public void Perform(WaitAction action, string signalOverride = null, bool report = true)
+        {
+            if (!Ready || action == null) return;
+            switch (action.Kind)
+            {
+                case WaitActionKind.Signal:
+                    Raise(string.IsNullOrEmpty(signalOverride) ? action.Signal : signalOverride, report);
+                    return;
+                case WaitActionKind.SetKey:
+                    WaitInspector.ApplyKey(action, Core.Board);
+                    director.State?.WriteTo(Core.Board);
+                    if (report) Report(action.ToString());
+                    return;
+                case WaitActionKind.TeleportPlayer:
+                    TeleportPlayer(action.Distance);
+                    return;
+                case WaitActionKind.JumpHour:
+                    if (GameClock.I == null) { Report("no GameClock"); return; }
+                    GameClock.I.JumpTo(action.Hour, 1f);
+                    if (report) Report("clock → " + StoryClock.Format(action.Hour));
+                    return;
+            }
+        }
+
+        /// <summary>Raise a signal through GameEvents (logged as "panel").</summary>
+        public void Raise(string signal, bool report = true)
+        {
+            if (string.IsNullOrEmpty(signal)) return;
+            StorySignalLog.RaiseAs(StorySignalLog.Source.Panel, signal.Trim());
+            if (report) Report("sent " + signal.Trim());
+        }
+
+        /// <summary>held.&lt;item&gt;: true = item_pickup:&lt;item&gt;, false = item_drop:&lt;item&gt;.</summary>
+        public void SetHeld(string item, bool held) => Raise((held ? SignalMemory.PickupPrefix : SignalMemory.DropPrefix) + item);
+
+        public string JumpTo(string taskId, bool prepare = true)
+        {
+            if (!Ready) return null;
+            director.actor.StopSpeaking();
+            string summary = Core.JumpToTask(taskId, prepare);
+            timer.Reset();
+            Report(summary ?? $"no task '{taskId}'");
+            return summary;
+        }
+
+        /// <summary>Put the player <paramref name="distance"/> m in front of her, facing her (desktop test player or the XR rig).</summary>
+        public void TeleportPlayer(float distance)
+        {
+            var actor = director != null ? director.actor : null;
+            if (actor == null) return;
+            Vector3 fwd = actor.transform.forward;
+            fwd.y = 0f;
+            if (fwd.sqrMagnitude < 1e-4f) fwd = Vector3.forward;
+            fwd.Normalize();
+            Vector3 feet = actor.transform.position + fwd * distance;
+            var desktop = FindAnyObjectByType<DesktopTestPlayer>();
+            bool ok;
+            if (desktop != null)
+            {
+                desktop.Teleport(feet, Quaternion.LookRotation(-fwd, Vector3.up).eulerAngles.y);
+                ok = true;
+            }
+            else ok = FinalePlayer.TeleportTo(feet, -fwd);
+            Report(ok ? $"player moved {distance:0.0} m in front of {actor.name}" : "could not move the player (no rig)");
+        }
+
+        public List<StoryTask> StoryTasks()
+        {
+            var list = new List<StoryTask>();
+            if (director == null || director.Library == null) return list;
+            foreach (var t in director.Library.Tasks)
+                if (t.Priority == TaskPriority.Story) list.Add(t);
+            return list;
+        }
+
+        void Report(string text)
+        {
+            LastNotice = $"{DateTime.Now:HH:mm:ss} {text}";
+            Debug.Log("[StoryDebug] " + text, this);
+            Notice?.Invoke(LastNotice);
+        }
+    }
+}
+#endif

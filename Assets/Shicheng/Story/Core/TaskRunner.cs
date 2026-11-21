@@ -80,6 +80,12 @@ namespace FarmSide.Story
         /// <summary>Why the current step is waiting (null when not waiting).</summary>
         public string WaitReason => entered ? ctx.WaitReason : null;
 
+        /// <summary>P0 wrap-up (debug panel): the running step's context (null when no step is entered).</summary>
+        public StepContext CurrentContext => entered ? ctx : null;
+
+        /// <summary>P0 wrap-up (debug panel): number of step entries so far (tells a re-entered step from the last visit).</summary>
+        public int EnterCount { get; private set; }
+
         public INpcActor Actor => ctx.Actor;
         public Blackboard Board => ctx.Board;
 
@@ -309,6 +315,7 @@ namespace FarmSide.Story
                     current = top.Task.Steps[top.Index];
                     ctx.Reset();
                     entered = true;
+                    EnterCount++;
                     if (!current.IsControlFlow) StoryLog.Info($"[Story] {Describe(top)}");
                     StepEntered?.Invoke(current);
                     status = SafeEnter(current);

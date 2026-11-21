@@ -348,9 +348,55 @@ public class NPCMotor : MonoBehaviour
     /// <summary>Keep facing this transform whenever the NPC is standing still. Pass null to clear.</summary>
     public void SetFaceTarget(Transform target) => faceTarget = target;
 
+    /// <summary>
+    /// B2: true while she sits / lies (NpcActor poses). The motor then neither walks, turns nor applies root motion, so the
+    /// pose owner can place the body exactly (e.g. on a chair off the NavMesh).
+    /// </summary>
+    public bool PoseLocked { get; private set; }
+
+    /// <summary>B2: lock / unlock for a pose. Unlocking re-binds the agent to the NavMesh under the body.</summary>
+    public void SetPoseLock(bool locked)
+    {
+        if (locked == PoseLocked) return;
+        PoseLocked = locked;
+        if (locked)
+        {
+            Stop();
+            currentTurn = 0;
+            turningInPlace = false;
+            IsRunning = false;
+            UpdatePosedAnimator();
+            return;
+        }
+        if (Agent != null && Agent.isActiveAndEnabled)
+        {
+            var filter = new NavMeshQueryFilter { agentTypeID = Agent.agentTypeID, areaMask = Agent.areaMask };
+            if (NavMesh.SamplePosition(transform.position, out var hit, 1.5f, filter))
+            {
+                Agent.Warp(hit.position);
+                transform.position = hit.position;
+            }
+            Agent.nextPosition = transform.position;
+        }
+        lastPosition = transform.position;
+        faceDirection = transform.forward;
+        smoothedRootSpeed = 0f;
+    }
+
+    void UpdatePosedAnimator()
+    {
+        AnimMoving = false;
+        if (animator == null) return;
+        if (hasIsMovingParam) animator.SetBool(isMovingHash, false);
+        if (hasIsRunningParam) animator.SetBool(isRunningHash, false);
+        if (hasTurnParam) animator.SetInteger(turnHash, 0);
+        if (hasSpeedParam) animator.SetFloat(speedHash, 0f);
+    }
+
     void Update()
     {
         if (!IsReady || !Agent.isActiveAndEnabled) return;
+        if (PoseLocked) { UpdatePosedAnimator(); return; }
         float dt = Mathf.Max(Time.deltaTime, 1e-4f);
         if (!resumedFromPerformance || hasRequestedGoal) ResolveOverlapWithPlayer();
 
@@ -375,10 +421,22 @@ public class NPCMotor : MonoBehaviour
         }
 
         UpdatePlayerObstacle();
+        // C: chase mode — pause in front of a door that is not open yet (NPCDoorSensor waits 0.8 s before opening).
+        WaitingAtDoor = hasRequestedGoal && NPCDoorSensor.ChaseMode && NPCDoorSensor.ShouldWait(transform.position, SteerDirection(), out _);
+        if (WaitingAtDoor)
+        {
+            AnimMoving = false;
+            UpdateRotation(dt);
+            UpdateAnimator();
+            return;
+        }
         UpdateMoveState(dt);
         UpdateRotation(dt);
         UpdateAnimator();
     }
+
+    /// <summary>C: true while she pauses at a door in chase mode (NPCDoorSensor.ShouldWait).</summary>
+    public bool WaitingAtDoor { get; private set; }
 
     // ---------------------------------------------------------------- personal space
 
@@ -701,6 +759,7 @@ public class NPCMotor : MonoBehaviour
     public void ApplyRootMotion(Vector3 deltaPosition, Quaternion deltaRotation)
     {
         if (!IsReady || !useRootMotion || !Agent.isActiveAndEnabled) return;
+        if (PoseLocked) return;   // B2: sitting / lying clips must not slide the body
 
         if (!traversingLink)
         {

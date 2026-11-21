@@ -1,0 +1,410 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+using FarmSide.Story.Steps;
+
+namespace FarmSide.Story
+{
+    /// <summary>P0 wrap-up: how a script refers to a signal.</summary>
+    public enum SignalUseKind
+    {
+        /// <summary>wait_signal &lt;pattern&gt; (each "a|b" alternative separately).</summary>
+        Wait,
+        /// <summary>lesson expect &lt;pattern&gt;.</summary>
+        Expect,
+        /// <summary>lesson on_wrong &lt;pattern&gt;.</summary>
+        OnWrong,
+        /// <summary>task header on=&lt;pattern&gt;.</summary>
+        Trigger,
+        /// <summary>A condition (when / if / wait_until / lead require=) reads a key the Director records from signals (seen.*, held.*, sleep state).</summary>
+        Condition,
+        /// <summary>emit / unlock (the script sends it; somebody else subscribes).</summary>
+        Emit,
+        /// <summary>receive &lt;item&gt; (B2): finished by the hand-over, which raises gift:&lt;item&gt;.</summary>
+        Receive,
+    }
+
+    /// <summary>One place where a script uses a signal.</summary>
+    public sealed class SignalUse
+    {
+        /// <summary>Pattern as written (may contain '*' / '?'), or the signal a condition key stands for.</summary>
+        public string Signal;
+        /// <summary>A concrete signal to send (wildcards filled with <see cref="SignalCatalog.Example"/>).</summary>
+        public string Example;
+        public SignalUseKind Kind;
+        public string File;
+        public string TaskId;
+        public int Line;
+        /// <summary>Source text of the step (or "when ..." / "on=...").</summary>
+        public string Step;
+        /// <summary>Outline beat from the nearest "# ---- D1-03 ..." heading above the task (or the heading text).</summary>
+        public string Beat;
+        /// <summary>Condition uses: the blackboard key that is read (seen.x / held.x / player_in_bed ...).</summary>
+        public string Key;
+
+        public bool Incoming => Kind != SignalUseKind.Emit && Kind != SignalUseKind.Receive;
+        public override string ToString() => $"{Kind} {Signal} ({File}:{Line} {TaskId})";
+    }
+
+    /// <summary>
+    /// P0 wrap-up: every signal the .story files wait for, react to, read through seen.* / held.* keys, or emit
+    /// (debug panel "All signals" and Tools/Story/Export Signal Catalog). Pure: the caller passes file names and texts.
+    /// </summary>
+    public sealed class SignalCatalog
+    {
+        public readonly List<SignalUse> Uses = new List<SignalUse>();
+        /// <summary>Ids of every task (used to tell task_done:&lt;story task&gt; from teammates' task_done:indoor_*).</summary>
+        public readonly HashSet<string> TaskIds = new HashSet<string>(StringComparer.Ordinal);
+        /// <summary>Files in scan order.</summary>
+        public readonly List<string> Files = new List<string>();
+
+        // ------------------------------------------------------------------ scanning
+
+        /// <summary>Parse every file (name, text) and collect its signal uses. Parse errors are ignored (Validate reports them).</summary>
+        public static SignalCatalog Scan(IEnumerable<KeyValuePair<string, string>> files)
+        {
+            var parsed = new List<(string File, List<StoryTask> Tasks, Dictionary<int, string> Beats)>();
+            foreach (var f in files)
+            {
+                if (f.Value == null) continue;
+                var result = StoryParser.Parse(f.Value, f.Key);
+                parsed.Add((f.Key, result.Tasks, BeatHeadings(f.Value)));
+            }
+            return Build(parsed);
+        }
+
+        /// <summary>Catalog of an already loaded library (runtime; no beat headings).</summary>
+        public static SignalCatalog FromLibrary(StoryLibrary library)
+        {
+            var byFile = new List<(string File, List<StoryTask> Tasks, Dictionary<int, string> Beats)>();
+            if (library != null)
+                foreach (var t in library.Tasks)
+                {
+                    int i = byFile.FindIndex(x => x.File == t.File);
+                    if (i < 0) { byFile.Add((t.File, new List<StoryTask>(), new Dictionary<int, string>())); i = byFile.Count - 1; }
+                    byFile[i].Tasks.Add(t);
+                }
+            return Build(byFile);
+        }
+
+        static SignalCatalog Build(List<(string File, List<StoryTask> Tasks, Dictionary<int, string> Beats)> parsed)
+        {
+            var catalog = new SignalCatalog();
+            foreach (var (file, tasks, _) in parsed)
+            {
+                catalog.Files.Add(file);
+                foreach (var t in tasks) catalog.TaskIds.Add(t.Id);
+            }
+
+            // Pass 1: patterns written in the scripts (they name the real signals, used to map seen.* keys back).
+            foreach (var (file, tasks, beats) in parsed)
+                foreach (var task in tasks)
+                {
+                    string beat = BeatAt(beats, task.Line);
+                    if (task.OnSignal != null)
+                        foreach (var alt in SignalPattern.Alternatives(task.OnSignal))
+                            catalog.Add(SignalUseKind.Trigger, alt, file, task, task.Line, "on=" + task.OnSignal, beat);
+                    foreach (var step in task.Steps) catalog.CollectPatterns(step, file, task, beat);
+                }
+
+            // Pass 2: condition keys, mapped back to the signals that record them.
+            var known = catalog.ConcreteSignals();
+            foreach (var (file, tasks, beats) in parsed)
+                foreach (var task in tasks)
+                {
+                    string beat = BeatAt(beats, task.Line);
+                    if (task.When != null) catalog.CollectKeys(task.When, known, file, task, task.WhenLine > 0 ? task.WhenLine : task.Line, "when " + task.When, beat);
+                    foreach (var step in task.Steps)
+                    {
+                        Condition c = step is WaitUntilStep wu ? wu.Condition
+                            : step is IfStep ifs ? ifs.Condition
+                            : step is LeadStep lead ? lead.Require
+                            : null;
+                        if (c != null) catalog.CollectKeys(c, known, file, task, step.Line, step.Source, beat);
+                    }
+                }
+            return catalog;
+        }
+
+        void CollectPatterns(Step step, string file, StoryTask task, string beat)
+        {
+            switch (step)
+            {
+                case WaitSignalStep ws:
+                    foreach (var alt in SignalPattern.Alternatives(ws.Pattern)) Add(SignalUseKind.Wait, alt, file, task, step.Line, step.Source, beat);
+                    break;
+                case LessonExpectStep ex:
+                    foreach (var alt in SignalPattern.Alternatives(ex.Pattern)) Add(SignalUseKind.Expect, alt, file, task, step.Line, step.Source, beat);
+                    foreach (var w in ex.Wrongs)
+                        foreach (var alt in SignalPattern.Alternatives(w.Pattern)) Add(SignalUseKind.OnWrong, alt, file, task, w.Line, "on_wrong " + w.Pattern, beat);
+                    break;
+                case ISignalWait other:   // receive (B2) and any later signal wait
+                    foreach (var alt in SignalPattern.Alternatives(other.WaitPattern))
+                        Add(step.GetType().Name == "ReceiveStep" ? SignalUseKind.Receive : SignalUseKind.Wait, alt, file, task, step.Line, step.Source, beat);
+                    break;
+                case EmitStep emit:
+                    if (!emit.Signal.StartsWith("hint:", StringComparison.Ordinal)) Add(SignalUseKind.Emit, emit.Signal, file, task, step.Line, step.Source, beat);
+                    break;
+            }
+        }
+
+        void CollectKeys(Condition c, ICollection<string> known, string file, StoryTask task, int line, string source, string beat)
+        {
+            foreach (var key in c.Keys)
+            {
+                string signal = SignalForKey(key, true, known);
+                if (signal == null) continue;
+                var use = Add(SignalUseKind.Condition, signal, file, task, line, source, beat);
+                use.Key = key;
+            }
+        }
+
+        SignalUse Add(SignalUseKind kind, string signal, string file, StoryTask task, int line, string source, string beat)
+        {
+            var use = new SignalUse
+            {
+                Kind = kind, Signal = signal, Example = Example(signal), File = file, TaskId = task.Id, Line = line,
+                Step = source, Beat = beat,
+            };
+            Uses.Add(use);
+            return use;
+        }
+
+        /// <summary>Concrete (wildcard-free) incoming signals and examples of the patterns.</summary>
+        public List<string> ConcreteSignals()
+        {
+            var list = new List<string>();
+            foreach (var u in Uses)
+                if (u.Incoming && !list.Contains(u.Example)) list.Add(u.Example);
+            return list;
+        }
+
+        /// <summary>Distinct signal names (patterns) in first-seen order.</summary>
+        public List<string> DistinctSignals(bool incomingOnly)
+        {
+            var list = new List<string>();
+            foreach (var u in Uses)
+                if ((!incomingOnly || u.Incoming) && !list.Contains(u.Signal)) list.Add(u.Signal);
+            return list;
+        }
+
+        // ------------------------------------------------------------------ beat headings
+
+        /// <summary>"# ---- D1-03 室内清扫 ..." headings: line number -&gt; beat ("D1-03") or the heading text.</summary>
+        static Dictionary<int, string> BeatHeadings(string text)
+        {
+            var map = new Dictionary<int, string>();
+            var lines = text.Replace("\r\n", "\n").Split('\n');
+            for (int i = 0; i < lines.Length; i++)
+            {
+                string l = lines[i].Trim();
+                if (!l.StartsWith("#", StringComparison.Ordinal)) continue;
+                string body = l.TrimStart('#').Trim();
+                if (!body.StartsWith("----", StringComparison.Ordinal)) continue;
+                body = body.TrimStart('-').Trim();
+                if (body.Length == 0) continue;
+                map[i + 1] = BeatId(body) ?? body;
+            }
+            return map;
+        }
+
+        /// <summary>"D1-03 室内清扫 09:30" -&gt; "D1-03" (null when there is no Dn-nn).</summary>
+        public static string BeatId(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return null;
+            for (int i = 0; i + 4 < text.Length; i++)
+            {
+                if (text[i] != 'D' || !char.IsDigit(text[i + 1]) || text[i + 2] != '-' || !char.IsDigit(text[i + 3]) || !char.IsDigit(text[i + 4])) continue;
+                if (i > 0 && char.IsLetterOrDigit(text[i - 1])) continue;
+                return text.Substring(i, 5);
+            }
+            return null;
+        }
+
+        static string BeatAt(Dictionary<int, string> beats, int line)
+        {
+            string best = null;
+            int bestLine = -1;
+            foreach (var kv in beats)
+                if (kv.Key < line && kv.Key > bestLine) { bestLine = kv.Key; best = kv.Value; }
+            return best ?? "";
+        }
+
+        // ------------------------------------------------------------------ keys <-> signals
+
+        /// <summary>
+        /// The signal that writes a recorded key so it becomes <paramref name="value"/>:
+        ///   seen.x (true)        -&gt; the known signal whose seen / summary key is seen.x, else x with '.' -&gt; ':'
+        ///                            (shapes: item_placed.a.b -&gt; item_placed:a@b, sowed.crop -&gt; sowed:plot_1:crop);
+        ///   held.x               -&gt; item_pickup:x / item_drop:x;
+        ///   player_in_bed        -&gt; player_in_bed / player_out_of_bed;  player_asleep -&gt; sleep:start / player_awake.
+        /// Null when no signal can do it (seen.x = false, script keys, mode.free).
+        /// </summary>
+        public static string SignalForKey(string key, bool value, ICollection<string> knownSignals = null)
+        {
+            if (string.IsNullOrEmpty(key)) return null;
+            if (key == SignalMemory.PlayerInBedKey) return value ? SignalMemory.SignalInBed : SignalMemory.SignalOutOfBed;
+            if (key == SignalMemory.PlayerAsleepKey) return value ? SignalMemory.SignalSleepStart : SignalMemory.SignalAwake;
+            if (key.StartsWith(SignalMemory.HeldPrefix, StringComparison.Ordinal))
+            {
+                string item = key.Substring(SignalMemory.HeldPrefix.Length);
+                return item.Length == 0 ? null : (value ? SignalMemory.PickupPrefix : SignalMemory.DropPrefix) + item;
+            }
+            if (!key.StartsWith(SignalMemory.SeenPrefix, StringComparison.Ordinal) || !value) return null;
+
+            if (knownSignals != null)
+            {
+                foreach (var s in knownSignals)
+                    if (SignalMemory.SeenKey(s) == key) return s;
+                foreach (var s in knownSignals)
+                    if (SignalMemory.SummaryKey(s) == key) return s;
+            }
+            return GuessSignal(key.Substring(SignalMemory.SeenPrefix.Length));
+        }
+
+        /// <summary>Key part of a seen key ("task_done.indoor_sweep") -&gt; a signal that records it ("task_done:indoor_sweep").</summary>
+        public static string GuessSignal(string part)
+        {
+            if (string.IsNullOrEmpty(part)) return null;
+            var parts = part.Split('.');
+            if (parts[0] == "item_placed" && parts.Length >= 3)
+                return "item_placed:" + string.Join(".", parts, 1, parts.Length - 2) + "@" + parts[parts.Length - 1];
+            if (parts[0] == "sowed" && parts.Length == 2 && !parts[1].StartsWith("plot", StringComparison.Ordinal))
+                return "sowed:plot_1:" + parts[1];
+            return part.Replace('.', ':');
+        }
+
+        // ------------------------------------------------------------------ examples
+
+        /// <summary>
+        /// A concrete signal for a pattern: the first alternative, with wildcards filled by sensible defaults
+        /// ("tilled:plot_*" -&gt; tilled:plot_1, "sowed:plot_*:*" -&gt; sowed:plot_1:carrot, "gift:*" -&gt; gift:tea_cup,
+        /// otherwise "*" -&gt; test, "?" -&gt; x).
+        /// </summary>
+        public static string Example(string pattern)
+        {
+            var alternatives = SignalPattern.Alternatives(pattern);
+            string p = alternatives.Length > 0 ? alternatives[0] : "";
+            if (!SignalPattern.HasWildcard(p)) return p;
+            var parts = p.Split(':');
+            string head = parts[0];
+            for (int i = 0; i < parts.Length; i++)
+            {
+                string seg = parts[i];
+                if (!SignalPattern.HasWildcard(seg)) continue;
+                if (seg == "plot_*" || seg == "plot*") seg = "plot_1";
+                else if (seg == "*") seg = DefaultArgument(head, i, parts.Length);
+                parts[i] = seg.Replace("*", "1").Replace("?", "x");
+            }
+            return string.Join(":", parts);
+        }
+
+        static string DefaultArgument(string head, int index, int count)
+        {
+            switch (head)
+            {
+                case "tilled":
+                case "fertilized":
+                case "watered":
+                case "harvested":
+                    return "plot_1";
+                case "sowed":
+                    return index == 1 && count > 2 ? "plot_1" : "carrot";
+                case "gift":
+                case "item_pickup":
+                case "item_drop":
+                case "item_found":
+                    return "tea_cup";
+                case "enter":
+                case "exit":
+                    return "kitchen";
+                case "player":
+                    return "look_up";
+                default:
+                    return "test";
+            }
+        }
+
+        // ------------------------------------------------------------------ owners
+
+        /// <summary>Suggested owner of a signal: "Yunfan" (indoor), "Zijian" (outdoor) or "Shicheng" (story / NPC / sleep).</summary>
+        public string SuggestOwner(string signal, SignalUseKind kind) => SuggestOwner(signal, kind, TaskIds);
+
+        public static string SuggestOwner(string signal, SignalUseKind kind, ICollection<string> storyTaskIds)
+        {
+            if (string.IsNullOrEmpty(signal)) return "?";
+            if (kind == SignalUseKind.Emit)
+            {
+                if (signal.StartsWith("bgm:", StringComparison.Ordinal)) return "Shicheng（Main 的 BGM_Player 订阅）";
+                if (signal.StartsWith("radio:", StringComparison.Ordinal)) return "Yunfan（收音机订阅）";
+                if (signal.StartsWith("bed:", StringComparison.Ordinal)) return "Yunfan（床订阅）";
+                return "Shicheng";
+            }
+            if (signal.StartsWith("task_done:", StringComparison.Ordinal))
+            {
+                string id = signal.Substring("task_done:".Length);
+                if (storyTaskIds != null && storyTaskIds.Contains(id)) return "Shicheng";
+                if (id.StartsWith("indoor_", StringComparison.Ordinal)) return "Yunfan";
+                if (id.StartsWith("outdoor_", StringComparison.Ordinal) || id.StartsWith("field_", StringComparison.Ordinal)) return "Zijian";
+            }
+            foreach (var (prefix, owner) in OwnerRules)
+                if (signal.StartsWith(prefix, StringComparison.Ordinal)) return owner;
+            return "?（待定）";
+        }
+
+        static readonly (string Prefix, string Owner)[] OwnerRules =
+        {
+            // story / NPC / sleep systems (Shicheng)
+            ("player:look_up", "Shicheng"), ("player_awake", "Shicheng"), ("sleep:", "Shicheng"), ("vision:", "Shicheng"),
+            ("bed_refused", "Shicheng"), ("bed_too_early", "Shicheng"), ("gift:", "Shicheng（receive 接物）"), ("lesson_done:", "Shicheng"), ("story:", "Shicheng"),
+            ("wrist_tag:", "Shicheng"), ("finale:", "Shicheng"),
+            // indoor interactions (Yunfan)
+            ("light_on:", "Yunfan"), ("light_off:", "Yunfan"), ("outfit:", "Yunfan"), ("item_found:", "Yunfan"),
+            ("item_placed:", "Yunfan"), ("item_pickup:", "Yunfan"), ("item_drop:", "Yunfan"), ("kettle_", "Yunfan"),
+            ("stove_", "Yunfan"), ("tea_", "Yunfan"), ("player_in_bed", "Yunfan（床）"), ("player_out_of_bed", "Yunfan（床）"),
+            ("door_tamper:", "Yunfan"), ("radio:", "Yunfan"), ("safe:", "Yunfan"), ("note_read:", "Yunfan"),
+            // outdoor (Zijian)
+            ("tilled:", "Zijian"), ("fertilized:", "Zijian"), ("sowed:", "Zijian"), ("watered:", "Zijian"),
+            ("harvested:", "Zijian"), ("fed:", "Zijian"), ("grave:", "Zijian"), ("enter:cemetery", "Zijian"),
+            ("gate:", "Zijian"), ("enter:", "场景作者（AreaTrigger）"), ("exit:", "场景作者（AreaTrigger）"),
+            ("noise", "交互 / 物理"),
+        };
+
+        /// <summary>Parameter shape of a signal for the catalog ("tilled:plot_&lt;n&gt;", "sowed:plot_&lt;n&gt;:&lt;crop&gt;").</summary>
+        public static string ParameterFormat(string signal)
+        {
+            if (string.IsNullOrEmpty(signal)) return "";
+            if (signal.StartsWith("sowed:", StringComparison.Ordinal)) return "sowed:plot_<n>:<crop>（crop = carrot / tomato）";
+            if (signal.StartsWith("item_placed:", StringComparison.Ordinal)) return "item_placed:<itemId>@<placeId>";
+            var parts = signal.Split(':');
+            if (parts.Length == 1) return "（无参数）";
+            var sb = new StringBuilder(parts[0]);
+            for (int i = 1; i < parts.Length; i++)
+            {
+                string seg = parts[i];
+                if (seg.StartsWith("plot_", StringComparison.Ordinal)) seg = "plot_<n>";
+                else if (seg == "*" ) seg = "<id>";
+                sb.Append(':').Append(seg);
+            }
+            return sb.ToString();
+        }
+
+        public static string Describe(SignalUseKind kind)
+        {
+            switch (kind)
+            {
+                case SignalUseKind.Wait: return "wait_signal";
+                case SignalUseKind.Expect: return "lesson expect";
+                case SignalUseKind.OnWrong: return "lesson on_wrong";
+                case SignalUseKind.Trigger: return "on= 触发";
+                case SignalUseKind.Condition: return "条件读 seen/held";
+                case SignalUseKind.Emit: return "emit（剧情发出）";
+                case SignalUseKind.Receive: return "receive（接物后自动发出）";
+                default: return kind.ToString();
+            }
+        }
+
+        internal static string Format(float f) => f.ToString("0.##", CultureInfo.InvariantCulture);
+    }
+}

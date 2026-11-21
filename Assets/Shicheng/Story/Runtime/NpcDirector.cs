@@ -83,6 +83,12 @@ namespace FarmSide.Story.Runtime
         [Tooltip("Save when a story task (lessons included) finishes and every game hour (F5 / F9 / Shift+F9 in the debug panel).")]
         public bool autoSave = true;
 
+        [Header("Player (B2)")]
+        [Tooltip("Sleep transition: player_in_bed / sleep:request -> next 08:30, day + 1, WakeSpawn; vision:drowsy darkens the view edges.")]
+        public bool sleepTransition = true;
+        [Tooltip("Hour-hand watch with the player's name on the left wrist.")]
+        public bool wristWatch = true;
+
         [Header("Debug")]
         public string startTask = "";
         [Tooltip("P3a: applied first on Play (Editor / Development Build).")]
@@ -304,11 +310,13 @@ namespace FarmSide.Story.Runtime
                 Rewards = Rewards,
             };
             Core.UnreachableTimeout = unreachableTimeout;
-            Core.Emitted += StoryBus.Raise;
-            Core.Emitted += OnDirectorEmitted;   // after StoryBus.Raise: rewards of the finished task are in before the save
-            State.Emitted += StoryBus.Raise;
+            // P0 wrap-up: emits go out through StorySignalLog so the debug panel can tell them from scene signals.
+            Core.Emitted += StorySignalLog.RaiseSystem;
+            Core.Emitted += OnDirectorEmitted;   // after the raise: rewards of the finished task are in before the save
+            State.Emitted += StorySignalLog.RaiseSystem;
 
             StoryBus.Ensure();
+            StorySignalLog.Ensure();
             StoryBus.Signal += OnSignal;
             GameClock.OnHourPassed += OnHourPassed;
 
@@ -332,6 +340,11 @@ namespace FarmSide.Story.Runtime
                 if (loadOnStart) LoadGame();
                 ApplyDebugStart();
             }
+            if (sleepTransition) SleepController.Attach(this);   // B2
+            if (wristWatch) PlayerWristWatch.Ensure(transform);    // B2
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            StoryDebugController.Attach(this);   // P0 wrap-up: signal panel (Editor window + VR panel)
+#endif
         }
 
         internal void RetireForEnding()
@@ -364,13 +377,13 @@ namespace FarmSide.Story.Runtime
             GameClock.OnHourPassed -= OnHourPassed;
             if (Core != null)
             {
-                Core.Emitted -= StoryBus.Raise;
+                Core.Emitted -= StorySignalLog.RaiseSystem;
                 Core.Emitted -= OnDirectorEmitted;
                 Core.Story.Abort();
                 Core.Reaction.Abort();
                 Core.Routine.Abort();
             }
-            if (State != null) State.Emitted -= StoryBus.Raise;
+            if (State != null) State.Emitted -= StorySignalLog.RaiseSystem;
         }
 
         void ApplyReward(string key, double delta)

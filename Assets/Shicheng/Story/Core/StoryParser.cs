@@ -597,6 +597,89 @@ namespace FarmSide.Story
                     return ReadNudgeAttrs(step, options, error) ? step : null;
                 }
 
+                case "pose":
+                {
+                    // B2: pose sit|lie|stand [at=<pointId>]
+                    const string usage = "pose sit|lie|stand [at=<pointId>]";
+                    if (!Args(1, 1, usage)) return null;
+                    NpcPose pose;
+                    switch (args[0].Text)
+                    {
+                        case "sit": pose = NpcPose.Sit; break;
+                        case "lie": pose = NpcPose.Lie; break;
+                        case "stand": pose = NpcPose.Stand; break;
+                        default: error($"pose sit|lie|stand (got '{args[0].Text}')"); return null;
+                    }
+                    var step = new PoseStep { Pose = pose };
+                    foreach (var kv in attrs)
+                    {
+                        if (kv.Key == "at" && kv.Value.Length > 0 && pose != NpcPose.Stand) step.PointId = kv.Value;
+                        else if (kv.Key == "at" && pose == NpcPose.Stand) { error("pose stand has no at= (she stands up where she is)"); return null; }
+                        else { error($"bad option '{kv.Key}={kv.Value}' — usage: {usage}"); return null; }
+                    }
+                    return step;
+                }
+
+                case "hold":
+                {
+                    // B2: hold <propPrefabOrId> [hand=right|left]
+                    const string usage = "hold <propPrefabOrId> [hand=right|left]";
+                    if (!Args(1, 1, usage)) return null;
+                    var step = new HoldStep { Prop = args[0].Text };
+                    foreach (var kv in attrs)
+                    {
+                        if (kv.Key == "hand" && TryHand(kv.Value, out var hand)) step.Hand = hand;
+                        else { error($"bad option '{kv.Key}={kv.Value}' — usage: {usage}"); return null; }
+                    }
+                    return step;
+                }
+
+                case "release":
+                {
+                    // B2: release [hand=right|left|both]
+                    const string usage = "release [hand=right|left|both]";
+                    if (!Args(0, 0, usage)) return null;
+                    var step = new ReleaseStep();
+                    foreach (var kv in attrs)
+                    {
+                        if (kv.Key == "hand" && kv.Value == "both") step.Hand = null;
+                        else if (kv.Key == "hand" && TryHand(kv.Value, out var hand)) step.Hand = hand;
+                        else { error($"bad option '{kv.Key}={kv.Value}' — usage: {usage}"); return null; }
+                    }
+                    return step;
+                }
+
+                case "receive":
+                {
+                    // B2: receive <itemId> [timeout] [elseLine] [hand=right|left] [timeout=s] [else=lineId] [nudges=n] [must]
+                    const string usage = "receive <itemId> [hand=right|left] [timeout=s] [else=lineId] [nudges=n] [must]";
+                    var step = new ReceiveStep();
+                    var rest2 = new List<Token>();
+                    foreach (var a in args)
+                        if (a.Text == "must" && !a.Quoted) step.Must = true;
+                        else rest2.Add(a);
+                    if (rest2.Count < 1 || rest2.Count > 3) { error((rest2.Count < 1 ? "missing argument" : "too many arguments") + " — usage: " + usage); return null; }
+                    step.ItemId = rest2[0].Text;
+                    if (!Blackboard.IsValidKey(step.ItemId)) warn($"item id '{step.ItemId}' should be lowercase with '_' (it becomes gift:{step.ItemId} and held.{step.ItemId})");
+                    if (rest2.Count >= 2)
+                    {
+                        if (attrs.ContainsKey("timeout")) { error("timeout given twice"); return null; }
+                        attrs["timeout"] = rest2[1].Text;
+                    }
+                    if (rest2.Count == 3)
+                    {
+                        if (attrs.ContainsKey("else")) { error("else given twice"); return null; }
+                        attrs["else"] = rest2[2].Text;
+                    }
+                    if (attrs.TryGetValue("hand", out var handText))
+                    {
+                        if (!TryHand(handText, out var hand)) { error($"bad hand '{handText}' (right|left)"); return null; }
+                        step.Hand = hand;
+                        attrs.Remove("hand");
+                    }
+                    return ReadNudgeAttrs(step, attrs, error) ? step : null;
+                }
+
                 case "anim":
                     if (!Args(1, 1, "anim <tag>") || !NoAttrs()) return null;
                     return new AnimStep { Tag = args[0].Text.Trim('[', ']') };
@@ -1252,6 +1335,13 @@ namespace FarmSide.Story
                 list.Add(token);
             }
             return list;
+        }
+
+        /// <summary>B2: hand=right|left.</summary>
+        static bool TryHand(string s, out NpcHand hand)
+        {
+            hand = s == "left" ? NpcHand.Left : NpcHand.Right;
+            return s == "left" || s == "right";
         }
 
         static bool TryFloat(string s, out float value) =>

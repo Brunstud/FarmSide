@@ -11,7 +11,9 @@
 - **affection**：暂用脚本变量 `var affection 30` + `reward affection N`（状态系统迁移是 P1，迁移后映射到新状态）。全天合计 +51（不含手镜时 +48）。
 - **等待写法**：玩家可能提前完成的事用 `wait_until seen.<信号>`（自动记录，见 StorySystem.md）；"必须完成"的步骤在带提醒的等待后再接一个不带超时的 `wait_until`。非必须的田间步骤提醒两次后继续，避免卡关。
 - **领路**：`lead <点位> else=L_d1_lead_wait catchup=L_d1_lead_back [chat=L_d1_chat_]`，默认 near=3 / wait=6 / back=12。
-- **占位（待 B2 接线）**：`anim sit|lie|stand|kneel|glance_watch|head_tilt|receive`（没有 Animator 状态时什么也不做）、`emit bgm:<id>`、`emit vision:drowsy`（视野变暗）、`emit sleep:request`（睡眠转场）。这些都不会报错。心声用 `think`（⑦ 已实现）。
+- **B2 已接线（P0 收尾）**：`pose sit|lie|stand [at=<点位>]`（泡茶坐、看星星躺）、`receive tea_cup`（接茶，自动发 `gift:tea_cup`）、`release`、睡眠转场（SleepController 订阅 `vision:drowsy` / `sleep:request`，黑屏中 day + 1 并发 `player_awake`）、手表。见 StorySystem.md 第 17 节。
+- **仍是占位**：`anim kneel|glance_watch|head_tilt`（没有 Animator 状态时什么也不做）、`emit bgm:<id>`（BGM_Player 订阅是 P4）。心声用 `think`（⑦ 已实现）。
+- **走流程**：队友信号接好之前，用 **FarmSide → Debug → Story Signal Panel**（或 VR 里长按左手菜单键）手动发信号；信号清单见 [SignalCatalog.md](SignalCatalog.md)。
 
 ## 1. 节拍
 
@@ -27,7 +29,7 @@
 | 台词 | `L_d1_wake_oh`、`L_d1_wake_morning`、`L_d1_wake_blank`、`L_d1_wake_name`、`L_d1_wake_intro` |
 | affection | +2；写 `d1.wake` |
 | 队友信号 | 无 |
-| 待 B2 | 手表挂点（`anim glance_watch` 占位） |
+| 待补充 | 手表已在玩家左手腕（B2）；她「看一眼手表」的动作仍是 `anim glance_watch` 占位 |
 
 ### D1-02 开灯（可选）、换工作服（必须） `d1_dress`
 
@@ -90,14 +92,14 @@
 | 项 | 内容 |
 |---|---|
 | 触发 | `d1.field_done and !d1.tea_done` |
-| 点位 | 领路到 `kitchen_stove`，她坐在 `dining_table` |
-| 她的行为 | 坐下、歪头请求（圣经 7.1 习惯一）；一步一步教，每完成一步才说下一步；接过茶 → 停顿 → 表情；起身 |
-| 等待信号（全部必须） | `seen.item_pickup.kettle` → `seen.kettle_filled` →（放回灶台无信号，与开火合并为一句）→ `seen.stove_on` → `seen.kettle_boiled` → `seen.tea_poured` → `seen.gift.tea` |
+| 点位 | 领路到 `kitchen_stove`，她坐在 `dining_table`（`pose sit at=dining_table`：按蓝轴对齐后坐下） |
+| 她的行为 | 坐下、歪头请求（圣经 7.1 习惯一）；一步一步教，每完成一步才说下一步；伸手接茶（`receive tea_cup … must`：玩家把茶杯递到她手边时自动松手、杯子挂到她手上）→ 停顿 → 表情；把杯子放下（`release`）、起身（`pose stand`） |
+| 等待信号（全部必须） | `seen.item_pickup.kettle` → `seen.kettle_filled` →（放回灶台无信号，与开火合并为一句）→ `seen.stove_on` → `seen.kettle_boiled` → `seen.tea_poured` → 接物 `gift:tea_cup`（由 receive 自动发出） |
 | 提示 / 超时 | 每步 40 s × 2 次提醒（`L_d1_tea_nudge_*`），之后继续等；烧水无提醒 |
 | 台词 | `L_d1_tea_home`、`L_d1_tea_ask`、`L_d1_tea_kettle`、`L_d1_tea_fill`、`L_d1_tea_stove`、`L_d1_tea_boil`、`L_d1_tea_pour`、`L_d1_tea_bring`、`L_d1_tea_taste`、`L_d1_tea_honey`（喜好伏笔 2）、`L_d1_tea_somewhere` |
 | affection | **+12**；写 `d1.tea_done` |
-| 队友信号 | Yunfan：`item_pickup:kettle`、`kettle_filled`、`stove_on`、`kettle_boiled`、`tea_poured`、`gift:tea` |
-| 待 B2 | 坐姿 `anim sit`、歪头 `anim head_tilt`、接物 `anim receive`（手部挂点）、起身 `anim stand`；喝茶动作待补充。桌上本来就摆两只杯子（道具） |
+| 队友信号 | Yunfan：`item_pickup:kettle`、`kettle_filled`、`stove_on`、`kettle_boiled`、`tea_poured`（`gift:tea_cup` 不用队友发；茶杯要是 XRGrabInteractable，名字含 cup / mug / teacup） |
+| 待补充 | 歪头 `anim head_tilt`、伸手动作（现在只有朝向 + 表情）、喝茶动作。桌上本来就摆两只杯子（道具） |
 
 ### D1-07 扫墓 `d1_graves`（19:30）【墓地待补充】
 
@@ -111,7 +113,7 @@
 | 已定义未播放 | `L_d1_graves_friends`（看向 #1–#3）、`L_d1_graves_sora`（Sora 的墓）——**需要墓碑与"玩家注视某块墓"的信号**，总脉络没有定义，待墓地做好后接 |
 | affection | +10；写 `d1.graves_done` |
 | 队友信号 | 无（墓地待 Zijian） |
-| 待 B2 | 跪姿 `anim kneel` |
+| 待补充 | 跪姿 `anim kneel`（P4） |
 
 ### D1-08 看星星 `d1_stars`（21:00）⭐
 
@@ -125,7 +127,7 @@
 | 台词 | `L_d1_stars_follow`、`L_d1_stars_lie`、`L_d1_stars_look`（抬头提醒）、`L_d1_stars_names`、`L_d1_stars_before`、`L_d1_stars_hum`、`L_d1_stars_glad`、`L_d1_stars_home` |
 | 心声 | "…I'm getting sleepy."（`think L_d1_think_sleepy`，淡蓝心声字幕，不配音） |
 | affection | +15；写 `d1.stars_done` |
-| 待 B2 | 躺姿 `anim lie`、BGM_Player 订阅 `bgm:*`、哼唱音频 |
+| 待补充 | 躺姿已改为 `pose lie at=stargazing_kuri`（B2）；BGM_Player 订阅 `bgm:*`、哼唱音频 |
 
 ### D1-09 晚安 `d1_goodnight` + 睡前约束 `d1_bedtime`
 
@@ -134,10 +136,10 @@
 | 触发 | `d1.stars_done and !d1.goodnight`；随后 `d1.goodnight and !d1.done` |
 | 点位 | 领路到 `bed_side`，然后她回 `study_room` |
 | 她的行为 | "Sleep well, Sunshine. See you in the morning~"，离开 |
-| 等待信号 | `call bedtime_drowsy`（reactions.story）：`player_in_bed`（60 s）→ 没上床：心声 + `emit vision:drowsy` → 再等 60 s → `emit sleep:request`；然后 `set day 2` |
+| 等待信号 | 还没睡（`day < 2`）时 `call bedtime_drowsy`（reactions.story）：`player_in_bed`（60 s）→ 没上床：心声 + `emit vision:drowsy` → 再等 60 s → `emit sleep:request`；然后等睡眠转场的 `player_awake`（90 s）。SleepController 在黑屏中 day + 1；没有转场时兜底 `set day 2` |
 | 台词 | `L_d1_goodnight`；心声 "We did so much today… I'm so tired."（`think L_r_think_tired`，在 bedtime_drowsy 里） |
 | affection | 无；写 `d1.goodnight`、`d1.done` |
-| 队友 / B2 | `player_in_bed`（上床，⑧ 定义）；VrEyeTransition 订阅 `vision:drowsy` 与 `sleep:request`；睡眠转场后 → D2-01（Day 2 尚未编写） |
+| 队友 / B2 | `player_in_bed`（床，Yunfan）；SleepController（B2）订阅 `vision:drowsy` 与 `sleep:request`，22:00 后上床直接睡；睡眠转场后 → D2-01（Day 2 尚未编写） |
 
 ## 2. 需要队友的信号（与总脉络一致）
 
@@ -150,10 +152,10 @@
 | `item_placed:hand_mirror@fireplace` | Yunfan | D1-03 |
 | `tilled:plot_<n>` / `fertilized:plot_<n>` / `watered:plot_<n>` | Zijian | D1-05 |
 | `sowed:plot_<n>:<crop>` | Zijian | D1-05（格式见决策记录） |
-| `item_pickup:kettle`、`kettle_filled`、`stove_on`、`kettle_boiled`、`tea_poured`、`gift:tea` | Yunfan | D1-06 |
-| `player_in_bed` | B2 / 床交互 | D1-09（⑧） |
+| `item_pickup:kettle`、`kettle_filled`、`stove_on`、`kettle_boiled`、`tea_poured` | Yunfan | D1-06（`gift:tea_cup` 由接物自动发出） |
+| `player_in_bed` / `player_out_of_bed` | Yunfan（床） | D1-09（⑧） |
 
-剧情发出、需要订阅方的信号：`bgm:stargazing`、`vision:drowsy`、`sleep:request`。
+剧情发出、需要订阅方的信号：`bgm:stargazing`（P4）；`vision:drowsy`、`sleep:request` 已由 SleepController 订阅。完整、自动生成的清单见 [SignalCatalog.md](SignalCatalog.md)。
 
 ## 3. affection 汇总
 

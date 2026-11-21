@@ -299,6 +299,8 @@ namespace FarmSide.Story.Steps
 
         protected abstract bool Satisfied(StepContext c);
         protected abstract string Describe(StepContext c);
+        /// <summary>B2: after the last nudge keep waiting instead of continuing (receive ... must).</summary>
+        protected virtual bool KeepWaitingAfterNudges => false;
 
         public override StepStatus Enter(StepContext c)
         {
@@ -324,6 +326,12 @@ namespace FarmSide.Story.Steps
 
             if (Timeout > 0 && c.Now - c.TimerStart >= Timeout)
             {
+                if ((string.IsNullOrEmpty(ElseLine) || c.Counter >= MaxNudges) && KeepWaitingAfterNudges)
+                {
+                    // B2 "must": the nudges are used up, keep waiting quietly.
+                    c.WaitReason = $"{Describe(c)} (nudges {c.Counter}/{MaxNudges} used, waiting)";
+                    return StepStatus.Running;
+                }
                 if (string.IsNullOrEmpty(ElseLine) || c.Counter >= MaxNudges)
                 {
                     StoryLog.Info($"[Story] {Location} timeout after {Timeout:0.#} s ({c.Counter} nudges), continuing.");

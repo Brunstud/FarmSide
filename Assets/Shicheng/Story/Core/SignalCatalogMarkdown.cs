@@ -1,0 +1,157 @@
+using System;
+using System.Collections.Generic;
+using System.Text;
+
+namespace FarmSide.Story
+{
+    /// <summary>
+    /// P0 wrap-up: renders a <see cref="SignalCatalog"/> as Docs/SignalCatalog.md (Chinese headings, for teammates).
+    /// Incoming signals are grouped by suggested owner (Yunfan / Zijian / Shicheng / other); every row lists the places
+    /// that wait for the signal as ".story · task · L&lt;line&gt; `step`". Outgoing (emit) signals get their own table.
+    /// </summary>
+    public static class SignalCatalogMarkdown
+    {
+        static readonly string[] OwnerOrder = { "Yunfan", "Zijian", "Shicheng" };
+
+        public static string Build(SignalCatalog catalog, DateTime now)
+        {
+            var sb = new StringBuilder();
+            sb.Append("# 信号清单（Signal Catalog）\n\n");
+            sb.Append("> 自动生成：**FarmSide → Tools → Story → Export Signal Catalog**（").Append(now.ToString("yyyy-MM-dd HH:mm")).Append("）。不要手改；改了 .story 以后重新导出。\n");
+            sb.Append("> 扫描：").Append(string.Join("、", catalog.Files)).Append("。信号一律通过 `GameEvents.Raise(\"…\")` 发出（区分大小写）。\n");
+            sb.Append("> 「怎么等」：`wait_signal` 只认**开始等待之后**发出的信号；`条件读 seen/held` 表示剧情读黑板键 `seen.<信号>` / `held.<物品>`，信号早发晚发都算。\n");
+            sb.Append("> 调试：Play 模式下 **FarmSide → Debug → Story Signal Panel** 可以一键发出这里的每一个信号。\n\n");
+
+            var incoming = new Dictionary<string, List<SignalUse>>(StringComparer.Ordinal);
+            var order = new List<string>();
+            var outgoing = new Dictionary<string, List<SignalUse>>(StringComparer.Ordinal);
+            var outOrder = new List<string>();
+            foreach (var u in catalog.Uses)
+            {
+                var map = u.Incoming ? incoming : outgoing;
+                var list = u.Incoming ? order : outOrder;
+                if (!map.TryGetValue(u.Signal, out var uses)) { map[u.Signal] = uses = new List<SignalUse>(); list.Add(u.Signal); }
+                uses.Add(u);
+            }
+
+            // ---- incoming, by owner
+            var byOwner = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+            var ownerOf = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var signal in order)
+            {
+                string owner = catalog.SuggestOwner(signal, incoming[signal][0].Kind);
+                ownerOf[signal] = owner;
+                string group = Group(owner);
+                if (!byOwner.TryGetValue(group, out var l)) byOwner[group] = l = new List<string>();
+                l.Add(signal);
+            }
+
+            sb.Append("## 1. 需要发给剧情的信号（按建议负责人）\n\n");
+            int section = 0;
+            var groups = new List<string>(OwnerOrder);
+            foreach (var g in byOwner.Keys) if (!groups.Contains(g)) groups.Add(g);
+            foreach (var g in groups)
+            {
+                if (!byOwner.TryGetValue(g, out var signals)) continue;
+                section++;
+                sb.Append("### 1.").Append(section).Append(' ').Append(GroupTitle(g)).Append("\n\n");
+                sb.Append("| 信号 | 参数格式 | 谁在等（.story · task · 行 · 步骤） | 节拍 | 怎么等 | 建议负责人 |\n");
+                sb.Append("|---|---|---|---|---|---|\n");
+                foreach (var signal in signals)
+                {
+                    var uses = incoming[signal];
+                    sb.Append("| `").Append(Cell(signal)).Append("` | ").Append(Cell(SignalCatalog.ParameterFormat(signal)));
+                    sb.Append(" | ").Append(Places(uses));
+                    sb.Append(" | ").Append(Cell(Beats(uses)));
+                    sb.Append(" | ").Append(Cell(Kinds(uses)));
+                    sb.Append(" | ").Append(Cell(ownerOf[signal])).Append(" |\n");
+                }
+                sb.Append('\n');
+            }
+
+            // ---- outgoing
+            sb.Append("## 2. 剧情发出、需要有人订阅的信号\n\n");
+            if (outOrder.Count == 0) sb.Append("（无）\n\n");
+            else
+            {
+                sb.Append("| 信号 | 在哪里发出（.story · task · 行） | 节拍 | 怎么发 | 建议订阅方 |\n|---|---|---|---|---|\n");
+                foreach (var signal in outOrder)
+                {
+                    var uses = outgoing[signal];
+                    sb.Append("| `").Append(Cell(signal)).Append("` | ").Append(Places(uses)).Append(" | ").Append(Cell(Beats(uses)));
+                    sb.Append(" | ").Append(Cell(Kinds(uses))).Append(" | ").Append(Cell(catalog.SuggestOwner(signal, uses[0].Kind))).Append(" |\n");
+                }
+                sb.Append('\n');
+            }
+
+            sb.Append("## 3. 约定\n\n");
+            sb.Append("- 参数里的 `<n>` 是地块编号（`plot_1`、`plot_2`…），`<crop>` 是 `carrot` / `tomato`，`<itemId>` 用小写加下划线（`tea_cup`、`hand_mirror`）。\n");
+            sb.Append("- `item_pickup:<itemId>` / `item_drop:<itemId>`：拿起 / 放下时各发一次（剧情据此维护 `held.<itemId>`）。\n");
+            sb.Append("- `gift:<itemId>` 由栗子的接物（`receive`）自动发出，队友不需要发。\n");
+            sb.Append("- 床：玩家躺上床发 `player_in_bed`，起身发 `player_out_of_bed`（睡眠转场、早晚安都读它）；`bed_refused` / `bed_too_early` 由 Shicheng 的 SleepController 发出。\n");
+            sb.Append("- `task_done:<剧情任务 id>`、`lesson_done:*` 由剧情系统自己发出；`task_done:indoor_*` 是室内家务完成，由 Yunfan 发出。\n");
+            return sb.ToString();
+        }
+
+        static string Group(string owner)
+        {
+            foreach (var o in OwnerOrder)
+                if (owner.StartsWith(o, StringComparison.Ordinal)) return o;
+            return "其他";
+        }
+
+        static string GroupTitle(string g)
+        {
+            switch (g)
+            {
+                case "Yunfan": return "Yunfan（室内交互）";
+                case "Zijian": return "Zijian（室外 / 农田 / 墓地）";
+                case "Shicheng": return "Shicheng（剧情、NPC、睡眠系统自己发；列出来方便核对）";
+                default: return "其他 / 待定";
+            }
+        }
+
+        static string Places(List<SignalUse> uses)
+        {
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            var parts = new List<string>();
+            foreach (var u in uses)
+            {
+                string p = $"{u.File} · {u.TaskId} · L{u.Line} `{Cell(Short(u.Step))}`";
+                if (seen.Add(p)) parts.Add(p);
+            }
+            return string.Join("<br>", parts);
+        }
+
+        static string Beats(List<SignalUse> uses)
+        {
+            var list = new List<string>();
+            foreach (var u in uses)
+            {
+                string b = string.IsNullOrEmpty(u.Beat) ? (u.File.StartsWith("reactions", StringComparison.Ordinal) ? "反应（日常）" : "—") : u.Beat;
+                if (!list.Contains(b)) list.Add(b);
+            }
+            return string.Join("、", list);
+        }
+
+        static string Kinds(List<SignalUse> uses)
+        {
+            var list = new List<string>();
+            foreach (var u in uses)
+            {
+                string k = SignalCatalog.Describe(u.Kind);
+                if (!list.Contains(k)) list.Add(k);
+            }
+            return string.Join("、", list);
+        }
+
+        static string Short(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return "";
+            s = s.Trim();
+            return s.Length <= 70 ? s : s.Substring(0, 69) + "…";
+        }
+
+        static string Cell(string s) => string.IsNullOrEmpty(s) ? "" : s.Replace("|", "\\|").Replace("\n", " ");
+    }
+}

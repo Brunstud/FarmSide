@@ -242,3 +242,123 @@
 6. 进 Play 走 Day 1 开场：她应该在你睁眼前出现在 `bedroom_door`（若 5 s 内一直被看到会警告并走过去）；到看星星时抬头 3 s 触发 `player:look_up`（StoryDebugOverlay 的信号列表能看到）。Quest 上实测 45° / 3 s 的手感，必要时改 NpcStatsConfig 的 Look up。
 7. 自由模式：Farm Life / Sandbox 里发 `player_awake` 信号（debug overlay）应触发早安；Day 1–2 不应触发。
 
+## 10. P0 收尾（A 信号调试面板 → B2 → B3，2026-11-21 起）
+
+规则同前：只改 `Assets/Shicheng/`；唯一例外是新建 `Assets/_Shared/Scripts/NPCDoorSensor.cs`。不动 git、不开 Unity、场景改动写成菜单命令。
+
+### 10.1 清单
+
+- [x] A1 编辑器窗口 FarmSide → Debug → Story Signal Panel（正在等待 / 全部信号 / 手持物 / 推进 / 日志）
+- [x] A2 VR 内世界空间面板（左手菜单键长按 0.8 s / F12；Editor 与 Development Build）
+- [x] A3 FarmSide → Tools → Story → Export Signal Catalog → Docs/SignalCatalog.md（代码完成；B2 改完 day1.story 后离线生成一次）
+- [x] B2-1 姿态 Sit / Lie / Stab / Crying（Animator 命令 + `pose` 指令 + day1.story）
+- [x] B2-2 道具挂点 `hold` / `release`、接物 `receive`（ItemCatalog ScriptableObject）
+- [x] B2-3 手表（只有时针 + 名字）
+- [x] B2-4 睡眠与醒来（player_in_bed → 次日 08:30；vision:drowsy；sleep:request；bed_refused / bed_too_early）
+- [x] B2-5 心声字幕：只列 Quest 确认项（见最终报告）
+- [x] C 门感应 NPCDoorSensor（_Shared）+ 追逐停顿接口 + TODO 里给 Yunfan 的三步说明
+- [x] 文档：StorySystem.md 第 17 节、Day1_BeatSheet.md、TODO_Shicheng.md、SignalCatalog.md（离线生成）、本节
+
+### 10.2 当前进行中
+
+全部完成（A、B2、C、文档）。没有进行中的子任务；下一步是你在 Unity 里按 10.6 执行命令、按 10.7 走 Day 1。
+
+### 10.3 改动文件
+
+A：
+- `Story/Core/SignalCatalog.cs`（新）：扫描 .story（wait_signal / expect / on_wrong / on= / 条件读的 seen.* held.* 睡眠键 / emit / receive），按 `# ---- D1-xx` 标题取节拍；seen 键反推信号（已知信号优先，形状规则 item_placed:a@b、sowed:plot_1:crop）；通配符默认参数（plot_1、carrot、tea_cup）；建议负责人。
+- `Story/Core/SignalCatalogMarkdown.cs`（新）：生成 SignalCatalog.md。
+- `Story/Core/WaitInspector.cs`（新）：各层正在等什么 + 能满足它的动作（信号 / 写键 / 传送玩家 / 拨钟）；条件等待用最少翻转的子集搜索；`AutoAdvanceTimer`。
+- `Story/Core/TaskRunner.cs`：只读 `CurrentContext`、`EnterCount`（调试面板用）。
+- `Story/Core/Director.cs`：`JumpToTask(id, prepare)`。
+- `Story/Core/ItemRules.cs`（新）：物品名称 / 标签匹配（B2 接物也用）。
+- `Story/Runtime/StorySignalLog.cs`（新）：最近 50 条信号 + 来源（panel / scene / system）。
+- `Story/Runtime/StoryDebugController.cs`（新，仅 Editor / Development Build）：面板背后的动作；NpcDirector 运行时挂上。
+- `Story/Runtime/StoryDebugVrPanel.cs`（新，仅 Editor / Development Build）：VR 世界空间面板。
+- `Story/Runtime/ItemCatalog.cs`（新）：ScriptableObject（itemId → 名称片段 / 标签 / 手中偏移 / 道具预制体），没有资源时用内置默认值。
+- `Story/Runtime/NpcDirector.cs`：自身发出的信号经 StorySignalLog 记为 system；Start 时挂 StoryDebugController（Editor / Dev）。
+- `Story/Editor/StorySignalPanel.cs`（新）：EditorWindow；`Story/Editor/SignalCatalogExport.cs`（新）：导出菜单。
+- `Story/Tests/EditMode/P0WrapUpSignalTests.cs`（新，27 个用例）。
+
+B2：
+- `Story/Core/BodySteps.cs`（新）：`NpcPose`、`NpcHand`，可选接口 `IPoseActor` / `IHoldActor` / `IReceiveActor`；`PoseStep`、`HoldStep`、`ReleaseStep`、`ReceiveStep`（ISignalWait，等 `gift:<item>`，可 `must`）。
+- `Story/Core/Steps.cs`：NudgeWaitStep 新增可覆盖的 `KeepWaitingAfterNudges`（默认 false，旧行为不变）。
+- `Story/Core/StoryParser.cs`：`pose` / `hold` / `release` / `receive`。
+- `Story/Core/SleepRules.cs`（新）：上床判定（22:00–06:00 或 `sleep.allowed`；`bed_locked` 先拒绝；`sleep:request` 强制）、次日 08:30、day + 1。
+- `Scripts/NPC/NPCMotor.cs`：`PoseLocked` / `SetPoseLock`（姿态中不走、不转、不吃根运动；解锁时重新贴到 NavMesh）。
+- `Story/Runtime/NpcActor.cs`：改为 partial；移动前先站起（Issue 门）、瞬移先结束姿态、`anim sit/lie/stand` 转为 pose、身体快照含姿态、trigger 名不区分大小写（`anim stab` → Stab，`anim cry` → Cry）。
+- `Story/Runtime/NpcActor.Body.cs`（新）：姿态（对齐点位 0.5 s → 触发 → 起身后滑回站立点）、手骨挂点 HoldPoint_R/L、hold / release、接收区（玩家抓着的 XRGrabInteractable 进入手前 0.4 m 且 ItemCatalog 匹配 → 强制松手、挂到她手上、发 `gift:<item>`）。
+- `Scripts/Editor/NPCPoseSetup.cs`（新）：菜单 **Add Poses To Locomotion Animator**；`NPCSetup.cs` 的 Build Locomotion Animator 末尾也调用它。
+- `Story/Runtime/SleepController.cs`（新）：睡眠转场 + `DrowsyVignette`（视野边缘变暗）。
+- `Story/Runtime/PlayerWristWatch.cs`（新）：手表 + `PlayerIdentity`（名字来源链，留给 SunshineRegistry 的 `Provider`）。
+- `Story/Runtime/NpcDirector.cs`：新字段 `sleepTransition`、`wristWatch`（默认开），Start 时挂 SleepController、生成手表。
+- `Story/Editor/ItemCatalogMenu.cs`（新）：**Create Item Catalog**（可选）。
+- `Story/Data/Scripts/day1.story`：泡茶 `pose sit at=dining_table` → `receive tea_cup … must` → `release` → `pose stand`；看星星 `pose lie at=stargazing_kuri` / `pose stand`；`d1_bedtime` 等睡眠转场的 `player_awake`（已睡过则跳过，没有转场时兜底 day 2）。
+- `Story/Data/reactions.story`：新增 `react_bed_early`（`bed_too_early` → 心声 "I'm not sleepy yet."）。
+- `Story/Tests/EditMode/TestSupport.cs`：FakeActor 实现三个新接口；`P0WrapUpBodyTests.cs`（新，28 个用例）。
+
+C：
+- `Assets/_Shared/Scripts/NPCDoorSensor.cs`（新，_Shared 里唯一的改动；.meta 留给 Unity 生成）：门感应、朝远离她的方向开、只关自己开的门、玩家抓着不动、`ChaseMode` / `ChaseOpenDelay` / `ShouldWait` / `Opening` 事件。
+- `Scripts/NPC/NPCMotor.cs`：追逐模式下 `ShouldWait` 为 true 时停在门前（`WaitingAtDoor`），goto / lead / approach 都生效。
+- `Scripts/Editor/Tests/NPCDoorSensorTests.cs`（新，2 个用例，Editor 程序集）。
+
+文档：`StorySystem.md`（DSL 表 4 行、第 9 节菜单、新第 17 节）、`Day1_BeatSheet.md`、`TODO_Shicheng.md`（删完成项、加遗留、门感应三步说明）、`SignalCatalog.md`（新，离线用同一套 Core 代码生成）、本节。
+
+### 10.4 决策记录
+
+| 问题 | 选择 | 理由 |
+|---|---|---|
+| A：Skip Current Step 的含义 | 当前层在等待且能自动满足 → 执行「最少动作」（发信号 / 写键 / 传送 / 拨钟）；否则（goto、say、wait 等）→ Director.SkipStep | 规格是「满足当前等待并继续」；满足比跳过更真实（seen.* 被记下，后面的 wait_until 也认） |
+| A：wait_until 条件怎么满足 | 对条件里的 bool 键做最小子集翻转搜索（≤ 8 个键）：seen.x → 对应信号，held.x → item_pickup/drop，player_in_bed/asleep → 睡眠信号，其他脚本键 → Board.Set；数值比较不猜 | 精确、可测；`a or b` 只发一个，`!held.knife` 会发 item_drop |
+| A：seen 键反推信号 | 先找 .story 里写过的具体信号；否则「点 → 冒号」，item_placed 用 `@`，`seen.sowed.<crop>` → `sowed:plot_1:<crop>` | seen 键是有损转换；已知信号最准，形状规则覆盖 Day 1 的特例 |
+| A：Auto Advance 的范围 | 只对「等待」计时（信号 / 条件 / wait_player / lead 的等待或到达阶段 / wait_hour），每个等待只触发一次；行走、说话、`wait N` 不动 | 规格是「当前等待开始 N 秒后自动发出所需信号」 |
+| A：Jump To Task 的「安全中断」 | Director.AbortAll（各层当前步骤按 interrupted 退出、身体复位）后启动目标；默认 prepare：同文件之前的 once 剧情任务记为完成、目标及之后任务写的 bool 键恢复 var 默认值、目标 when 用最少翻转满足 | Day 1 的节拍靠 d1.* 键串联，只跳不准备会让 intro_wake 重新开始或后面的节拍不再触发 |
+| A：日志来源 | GameEvents.Raise 是同步的，面板 / 系统发信号时用 StorySignalLog.RaiseAs 标记「当前来源」，其余记为 scene | 不改 _Shared 的 GameEvents |
+| A：VR 面板交互 | 运行时生成的 3D 按钮 + XRSimpleInteractable（射线 select / activate 或 poke 都能按），碰撞体是 trigger | 不依赖 EventSystem / XRUIInputModule；trigger 不挡玩家的 CharacterController |
+| A：VR 开关键 | 左手菜单键长按 0.8 s（Finale 追逐 Running / Resetting 时不响应，因为 Finale 用同一键重开）+ F12 | 避免与 FinaleController 的重开冲突 |
+| B2：姿态状态怎么接 | Any State --Sit/Lie/Stab/Cry--> 状态；Sit/Lie/Crying --Stand--> Idle；Stab 播完回 Idle；片段按 Walk 管线改 Humanoid，XZ 也烘焙 | 不碰原有行走过渡；XZ 烘焙保证坐着不滑 |
+| B2：坐在椅子上（可能不在 NavMesh 上） | 姿态期间 NPCMotor 锁定（不走、不转、不吃根运动），NpcActor 直接摆 transform；起身后滑回坐下前的站立点再解锁 | 椅子位置常被家具挖掉 NavMesh；回到原站立点不会跳 |
+| B2：躺下的朝向 | 点位蓝轴 + `lieYawOffset`（默认 0），Quest 上看头朝向不对就改 180 | 片段的身体朝向没法离线确认 |
+| B2：接物 Day 1 的写法 | `receive tea_cup timeout=40 else=… nudges=2 must`：提醒两次后继续等 | 原来两行 wait_until 的写法，第二行会关掉伸手的接收区 |
+| B2：接物信号名 | `gift:tea`（队友发）→ `gift:tea_cup`（receive 自动发） | 规格「发出 gift:<itemId>」；物品 id 统一为 tea_cup |
+| B2：接收区识别物品 | ItemCatalog（ScriptableObject，Resources/FarmSideItemCatalog）按名称片段 / 标签 / 排除词匹配；没有资源时用内置默认值 | 不要求队友加组件，也不要求场景接线 |
+| B2：手中的道具 | 挂上时关物理、碰撞体和 XR 交互；release 恢复（hold 生成的预制体直接销毁） | 避免玩家在她手里把杯子抢走、杯子撞玩家 |
+| B2：player_awake 的时机 | 黑屏期间（转场的闭眼工作最后）发出，再睁眼 | 规格写「睁眼 → player_awake」，但死后早晨要在黑屏中把她瞬移到床边（B1）；在开始睁眼前发两者都满足 |
+| B2：天数 | SleepController 在黑屏时 `day + 1`；`d1_bedtime` 不再直接 `set day 2`，改为等 `player_awake`（day < 2 时兜底） | 否则睡一觉会加两天；晚安时已经上床的情况也要对 |
+| B2：22:00 前上床 | 发 `bed_too_early`，reactions.story 新增心声 "I'm not sleepy yet."；剧情要提前睡时写 `sleep.allowed = true` | 规格只说「允许时才睡」；给玩家一个反馈 |
+| B2：手表挂在哪 | 左手控制器（与 WristTag 同一个 FindController）上方、偏外 30°，12 点朝手指方向；三个字段可调 | 抬手看表时表盘朝眼睛；WristTag 在下方，不重叠 |
+
+### 10.5 编译结果
+
+- **最终（A + B2 + C 完成后）**：6 个程序集 0 错误（Assembly-CSharp 含 `_Shared/Scripts/NPCDoorSensor.cs`）；另把 Assembly-CSharp 按**正式版玩家构建**（去掉 UNITY_EDITOR / DEVELOPMENT_BUILD）编译一次，0 错误。离线测试 **PASS 241 / FAIL 8**（失败的 8 个与基线完全相同）；新增 55 个用例全过（P0WrapUpSignalTests 27、P0WrapUpBodyTests 28）；`NPCDoorSensorTests`（2）需要 Unity。day1.story + reactions.story 校验：25 个任务，0 错误 0 警告。SignalCatalog.md 用同一套 Core 代码离线生成（46 处引用、25 个输入信号）。
+- 基线（改动前，本节开始时）：6 个程序集 0 错误；离线测试 PASS 186 / FAIL 8（与 9 节相同的 8 个环境限制）。工具：scratchpad 的 `cc.py`（新增：把 `Assets/_Shared/Scripts/NPCDoorSensor.cs` 编进 Assembly-CSharp）、`rt.sh`。
+
+### 10.6 需要你在 Unity 里执行的命令（按顺序）
+
+1. 等 Unity 重新编译，Console 没有编译错误（`_Shared/Scripts/NPCDoorSensor.cs.meta` 会自动生成）。
+2. **Test Runner → EditMode → Run All**：新增 P0WrapUpSignalTests（27）、P0WrapUpBodyTests（28）、NPCDoorSensorTests（2）；基线里离线跑不了的 8 个照旧重点看。
+3. **FarmSide → Tools → Build → NPC → Add Poses To Locomotion Animator**：4 个 fbx 会改成 Humanoid 并重新导入（不在 Undo 里），控制器的改动是一步 Undo。打开 `Animations/NPC_Locomotion.controller` 检查 Sit / Lie / Stab / Crying 和 Any State 过渡。（还没执行过的话，先执行 **Add Run To Locomotion Animator**。）
+4. （可选）**FarmSide → Tools → Build → Story → Create Item Catalog**：生成 `Story/Resources/FarmSideItemCatalog.asset`，要调茶杯识别规则 / 手中偏移时再建。
+5. **FarmSide → Tools → Validation → Story → Validate All Scripts**：应 0 错误。
+6. **FarmSide → Tools → Story → Export Signal Catalog**：覆盖 `Docs/SignalCatalog.md`（内容应与离线生成的一致）。
+7. 点位：至少摆好 Day 1 用到的（见本文件第 8 节）；`dining_table` 蓝轴 = 坐下朝向，`stargazing_kuri` 蓝轴 = 躺下后头的朝向。
+8. 进 Play，打开 **FarmSide → Debug → Story Signal Panel**，按 10.7 走一遍 Day 1。
+
+### 10.7 用调试面板走 Day 1
+
+1. Main + **Start**（StoryGameplay）进入 Day 1；打开 Story Signal Panel，「正在等待」应显示 `[story] intro_wake`。
+2. 想快速过：勾 **Auto Advance**（2 s）。所有 wait_signal / wait_until / wait_player / lead 等待都会在 2 s 后自动满足；行走、说话、`wait N` 照常进行。想细看就不勾，逐个点 ★ 按钮或 **Skip Current Step**。
+3. D1-02：点 `light_on:bedroom` 或 `outfit:work`（★ 是第一个分支）；之后 `wait_until seen.outfit.work` 会显示按钮 `outfit:work`。在「手持物」勾选不影响这一步。
+4. D1-03：依次点 `task_done:indoor_sweep` / `indoor_windows` / `indoor_plants`；想测手镜，在「全部信号」搜 mirror，发 `item_found:hand_mirror`（她跑过来），再发 `item_placed:hand_mirror@fireplace`。
+5. D1-04：lead 等你时点「player → … in front of her」（传送；VR 里同样有效）。
+6. D1-05：`tilled:plot_1`、`fertilized:plot_1`、`sowed:plot_1:carrot` + `sowed:plot_1:tomato`（wait_until 的 ★ 会两个都发）、`watered:plot_1`。参数可在按钮旁的输入框改。
+7. D1-06：她应走到 `dining_table` 坐下（Animator 进 Sit）；依次满足 kettle / kettle_filled / stove_on / kettle_boiled / tea_poured；`receive tea_cup` 时点 `gift:tea_cup`（或在 VR 里真的把茶杯递到她手边）→ 她说完后起身。
+8. D1-07、D1-08：扫墓无信号；看星星她躺下（Lie），`player:look_up` 可以点按钮，也可以真的抬头 3 s。
+9. D1-09：晚安后 `wait_until player_in_bed`：点 `player_in_bed` → 22:00 已过 → 闭眼 → 08:30、day 2、回到 WakeSpawn → 黑屏中 `player_awake` → 睁眼，`d1_bedtime` 结束。不点的话 60 s 后视野变暗、再 60 s 强制睡。也可以在「全部信号」里直接发 `vision:drowsy` / `sleep:request` 单测转场。
+10. 中途想重来某一段：**Jump To Task** 选任务（勾 prepare）→ Jump。日志区可看到每个信号的来源（panel / scene / system）。
+
+### 10.8 最终报告摘要
+
+- 需要在 Quest 上确认：心声字幕（位置 1.4 m、低 0.15 m、淡蓝 #BFD8FF、大小）；坐 / 躺的位置朝向（`lieYawOffset`、`sitOffset`）；接收区大小；手表位置 / 角度 / 可读性；睡前变暗强度；VR 调试面板位置与按钮；门的开合（转达 Yunfan 后）。
+- 已知问题：伸手接物只有朝向 + 表情，没有手臂动作；`anim glance_watch` / `head_tilt` / `kneel` 仍是占位；躺下片段的身体朝向没法离线确认；接收区以手骨为基准，坐着时手在腿上，区域中心在手前 0.3 m；VR 面板的按钮依赖场景里有 XRInteractionManager 和射线 / poke 交互器；VR 面板只在 Editor / Development Build；`bed_too_early` 在 22:00 前上床时只给心声，不睡；门感应在 NavMesh 被门扇挖掉时无效；离线环境跑不了 MonoBehaviour 相关代码（睡眠转场、接物、门、手表、VR 面板）——这些只做了编译和纯逻辑测试，需要在 Unity 里实测。
+

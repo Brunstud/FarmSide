@@ -154,7 +154,11 @@ GameEvents ►│ NpcStateModel.OnSignal / Tick  → 镜像到 Blackboard  │�
 | `wait_signal <模式> [timeout=秒] [else=lineId] [nudges=n]` | 等信号，支持通配 `*` `?`。只计步骤开始之后到达的信号（P3a：加上暂停期间缓冲的信号）。P0：`A\|B` 多选一，命中的信号写进 `wait.matched`。 |
 | `warp <pointId> [face=player\|point] [onlyUnseen=true\|false]` | （B1 补丁）把她瞬移到点位（`NavMeshAgent.Warp`）。`face=point`（默认）取点位的蓝轴朝向，`face=player` 朝向玩家。`onlyUnseen=true`（默认）：只有她当前位置**和**目标点都不在玩家视野里（视锥 ±55°，视线无遮挡）才执行；不满足每 0.25 s 重试，最长 5 s，超时后 warning 并改为走过去。`onlyUnseen=false` 立刻瞬移（用在黑屏中）。身体没有 `IWarpActor` 时直接走过去（警告一次）。 |
 | `wait_until <条件> [timeout=秒] [else=lineId] [nudges=n]` | （P0）等条件成立（每帧判断）。条件是自由文本，只有末尾的 `timeout=` / `else=` / `nudges=` 是选项。常配合 `seen.*` / `held.*`。 |
-| `anim <tag>`                                               | 动作标签，转发给 `NpcLinePlayer.onAction`；P2：Animator 有同名 Trigger / 状态时也会播放。                 |
+| `anim <tag>`                                               | 动作标签，转发给 `NpcLinePlayer.onAction`；P2：Animator 有同名 Trigger / 状态时也会播放（B2 起 Trigger 名不区分大小写：`anim stab` → Stab，`anim cry` → Cry）。`anim sit/lie/stand` 等同于 `pose`。 |
+| `pose sit\|lie\|stand [at=<pointId>]`                        | （B2）姿态。带 `at=`：先走到点位（坐着时先站起来），按点位位置和蓝轴对齐后坐下 / 躺下；`pose stand` 原地站起。姿态中不能移动，下一个移动指令会先自动站起。见 17.2。 |
+| `hold <propPrefabOrId> [hand=right\|left]`                  | （B2）把道具挂到她手上：ItemCatalog 的物品 id（有预制体就生成，否则找场景里最近的同类物品）、Resources 预制体路径或场景物体名。 |
+| `release [hand=right\|left\|both]`                           | （B2）松手（默认两只手）。场景物体恢复物理，`hold` 生成的道具直接删除。 |
+| `receive <itemId> [hand=right\|left] [timeout=秒] [else=lineId] [nudges=n] [must]` | （B2）接物：她伸手（面向、注视玩家），玩家抓着的物品进入她手前的接收区且 id 匹配时，强制玩家松手、物品挂到她手上，发出 `gift:<itemId>`，步骤结束。提醒规则同 wait_signal；`must` = 提醒用完后继续等。也可写 `receive <itemId> <timeout> [elseLine]`。 |
 | `act <活动> <秒>`                                          | 活动占位：头顶显示标签（来自 activities.csv），持续 N 秒。                                                  |
 | `follow on\|off`                                            | 启用 / 关闭 NPCFollowPlayer。                                                                               |
 | `appear behind player [米=1.2]`                            | （P3b）瞬间出现在玩家身后（NavMesh 上最近点），并面向玩家。没有玩家 / 没有落点：警告并继续。               |
@@ -436,6 +440,8 @@ P0 的日程（总脉络第 8 节的不重叠版本）：08–10 till（`route:f
   对照**当前已加载的所有场景**标出缺失的点位和区域，检查玩家（Camera.main 的 CharacterController 所在物体）是否有 Player 标签，
   输出 `Assets/Shicheng/Docs/Integration_Checklist.md`（可直接发给队友）并在 Console 打印摘要。
 - **Validate Story Points**（M4.8）：检查 Shicheng_NPC 的正式摆位、重复 ID 和从 NPC 起点到目标的 NavMesh 路径。维护和摆放规范见 [StoryPoints.md](StoryPoints.md)。
+- **FarmSide → Debug → Story Signal Panel**（P0 收尾）：手动发信号推进剧情的编辑器窗口，见 17.1。
+- **FarmSide → Tools → Story → Export Signal Catalog**（P0 收尾）：生成 [SignalCatalog.md](SignalCatalog.md)（发给队友的信号清单），见 17.1。
 - 旧 StoryTest 测试场景、生成菜单及 test_p2 已退役。test_p1 作为解析器单元测试夹具留在 `Story/Tests/EditMode/Fixtures`。日常运行验证从 **Open All Scenes** 进入 Sandbox，继续使用现有导演面板和手动任务入口。
 
 ### NpcDirector 的测试起点 debugStart（P3a，仅 Editor / Development Build）
@@ -738,4 +744,68 @@ think L_d2_mirror nowait
 
 - 只读黑板键（脚本不能写，不存档，每帧由 Director 刷新）。`true` 的条件：`FreeSession`（Farm Life / Sandbox 入口：`MenuSceneFlow` 调 `NpcDirector.ConfigureFarmSession(sandbox)` → `SetFreeSession`）**或** 剧情里 `day >= 3`（Day 3 及以后；`day` 由各天脚本写）。Day 1–2 的剧情会话是 `false`，早安 / 晚安仍写在剧情节拍里。
 - `react_good_morning`、`react_good_night` 的条件从 `day >= 3` 改成 `mode.free`。校验器把 `mode.free` 当成已知读取键。
+
+## 17. P0 收尾：调试面板、姿态 / 接物、睡眠、手表、门感应（2026-11-21）
+
+### 17.1 信号调试面板
+
+**编辑器窗口 FarmSide → Debug → Story Signal Panel**（Play 模式；StoryGameplay 和 SandboxGameplay 都能用）。背后是运行时组件 `StoryDebugController`（只在 Editor / Development Build 编译，NpcDirector 在 Start 时挂上，不写进场景）。
+
+| 区 | 内容 |
+|---|---|
+| 正在等待 | 三层各自正在等什么（拥有身体的层在前，暂停的层标 paused）：`wait_signal` / lesson `expect` / `receive` 的模式（`A\|B` 每个分支一个按钮，通配符给默认参数 `plot_1`、`carrot`、`tea_cup`，旁边可改）、`wait_until` 条件、lead 的 `require`、`wait_player`、`wait_hour`。每个可满足项一个按钮：`seen.x` → 发对应信号，`held.x` → `item_pickup:x` / `item_drop:x`，`player_in_bed` / `player_asleep` → 睡眠信号，其他脚本键 → 直接写键，wait_player / lead → 把玩家传送到她面前，wait_hour → 拨钟。★ 标出「满足它所需的最少动作」，**Satisfy all** 一次做完。 |
+| 推进 | **Skip Current Step**：能满足就执行最少动作（真的发信号，`seen.*` 会被记下），不是等待（goto / say / wait）就跳过这一步。**Auto Advance**：每个等待开始 N 秒（默认 2）后自动满足一次。**Jump To Task**：按 TaskRunner 规则中断所有层后从任务开头开始；勾 prepare 时同文件之前的 once 剧情任务记为完成、目标及之后任务写的 bool 键恢复 `var` 默认值、目标的 `when` 用最少翻转满足（Day 1 的 d1.* 串联可以前后跳）。**Send any signal**：手输任意信号。 |
+| 手持物 | `held.*` 勾选框（来源：脚本条件里的 `held.*`、`item_pickup/drop` 信号、ItemCatalog、黑板现有键）。勾上 = `item_pickup:<id>`，取消 = `item_drop:<id>`。 |
+| 全部信号 | 扫描 `Assets/Shicheng` 下所有 .story（测试除外），按文件 → 任务分组，每条一键发送；搜索框匹配信号 / 任务 / 节拍 / 键。剧情发出的信号（`vision:drowsy`、`sleep:request`、`bgm:*`）也能发，用来测订阅方。 |
+| 日志 | 最近 50 条信号，来源 panel（面板）/ scene（场景、队友）/ system（剧情、NPC 状态、睡眠、接物），可清空。 |
+
+**VR 面板**（只在 Editor / Development Build）：左手菜单键**长按 0.8 s** 或 **F12** 开关；浮在玩家左前方，头转开 40° 以上才跟过来。内容：正在等待、Skip、Auto 开关、等待时长 −/+、当前等待的前 4 个动作按钮、最后一次操作。按钮是 `XRSimpleInteractable`（射线 select / activate 或 poke），碰撞体是 trigger。Finale 追逐进行中（左手菜单键是重开）时长按不响应，用 F12。
+
+**信号清单 FarmSide → Tools → Story → Export Signal Catalog** → `Docs/SignalCatalog.md`：按建议负责人（Yunfan 室内 / Zijian 室外 / Shicheng 自己）分表，每个信号的参数格式、谁在等（.story · task · 行 · 步骤）、节拍（取任务上方最近的 `# ---- D1-xx` 标题）、怎么等；第 2 节是剧情发出、需要订阅的信号。逻辑在 Core 的 `SignalCatalog` / `SignalCatalogMarkdown`（可测）。
+
+### 17.2 姿态 pose
+
+- 菜单 **FarmSide → Tools → Build → NPC → Add Poses To Locomotion Animator**（幂等、一步 Undo；Build Locomotion Animator 也会调用）：在 `Animations/` 按名字找 Sitting Idle / Laying Idle / Stabbing / Crying，按 Walk 管线改成 Humanoid（旋转、高度、XZ 都烘焙），加状态 Sit / Lie / Stab / Crying 和 Trigger `Sit` `Lie` `Stab` `Cry` `Stand`：Any State --Trigger--> 状态；Sit / Lie / Crying --Stand--> Idle；Stab 播完回 Idle。
+- `pose sit at=dining_table`：走到点位 → `NPCMotor.SetPoseLock(true)`（不走、不转、不吃根运动）→ 0.5 s 滑到点位位置、朝向 = 蓝轴 + `sitYawOffset` / `lieYawOffset`（NpcActor 上可调，另有 `sitOffset` / `lieOffset`）→ 触发 Sit / Lie → 等 `poseEnterSeconds`。`pose stand`：触发 Stand → 等 `poseExitSeconds` → 滑回坐下前的站立点 → 解锁（重新贴到 NavMesh）。
+- 姿态中任何移动指令（goto / approach / lead / 跟随）先自动站起再走；`warp` / 读档瞬移直接结束姿态。到不了点位（15 s）就原地坐下并警告。身体快照记录姿态：被反应打断后恢复，只有她还在点位 1 m 内才重新坐下。
+- `anim stab` / `anim cry` 只接好 Animator（P3 用）。旧脚本的 `anim sit/lie/stand` 等同 `pose`。
+
+### 17.3 道具挂点、hold / release、接物 receive
+
+- 手骨挂点：第一次用到时在 Humanoid 的 RightHand / LeftHand 骨骼下生成 `HoldPoint_R` / `HoldPoint_L`（手掌中心 = 手骨到中指根 60%）。
+- `hold <id>`：物品挂到挂点，按 ItemCatalog 的 `holdPosition` / `holdEuler` 摆放；挂着时关闭刚体物理、碰撞体和 XR 交互。`release` 恢复。
+- **ItemCatalog**（ScriptableObject，`Resources/FarmSideItemCatalog`，菜单 **FarmSide → Tools → Build → Story → Create Item Catalog** 生成可编辑副本；没有资源时用内置默认值）：itemId → 名称片段（不区分大小写，忽略空格 / `_` / `-`，检查物体和最多 3 层父物体）、排除词、标签、手中偏移、可选预制体。默认：tea_cup（teacup / cup / mug，排除 cupboard）、kettle、hand_mirror、carrot、tomato、flower、knife。**不要求队友加组件**。
+- `receive <itemId>`：她面向、注视玩家，`onAction("receive")` 给表情 / 动作留口；接收区 = 她手前 `receiveReach`（0.3 m）处、半径 `receiveRadius`（0.4 m）的球。每 0.1 s 检查被玩家（XR Origin 下的交互器）抓着的 `XRGrabInteractable`：在区内且 ItemCatalog 匹配 → `SelectExit` 强制松手（关掉 throwOnDetach）→ 挂到她手上 → 发 `gift:<itemId>`（日志来源 system）→ 步骤结束。调试面板 / 别的系统发 `gift:<itemId>` 也能结束步骤（不会有实物）。
+- Day 1：泡茶 `pose sit at=dining_table` …… `receive tea_cup timeout=40 else=L_d1_tea_nudge_give nudges=2 must` …… `release` → `pose stand`；看星星 `pose lie at=stargazing_kuri` …… `pose stand`。`gift:tea` 改为 `gift:tea_cup`，由接物自动发出。
+
+### 17.4 睡眠与醒来（SleepController）
+
+NpcDirector 的 `sleepTransition`（默认开）在 Start 时挂 `SleepController`；规则在 Core 的 `SleepRules`（可测）。
+
+| 收到 | 处理 |
+|---|---|
+| `player_in_bed` | 黑板 `bed_locked` 为 true → 发 `bed_refused`（`react_bed_refused` 心声）；22:00–06:00 或 `sleep.allowed` 为 true → 睡觉；否则发 `bed_too_early`（`react_bed_early` 心声 "I'm not sleepy yet."）。 |
+| `sleep:request` | 强制睡觉（Day 1–2 睡前约束），不看时间和 bed_locked。 |
+| `vision:drowsy` | 视野边缘在 25 s 内逐渐变暗（`DrowsyVignette`：贴在主相机前 0.15 m、程序生成的径向遮罩，最暗 0.85）；睡着或 `player_awake` 时消失。 |
+
+**睡觉**：发 `sleep:start` → 闭眼（优先用菜单的 `VrEyeTransition`；不可用时自己建一个，复用场景里 ScreenFader 的材质）→ 黑屏中：GameClock 跳到下一个 08:30、黑板 `day + 1`、玩家传送到 `WakeSpawn`、停 1.5 s → **仍在黑屏时**发 `player_awake`（早安反应 / 死后早晨的 warp 在玩家看不见时完成）→ 睁眼。没有可用的转场时不带淡入淡出直接做（警告）。
+
+`d1_bedtime`：`day < 2`（还没睡）才 `call bedtime_drowsy` 并等 `player_awake`（90 s 超时）；之后 `day` 仍 < 2 才兜底 `set day 2`。晚安时玩家已经上床睡着的情况也对。剧情需要提前睡时写 `set sleep.allowed true`（脚本里要先 `var sleep.allowed false`）。
+
+### 17.5 手表（PlayerWristWatch）
+
+NpcDirector 的 `wristWatch`（默认开）生成。挂在左手控制器上（与 WristTag 同一个 `FinalePlayer.FindController(Left)`），位置 `localPosition` (−0.012, 0.028, −0.135)，表盘朝向 `faceNormal`（控制器的上方偏外 30°），12 点朝 `twelveDirection`（手指方向）。只有时针，12 小时制（`HourAngle = (hour mod 12) / 12 × 360°`），随 GameClock 转。表盘下方刻名字：`PlayerIdentity.Current` = `PlayerIdentity.Provider`（留给 SunshineRegistry）→ Finale 的 `CopyRegistry.CurrentName` → 黑板 `player.name` → "Sunshine"，每秒刷新。全部运行时生成（表盘 + 12 刻度一个网格、时针一个网格、一个 TextMeshPro），unlit、无阴影、无贴图，三个 draw call。
+
+### 17.6 门感应 NPCDoorSensor（`Assets/_Shared/Scripts/`）
+
+- 挂在门上，`doorLeaf` = 门扇（轴心在合页上），`hingeAxis`（门扇本地，默认 up）、`openAngle`（95°）、`openSeconds` / `closeSeconds`、`range`（1.2 m，从关着时门扇中心量水平距离）、`closeDelay`（1 s）、`npcTag`（默认 "NPC"；任何 NPCMotor 都算）。
+- 她进入范围 → 门朝**离她远的一侧**打开（比较两个方向开门后门扇中心离她的距离）；她离开范围 + 0.4 m 满 `closeDelay` 后关上，**只关自己打开的门**。玩家抓着门（门上任何 `XRBaseInteractable.isSelected`）时不动画，玩家动过的门以后也不会被自动关。门扇有非运动学刚体时，动画期间临时设为 kinematic。
+- **追逐模式**：`NPCDoorSensor.ChaseMode = true`（追逐逻辑设置）→ 门先等 `ChaseOpenDelay`（0.8 s）再开；`NPCDoorSensor.ShouldWait(位置, 方向, out door)` 在门前（范围 + 0.3 m 内、朝门走）且门还没开到 60% 时为 true。`NPCMotor` 每帧读它（`WaitingAtDoor`），为 true 时停下脚步，所以 goto / lead / approach 都会在门前停顿。事件 `NPCDoorSensor.Opening(door, npc)` 可用来放开门音效。
+- 门扇不能用 NavMeshObstacle 挖掉门洞的 NavMesh。给 Yunfan 的配置步骤见 TODO_Shicheng.md。
+
+### 17.7 兼容性
+
+- `INpcActor` 没改：新能力都是可选接口（`IPoseActor`、`IHoldActor`、`IReceiveActor`），FakeActor 已实现；旧身体收到 `pose` 只播 `anim`，`hold` / `receive` 只是不挂实物（receive 仍可被 `gift:<id>` 结束）。
+- `NudgeWaitStep` 新增可覆盖的 `KeepWaitingAfterNudges`（默认 false）；`TaskRunner` 新增只读 `CurrentContext`、`EnterCount`；`Director` 新增 `JumpToTask`。NpcDirector 自己发出的信号仍经 GameEvents，只是先经过 `StorySignalLog` 标记来源。
+- 测试：`P0WrapUpSignalTests`（27）、`P0WrapUpBodyTests`（28）、`NPCDoorSensorTests`（2，Editor 程序集，需在 Unity 里跑）。
 

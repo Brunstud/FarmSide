@@ -5,9 +5,36 @@ using UnityEngine;
 namespace FarmSide.Story.Tests
 {
     /// <summary>Scriptable INpcActor: records every call in <see cref="Log"/>; time is advanced by hand.</summary>
-    public sealed class FakeActor : INpcActor, IGaitActor, ILeadActor, IInnerVoice, IWarpActor
+    public sealed class FakeActor : INpcActor, IGaitActor, ILeadActor, IInnerVoice, IWarpActor, IPoseActor, IHoldActor, IReceiveActor
     {
         public readonly List<string> Log = new List<string>();
+
+        // B2: poses (logged "pose sit dining_table"; PoseChangeUntil keeps PoseChanging true until that time).
+        public NpcPose Pose { get; set; } = NpcPose.Stand;
+        public double PoseChangeUntil = -1;
+        public bool PoseChanging => Now < PoseChangeUntil;
+        public double PoseDuration;
+        public bool SetPose(NpcPose pose, string pointId)
+        {
+            Log.Add($"pose {pose.ToString().ToLowerInvariant()}{(pointId != null ? " " + pointId : "")}");
+            Pose = pose;
+            PoseChangeUntil = Now + PoseDuration;
+            return true;
+        }
+
+        // B2: hands and receive (logged "hold tea_cup right", "release right", "receive tea_cup right", "receive end").
+        public readonly Dictionary<NpcHand, string> Hands = new Dictionary<NpcHand, string>();
+        public bool Hold(string prop, NpcHand hand) { Log.Add($"hold {prop} {hand.ToString().ToLowerInvariant()}"); Hands[hand] = prop; return true; }
+        public bool Release(NpcHand hand)
+        {
+            if (!Hands.Remove(hand)) return false;
+            Log.Add("release " + hand.ToString().ToLowerInvariant());
+            return true;
+        }
+        public string HeldIn(NpcHand hand) => Hands.TryGetValue(hand, out var p) ? p : null;
+        public string Receiving;
+        public void BeginReceive(string itemId, NpcHand hand) { Receiving = itemId; Log.Add($"receive {itemId} {hand.ToString().ToLowerInvariant()}"); }
+        public void EndReceive() { Receiving = null; Log.Add("receive end"); }
 
         // P0: inner voice (think) — logged as "think L_x", shown for ThinkDuration seconds.
         public double ThinkDuration = 1.5;

@@ -371,6 +371,68 @@ namespace FarmSide.Story
             return true;
         }
 
+        /// <summary>
+        /// P0 wrap-up (debug panel "Jump To Task"): abort every running task (TaskRunner rules: the current step exits as
+        /// interrupted, the body is reset) and start the story task from its first step. With prepare:
+        ///   1. tasks of the same file from the target on are no longer "done", and the bool keys their set steps write
+        ///      go back to their var defaults (so jumping back replays the chain);
+        ///   2. once story tasks of the same file before the target count as done (they do not start again);
+        ///   3. the target's when condition is made true with the fewest bool key changes.
+        /// Returns a one-line summary (null when the task does not exist).
+        /// </summary>
+        public string JumpToTask(string id, bool prepare = true)
+        {
+            var target = Library.Find(id);
+            if (target == null) { StoryLog.Warn($"[Story] jump: no task '{id}'."); return null; }
+            AbortAll();
+            var notes = new List<string>();
+            if (prepare && target.Priority == TaskPriority.Story)
+            {
+                int at = Library.Tasks.IndexOf(target);
+                var defaults = new Dictionary<string, StoryValue>(StringComparer.Ordinal);
+                foreach (var v in Library.Vars) defaults[v.Key] = v.Default;
+                int reset = 0, done = 0;
+                for (int i = 0; i < Library.Tasks.Count; i++)
+                {
+                    var t = Library.Tasks[i];
+                    if (t.File != target.File || t.Priority != TaskPriority.Story) continue;
+                    if (i >= at)
+                    {
+                        completed.Remove(t.Id);
+                        foreach (var s in t.Steps)
+                            if (s is Steps.SetStep set && set.Value.Kind == StoryValueKind.Bool &&
+                                defaults.TryGetValue(set.Key, out var d) && !Board.Get(set.Key).Equals(d))
+                            {
+                                Board.Set(set.Key, d);
+                                reset++;
+                            }
+                    }
+                    else if (t.Once && completed.Add(t.Id)) done++;
+                }
+                var flips = WaitInspector.SolveCondition(target.When, Board);
+                if (flips != null)
+                    foreach (var kv in flips)
+                    {
+                        var value = StoryValue.From(kv.Value);
+                        if (SignalMemory.IsSystemKey(kv.Key)) Board.SetSystem(kv.Key, value);
+                        else Board.Set(kv.Key, value);
+                        notes.Add($"{kv.Key}={(kv.Value ? "true" : "false")}");
+                    }
+                else if (target.When != null) notes.Add($"when '{target.When}' left as is");
+                notes.Insert(0, $"{done} earlier task(s) marked done, {reset} key(s) reset");
+            }
+            else
+            {
+                completed.Remove(target.Id);
+            }
+            var runner = RunnerOf(target.Priority == TaskPriority.Story ? Layer.Story : target.Priority == TaskPriority.Reaction ? Layer.Reaction : Layer.Routine);
+            if (runner == Routine) RoutineProvider = null;
+            StartTask(runner, target);
+            string summary = $"jump to '{target.Id}'" + (notes.Count > 0 ? ": " + string.Join(", ", notes) : "");
+            StoryLog.Info("[Story] " + summary);
+            return summary;
+        }
+
         /// <summary>P3a (debugStart, P3b save): treat a once task as already done.</summary>
         public bool MarkCompleted(string id)
         {

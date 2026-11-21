@@ -1,0 +1,300 @@
+using System.Collections;
+using FarmSide.Finale;
+using FarmSide.Menu;
+using UnityEngine;
+
+namespace FarmSide.Story.Runtime
+{
+    /// <summary>
+    /// B2: sleeping and waking up (rules in <see cref="SleepRules"/>). Created by NpcDirector; listens on the story bus:
+    ///   player_in_bed  -&gt; bed_locked: bed_refused (reactions.story thinks a line) · before 22:00 without sleep.allowed:
+    ///                     bed_too_early · otherwise sleep.
+    ///   sleep:request  -&gt; sleep (forced; the Day 1-2 bedtime constraint).
+    ///   vision:drowsy  -&gt; the view edges darken slowly (until sleep / player_awake).
+    /// Sleep: sleep:start -&gt; eyes close (the menu's VrEyeTransition when it is available, otherwise an own one with the
+    /// same fader) -&gt; GameClock to the next 08:30, blackboard day + 1, player to WakeSpawn -&gt; player_awake while still
+    /// black (so the good-morning reaction can place her) -&gt; eyes open.
+    /// </summary>
+    [DisallowMultipleComponent]
+    public sealed class SleepController : MonoBehaviour
+    {
+        public NpcDirector director;
+        [Min(0f)] public float closeSeconds = 1.6f;
+        [Min(0f)] public float openSeconds = 1.6f;
+        [Tooltip("Real seconds the screen stays black (clock jump, day change, move to WakeSpawn).")]
+        [Min(0f)] public float blackSeconds = 1.5f;
+        [Tooltip("Seconds for the drowsy vignette to reach full strength.")]
+        [Min(0.1f)] public float drowsySeconds = 25f;
+        [Range(0f, 1f)] public float drowsyStrength = 0.85f;
+
+        public bool IsSleeping { get; private set; }
+
+        public static SleepController Attach(NpcDirector director)
+        {
+            if (director == null) return null;
+            if (!director.TryGetComponent<SleepController>(out var s)) s = director.gameObject.AddComponent<SleepController>();
+            s.director = director;
+            return s;
+        }
+
+        VrEyeTransition ownEye;
+        DrowsyVignette vignette;
+
+        void OnEnable()
+        {
+            StoryBus.Ensure();
+            StoryBus.Signal += OnSignal;
+        }
+
+        void OnDisable()
+        {
+            StoryBus.Signal -= OnSignal;
+            if (vignette != null) vignette.Clear(0f);
+        }
+
+        void OnDestroy()
+        {
+            if (vignette != null) Destroy(vignette.gameObject);
+        }
+
+        Blackboard Board => director != null ? director.Board : null;
+        float Hour => GameClock.I != null ? GameClock.I.hour : 12f;
+
+        void OnSignal(string id)
+        {
+            switch (id)
+            {
+                case SignalMemory.SignalInBed: Request(false); break;
+                case SleepRules.SignalRequest: Request(true); break;
+                case SleepRules.SignalDrowsy: Vignette().Begin(drowsySeconds, drowsyStrength); break;
+                case SignalMemory.SignalAwake: if (!IsSleeping && vignette != null) vignette.Clear(0.5f); break;
+            }
+        }
+
+        /// <summary>Ask for sleep (forced = the story's sleep:request).</summary>
+        public SleepDecision Request(bool forced)
+        {
+            var decision = SleepRules.Decide(IsSleeping, forced, Hour, Board);
+            switch (decision)
+            {
+                case SleepDecision.Locked:
+                    Debug.Log("[Sleep] bed_locked: the bed refuses.", this);
+                    StorySignalLog.RaiseSystem(SleepRules.SignalRefused);
+                    break;
+                case SleepDecision.TooEarly:
+                    Debug.Log($"[Sleep] {StoryClock.Format(Hour)} is too early to sleep (22:00, or set sleep.allowed).", this);
+                    StorySignalLog.RaiseSystem(SleepRules.SignalTooEarly);
+                    break;
+                case SleepDecision.Sleep:
+                    Begin(forced);
+                    break;
+            }
+            return decision;
+        }
+
+        void Begin(bool forced)
+        {
+            IsSleeping = true;
+            Debug.Log($"[Sleep] {(forced ? "sleep:request" : "player_in_bed")} at {StoryClock.Format(Hour)}: eyes closing.", this);
+            StorySignalLog.RaiseSystem(SignalMemory.SignalSleepStart);
+            var eye = FindEye();
+            if (eye == null || !eye.TryPlay(WhileClosed, OnEyesOpen))
+            {
+                Debug.LogWarning("[Sleep] No eye transition could play; sleeping without the fade.", this);
+                StartCoroutine(WithoutFade());
+            }
+        }
+
+        IEnumerator WithoutFade()
+        {
+            yield return WhileClosed();
+            OnEyesOpen(true);
+        }
+
+        IEnumerator WhileClosed()
+        {
+            if (vignette != null) vignette.Clear(0f);
+            float from = Hour;
+            if (GameClock.I != null) GameClock.I.JumpTo(SleepRules.WakeHour, 0f);
+            var board = Board;
+            if (board != null)
+            {
+                int day = SleepRules.NextDay(board);
+                board.Set(SleepRules.DayKey, day);
+                Debug.Log($"[Sleep] {StoryClock.Format(from)} -> {StoryClock.Format(SleepRules.WakeHour)}, day {day}.", this);
+            }
+            MovePlayerToWakeSpawn();
+            double until = Time.realtimeSinceStartupAsDouble + blackSeconds;
+            while (Time.realtimeSinceStartupAsDouble < until) yield return null;
+            // Still black: the good-morning reaction may warp her next to the bed before the eyes open.
+            StorySignalLog.RaiseSystem(SignalMemory.SignalAwake);
+            yield return null;
+            yield return null;
+        }
+
+        void OnEyesOpen(bool success)
+        {
+            IsSleeping = false;
+            Debug.Log($"[Sleep] eyes open{(success ? "" : " (transition reported a problem)")}.", this);
+        }
+
+        void MovePlayerToWakeSpawn()
+        {
+            try
+            {
+                var marker = MenuFarmSpawn.FindDay1Marker(null);
+                if (marker == null) { Debug.LogWarning("[Sleep] No WakeSpawn marker; the player stays where they are.", this); return; }
+                if (!FinalePlayer.TeleportTo(marker.position, marker.forward))
+                {
+                    var desktop = FindAnyObjectByType<DesktopTestPlayer>();
+                    if (desktop != null) desktop.Teleport(marker.position, marker.eulerAngles.y);
+                }
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogWarning("[Sleep] Could not move the player to WakeSpawn: " + e.Message, this);
+            }
+        }
+
+        /// <summary>The menu's eye transition when it is usable, else an own one (created once) with the same fade material.</summary>
+        VrEyeTransition FindEye()
+        {
+            foreach (var e in FindObjectsByType<VrEyeTransition>(FindObjectsSortMode.None))
+                if (e != ownEye && e.isActiveAndEnabled && !e.IsRunning) return e;
+            if (ownEye != null) return ownEye;
+
+            var go = new GameObject("Sleep Eye Transition");
+            go.transform.SetParent(transform, false);
+            var fader = go.AddComponent<ScreenFader>();
+            foreach (var other in FindObjectsByType<ScreenFader>(FindObjectsSortMode.None))
+                if (other != fader && other.fadeMaterial != null) { fader.fadeMaterial = other.fadeMaterial; fader.config = other.config; break; }
+            if (fader.fadeMaterial == null)
+            {
+                var shader = Shader.Find("Universal Render Pipeline/Unlit");
+                if (shader != null)
+                {
+                    fader.fadeMaterial = new Material(shader) { name = "Sleep Fade (runtime)" };
+                    ScreenFader.MakeTransparent(fader.fadeMaterial);
+                }
+            }
+            ownEye = go.AddComponent<VrEyeTransition>();
+            ownEye.Configure(fader, closeSeconds, openSeconds, 30f);
+            return ownEye;
+        }
+
+        DrowsyVignette Vignette()
+        {
+            if (vignette == null) vignette = new GameObject("Drowsy Vignette").AddComponent<DrowsyVignette>();
+            return vignette;
+        }
+    }
+
+    /// <summary>
+    /// B2: darkened view edges for "vision:drowsy" — a quad with a procedural radial alpha mask just in front of the main
+    /// camera (seen by both eyes, drawn on top, no depth test). Strength ramps up over the given seconds.
+    /// </summary>
+    public sealed class DrowsyVignette : MonoBehaviour
+    {
+        const float Distance = 0.15f;
+        GameObject quad;
+        Material material;
+        Texture2D mask;
+        Camera attachedTo;
+        float strength, target, rate;
+
+        public float Strength => strength;
+
+        public void Begin(float seconds, float max)
+        {
+            target = Mathf.Clamp01(max);
+            rate = target / Mathf.Max(0.1f, seconds);
+            enabled = true;
+        }
+
+        public void Clear(float seconds)
+        {
+            target = 0f;
+            rate = seconds <= 0f ? 1000f : Mathf.Max(strength, 0.01f) / seconds;
+            if (seconds <= 0f) Apply(0f);
+        }
+
+        void LateUpdate()
+        {
+            strength = Mathf.MoveTowards(strength, target, rate * Time.unscaledDeltaTime);
+            Apply(strength);
+        }
+
+        void Apply(float s)
+        {
+            strength = s;
+            if (s <= 0.001f)
+            {
+                if (quad != null) quad.SetActive(false);
+                return;
+            }
+            if (!Ensure()) return;
+            quad.SetActive(true);
+            var c = new Color(1f, 1f, 1f, s);
+            if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", c);
+            material.color = c;
+        }
+
+        bool Ensure()
+        {
+            var cam = FinalePlayer.Camera;
+            if (cam == null) return false;
+            if (quad != null && attachedTo == cam) return true;
+            if (quad != null) Destroy(quad);
+            if (material == null)
+            {
+                var shader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Transparent");
+                if (shader == null) return false;
+                material = new Material(shader) { name = "Drowsy Vignette (runtime)" };
+                ScreenFader.MakeTransparent(material);
+                mask = MakeMask(64);
+                if (material.HasProperty("_BaseMap")) material.SetTexture("_BaseMap", mask);
+                material.mainTexture = mask;
+            }
+            quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            quad.name = "DrowsyVignette";
+            Destroy(quad.GetComponent<Collider>());
+            var r = quad.GetComponent<MeshRenderer>();
+            r.sharedMaterial = material;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            float d = Mathf.Max(Distance, cam.nearClipPlane + 0.02f);
+            quad.transform.SetParent(cam.transform, false);
+            quad.transform.localPosition = new Vector3(0f, 0f, d);
+            quad.transform.localRotation = Quaternion.identity;
+            quad.transform.localScale = new Vector3(d * 3.2f, d * 3.2f, 1f);
+            attachedTo = cam;
+            return true;
+        }
+
+        /// <summary>Black with alpha rising from the centre (clear up to 35 % of the half size) to the edges.</summary>
+        static Texture2D MakeMask(int size)
+        {
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "DrowsyMask" };
+            var pixels = new Color32[size * size];
+            float half = (size - 1) * 0.5f;
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = (x - half) / half, dy = (y - half) / half;
+                    float r = Mathf.Sqrt(dx * dx + dy * dy);
+                    float a = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.35f, 0.8f, r));
+                    pixels[y * size + x] = new Color32(0, 0, 0, (byte)(a * 255f));
+                }
+            tex.SetPixels32(pixels);
+            tex.Apply(false, true);
+            return tex;
+        }
+
+        void OnDestroy()
+        {
+            if (quad != null) Destroy(quad);
+            if (material != null) Destroy(material);
+            if (mask != null) Destroy(mask);
+        }
+    }
+}

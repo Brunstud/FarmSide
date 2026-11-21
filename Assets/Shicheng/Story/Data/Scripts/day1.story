@@ -3,12 +3,12 @@
 # Lines: English, invite never command, say where things are, no pointing, no demonstrations (KuriCharacterBible 2.2 / 26 / 27).
 # Each line is followed by a Chinese reference comment (中文对照).
 # affection is a script variable for now (state-system migration is P1; it will map onto the new stat).
-# Placeholders that do nothing until B2 wires them (待 B2 接线):
-#   anim sit / anim lie / anim stand / anim kneel / anim glance_watch / anim head_tilt / anim receive  (no Animator state yet)
-#   emit bgm:<id>       BGM_Player subscribes
+# B2 (P0 wrap-up): pose sit|lie|stand [at=<point>] (tea, stargazing), receive <item> (she takes the tea cup from the
+# player's hand and raises gift:tea_cup), release; the sleep transition (SleepController) subscribes to vision:drowsy /
+# sleep:request, adds a day and raises player_awake.
+# Placeholders that still do nothing (no Animator state yet): anim kneel / anim glance_watch / anim head_tilt
+#   emit bgm:<id>       BGM_Player subscribes (P4)
 #   (inner voice uses the think command: pale blue caption in front of the player, never voiced)
-#   emit vision:drowsy  dim the view edges (VrEyeTransition)
-#   emit sleep:request  sleep transition (same eye transition as Start)
 # Signals from teammates are listed in Docs/Day1_BeatSheet.md ("需要队友的信号").
 
 var affection 30
@@ -198,8 +198,8 @@ task d1_tea once when d1.field_done and !d1.tea_done
   face player
   say L_d1_tea_home "[think]The sun's getting low. Let's head back inside." tone="calm, content"   # 太阳快下山了。我们回屋吧。
   lead kitchen_stove chat=L_d1_chat_ else=L_d1_lead_wait catchup=L_d1_lead_back
-  goto dining_table
-  anim sit
+  # 走到她的椅子，按 dining_table 的蓝轴对齐后坐下
+  pose sit at=dining_table
   face player
   look player
   # 圣经 7.1 习惯一：提出请求前微微歪头（待 B2）
@@ -220,16 +220,17 @@ task d1_tea once when d1.field_done and !d1.tea_done
   wait_until seen.tea_poured timeout=40 else=L_d1_tea_nudge_pour nudges=2
   wait_until seen.tea_poured
   say L_d1_tea_bring "[shy]Is that for me?" tone="shy, happy"   # 是给我的吗？
-  wait_until seen.gift.tea timeout=40 else=L_d1_tea_nudge_give nudges=2
-  wait_until seen.gift.tea
-  # 她接过茶（待 B2：接物）→ 停顿 → 表情（喝茶动作待补充）
-  anim receive
+  # 她伸手接茶：玩家把茶杯递到她手边时自动松手、杯子挂到她手上，发出 gift:tea_cup；提醒两次后继续等（must）
+  receive tea_cup timeout=40 else=L_d1_tea_nudge_give nudges=2 must
+  # 停顿 → 表情（喝茶动作待补充）
   wait 1.5
   say L_d1_tea_taste "[surprised]…Oh! This is lovely." tone="genuinely moved, soft"   # ……噢！真好喝。
   say L_d1_tea_honey "[shy]Honey would make it perfect — but this is perfect too." tone="tender, smiling"   # 加点蜂蜜就完美了——不过这样也很完美。（喜好伏笔 2）
   wait 3
   reward affection 12
-  anim stand
+  # 把杯子放回桌上，起身
+  release
+  pose stand
   say L_d1_tea_somewhere "[joy]There's somewhere I'd like to show you." tone="warm, a little mysterious"   # 我想带你去一个地方。
   set d1.tea_done true
 end
@@ -274,10 +275,8 @@ task d1_stars once when d1.graves_done and !d1.stars_done
   say L_d1_stars_follow "[shy]One more place. It's my favourite." tone="hushed, excited"   # 还有一个地方。是我最喜欢的。
   lead house_back else=L_d1_lead_wait catchup=L_d1_lead_back
   lead stargazing_kuri else=L_d1_lead_wait catchup=L_d1_lead_back
-  # 蓝轴是她躺下后头部的朝向
-  goto stargazing_kuri
-  # 待 B2：躺姿；拍拍身边的草地
-  anim lie
+  # 蓝轴是她躺下后头部的朝向；拍拍身边的草地（动作待补充）
+  pose lie at=stargazing_kuri
   say L_d1_stars_lie "[shy]Lie down with me?" tone="soft, inviting, a little shy"   # 和我一起躺下吧？
   wait_player 2.5 timeout=30 else=L_d1_stars_come nudges=2
   # 玩家抬头（俯仰角 ≥ 45° 持续 3 秒）时 PlayerGazeProbe 发出 player:look_up；45 秒没抬头就轻轻提醒（最多 2 次），之后照常继续
@@ -296,7 +295,7 @@ task d1_stars once when d1.graves_done and !d1.stars_done
   # 心声（玩家的内心独白，淡蓝字幕，不配音）
   think L_d1_think_sleepy "…I'm getting sleepy."   # ……我有点困了。
   wait 3
-  anim stand
+  pose stand
   say L_d1_stars_home "[joy]Let's go home." tone="soft, content"   # 我们回家吧。
   reward affection 15
   set d1.stars_done true
@@ -318,8 +317,16 @@ end
 
 # 睡前约束（总脉络 0.4）：60 秒内没上床 → 心声 + 视野边缘变暗；再过 60 秒 → 自动闭眼进入睡眠转场
 task d1_bedtime once when d1.goodnight and !d1.done
-  # 共用的睡前约束在 reactions.story 的 bedtime_drowsy（心声 + vision:drowsy + sleep:request）
-  call bedtime_drowsy
-  set day 2
+  # 睡眠转场（SleepController）在黑屏时把 day 加 1 并发 player_awake。
+  # 晚安时玩家已经上床睡着了（day 已经是 2）就不用再犯困。
+  if day < 2
+    # 共用的睡前约束在 reactions.story 的 bedtime_drowsy（心声 + vision:drowsy + sleep:request）
+    call bedtime_drowsy
+    wait_signal player_awake timeout=90
+  end
+  # 没有睡眠转场（测试场景）时兜底
+  if day < 2
+    set day 2
+  end
   set d1.done true
 end
