@@ -87,14 +87,14 @@ public static class OutdoorNavMeshSetup
         int notWalkable = NavMesh.GetAreaFromName("Not Walkable");
         if (notWalkable < 0) throw new InvalidOperationException("Not Walkable navigation area is missing.");
         Physics.SyncTransforms();
-        // The outdoor level is flat. Elevated solid geometry must still obstruct
-        // paths, but its tops (mountains, roofs, walls, props) must not become paths.
+        // Explicitly authored walkable terrain can rise above the meadow.
         foreach (var solid in root.GetComponentsInChildren<Collider>(true))
         {
             if (!solid.enabled || solid.isTrigger || !solid.gameObject.activeInHierarchy
                 || solid.bounds.max.y <= root.position.y + .5f
                 || solid.GetComponentInParent<XRBaseInteractable>() != null) continue;
             var modifier = solid.GetComponent<NavMeshModifier>();
+            if (modifier != null && modifier.overrideArea && modifier.area == NavMesh.GetAreaFromName("Walkable")) continue;
             if (modifier == null) modifier = Undo.AddComponent<NavMeshModifier>(solid.gameObject);
             Undo.RecordObject(modifier, "Mark elevated outdoor geometry not walkable");
             modifier.overrideArea = true;
@@ -103,31 +103,5 @@ public static class OutdoorNavMeshSetup
             modifier.applyToChildren = false;
             EditorUtility.SetDirty(modifier);
         }
-
-        // Exclude the whole fenced yard, including the meadow underneath its
-        // paddock overlay. A volume prevents a lower overlapping floor leaking in.
-        var yard = root.Find("Animal Area");
-        var ground = yard != null ? yard.Find("Paddock Ground") : null;
-        if (ground == null || ground.GetComponent<Renderer>() == null)
-            throw new InvalidOperationException("Animal yard ground is required to size its navigation exclusion.");
-        var exclusion = yard.Find("Animal Yard Navigation Exclusion");
-        if (exclusion == null)
-        {
-            var go = new GameObject("Animal Yard Navigation Exclusion");
-            Undo.RegisterCreatedObjectUndo(go, "Exclude animal yard navigation");
-            go.transform.SetParent(yard, false);
-            exclusion = go.transform;
-        }
-        Undo.RecordObject(exclusion, "Fit animal yard navigation exclusion");
-        var bounds = ground.GetComponent<Renderer>().bounds;
-        exclusion.SetPositionAndRotation(new Vector3(bounds.center.x, root.position.y + 2.5f, bounds.center.z), Quaternion.identity);
-        exclusion.localScale = Vector3.one;
-        var volume = exclusion.GetComponent<NavMeshModifierVolume>();
-        if (volume == null) volume = Undo.AddComponent<NavMeshModifierVolume>(exclusion.gameObject);
-        Undo.RecordObject(volume, "Configure animal yard navigation exclusion");
-        volume.center = Vector3.zero;
-        volume.size = new Vector3(bounds.size.x, 6, bounds.size.z);
-        volume.area = notWalkable;
-        EditorUtility.SetDirty(volume);
     }
 }

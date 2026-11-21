@@ -1,36 +1,43 @@
 using UnityEngine;
 
 [RequireComponent(typeof(BoxCollider))]
-public sealed class FarmCowWalk : MonoBehaviour
+public class FarmPastureWalk : MonoBehaviour
 {
-    [SerializeField] Transform paddock;
+    [SerializeField] protected Transform paddock;
     const float Speed = .45f;
     const float TurnRate = 100f;
     const float Clearance = .08f;
 
     readonly Collider[] nearby = new Collider[16];
     BoxCollider body;
-    Animator animator;
+    protected Animator animator;
     Vector3 direction;
-    float remaining, retryDelay, radius;
+    float remaining, radius;
+    protected float retryDelay;
 
-    void Awake()
+    protected void ResetWander() => remaining = retryDelay = 0;
+    protected void Awake()
     {
         body = GetComponent<BoxCollider>();
         animator = GetComponentInChildren<Animator>();
-        // Enclose the cow's whole footprint, including its nose as it turns.
+        // Enclose the whole animal, including its nose as it turns.
         radius = new Vector2(body.size.x, body.size.z).magnitude * .5f + Clearance;
     }
 
-    void Update() => Advance(Time.deltaTime);
+    protected void Update() => Advance(Time.deltaTime);
 
-    void Advance(float delta)
+    protected void Advance(float delta)
     {
         if (retryDelay > 0)
         {
             retryDelay -= delta;
             return;
         }
+        Move(delta);
+    }
+
+    protected virtual void Move(float delta)
+    {
         if (remaining <= 0 && !ChooseHeading())
         {
             animator.speed = 0;
@@ -44,12 +51,17 @@ public sealed class FarmCowWalk : MonoBehaviour
             remaining = 0;
             return;
         }
+        if (Walk(direction, step, delta)) remaining -= step;
+    }
+
+    protected bool Walk(Vector3 direction, float step, float delta)
+    {
         animator.speed = 1;
         var facing = Quaternion.LookRotation(direction, paddock.up);
         transform.rotation = Quaternion.RotateTowards(transform.rotation, facing, TurnRate * delta);
-        if (Quaternion.Angle(transform.rotation, facing) > .1f) return;
+        if (Quaternion.Angle(transform.rotation, facing) > .1f) return false;
         transform.position += direction * step;
-        remaining -= step;
+        return true;
     }
 
     bool ChooseHeading()
@@ -68,7 +80,9 @@ public sealed class FarmCowWalk : MonoBehaviour
         return false;
     }
 
-    bool Clear(Vector3 at)
+    protected bool Clear(Vector3 at) => ClearSegment(at, at);
+
+    protected bool ClearSegment(Vector3 from, Vector3 at)
     {
         var local = paddock.InverseTransformPoint(at);
         var size = paddock.lossyScale;
@@ -77,7 +91,10 @@ public sealed class FarmCowWalk : MonoBehaviour
 
         // The ground is flush with the paddock. Start above it and check up to back height.
         var half = new Vector3(radius, body.size.y * .5f - .05f, radius);
-        int hits = Physics.OverlapBoxNonAlloc(at + paddock.up * body.center.y, half, nearby,
+        var span = paddock.InverseTransformDirection(at - from);
+        half += new Vector3(Mathf.Abs(span.x), 0, Mathf.Abs(span.z)) * .5f;
+        var center = (at + from) * .5f + paddock.up * body.center.y;
+        int hits = Physics.OverlapBoxNonAlloc(center, half, nearby,
             paddock.rotation, ~0, QueryTriggerInteraction.Ignore);
         if (hits == nearby.Length) return false;
         for (int i = 0; i < hits; i++)

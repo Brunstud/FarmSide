@@ -9,7 +9,7 @@ public sealed class FarmSupplyShelf : MonoBehaviour
 
     public void ShowStock(FarmCare farm)
     {
-        dateWindow.text = $"DAY {farm.Day}";
+        dateWindow.text = $"DAY {farm.Day}   <size=75%>Farm skills {farm.Mastery}/3</size>";
         Restock(carrotSeeds, farm.CarrotSeeds);
         Restock(tomatoSeeds, farm.TomatoSeeds);
         Restock(fertilizer, farm.Fertilizer);

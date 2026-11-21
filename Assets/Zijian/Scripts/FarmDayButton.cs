@@ -8,6 +8,7 @@ public sealed class FarmDayButton : MonoBehaviour
 {
     [SerializeField] FarmCare farm;
     [SerializeField] XRSimpleInteractable button;
+    [SerializeField] bool resetOutdoorItems;
     int lastPressFrame = -1;
 
     bool mouseWasDown;
@@ -39,6 +40,11 @@ public sealed class FarmDayButton : MonoBehaviour
         // The simulator may send a mouse and XR selection for the same click.
         if (lastPressFrame == Time.frameCount) return;
         lastPressFrame = Time.frameCount;
-        farm.NextDay();
+        if (resetOutdoorItems)
+        {
+            farm.ResetOutdoorItems();
+            farm.ShowRecovery("Outdoor items returned.", button.transform.position);
+        }
+        else farm.NextDay();
     }
 }

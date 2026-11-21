@@ -7,6 +7,7 @@ using UnityEngine.XR.Interaction.Toolkit.Locomotion.Teleportation;
 // Only the meadow floor colliders are registered with the teleport interaction layer.
 public sealed class OutdoorTeleportArea : TeleportationArea
 {
+    [SerializeField] Transform paddockGround;
     const float BodyRadius = .32f;
     static readonly Rect Meadow = new Rect(-24, 51, 48, 40);
     static readonly Rect House = new Rect(-8, 75.15f, 16, 13.5f);
@@ -30,6 +31,11 @@ public sealed class OutdoorTeleportArea : TeleportationArea
     {
         var p = transform.InverseTransformPoint(worldPoint);
         var xz = new Vector2(p.x, p.z);
+        if (paddockGround)
+        {
+            var pen = paddockGround.InverseTransformPoint(worldPoint);
+            if (Mathf.Abs(pen.x) <= .5f && Mathf.Abs(pen.z) <= .5f) return false;
+        }
         return Meadow.Contains(xz) && !House.Contains(xz);
     }
 

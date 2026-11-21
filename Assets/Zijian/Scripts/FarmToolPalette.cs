@@ -156,7 +156,11 @@ public sealed class FarmToolPalette : MonoBehaviour, IXRSelectFilter
         body.rotation = rotation * tool.transform.rotation;
         tool.transform.SetPositionAndRotation(position, body.rotation);
         manager.SelectEnter((IXRSelectInteractor)hand, tool);
-        if (hand.IsSelecting(tool)) Close();
+        if (hand.IsSelecting(tool))
+        {
+            FarmActionAudio.Play(FarmActionAudio.Cue.Equip, tool, grip.position);
+            Close();
+        }
     }
 
     void Close()
