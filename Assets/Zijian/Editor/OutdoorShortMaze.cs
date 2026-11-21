@@ -51,6 +51,38 @@ public static partial class OutdoorStructureBuilder
         route.AddRange(new[]{new Vector3(14,0,18),new Vector3(49.5f,0,18),new Vector3(49.5f,0,72),new Vector3(28,0,72)});
         return route;
     }
+    // Preserve the visible wall and its corridor face. Give the void-facing side solid
+    // backing, and overlap the floor underneath it so glancing contacts stay supported.
+    static void BackMazeWall(Transform maze, string name, Vector3 outward)
+    {
+        var box = maze.Find(name).GetComponent<BoxCollider>();
+        var scale = box.transform.localScale;
+        var backing = Vector3.Scale(outward, new Vector3(1f / scale.x, 0, 1f / scale.z));
+        var depth = 1f / scale.y;
+        box.center = (backing - Vector3.up * depth) * .5f;
+        box.size = Vector3.one + new Vector3(Mathf.Abs(backing.x), depth, Mathf.Abs(backing.z));
+    }
+
+    static void BackCompactMazePerimeter(Transform maze)
+    {
+        foreach (string name in new[] { "Maze Ground", "Maze Return East Ground", "Maze Return North Ground" })
+        {
+            var box = maze.Find(name).GetComponent<BoxCollider>();
+            var scale = box.transform.localScale;
+            // A 55 cm apron and a one-metre-deep foundation. Keep the walking height unchanged.
+            box.size = new Vector3(1f + 1.1f / scale.x, 1f / scale.y, 1f + 1.1f / scale.z);
+            box.center = Vector3.down * (box.size.y - 1f) * .5f;
+        }
+        for (int z = 0; z < 3; z++) BackMazeWall(maze, $"Compact west {z}", Vector3.left);
+        for (int x = 0; x < 4; x++) BackMazeWall(maze, $"Compact south {x}", Vector3.back);
+        for (int x = 1; x < 4; x++) BackMazeWall(maze, $"Compact north {x},2", Vector3.forward);
+        for (int z = 0; z < 2; z++) BackMazeWall(maze, $"Compact east 3,{z}", Vector3.right);
+        BackMazeWall(maze, "Return south", Vector3.back);
+        BackMazeWall(maze, "Return north", Vector3.forward);
+        BackMazeWall(maze, "Return west", Vector3.left);
+        BackMazeWall(maze, "Return east", Vector3.right);
+    }
+
     public static void ShortenExteriorMaze()
     {
         if(!Application.isBatchMode)throw new InvalidOperationException("Use an isolated backed-up scene in batch mode.");
@@ -75,6 +107,7 @@ public static partial class OutdoorStructureBuilder
             string name=screen?(span.name.Contains("first")?"First Sightline Screen":"Second Sightline Screen"):span.name;
             Box(name,(span.a+span.b)*.5f+Vector3.up*height*.5f,size,material,screen?screens:maze).isStatic=true;
         }
+        BackCompactMazePerimeter(maze);
         Anchor("Maze Start",ShortCell(C(0,2)),maze);Anchor("Maze Exit",new Vector3(14,0,18),maze);
         var entrance=farm.Find("Ground and Paths/Entrance Connection");
         Place(entrance,new Vector3(0,-.098f,37),new Vector3(5,.2f,34));

@@ -90,7 +90,11 @@ public sealed class OutsideWoodenLatch : XRSimpleInteractable
             if(!TryDragX(hand,out float currentX))return;
             offset=Mathf.Clamp(startOffset+startHandX-currentX,0,travel);
             slidingBar.localPosition=restPosition+Vector3.left*offset;
-            if(offset>=travel*.75f && gate.TryReleaseLatch(selectedEye.position))EndSelection(hand);
+            if (offset >= travel * .75f && gate.TryReleaseLatch(selectedEye.position))
+            {
+                FarmActionAudio.Play(FarmActionAudio.Cue.Unbolt, this, slidingBar.position);
+                EndSelection(hand);
+            }
         }
         else if(!gate.IsOpen&&!gate.Motion.IsMoving)
         {
