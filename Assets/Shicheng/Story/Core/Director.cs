@@ -127,7 +127,8 @@ namespace FarmSide.Story
         {
             get
             {
-                if (Story.IsActive && Story.Task != null && Story.Task.FreezesClock) return Story.Task.Id;
+                // R1: a free-time block / "clock flow until=" lets the clock flow inside the story task (also while paused).
+                if (Story.IsActive && Story.Task != null && Story.Task.FreezesClock && !Story.ClockWindowFlowing) return Story.Task.Id;
                 if (Reaction.IsActive && Reaction.Task != null && Reaction.Task.FreezesClock) return Reaction.Task.Id;
                 if (Routine.IsActive && Routine.Task != null && Routine.Task.FreezesClock) return Routine.Task.Id;
                 return null;
@@ -216,7 +217,10 @@ namespace FarmSide.Story
         public void Tick()
         {
             TickLayers();
-            Clock?.Tick(Actor.Now, ClockFreezer);   // P3a: time=frozen while such a task is active
+            // R1: count the story's flowing window first, so a window that just reached its end freezes the clock this frame.
+            var window = Story.IsActive ? Story.ClockWindow : null;
+            window?.Advance(Actor.Now, Clock);
+            Clock?.Tick(Actor.Now, ClockFreezer, window);   // P3a: time=frozen while such a task is active
         }
 
         void TickLayers()
@@ -365,6 +369,18 @@ namespace FarmSide.Story
         }
 
         // ------------------------------------------------------------------ debug controls
+
+        /// <summary>
+        /// R1 (debug panel): end the running free-time block now — "contact" (as if the player found her) or "timeout"
+        /// (the clock jumps to the end hour and she comes to find the player). False when no block runs.
+        /// </summary>
+        public bool RequestFreeTimeEnd(bool timeout)
+        {
+            if (Board.GetString(FreeTime.ActiveKey).Length == 0) return false;
+            Board.SetSystem(FreeTime.RequestKey, StoryValue.From(timeout ? FreeTime.RequestTimeout : FreeTime.RequestContact));
+            StoryLog.Info($"[Story] debug: free time '{Board.GetString(FreeTime.ActiveKey)}' -> {(timeout ? "time-out" : "contact")}");
+            return true;
+        }
 
         /// <summary>Skip the current step of the layer that owns the body.</summary>
         public bool SkipStep() => ActiveRunner != null && ActiveRunner.SkipStep();

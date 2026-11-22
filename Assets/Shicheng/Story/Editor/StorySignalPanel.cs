@@ -200,6 +200,19 @@ namespace FarmSide.Story.EditorTools
                 }
             }
 
+            // R1: free-time block controls (also offered as buttons under "Waiting").
+            string free = live ? c.FreeTimeId : "";
+            if (!string.IsNullOrEmpty(free))
+            {
+                var w = c.FreeTimeWindow;
+                EditorGUILayout.LabelField($"<b>Free time</b> {Escape(free)}: {(w != null ? Escape(w.DescribeLeft()) : "-")}", wrap);
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    if (GUILayout.Button("End free time early (found)")) c.EndFreeTime(false);
+                    if (GUILayout.Button("Jump to its end (time-out)")) c.EndFreeTime(true);
+                }
+            }
+
             var tasks = live ? c.StoryTasks() : new List<StoryTask>();
             var names = tasks.Select(t => $"{t.File} / {t.Id}").ToArray();
             using (new EditorGUILayout.HorizontalScope())

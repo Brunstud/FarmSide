@@ -27,7 +27,7 @@
 | `study_key` | 书房钥匙 | Yunfan | D2-07 从八音盒里拿到 | `StudyKey` |
 | `fuse` | 保险丝 | Yunfan | Day 3 拿着算可疑 | `Fuse` |
 | `gate_key` | 正门钥匙 | Yunfan | Day 3 拿着算可疑 | `GateKey` |
-| `carrot` | 胡萝卜（收获后） | Zijian | D2-03 两样都拿着她才领路去厨房 | `Carrot` |
+| `carrot` | 胡萝卜（收获后） | Zijian | D2-03 收获后拿去厨房（第一轮试玩后：不再要求两样都拿在手上） | `Carrot` |
 | `tomato` | 番茄（收获后） | Zijian | 同上 | `Tomato` |
 | `old_door_key` | 地下室旧门钥匙 | Zijian | 追逐战 1，在迷宫里捡到 | `OldDoorKey` |
 
@@ -53,3 +53,31 @@
 - `plot_<n>` 是地块编号（`plot_1`、`plot_2`…）。
 - 两个盘子是 `plate_1`、`plate_2`。
 - 收音机打开就播新闻；栗子会在开机约 4 秒后说话，然后发出 `radio:switch`。
+
+## 6. 第一轮试玩后追加（2026-11-21）
+
+第一轮 VR 试玩后，Day 1 / Day 2 的剧情改为**少等信号、多用汇总信号**，并加入了自由时间（设计见 [Pacing_Plan.md](Pacing_Plan.md)）。下面是需要你们补的信号；完整清单见重新导出的 [SignalCatalog.md](SignalCatalog.md)（标「新增」的就是这次加的）。
+
+### 6.1 新信号
+
+| 信号 | 谁发 / 谁订阅 | 什么时候 | 说明 |
+|---|---|---|---|
+| `day_start:2` | **剧情发出**，Yunfan 订阅 | Day 2 早上，她进门说早安之前 | 用来做 Day 2 早晨的物品重置（试玩 #008）。**重置哪些物品、恢复到什么位置和状态，由 Yunfan 决定**；剧情这边不重置任何物品，也不清任何剧情状态。注意不要在玩家之后再次进房间时重复重置 |
+| `task_done:harvest` | Zijian 发 | Day 2 收获完成时（收获完一次就发） | 收获的**汇总信号**。剧情只等这一个；玩家在上午自由时间里提前收完也要发（剧情会记住，正式收获时直接跳过教学） |
+| `cooked:dish` | Yunfan 发 | Day 2 午饭的菜做好时 | 烹饪的**汇总信号**。下锅、开火、搅拌这些真实互动照旧由厨房提供，只是剧情不再一步一步等 |
+| `served:dish` | Yunfan 发 | 菜盛好放上餐桌时 | 上桌的**汇总信号**（不再分别等两个盘子） |
+| `light_on:bedroom` | Yunfan 发 | 打开卧室的**任意一盏**灯 | 卧室有两盏灯（床头灯、门边灯），**两盏都发这个信号**（试玩 #004）。开灯现在是可选的 |
+
+### 6.2 不再需要的旧信号
+
+剧情**不再等待**下面这些信号。已经做了的不用删：剧情仍然接受、照常记录，只是不会因为缺了它们而卡住。
+
+| 旧信号 | 原来的用途 | 现在 |
+|---|---|---|
+| `harvested:*`（`harvested:carrot`、`harvested:tomato`、`harvested:plot_<n>:<crop>`） | Day 2 收获两样 | 改等 `task_done:harvest` |
+| `pot_added:*` | Day 2 下锅 | 改等 `cooked:dish` |
+| `stove_on`（Day 2 做饭那次） | Day 2 开火 | 改等 `cooked:dish`；**Day 1 泡茶仍然等 `stove_on`**，信号本身保留 |
+| `stirred:pot` | Day 2 搅拌 | 改等 `cooked:dish` |
+| `served:plate_1` / `served:plate_2` | Day 2 盛两盘 | 改等 `served:dish` |
+
+另外：Day 2 去厨房时不再要求玩家两手各拿一样菜，玩家可以用冰箱里的胡萝卜和番茄（她会提示 "There's carrot and tomato in the fridge too~"），这句台词假设冰箱里有这两样；如果厨房没有冰箱里的胡萝卜 / 番茄，请告诉 Shicheng，我们改台词。

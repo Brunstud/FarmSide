@@ -269,8 +269,9 @@ namespace FarmSide.Story.Tests
 
             Assert.IsNotNull(d.JumpToTask("d1_tea"));
             Assert.AreEqual("d1_tea", d.Story.Task.Id);
-            Assert.IsTrue(board.GetBool("d1.field_done"), "its when is made true");
-            foreach (var id in new[] { "intro_wake", "d1_dress", "d1_chores", "d1_walk", "d1_field" })
+            // R1: D1-06 follows the afternoon free-time block (d1_afternoon writes d1.afternoon_done).
+            Assert.IsTrue(board.GetBool("d1.afternoon_done"), "its when is made true");
+            foreach (var id in new[] { "intro_wake", "d1_dress", "d1_chores", "d1_walk", "d1_field", "d1_afternoon" })
                 CollectionAssert.Contains(d.Completed, id);
             CollectionAssert.DoesNotContain(d.Completed, "d1_hand_mirror", "reactions are not story tasks");
 

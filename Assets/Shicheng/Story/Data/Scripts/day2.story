@@ -1,7 +1,12 @@
 # day2.story — Day 2 "共同生活，然后第一次发现真相" (StoryMasterOutline v0.3, D2-01 .. D2-08; beat sheet: Docs/Day2_BeatSheet.md).
 # Entry: d2_wake, started by the chain after Day 1's sleep transition (d1.done; SleepController already set day = 2).
-# Every beat is a once story task chained by d2.* keys. Time is Fixed all day: each beat (and each step of the night
+# Every beat is a once story task chained by d2.* keys. Story beats are Fixed: each beat (and each step of the night
 # investigation) jumps the clock (StoryMasterOutline 0.1).
+# R1 pacing (Docs/Pacing_Plan.md, Progress_R1.md): two free-time blocks (free_time, 1 game minute per real second):
+# morning 08:30 -> 10:30 at the sheep pen, afternoon 15:00 -> 18:00 resting in her study. Nominal hours: D2-01 08:30,
+# D2-02 10:30, D2-03 11:30, D2-04 13:00 -> 15:00, D2-05 18:00. Harvest / cooking / serving wait for one summary signal
+# each (task_done:harvest, cooked:dish, served:dish). D2-01 raises day_start:2 (Yunfan decides which room items reset).
+# From D2-05 on nothing changes except the fireside echo reading seen.task_done.harvest.
 # Lines: English, invite never command, say where things are, no pointing, no demonstrations (KuriCharacterBible 2.2 / 26 / 27).
 # Each line is followed by a Chinese reference comment (中文对照). tone="..." is the Fish Audio S2 prompt.
 # affection: D2-04 +8, D2-05 +20 (the story is its only writer on Day 1-2). suspicion: D2-08 only (+5 hallway / +25 study).
@@ -13,9 +18,11 @@
 # Signals from teammates are listed in Docs/Day2_BeatSheet.md ("需要队友的信号") and Docs/SignalCatalog.md.
 
 var d2.wake false
+var d2.morning_done false
 var d2.sheep_done false
 var d2.harvest_done false
 var d2.lunch_done false
+var d2.afternoon_done false
 var d2.fireside_done false
 var d2.left false
 var d2.note_read false
@@ -24,6 +31,10 @@ var d2.caught_hall false
 var d2.caught_study false
 var d2.done false
 var sleep.hold false
+# R1: optional-task echoes; d2.chopping = the chop step waits (a click then gets the fridge hint)
+var did.found_d2_am false
+var did.found_d2_pm false
+var d2.chopping false
 
 # ---------------------------------------------------------------- shared lines (chat= / else= / catchup=)
 
@@ -40,6 +51,8 @@ task d2_wake once when d1.done and !d2.wake
     set day 2
   end
   clock jump 8.5 0
+  # R1 #008：新的一天开始。Yunfan 订阅它并决定重置哪些环境物品；剧情自己不重置任何物品，也不清任何 d1.* 状态
+  emit day_start:2
   # 和 Day 1 一样从门外走进来（她和门口都不在玩家视野里时瞬移；5 秒后还看得到就改成走过去）；不做敲门
   warp bedroom_door
   look player
@@ -50,20 +63,48 @@ task d2_wake once when d1.done and !d2.wake
   say L_d2_wake_morning "[joy][wave]Good morning, Sunshine! Did you sleep well?" tone="warm, cheerful, a little sing-song"   # 早上好呀，Sunshine！睡得好吗？
   wait 1
   say L_d2_wake_clothes "[fun]Clothes!" tone="playful reminder, bright"   # 衣服！
+  say L_d2_free_intro_am "[joy]Today I'll show you how to look after the sheep! I'll head over first — come find me whenever you like." tone="bright, easygoing, trusting"   # 今天教你照顾小羊！我先过去——你什么时候想来就来找我。
   say L_d2_wake_pen "[joy]Meet me at the sheep pen — you remember where it is!" tone="cheerful, trusting"   # 羊圈见——你还记得在哪儿吧！
   set d2.wake true
   look none
-  # 不领路：她自己先走。放手让玩家自己行动，本身就是信任
-  goto sheep_pen
 end
 
-# ---------------------------------------------------------------- D2-02 小羊 09:30【养殖区待补充】
+# ---------------------------------------------------------------- R1 上午自由时间 08:30 → 10:30（Flow，现实 2 分钟）
+# 不领路：她自己先去羊圈（放手让玩家自己行动，本身就是信任）。提前到羊圈找她 → 立即开始照顾小羊（D2-02）；
+# 10:30 还没来 → 她走来找玩家，温柔地邀请一起去看小羊。不瞬移玩家，不连续催促。
+
+task d2_morning once when d2.wake and !d2.morning_done
+  free_time d2_morning from=8.5 to=10.5 at=sheep_pen act=feed on_contact=d2_morning_found on_timeout=d2_morning_invite
+  set d2.morning_done true
+end
+
+task d2_morning_found priority=routine
+  face player
+  look player
+  say L_d2_free_found_am "[joy]Oh, you came! The lambs were wondering where you were~" tone="happy, warm, a little teasing"   # 噢，你来啦！小羊们刚才还在想你去哪儿了呢~
+  reward affection 1
+  set did.found_d2_am true
+end
+
+task d2_morning_invite priority=routine
+  face player
+  look player
+  say L_d2_free_invite_am "[shy]There you are~ The lambs are so sweet this morning. Come and see them with me?" tone="soft, gentle, inviting"   # 你在这儿呀~ 今天早上小羊们特别可爱。和我一起去看看吧？
+end
+
+# ---------------------------------------------------------------- D2-02 小羊 10:30【养殖区待补充】
 
 line L_d2_sheep_call "[fun]Over here, Sunshine! By the sheep pen~" tone="calling cheerfully across the yard"   # 这边，Sunshine！在羊圈这儿~
 line L_d2_sheep_fetch "[joy]There you are! Come on, they're waiting for you." tone="relieved, warm"   # 你在这儿呀！来，它们在等你呢。
 
-task d2_sheep once when d2.wake and !d2.sheep_done
-  clock jump 9.5
+task d2_sheep once when d2.morning_done and !d2.sheep_done
+  # R1：名义时刻 10:30（自由时间提前结束时平滑跳过去；到点出口时已经是 10:30，跳转被跳过）
+  clock jump 10.5 3
+  # R1 可选任务回响：提前来找她（「看过小羊」没有现成的判定键，省略）
+  if did.found_d2_am
+    face player
+    say L_d2_echo_found "[shy]I hoped you'd come early. The lambs did too~" tone="soft, pleased"   # 我就希望你早点来。小羊们也是~
+  end
   goto sheep_pen
   # 喂羊：头顶显示 "Feeding the sheep…"（养殖任务做好前只有标签和台词）
   act feed 5
@@ -85,29 +126,41 @@ task d2_sheep once when d2.wake and !d2.sheep_done
   set d2.sheep_done true
 end
 
-# ---------------------------------------------------------------- D2-03 收获 10:30
+# ---------------------------------------------------------------- D2-03 收获 11:30
+# R1：只依赖一个汇总信号 task_done:harvest（Zijian 的农田）。玩家可能在自由时间里就收完了：先检查，已完成就跳过教学。
+# 不再要求两样都拿在手上（玩家可以带自己收的菜，也可以用冰箱里的），去厨房的 lead 没有 require。
 
 line L_d2_harvest_nudge "[fun]Just grab them by the leaves and give a little tug~ Carrots and tomatoes!" tone="encouraging, light"   # 抓住叶子轻轻一拔就好~ 胡萝卜和番茄！
-line L_d2_need_both "[fun]We'll need both! Don't forget the other one~" tone="playful, gentle reminder"   # 两样都要哦！别忘了另一样~
 
 task d2_harvest once when d2.sheep_done and !d2.harvest_done
-  clock jump 10.5
-  lead farm_field chat=L_d2_chat_ else=L_d1_lead_wait catchup=L_d1_lead_back
-  face player
-  look player
-  say L_d2_harvest_first "[joy]Our first harvest!" tone="excited, proud, a little breathless"   # 我们的第一次收获！
-  say L_d2_harvest_how "[fun]Carrots and tomatoes, from the beds we planted yesterday. We'll need both for lunch!" tone="cheerful, inviting"   # 胡萝卜和番茄，就在我们昨天种的那几垄里。午饭两样都要用到！
-  # harvested:carrot / harvested:tomato（也接受 harvested:plot_<n>:<crop>，会记成同样的 seen.harvested.<crop>）
-  wait_until seen.harvested.carrot and seen.harvested.tomato timeout=60 else=L_d2_harvest_nudge nudges=2
-  wait_until seen.harvested.carrot and seen.harvested.tomato
-  say L_d2_harvest_good "[surprised]Look at the size of them! You grew these, Sunshine." tone="delighted, genuinely impressed"   # 你看它们多大！这是你种出来的，Sunshine。
+  clock jump 11.5 3
+  if seen.task_done.harvest
+    # R1 可选任务回响：自由时间里已经收好了
+    face player
+    look player
+    say L_d2_harvest_already "[surprised]You've already brought the harvest in? Look at you, Sunshine!" tone="delighted, impressed, a little proud"   # 你已经把菜收好啦？真了不起，Sunshine！
+  else
+    lead farm_field chat=L_d2_chat_ else=L_d1_lead_wait catchup=L_d1_lead_back
+    face player
+    look player
+    say L_d2_harvest_first "[joy]Our first harvest!" tone="excited, proud, a little breathless"   # 我们的第一次收获！
+    # R1 可选任务回响：两样都种了
+    if did.sow_both
+      say L_d2_echo_both "[joy]Carrots and tomatoes, side by side… I've been dreaming about both since yesterday!" tone="excited, specific, eager"   # 胡萝卜和番茄并排长着……我从昨天就一直惦记着它们俩！
+    end
+    say L_d2_harvest_water "[fun]Give them a little water first, then see if they're ready to come up~" tone="encouraging, hopeful"   # 先给它们浇点水，再看看能不能收了~
+    wait_until seen.task_done.harvest timeout=60 else=L_d2_harvest_nudge nudges=2
+    wait_until seen.task_done.harvest
+    say L_d2_harvest_good "[surprised]Look at the size of them! You grew these, Sunshine." tone="delighted, genuinely impressed"   # 你看它们多大！这是你种出来的，Sunshine。
+  end
   say L_d2_harvest_kitchen "[joy]Let's take them to the kitchen!" tone="bright, eager"   # 我们把它们拿去厨房吧！
-  # 领路到切菜板旁；两样都要拿在手上（只拿了一样、或半路掉了一样：停下说 L_d2_need_both，等两样都在手上）
-  lead kitchen_counter require="held.carrot and held.tomato" missing=L_d2_need_both else=L_d1_lead_wait catchup=L_d1_lead_back
+  lead kitchen_counter else=L_d1_lead_wait catchup=L_d1_lead_back
   set d2.harvest_done true
 end
 
-# ---------------------------------------------------------------- D2-04 做饭、吃饭 12:00（口头一步一步指导，不示范）
+# ---------------------------------------------------------------- D2-04 做饭、吃饭 13:00 → 15:00（口头一步一步指导，不示范）
+# R1：切菜（chopped:carrot / chopped:tomato）→ 烹饪只等 cooked:dish → 洗两只盘子 → 上桌只等 served:dish → 共进午餐（原样）。
+# 真实的烹饪互动（下锅、开火、搅拌）照旧由厨房提供，剧情只是不逐步等待。
 
 line L_d2_cook_nudge_chop "[fun]The knife's right beside the board~" tone="patient, gentle"   # 刀就在切菜板旁边~
 line L_d2_cook_nudge_pot "[fun]Into the pot on the stove — both of them~" tone="patient, gentle"   # 都放进灶台上的锅里~
@@ -116,38 +169,40 @@ line L_d2_cook_nudge_stove "[fun]The knob on the front of the stove — to the r
 line L_d2_cook_nudge_wash "[fun]Two plates, by the sink. A quick rinse is plenty~" tone="patient, gentle"   # 两个盘子，在水池边。冲一下就够啦~
 line L_d2_cook_nudge_serve "[shy]One plate for you, one for me~" tone="soft, hopeful"   # 一盘给你，一盘给我~
 line L_d2_lunch_come "[shy]Come sit with me? The food's getting cold~" tone="soft, inviting"   # 来和我坐一起吧？饭菜要凉啦~
+line L_d2_cook_fridge "[fun]There's carrot and tomato in the fridge too~" tone="helpful, light"   # 冰箱里也有胡萝卜和番茄哦~
 
 task d2_lunch once when d2.harvest_done and !d2.lunch_done
-  clock jump 12
+  clock jump 13 3
   goto kitchen_counter
   face player
   look player
   say L_d2_cook_intro "[joy]Lunch! I'll tell you each step — you do the cooking, and I'll be your assistant." tone="playful, warm"   # 做午饭啦！我一步一步告诉你——你来做，我给你当助手。
   # 1 切菜（胡萝卜和番茄都切）
   say L_d2_cook_chop "[joy]Let's start by chopping them on the board here. Little pieces, so they cook fast." tone="gentle, guiding"   # 先在这块板上把它们切开。切小块，熟得快。
-  wait_until seen.chopped.carrot and seen.chopped.tomato timeout=45 else=L_d2_cook_nudge_chop nudges=2
+  # 迟迟不切菜：第一次提醒冰箱里也有（玩家可能只种了一样 / 没拿菜），第二次提醒刀；切菜期间点击她也提示冰箱（d2_fridge_hint）
+  set d2.chopping true
+  wait_until seen.chopped.carrot and seen.chopped.tomato timeout=45 else=L_d2_cook_fridge nudges=1
+  wait_until seen.chopped.carrot and seen.chopped.tomato timeout=45 else=L_d2_cook_nudge_chop nudges=1
   wait_until seen.chopped.carrot and seen.chopped.tomato
+  set d2.chopping false
   say L_d2_cook_chop_good "[joy]Oh, nice and even!" tone="pleased"   # 噢，切得好均匀！
-  # 2 下锅
+  # 2 烹饪：口头说明下锅、开火、搅拌，只等「菜做好了」（cooked:dish）；提醒依次用三句旧提示
   say L_d2_cook_pot "[joy]Now into the pot — it's on the stove." tone="gentle, guiding"   # 现在下锅——锅在灶台上。
-  wait_until seen.pot_added.carrot and seen.pot_added.tomato timeout=45 else=L_d2_cook_nudge_pot nudges=2
-  wait_until seen.pot_added.carrot and seen.pot_added.tomato
-  # 3 搅拌
-  say L_d2_cook_stir "[fun]Give it a little stir? The ladle's hanging right by the pot." tone="light, guiding"   # 搅一搅？汤勺就挂在锅边。
-  wait_until seen.stirred.pot timeout=45 else=L_d2_cook_nudge_stir nudges=2
-  wait_until seen.stirred.pot
-  # 4 开火（昨天泡茶时已经记过 seen.stove_on，所以这里只认开始等待之后的信号；提醒两次后继续，灶台可能本来就开着）
   say L_d2_cook_stove "[joy]Then the knob to the right, just like the tea yesterday." tone="warm, remembering"   # 然后把旋钮向右拧，就像昨天泡茶那样。
-  wait_signal stove_on timeout=40 else=L_d2_cook_nudge_stove nudges=2
+  say L_d2_cook_stir "[fun]Give it a little stir? The ladle's hanging right by the pot." tone="light, guiding"   # 搅一搅？汤勺就挂在锅边。
+  wait_until seen.cooked.dish timeout=45 else=L_d2_cook_nudge_pot nudges=1
+  wait_until seen.cooked.dish timeout=45 else=L_d2_cook_nudge_stove nudges=1
+  wait_until seen.cooked.dish timeout=45 else=L_d2_cook_nudge_stir nudges=1
+  wait_until seen.cooked.dish
   say L_d2_cook_simmer "[fun]Now we let it bubble. Smells good already~" tone="cosy, happy"   # 现在让它咕嘟一会儿。已经好香了~
-  # 5 洗盘子（两个：plate_1、plate_2）
+  # 3 洗盘子（两个：plate_1、plate_2）
   say L_d2_cook_wash "[joy]While it cooks — could you rinse two plates for us? They're by the sink." tone="gentle, asking a small favour"   # 趁它在煮——能帮我们冲两个盘子吗？就在水池边。
   wait_until seen.washed.plate_1 and seen.washed.plate_2 timeout=45 else=L_d2_cook_nudge_wash nudges=2
   wait_until seen.washed.plate_1 and seen.washed.plate_2
-  # 6 盛两盘
+  # 4 盛菜上桌：只等「上桌完成」（served:dish）
   say L_d2_cook_serve "[shy]And now… two plates. One for you, one for me." tone="soft, quietly happy"   # 现在……盛两盘。一盘给你，一盘给我。
-  wait_until seen.served.plate_1 and seen.served.plate_2 timeout=45 else=L_d2_cook_nudge_serve nudges=2
-  wait_until seen.served.plate_1 and seen.served.plate_2
+  wait_until seen.served.dish timeout=45 else=L_d2_cook_nudge_serve nudges=2
+  wait_until seen.served.dish
   say L_d2_cook_done "[surprised]Look at that! You made a real lunch, Sunshine." tone="delighted, proud of them"   # 你看！你做了一顿真正的午饭，Sunshine。
   # 两人在餐桌坐下吃饭
   pose sit at=dining_table
@@ -165,8 +220,44 @@ task d2_lunch once when d2.harvest_done and !d2.lunch_done
   say L_d2_lunch_more "[joy]Hehe. Eat up! There's plenty more in the pot." tone="bright again, quickly cheerful"   # 嘿嘿。多吃点！锅里还有好多。
   act eat 6
   reward affection 8
+  # R1：午餐结束 15:00
+  clock jump 15 3
   pose stand
   set d2.lunch_done true
+end
+
+# 切菜时玩家点击她（#005 点击入口；现在用调试面板的 npc:click）：提示冰箱里也有
+task d2_fridge_hint priority=reaction interrupt=story cooldown=20 on=npc:click when d2.chopping
+  face player
+  say L_d2_cook_fridge
+end
+
+# ---------------------------------------------------------------- R1 下午自由时间 15:00 → 18:00（Flow，现实 3 分钟）
+# 她有点累，去书房坐着休息；玩家独处，可以整理房屋、浇花、探索，有机会注意到异常。进书房 = 心声；3 秒后还在里面 = 硬闯，
+# 她温和地把玩家领出来（reactions.story：react_study_resting / react_study_intrude / study_walk_out），自由时间继续。
+# 在书房里不算「找到她」（no_contact_in=study）；在门口等处被她看见、或点击她 = 找到她。两个出口都接 D2-05。
+
+task d2_afternoon once when d2.lunch_done and !d2.afternoon_done
+  face player
+  look player
+  say L_d2_free_intro_pm "[shy]Mm… I'm a little tired. I think I'll rest in my study for a while. Make yourself at home~" tone="soft, a little sleepy, content"   # 嗯……我有点累了。我去书房休息一会儿。你随意哦~
+  look none
+  free_time d2_afternoon from=15 to=18 at=study_room act=rest pose=sit no_contact_in=study on_contact=d2_afternoon_found on_timeout=d2_afternoon_invite
+  set d2.afternoon_done true
+end
+
+task d2_afternoon_found priority=routine
+  face player
+  look player
+  say L_d2_free_found_pm "[shy]Oh — you came to get me? Hehe, I must have dozed off." tone="sleepy, pleasantly surprised, warm"   # 噢——你来叫我啦？嘿嘿，我好像打了个盹。
+  reward affection 1
+  set did.found_d2_pm true
+end
+
+task d2_afternoon_invite priority=routine
+  face player
+  look player
+  say L_d2_free_invite_pm "[shy]There you are~ I rested longer than I meant to. Will you sit by the fire with me for a while?" tone="soft, warm, gently inviting"   # 你在这儿呀~ 我休息得比想的久了点。陪我在壁炉边坐一会儿好吗？
 end
 
 # ---------------------------------------------------------------- D2-05 壁炉长谈 18:00 ⭐⭐ 全篇最大的高峰
@@ -179,7 +270,7 @@ line L_d2_fire_nudge_candle "[shy]There's a candle on the mantel, and matches ri
 line L_d2_fire_nudge_fire "[shy]The fireplace too, if you don't mind? The logs are already in~" tone="soft, patient"   # 壁炉也点上好吗？木柴已经放好了~
 line L_d2_fire_nudge_radio "[shy]The radio, too? It's just over there on the shelf~" tone="soft, patient"   # 收音机也打开吧？就在那边的架子上~
 
-task d2_fireside once when d2.lunch_done and !d2.fireside_done
+task d2_fireside once when d2.afternoon_done and !d2.fireside_done
   if day < 2
     set day 2
   end
@@ -222,7 +313,7 @@ task d2_fireside once when d2.lunch_done and !d2.fireside_done
     end
   end
   if seen.sowed.carrot
-    if seen.harvested.carrot
+    if seen.task_done.harvest
       say L_d2_talk_carrots "[joy]We planted carrots together, and today we ate them. That's never happened so fast before." tone="delighted, a little wondering"   # 我们一起种下胡萝卜，今天就吃到了。以前从来没有这么快过。
     else
       say L_d2_talk_planted "[joy]We planted carrots together. I keep thinking about them growing out there in the dark." tone="dreamy, happy"   # 我们一起种了胡萝卜。我老是想着它们在外面的黑暗里慢慢长大。

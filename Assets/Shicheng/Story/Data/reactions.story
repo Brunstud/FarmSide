@@ -171,3 +171,48 @@ task routine_invite_stargaze priority=routine
   say L_r_invite_stargaze "[shy]The sky's so clear tonight… Want to look at the stars with me?" tone="soft, a little shy"   # 今晚的天好晴……要不要和我一起看星星？
   look none
 end
+
+# ---------------------------------------------------------------- R1: her study before the night investigation (Pacing_Plan 4)
+# Walking into her study (StoryZone study, enter:study) shows the player's thought; it never blocks. Day 1 and Day 2 until
+# the fireside talk ends (D2-06 opens the study for the night investigation); never in free mode (Day 3+, Farm Life).
+# interrupt=story for the same reason as react_bed_refused (Day 1-2 always have a story beat running); the thought needs
+# no body. Day 2 afternoon (free time d2_afternoon) she rests in there: a different thought, and a player who stays in
+# for 3 s is gently walked out (study_walk_out); the free time then goes on.
+
+task react_study_private priority=reaction interrupt=story cooldown=60 on=enter:study when !mode.free and !d2.fireside_done and free.active != "d2_afternoon"
+  think L_r_think_study_private "Walking into someone else's room doesn't feel right."   # 心声：随便进别人的房间，好像不太好。
+end
+
+task react_study_resting priority=reaction interrupt=story cooldown=60 on=enter:study when !mode.free and free.active == "d2_afternoon"
+  think L_r_think_study_resting "She's resting in there. Better not disturb her."   # 心声：她在里面休息。还是别打扰她了。
+  wait_until !player.in.study timeout=3
+  if player.in.study
+    call study_walk_out
+  end
+end
+
+# Back in again within the minute (the thought is cooling down): no second thought, the same gentle walk-out.
+task react_study_intrude priority=reaction interrupt=story cooldown=10 when !mode.free and free.active == "d2_afternoon" and player.in.study
+  wait_until !player.in.study timeout=3
+  if player.in.study
+    call study_walk_out
+  end
+end
+
+line L_r_study_this_way "[shy]Come on, this way~" tone="soft, gently guiding"   # 来，这边走~
+
+# She sits at her desk (study_room: blue axis = the way she faces when seated), asks, then leads the player out.
+# No suspicion. detection +10 (the smallest "seen" level of the state system: the study's severity 10); note that Day 1-2
+# the state model keeps detection at 0, so this only shows up in the debug panel's recent rewards (see Progress_R1.md).
+task study_walk_out priority=routine
+  pose sit at=study_room
+  face player
+  look player
+  say L_r_study_need "[surprised]Hm? Did you need something?" tone="mildly surprised, gentle, not annoyed"   # 嗯？你有什么事吗？
+  reward detection 10
+  pose stand
+  lead living_room else=L_r_study_this_way catchup=L_r_study_this_way
+  face player
+  say L_r_study_rest "[shy]I'll rest a little longer. Make yourself at home." tone="soft, a little sleepy, warm"   # 我再休息一会儿。你就当在自己家一样。
+  look none
+end

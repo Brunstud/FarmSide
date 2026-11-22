@@ -326,7 +326,7 @@ namespace FarmSide.Story.Tests
             var lib = LoadShipped();
             var issues = StoryValidator.Validate(lib, new[]
             {
-                "bedroom_door", "bed_side", "living_room", "fireplace", "farmhouse_door", "sheep_pen", "farm_field",
+                "bedroom_door", "bed_side", "living_room", "fireplace", "farmhouse_door", "sheep_pen", "sheep_fence", "farm_junction", "farm_field",
                 "kitchen_stove", "dining_table", "house_back", "stargazing_kuri", "cemetery", "study_room",
             });
             var errors = issues.Where(i => i.IsError).Select(i => i.ToString()).ToList();

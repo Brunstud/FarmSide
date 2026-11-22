@@ -47,7 +47,8 @@ namespace FarmSide.Story
     }
 
     /// <summary>P1-b: Sight = a walk with on_see= (buttons force a sighting; nothing to satisfy), Gaze = wait_gaze.</summary>
-    public enum WaitKind { Signal, Condition, Player, Lead, Hour, Other, Sight, Gaze }
+    /// <summary>R1: FreeTime = a free_time block (buttons end it early or jump to its end).</summary>
+    public enum WaitKind { Signal, Condition, Player, Lead, Hour, Other, Sight, Gaze, FreeTime }
 
     /// <summary>What one director layer is waiting for right now.</summary>
     public sealed class WaitNeed
@@ -134,6 +135,42 @@ namespace FarmSide.Story
 
             switch (step)
             {
+                case FreeTimeStep ft:
+                {
+                    // R1: before ISignalWait (the block also listens for npc:click).
+                    var ctx = runner.CurrentContext;
+                    var window = runner.ClockWindow ?? FreeTimeStep.WindowOf(ctx);
+                    if (FreeTimeStep.PhaseOf(ctx) == FreeTimeStep.Phase.Seeking)
+                    {
+                        need.Kind = WaitKind.Player;
+                        need.What = $"free time {ft.Id} is over: she is looking for the player";
+                        var near = Teleport(SeekStep.DefaultDistance * 0.8f);
+                        need.Actions.Add(near);
+                        need.Satisfy.Add(near);
+                        break;
+                    }
+                    need.Kind = WaitKind.FreeTime;
+                    need.What = $"free time {ft.Id}: {(window != null ? window.DescribeLeft() : "-")} · player finds her, or time-out";
+                    var contact = FreeTimeRequest(FreeTime.RequestContact, "end free time early (she is found)");
+                    var timeout = FreeTimeRequest(FreeTime.RequestTimeout, "jump to " + StoryClock.Format(ft.To) + " (time-out, she comes)");
+                    var click = new WaitAction { Kind = WaitActionKind.Signal, Signal = FreeTime.ClickSignal, Label = FreeTime.ClickSignal + " (clicked)" };
+                    need.Actions.Add(contact);
+                    need.Actions.Add(timeout);
+                    need.Actions.Add(click);
+                    need.Satisfy.Add(contact);
+                    break;
+                }
+
+                case SeekStep seek:
+                {
+                    need.Kind = WaitKind.Player;
+                    need.What = "she is looking for the player";
+                    var near = Teleport(Math.Max(0.5f, seek.Distance * 0.8f));
+                    need.Actions.Add(near);
+                    need.Satisfy.Add(near);
+                    break;
+                }
+
                 case ISignalWait wait:
                 {
                     need.Kind = WaitKind.Signal;
@@ -253,6 +290,12 @@ namespace FarmSide.Story
                 need.Actions.Add(inZone);
             }
         }
+
+        /// <summary>R1: a debug request read by the running free_time step (system key free.request).</summary>
+        static WaitAction FreeTimeRequest(string request, string label) => new WaitAction
+        {
+            Kind = WaitActionKind.SetKey, Key = FreeTime.RequestKey, Value = StoryValue.From(request), SystemWrite = true, Label = label,
+        };
 
         static WaitAction Teleport(float distance) => new WaitAction
         {

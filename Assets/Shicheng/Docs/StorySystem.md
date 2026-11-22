@@ -1,7 +1,7 @@
 # FarmSide 剧情系统（Story System）
 
 负责人：Shicheng（NPC）。代码全部在 `Assets/Shicheng/Story/`。
-本文件每个阶段结束时更新。最后更新：P1-b（2026-11-21，Day 2 剧情 day2.story、offstage / onstage、on_see=、wait_gaze、lead missing=、sleep.hold，见第 18 节）；之前：P0 + B1 补丁（DSL 扩展、跑步、领路、Day 1 草稿、warp、抬头检测、自由模式，见第 16 节）。
+本文件每个阶段结束时更新。最后更新：R1 节奏改版（2026-11-21，`free_time`、`seek`、`lead … via`、`clock flow … until=`、时钟规则、书房心声，见第 19 节）；之前：P1-b（2026-11-21，Day 2 剧情 day2.story、offstage / onstage、on_see=、wait_gaze、lead missing=、sleep.hold，见第 18 节）；之前：P0 + B1 补丁（DSL 扩展、跑步、领路、Day 1 草稿、warp、抬头检测、自由模式，见第 16 节）。
 
 ---
 
@@ -141,7 +141,9 @@ GameEvents ►│ NpcStateModel.OnSignal / Tick  → 镜像到 Blackboard  │�
 | `when <条件>`                                              | 启动条件，必须写在第一个步骤之前，最多一个。                                                                |
 | `goto <pointId> [run] [on_see=<taskId>]`                   | 走到 NPCPoint，到达后转向该点的蓝色箭头（最多等 2.5 s 转身）。P0：`run` = 这一步跑过去，结束（或被打断）后恢复原步态。P1-b：`on_see=` 走路时一看到玩家就停下、call 该任务，本步结束（见 18.2）。 |
 | `gait run\|walk [speed]`                                   | （P0）设置步态，直到再次改变。`speed` 只用于 run：Run 动画播放倍率 0.8–1.25（默认 1），跑速完全由根运动 × 倍率决定。 |
-| `lead <pointId> [near=3] [wait=6] [back=12] [chat=…] [require="…"] [else=id] [catchup=id] [run]` | （P0）领路，见第 16.4 节。 |
+| `lead <pointId> [near=3] [wait=6] [back=12] [chat=…] [require="…"] [else=id] [catchup=id] [run] [via]` | （P0）领路，见第 16.4 节。（R1）`via` = 途经点：她走到 1.5 m 内（或到达）就结束，不停、不转身、不等玩家，下一段 lead / goto 直接接着走；落后时照样等 / 回追。不写 `via` = 行为点（停下、面向玩家、等玩家走近）。 |
+| `free_time <id> from=<h> to=<h> at=<point> act=<活动> [pose=sit\|lie] [on_contact=<task>] [on_timeout=<task>] [contact=2.5] [seen=1] [no_contact_in=<zone>] [blend=3]` | （R1）自由时间块，见第 19 节。 |
+| `seek player [distance]` | （R1）走路去找玩家（不看视线，跟着玩家当前位置），停在 distance（默认 2.5）m 外、面向玩家；不传送玩家。见第 19 节。 |
 | `face player\|none\|<pointId>`                               | 站立时身体朝向。`none` = 不再追踪目标（保持最后方向）。                                                   |
 | `look player\|none\|<pointId>`                               | 头+眼注视。`none` 取消。                                                                                  |
 | `approach player [距离] [run] [on_see=<taskId>]`           | 走到离玩家「路径距离」≤ 距离。**省略距离 = 当前对话距离**（P1-a 补丁：d = 2.0 − 0.6·affection/100 − 0.4·max(0, control−40)/60，限制在 1.0–2.0 m；control > 40 时走到玩家正前方）。P0：`run` 同 goto。 |
@@ -166,9 +168,9 @@ GameEvents ►│ NpcStateModel.OnSignal / Tick  → 镜像到 Blackboard  │�
 | `appear behind player [米=1.2]`                            | （P3b）瞬间出现在玩家身后（NavMesh 上最近点），并面向玩家。没有玩家 / 没有落点：警告并继续。               |
 | `set <key> <值>` / `add <key> <数>`                      | 写黑板。NPC 状态键见第 3 节（多数只读）。                                                                   |
 | `reward <key> <数>`                                        | （P3a）等价于 `add`，但会出现在调试面板「最近奖励」里。例：`reward trust 5` / `reward suspicion -3`。     |
-| `clock jump <hour> [blendSeconds]`                         | （P3a）GameClock.JumpTo，默认 4 s 平滑；只向前走（跳到更早的时刻 = 跨午夜）。也可写 `blend=2`。             |
-| `clock flow [minutesPerSecond]`                            | （P3a）空闲模式改为 flow（可选新速度）。                                                                   |
-| `clock fixed`                                              | （P3a）空闲模式改为 fixed。                                                                                |
+| `clock jump <hour> [blendSeconds]`                         | （P3a）GameClock.JumpTo，默认 4 s 平滑（第二个参数是**平滑过渡秒数**，天空连续推过去，不是黑屏）；只向前走（跳到更早的时刻 = 跨午夜）。也可写 `blend=2`。（R1）目标在当前时刻之前 ≤ 2 小时（= 已经到了 / 刚过）时**跳过**，不再绕一整天。 |
+| `clock flow [minutesPerSecond] [until=<hour>]`             | （P3a）空闲模式改为 flow（可选新速度）。（R1）带 `until=`：在**当前任务里**开一个流动窗口——即使任务是 time=frozen，时钟也按这个速度流动，到该时刻停住；`clock fixed` 或任务结束时关闭。见第 19 节。 |
+| `clock fixed`                                              | （P3a）空闲模式改为 fixed。（R1）同时关闭本任务的流动窗口。                                                |
 | `wait_hour <hour> [timeout=秒]`                            | （P3a）等 GameClock.hour 到达该时刻，**永远向前**算（23:00 时 `wait_hour 2` 等到次日 02:00；正好在该时刻立即完成）。 |
 | `emit <信号>` / `unlock <id>` / `hint "文本"`          | 发信号（unlock:/hint: 前缀）。                                                                              |
 | `if <条件>` / `else` / `end`                           | 可嵌套。                                                                                                    |
@@ -888,3 +890,62 @@ goto farmhouse_door on_see=d2_spotted
 - 「正在等待」新增两类：`Sight`（带 on_see 的 goto / approach）——按钮「she sees you」「she sees you outside the rooms (hallway)」「she sees you in the study / basement / bedroom」（先发对应的 `enter:` / `exit:`，再强制看见一次）；**不加入 Satisfy**（没被看到也是合法结果，Auto Advance 不会替你触发）。`Gaze`（wait_gaze）——把玩家传送到她面前并面向她。按钮可以串联（`WaitAction.Then`）。
 - `player.in.<zone>` 条件现在映射到 `enter:<zone>` / `exit:<zone>` 信号（D2-07 的 `wait_until player.in.study` 一键满足）。
 - **Jump To Task**（prepare）：除了同文件之前的 once 剧情任务，**更早加载的文件**里的 once 剧情任务也记为完成（跳进 Day 2 以后不会重播 Day 1）。Day 2 的 `d2_wake`、`d2_fireside`、`d2_investigate`、`d2_return` 开头会把 `day` 兜底设为 2。
+
+## 19. R1：节奏改版——自由时间、找人、途经点、时钟规则（2026-11-21）
+
+设计见 [Pacing_Plan.md](Pacing_Plan.md)，进度和决策见 [Progress_R1.md](Progress_R1.md)。新代码在 `Core/FreeTime.cs`（`ClockWindow`、`FreeTimeStep`、`SeekStep`），测试 `Tests/EditMode/R1PacingTests.cs`。
+
+### 19.1 时钟规则（Fixed 与 Flow 混合）
+
+- 剧情节拍 **Fixed**：故事任务默认 `time=frozen`，时钟停在节拍的名义时刻（开头 `clock jump`）。
+- 自由时间和观星 **Flow**：流速**恒为 1 游戏分钟 = 1 现实秒**，不加速；现实时长由起止时刻决定（3 小时 = 3 分钟）。
+- **流动窗口 `ClockWindow`**：`free_time` 或 `clock flow <mps> until=<h>` 在当前任务的 runner 上开一个窗口。窗口流动时 Director 不为这个故事任务冻结时钟（`ClockFreezer`），StoryClock 每帧保持 GameClock 以窗口速度流动（跳转的平滑过渡结束后才开始）。进度按游戏小时累计（没有 GameClock 时按现实秒），到 `to` / `until` 时窗口"到点"，时钟停在那里。窗口在暂停时保留（反应插入期间时间照走），任务结束 / 中止（Jump To Task、读档、热重载）时丢弃。
+- **提前结束不追赶**：下一个节拍用 `clock jump <名义时刻> 3` 平滑跳过去；如果已经在那个时刻（到点出口多走了一帧），跳转被跳过（见上表 `clock jump`）。
+- 调试面板的 Clock rule 一行显示 `FLOW window <id> m:ss left (→ HH:MM)`。
+
+### 19.2 自由时间块 `free_time`
+
+```
+free_time d1_afternoon from=14.5 to=17.5 at=sheep_fence act=tend_sheep on_contact=d1_afternoon_found on_timeout=d1_afternoon_invite
+set d1.afternoon_done true
+```
+
+- **进入**：时钟不在 `from` 时平滑跳过去（`blend=`，默认 3 s；已经在 `from` 或刚过不超过 2 小时就从当前时刻算起）→ 以 1 分钟/秒流动 → 她走到 `at`，到达后做 `act`（头顶标签一直显示，可选 `pose=sit|lie`）。黑板只读键 `free.active` = 块 id（没有块时为空字符串）。
+- **出口 1：接触**——满足任一：
+  - 玩家在 `contact=`（默认 2.5）m 内，且被她看见（状态系统视野：110°、15 m、无遮挡）持续 `seen=`（默认 1）s。**只在她到了自己的位置之后、且玩家这一块里至少离开过 contact + 1.5 m 一次**才算（开场那句是面对面说的，不能立刻结束）；玩家在 `no_contact_in=<zoneId>` 区域里时不算（D2 下午：进书房 = 硬闯，不是找到她）。
+  - 信号 `npc:click`（玩家点击她；#005 点击入口还没做，调试面板可发）。
+  - 调试请求 `free.request = "contact"`。
+  → 她停下、面向玩家，窗口关闭（时钟在当前时刻重新 Fixed），`call on_contact`。
+- **出口 2：到点**——时钟到 `to`（或调试请求 `free.request = "timeout"`：时钟 1 s 跳到 `to`）→ 窗口关闭（时钟停在 `to`），她 `seek` 玩家（走路，2.5 m 停下，不看视线，不传送），面向玩家，`call on_timeout`。
+- 两个出口之后都继续 `free_time` 的下一行（一般是 `set <块>_done true`），然后进入同一个下一节拍。
+- **期间**：Story 层一直持有她（Routine 不接管）；`interrupt=story` 的反应可以插入（手镜、书房心声），结束后块继续（不重新跳时间，她走回 `at`）；不改 `day`、不碰任何 d1.* / d2.* 键（不会误启动 Day 3）；所有信号照常记录（`seen.*` / `held.*`），所以自由时间里提前完成的事（例如收获）后面的节拍能识别。
+- 校验：`at` 是点位、`on_contact` / `on_timeout` 必须是已有任务；`npc:click` 列入 SignalCatalog。
+
+### 19.3 找人 `seek player`
+
+- `Approach(player, 2.5)`：NpcActor 每 0.3 s 重新取玩家位置；到 2.5 m（+0.3 m 容差）内或身体报告到达 → 停下、面向玩家。走路档（`TODO jog`：等 #010 的 Jog 档）；步态在步骤结束后恢复。15 s 不可达就放弃（警告）。不看视线（不同于 `approach … on_see=`）。
+
+### 19.4 途经点 `lead … via`
+
+- 行为点（默认）：到点停下、面向玩家、等玩家走到 near 内。
+- 途经点（`via`）：前进阶段她离点位水平 1.5 m 内（`IWaypointActor.DistanceToPoint`，NpcActor 已实现）或身体报告到达就结束本步，**不调用 StopMoving、不转身**，下一段 `lead` / `goto` 直接接手。落后 / 回追规则不变。真正的"不减速"还取决于 NavMeshAgent 收到新目标时的表现（#009 StopAtPoint）。
+- Day 1：`lead sheep_fence`（行为点）→ `lead farm_junction via` → `lead farm_field`。
+
+### 19.5 书房心声与硬闯（reactions.story）
+
+| 反应 | 条件 | 行为 |
+|---|---|---|
+| `react_study_private` | `on=enter:study`，`!mode.free and !d2.fireside_done and free.active != "d2_afternoon"`，冷却 60 s | 心声 `L_r_think_study_private` "Walking into someone else's room doesn't feel right."（Day 1 全天、Day 2 晚上之前） |
+| `react_study_resting` | `on=enter:study`，`free.active == "d2_afternoon"`，冷却 60 s | 心声 `L_r_think_study_resting` "She's resting in there. Better not disturb her."；3 s 后玩家还在书房 → `study_walk_out` |
+| `react_study_intrude` | `free.active == "d2_afternoon" and player.in.study`，冷却 10 s | 60 s 内再次进去：不再心声，3 s 后还在里面就 `study_walk_out` |
+| `study_walk_out`（只能 call） | — | 她在书桌前坐着（`pose sit at=study_room`）`L_r_study_need` "Hm? Did you need something?" → detection +10、不加 suspicion → 起身 `lead living_room`（else / catchup = `L_r_study_this_way` "Come on, this way~"）→ `L_r_study_rest` "I'll rest a little longer. Make yourself at home."；反应结束后自由时间继续，她回书房 |
+
+- 都是 `interrupt=story`（和 `react_bed_refused` 一样：Day 1–2 一直有剧情任务在跑）；心声只占她的身体 0.3–1.5 s。
+- D2-06 起（`d2.fireside_done`）不再触发：深夜调查要进书房。自由模式（Day 3+、Farm Life）不触发。
+- Day 1–2 状态系统把 detection 每帧归零（Story 阶段），硬闯的 +10 只出现在调试面板的 recent rewards 里。
+
+### 19.6 调试面板
+
+- 「正在等待」：自由时间显示 `free time <id>: m:ss left (→ HH:MM)`，按钮 **end free time early (she is found)**（= 接触；Auto Advance 用它）、**jump to HH:MM (time-out, she comes)**、**npc:click**。到点后找人阶段 = 把玩家传送到她面前。
+- Signal Panel 的 Advance 区：自由时间期间多一行剩余时间和两个按钮（`StoryDebugController.EndFreeTime(timeout)` → `Director.RequestFreeTimeEnd`）。
+- **Jump To Task** 可以直接跳到 `d1_afternoon`、`d2_morning`、`d2_afternoon`（它们是普通的 once 剧情任务）。

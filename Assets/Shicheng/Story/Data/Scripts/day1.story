@@ -11,6 +11,11 @@
 #   emit bgm:<id>       BGM_Player subscribes (P4)
 #   (inner voice uses the think command: pale blue caption in front of the player, never voiced)
 # Signals from teammates are listed in Docs/Day1_BeatSheet.md ("需要队友的信号").
+# R1 pacing (Docs/Pacing_Plan.md, Progress_R1.md): the light and the indoor plants are optional; the walk goes
+# sheep_fence (action point) -> farm_junction (waypoint, "lead ... via") -> farm_field; sowing one crop is enough; an
+# afternoon free-time block 14:30 -> 17:30 (free_time, 1 game minute per real second) follows the field lesson; the
+# stargazing lets the clock flow 21:00 -> 23:00 (clock flow 1 until=23). Optional tasks get a one-line echo later
+# (if seen.* / did.*).
 
 var day 1
 var d1.wake false
@@ -21,11 +26,15 @@ var d1.mirror_done false
 var d1.chores_done false
 var d1.walk_done false
 var d1.field_done false
+var d1.afternoon_done false
 var d1.tea_done false
 var d1.graves_done false
 var d1.stars_done false
 var d1.goodnight false
 var d1.done false
+# R1: optional-task echoes
+var did.sow_both false
+var did.found_d1 false
 
 # ---------------------------------------------------------------- shared lines (else= / chat= / catchup=)
 
@@ -60,12 +69,13 @@ end
 
 # ---------------------------------------------------------------- D1-02 开灯（可选）、换工作服（必须）
 
-line L_d1_dress_nudge "[fun]The switch is right by the bed, and your clothes are in the wardrobe~" tone="patient, light"   # 开关就在床边，衣服在衣柜里哦~
+# R1: she suggests the light but never says where it is (two lamps, both raise light_on:bedroom; optional).
+line L_d1_dress_nudge "[fun]Your work clothes are in the wardrobe, whenever you're ready~" tone="patient, light"   # 工作服在衣柜里，准备好了就换吧~
 line L_d1_dress_nudge_wardrobe "[fun]Your work clothes are waiting in the wardrobe!" tone="encouraging, playful"   # 你的工作服在衣柜里等你呢！
 
 task d1_dress once when d1.wake and !d1.dressed
   face player
-  say L_d1_dress_light "[think]It's a little dark in here, isn't it? There's a light switch right by the bed." tone="light, conversational"   # 这里有点暗，对吧？床边就有灯的开关。
+  say L_d1_dress_light "[think]It's still dim in here… maybe turn on a light?" tone="light, conversational"   # 这里还有点暗……要不要开个灯？
   say L_d1_dress_clothes "[joy]And your work clothes are in the wardrobe. Want to change? We've got a fun day ahead!" tone="bright, inviting"   # 你的工作服在衣柜里。要换上吗？今天会很好玩的！
   wait_signal light_on:bedroom|outfit:work timeout=45 else=L_d1_dress_nudge nudges=2
   if wait.matched == "light_on:bedroom"
@@ -93,8 +103,7 @@ end
 # ---------------------------------------------------------------- D1-03 室内清扫 09:30（不示范，口头说明）
 
 line L_d1_sweep_nudge "[fun]Take your time! The broom's leaning by the door, whenever you're ready." tone="easygoing, warm"   # 慢慢来！扫帚就靠在门边，准备好了就开始吧。
-line L_d1_windows_nudge "[fun]The cloth is on the windowsill~" tone="light, helpful"   # 抹布在窗台上哦~
-line L_d1_plants_nudge "[fun]The watering can's by the window. The plants are thirsty!" tone="playful"   # 水壶在窗边。植物们渴啦！
+line L_d1_windows_nudge "[fun]A spray of cleaner first, then the sponge~" tone="light, helpful"   # 先喷清洁喷雾，再用海绵~
 
 task d1_chores once when d1.dressed and !d1.chores_done
   clock jump 9.5
@@ -102,19 +111,26 @@ task d1_chores once when d1.dressed and !d1.chores_done
   goto living_room
   face player
   look player
+  # R1 可选任务回响：开灯
+  if seen.light_on.bedroom
+    say L_d1_echo_light "[joy]You got the lights on first thing — I love a bright start to the day." tone="cheerful, appreciative"   # 你一起来就把灯打开了——我喜欢亮堂堂地开始一天。
+  end
   say L_d1_sweep_intro "[joy]Let's start with the floor! The broom's leaning by the door. I'll take this side." tone="cheerful, energetic"   # 我们先扫地吧！扫帚靠在门边。我来扫这一边。
   # 她自己扫一会儿（头顶标签），然后等玩家；边扫边等需要非阻塞 act（P1）
   act sweep 8
   wait_until seen.task_done.indoor_sweep timeout=45 else=L_d1_sweep_nudge nudges=2
   wait_until seen.task_done.indoor_sweep
   say L_d1_sweep_good "[joy]The floor's spotless! Not a speck left." tone="impressed, happy"   # 地板一尘不染！一点灰都没有了。
-  say L_d1_windows_intro "[fun]The windows next? There's a cloth on the sill." tone="light, encouraging"   # 接下来擦窗户？窗台上有抹布。
+  say L_d1_windows_intro "[fun]The windows next? Give them a spray of cleaner first, then wipe them with the sponge." tone="light, encouraging"   # 接下来擦窗户？先喷清洁喷雾，再用海绵擦。
   wait_until seen.task_done.indoor_windows timeout=45 else=L_d1_windows_nudge nudges=2
   wait_until seen.task_done.indoor_windows
   say L_d1_windows_good "[surprised]Look how clear they are!" tone="impressed, delighted"   # 看，多透亮！
-  say L_d1_plants_intro "[joy]Last one — the plants! The watering can's by the window." tone="bright"   # 最后一个——给植物浇水！水壶在窗边。
-  wait_until seen.task_done.indoor_plants timeout=45 else=L_d1_plants_nudge nudges=2
-  wait_until seen.task_done.indoor_plants
+  # R1：浇植物可选。她顺口提一句，等 20 秒；浇了就夸，没浇也直接收尾（不提醒、不卡关）
+  say L_d1_plants_hint "[shy]Oh, and the plants look a little thirsty… the watering can's by the window, if you feel like it." tone="casual, light, no pressure"   # 噢，植物好像有点渴了……水壶在窗边，你想浇的话。
+  wait_until seen.task_done.indoor_plants timeout=20
+  if seen.task_done.indoor_plants
+    say L_d1_plants_good "[joy]Look at them perk up! Thank you." tone="pleased, warm"   # 你看它们精神起来了！谢谢你。
+  end
   say L_d1_plants_talk "[think]I talk to them sometimes. They never talk back…" tone="musing, half-joking"   # 我有时候会跟它们说话。它们从来不回答……
   say L_d1_plants_leave "[neutral]…but they never leave either." tone="quiet, slow"   # ……但它们也从来不会离开。
   # 说完马上笑
@@ -140,17 +156,20 @@ end
 
 # ---------------------------------------------------------------- D1-04 领路去田里 12:30（故意走错到羊圈）
 
+# R1 #006：路线 屋内 → sheep_fence（行为点：停下看小羊）→ farm_junction（途经点，经过不停）→ farm_field；不再经过 farmhouse_door
 task d1_walk once when d1.chores_done and !d1.walk_done
   clock jump 12.5
   face player
   say L_d1_walk_go "[joy]Come on, I'll show you the way!" tone="excited, inviting"   # 来，我给你带路！
-  lead farmhouse_door else=L_d1_lead_wait catchup=L_d1_lead_back
-  lead sheep_pen chat=L_d1_chat_ else=L_d1_lead_wait catchup=L_d1_lead_back
-  goto sheep_pen
+  lead sheep_fence chat=L_d1_chat_ else=L_d1_lead_wait catchup=L_d1_lead_back
+  # sheep_fence 的蓝轴面向小羊
+  goto sheep_fence
   say L_d1_sheep "[joy]And these are my sheep!" tone="proud, affectionate"   # 这些是我的小羊！
+  say L_d1_sheep_cute "[joy]The sheep are so cute!" tone="delighted, affectionate, a little giddy"   # 小羊好可爱！
   wait 1.5
   face player
   say L_d1_sheep_oops "[fun]…Oh wait, the field's the other way. Hehe." tone="sheepish, giggling"   # ……啊等等，田在另一边。嘿嘿。
+  lead farm_junction via chat=L_d1_chat_ else=L_d1_lead_wait catchup=L_d1_lead_back
   lead farm_field chat=L_d1_chat_ else=L_d1_lead_wait catchup=L_d1_lead_back
   set d1.walk_done true
 end
@@ -174,15 +193,47 @@ task d1_field once when d1.walk_done and !d1.field_done
   say L_d1_fert "[fun]The fertilizer's on the other side. A little goes a long way!" tone="light, cheerful"   # 肥料在另一边。一点点就很管用！
   wait_signal fertilized:plot_* timeout=45 else=L_d1_fert_nudge nudges=2
   say L_d1_sow "[joy]Seeds are on the seed table — carrots and tomatoes. Let's plant both! I love both." tone="excited, fond"   # 种子在种子台上——胡萝卜和番茄。两样都种吧！我两样都喜欢。（喜好伏笔 1）
-  # 胡萝卜和番茄都种了才算（sowed:<plotId>:<crop> 也会记成 seen.sowed.<crop>）
-  wait_until seen.sowed.carrot and seen.sowed.tomato timeout=60 else=L_d1_sow_nudge nudges=2
-  wait_until seen.sowed.carrot and seen.sowed.tomato
+  # R1：种一种就算完成（sowed:<plotId>:<crop> 也会记成 seen.sowed.<crop>）；两种都种了记 did.sow_both（D2-03 回响）
+  wait_until seen.sowed.carrot or seen.sowed.tomato timeout=60 else=L_d1_sow_nudge nudges=2
+  wait_until seen.sowed.carrot or seen.sowed.tomato
   say L_d1_water "[fun]The watering can's by the seed table too. Just toss it onto the soil — that counts!" tone="playful, matter-of-fact"   # 水壶也在种子台旁边。往土里一泼就行——那就算浇过啦！（第四面墙暗示）
   wait_signal watered:plot_* timeout=45 else=L_d1_water_nudge nudges=2
   face player
   say L_d1_field_done "[joy]Look! We did it. They'll be ready by tomorrow." tone="proud, beaming"   # 你看！我们做到了。明天就能收获啦。
   reward affection 5
+  if seen.sowed.carrot and seen.sowed.tomato
+    set did.sow_both true
+  end
   set d1.field_done true
+end
+
+# ---------------------------------------------------------------- R1 下午自由时间 14:30 → 17:30（Flow，现实 3 分钟）
+# 田间教学（名义 13:00）之后：她去栅栏旁照顾小羊，玩家随意。接触（她到栅栏后，玩家走开过再回来、2.5 m 内被她看见 1 s，
+# 或点击她）→ d1_afternoon_found；到点 17:30 → 她走去找玩家 → d1_afternoon_invite。两个出口都接 D1-06 泡茶。
+
+task d1_afternoon once when d1.field_done and !d1.afternoon_done
+  face player
+  look player
+  say L_d1_free_intro "[joy]That's the main work done! I'm going to look after the sheep for a while. Have a wander — and if you get bored, come find me~" tone="light, content, easygoing"   # 主要的活儿都干完啦！我去照顾一会儿小羊。你随便逛逛——无聊了就来找我~
+  look none
+  free_time d1_afternoon from=14.5 to=17.5 at=sheep_fence act=tend_sheep on_contact=d1_afternoon_found on_timeout=d1_afternoon_invite
+  set d1.afternoon_done true
+end
+
+# 接触：她很高兴你来找她（affection +1，仅本块）
+task d1_afternoon_found priority=routine
+  face player
+  look player
+  say L_d1_free_found "[surprised]Oh! You came to find me~" tone="pleasantly surprised, happy"   # 噢！你来找我啦~
+  reward affection 1
+  set did.found_d1 true
+end
+
+# 到点：她照顾完小羊，走来找玩家，邀请回屋泡茶
+task d1_afternoon_invite priority=routine
+  face player
+  look player
+  say L_d1_free_invite "[joy]There you are! The sheep are all settled for the evening. Shall we head in for some tea?" tone="warm, cheerful, inviting"   # 你在这儿呀！小羊们都安顿好了。我们回屋泡杯茶吧？
 end
 
 # ---------------------------------------------------------------- D1-06 泡茶 17:30（一步一步教；情感反转）
@@ -193,11 +244,20 @@ line L_d1_tea_nudge_stove "[fun]The knob's on the front of the stove — turn it
 line L_d1_tea_nudge_pour "[fun]The cups are on the table, right here with me~" tone="patient, gentle"   # 茶杯在桌上，就在我这儿~
 line L_d1_tea_nudge_give "[shy]I'm right here at the table~" tone="soft, hopeful"   # 我就在桌边哦~
 
-task d1_tea once when d1.field_done and !d1.tea_done
-  clock jump 17.5
+task d1_tea once when d1.afternoon_done and !d1.tea_done
+  # R1：自由时间提前结束时平滑跳到 17:30（到点出口时已经是 17:30，跳转被跳过）
+  clock jump 17.5 3
   face player
+  # R1 可选任务回响：提前来找她
+  if did.found_d1
+    say L_d1_echo_found "[shy]I'm glad you came looking for me." tone="soft, quietly happy"   # 你来找我，我很开心。
+  end
   say L_d1_tea_home "[think]The sun's getting low. Let's head back inside." tone="calm, content"   # 太阳快下山了。我们回屋吧。
   lead kitchen_stove chat=L_d1_chat_ else=L_d1_lead_wait catchup=L_d1_lead_back
+  # R1 可选任务回响：浇过室内植物
+  if seen.task_done.indoor_plants
+    say L_d1_echo_plants "[joy]The plants by the window look so perky since you watered them." tone="fond, light"   # 你浇过水以后，窗边的植物都精神多了。
+  end
   # 走到她的椅子，按 dining_table 的蓝轴对齐后坐下
   pose sit at=dining_table
   face player
@@ -282,6 +342,8 @@ task d1_stars once when d1.graves_done and !d1.stars_done
   # 玩家抬头（俯仰角 ≥ 45° 持续 3 秒）时 PlayerGazeProbe 发出 player:look_up；45 秒没抬头就轻轻提醒（最多 2 次），之后照常继续
   wait_signal player:look_up timeout=45 else=L_d1_stars_look nudges=2
   emit bgm:stargazing
+  # R1 #007：对话开始时时钟流动 21:00 → 23:00（1 游戏分钟/秒，最长 2 分钟），星空随时钟旋转（Main 的 StarField）；到 23:00 停住
+  clock flow 1 until=23
   wait 5
   say L_d1_stars_names "[joy]See the bright one, just above the trees? I call it Biscuit. And the tiny one beside it is Crumb." tone="playful, dreamy"   # 看到树梢上那颗最亮的吗？我叫它饼干。旁边那颗小小的叫饼干屑。
   wait 6
@@ -295,6 +357,9 @@ task d1_stars once when d1.graves_done and !d1.stars_done
   # 心声（玩家的内心独白，淡蓝字幕，不配音）
   think L_d1_think_sleepy "…I'm getting sleepy."   # ……我有点困了。
   wait 3
+  # R1：对话提前结束 → 平滑跳到 23:00（已经到 23:00 就跳过），然后 cut
+  clock fixed
+  clock jump 23 3
   pose stand
   say L_d1_stars_home "[joy]Let's go home." tone="soft, content"   # 我们回家吧。
   reward affection 15

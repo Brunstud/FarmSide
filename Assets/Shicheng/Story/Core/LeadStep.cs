@@ -13,6 +13,15 @@ namespace FarmSide.Story
         /// <summary>Walking (NavMesh path) distance from the player to an NPCPoint; +Infinity when unknown.</summary>
         float PlayerPathDistanceTo(string pointId);
     }
+
+    /// <summary>
+    /// R1: optional body query for waypoints ("lead ... via"): her horizontal distance to an NPCPoint (+Infinity when
+    /// unknown). Without it a via point ends when the body reports the arrival.
+    /// </summary>
+    public interface IWaypointActor
+    {
+        float DistanceToPoint(string pointId);
+    }
 }
 
 namespace FarmSide.Story.Steps
@@ -28,6 +37,9 @@ namespace FarmSide.Story.Steps
     ///   CatchUp  d &gt; back, or the player's own path distance to the point kept growing for 3 s: run back to 2.5 m of
     ///            the player, say catchup= (default: else=), then Advance. Unreachable for UnreachableTimeout: Wait.
     ///   Arrived  at the point: stand, face the player, finish when d &lt;= near and require holds.
+    /// R1 "via": the point is a waypoint (Playtest #006): while advancing, the step finishes as soon as she is within
+    /// <see cref="ViaRadius"/> m of it (or arrived), without stopping, turning or waiting, so the next lead / goto takes
+    /// over the walk. Falling behind still makes her wait / come back as usual. Default (no via) = an action point.
     /// Pausing (director) exits the step like any other: she stops, the line in progress may finish first, the gait is
     /// restored; on resume the step starts again in Advance. While advancing, an unreachable point for
     /// UnreachableTimeout skips the step (same rule as goto).
@@ -55,6 +67,10 @@ namespace FarmSide.Story.Steps
         public string MissingLine;
         /// <summary>Lead at a run (catch-up always runs).</summary>
         public bool Run;
+        /// <summary>R1: waypoint — pass through without stopping (see the class summary).</summary>
+        public bool Via;
+        /// <summary>R1: a via point counts as passed within this horizontal distance.</summary>
+        public const float ViaRadius = 1.5f;
 
         /// <summary>Random source for chat lines and intervals (tests replace it for determinism).</summary>
         public static Random Random = new Random();
@@ -117,6 +133,12 @@ namespace FarmSide.Story.Steps
                     if (d > Wait) { EnterWait(c, r, false); break; }
 
                     var status = c.Actor.MoveStatus;
+                    if (Via && (status == MoveStatus.Arrived ||
+                                (c.Actor is IWaypointActor way && way.DistanceToPoint(PointId) <= ViaRadius)))
+                    {
+                        StoryLog.Info($"[Story] {Location} lead: passed '{PointId}' (via).");
+                        return StepStatus.Done;
+                    }
                     if (status == MoveStatus.Arrived) { EnterArrived(c, r); break; }
                     if (status == MoveStatus.Unreachable || status == MoveStatus.Idle)
                     {
@@ -202,7 +224,7 @@ namespace FarmSide.Story.Steps
         {
             switch (r.Phase)
             {
-                case Phase.Advance: return $"lead {PointId}: advancing (player {Format(d)})";
+                case Phase.Advance: return $"lead {PointId}{(Via ? " (via)" : "")}: advancing (player {Format(d)})";
                 case Phase.Wait: return $"lead {PointId}: waiting ({(required ? "player " + Format(d) : "require " + Require)})";
                 case Phase.CatchUp: return $"lead {PointId}: running back to the player ({Format(d)})";
                 case Phase.CatchUpTalk: return $"lead {PointId}: talking after catching up";

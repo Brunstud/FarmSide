@@ -6,9 +6,13 @@ namespace FarmSide.Story.Tests
 {
     /// <summary>Scriptable INpcActor: records every call in <see cref="Log"/>; time is advanced by hand.</summary>
     public sealed class FakeActor : INpcActor, IGaitActor, ILeadActor, IInnerVoice, IWarpActor, IPoseActor, IHoldActor, IReceiveActor,
-        IStageActor, IGazeActor
+        IStageActor, IGazeActor, IWaypointActor
     {
         public readonly List<string> Log = new List<string>();
+
+        // R1: her distance to a point for "lead ... via" (unknown points: +Infinity).
+        public readonly Dictionary<string, float> PointDistance = new Dictionary<string, float>();
+        public float DistanceToPoint(string pointId) => PointDistance.TryGetValue(pointId, out var d) ? d : float.PositiveInfinity;
 
         // P1-b: stage (logged "offstage" / "onstage"); HideAtOnce = the player is not looking, so the hide happens now.
         public bool IsOffstage { get; set; }

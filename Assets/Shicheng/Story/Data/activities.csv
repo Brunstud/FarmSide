@@ -10,6 +10,7 @@ eat,Eating…,eat,0.5,reset,after cook,need,15,-2,dining_table
 till,Tending the field…,till,-0.3,,07-18,3,40,-8,farm_field
 water,Tending the field…,water,-0.3,,,,40,-8,farm_field
 feed,Feeding the sheep…,feed,-0.2,,07-17,3,30,-6,sheep_pen
+tend_sheep,Looking after the sheep…,feed,-0.2,,,,,,
 sweep,Tidying up…,sweep,-0.3,,08-20,2,30,-6,living_room
 read,Reading…,read,0.5,,08-23,2,45,-3,study_room
 tea,Tea time~,rest,0.3,,14-22,2,30,-2,fireplace

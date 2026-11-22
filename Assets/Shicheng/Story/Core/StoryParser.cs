@@ -463,6 +463,20 @@ namespace FarmSide.Story
                 case "lead":
                     return ParseLead(args, attrs, error);
 
+                case "free_time":
+                    return ParseFreeTime(args, attrs, error);
+
+                case "seek":
+                {
+                    // R1: seek player [distance=2.5]
+                    const string usage = "seek player [distance]";
+                    if (!Args(1, 2, usage) || !NoAttrs()) return null;
+                    if (args[0].Text != TargetNames.Player) { error($"seek only supports 'player' (got '{args[0].Text}') — usage: {usage}"); return null; }
+                    float dist = SeekStep.DefaultDistance;
+                    if (args.Count == 2 && (!TryFloat(args[1].Text, out dist) || dist < 0.3f)) { error($"bad distance '{args[1].Text}' (at least 0.3)"); return null; }
+                    return new SeekStep { Distance = dist };
+                }
+
                 case "warp":
                 {
                     // B1 patch: warp <pointId> [face=player|point] [onlyUnseen=true|false]
@@ -552,7 +566,7 @@ namespace FarmSide.Story
 
                 case "clock":
                 {
-                    const string usage = "clock jump <hour> [blendSeconds]  |  clock flow [minutesPerSecond]  |  clock fixed";
+                    const string usage = "clock jump <hour> [blendSeconds]  |  clock flow [minutesPerSecond] [until=<hour>]  |  clock fixed";
                     if (args.Count == 0) { error("missing argument — usage: " + usage); return null; }
                     string mode = args[0].Text;
                     if (mode == "jump")
@@ -568,14 +582,23 @@ namespace FarmSide.Story
                         }
                         return new ClockStep { Mode = ClockStep.Kind.Jump, Hour = hour, Blend = blend };
                     }
-                    if (!NoAttrs()) return null;
                     if (mode == "flow")
                     {
-                        if (args.Count > 2) { error("usage: clock flow [minutesPerSecond]"); return null; }
+                        // R1: clock flow [minutesPerSecond] [until=<hour>]
+                        float? until = null;
+                        if (attrs.TryGetValue("until", out string untilText))
+                        {
+                            attrs.Remove("until");
+                            if (!TryHour(untilText, out float u)) { error($"bad until= hour '{untilText}' (0-24)"); return null; }
+                            until = u;
+                        }
+                        if (!NoAttrs()) return null;
+                        if (args.Count > 2) { error("usage: clock flow [minutesPerSecond] [until=<hour>]"); return null; }
                         float mps = -1f;
                         if (args.Count == 2 && (!TryFloat(args[1].Text, out mps) || mps <= 0)) { error($"bad minutesPerSecond '{args[1].Text}'"); return null; }
-                        return new ClockStep { Mode = ClockStep.Kind.Flow, MinutesPerSecond = mps };
+                        return new ClockStep { Mode = ClockStep.Kind.Flow, MinutesPerSecond = mps, Until = until };
                     }
+                    if (!NoAttrs()) return null;
                     if (mode == "fixed")
                     {
                         if (args.Count > 1) { error("usage: clock fixed"); return null; }
@@ -806,16 +829,19 @@ namespace FarmSide.Story
         // ------------------------------------------------------------------ P0: lead
 
         const string LeadUsage = "lead <pointId> [near=3] [wait=6] [back=12] [chat=<lineId prefix | id,id,...>] " +
-                                 "[require=\"<condition>\"] [else=lineId] [missing=lineId] [catchup=lineId] [run]";
+                                 "[require=\"<condition>\"] [else=lineId] [missing=lineId] [catchup=lineId] [run] [via]";
 
         static Step ParseLead(List<Token> args, Dictionary<string, string> attrs, Action<string> error)
         {
-            if (args.Count < 1 || args.Count > 2 || args[0].Quoted) { error("usage: " + LeadUsage); return null; }
+            if (args.Count < 1 || args.Count > 3 || args[0].Quoted) { error("usage: " + LeadUsage); return null; }
             var step = new LeadStep { PointId = args[0].Text };
-            if (args.Count == 2)
+            // R1: "via" = a waypoint she walks through without stopping; "run" as before (either order, each once).
+            for (int i = 1; i < args.Count; i++)
             {
-                if (args[1].Text != "run") { error($"unexpected '{args[1].Text}' — usage: {LeadUsage}"); return null; }
-                step.Run = true;
+                string flag = args[i].Quoted ? null : args[i].Text;
+                if (flag == "run" && !step.Run) step.Run = true;
+                else if (flag == "via" && !step.Via) step.Via = true;
+                else { error($"unexpected '{args[i].Text}' — usage: {LeadUsage}"); return null; }
             }
             bool ok = true;
             foreach (var kv in attrs)
@@ -867,6 +893,74 @@ namespace FarmSide.Story
             if (ok && !(step.Near <= step.Wait && step.Wait < step.Back))
             {
                 error($"lead needs near <= wait < back (got near={step.Near.ToString(CultureInfo.InvariantCulture)} wait={step.Wait.ToString(CultureInfo.InvariantCulture)} back={step.Back.ToString(CultureInfo.InvariantCulture)})");
+                ok = false;
+            }
+            return ok ? step : null;
+        }
+
+        // ------------------------------------------------------------------ R1: free_time
+
+        const string FreeTimeUsage = "free_time <id> from=<hour> to=<hour> at=<pointId> act=<activity> [pose=sit|lie] " +
+                                     "[on_contact=<taskId>] [on_timeout=<taskId>] [contact=2.5] [seen=1] [no_contact_in=<zoneId>] [blend=3]";
+
+        static Step ParseFreeTime(List<Token> args, Dictionary<string, string> attrs, Action<string> error)
+        {
+            if (args.Count != 1 || args[0].Quoted || !IsIdentifier(args[0].Text)) { error("usage: " + FreeTimeUsage); return null; }
+            var step = new FreeTimeStep { Id = args[0].Text };
+            bool ok = true, hasFrom = false, hasTo = false;
+            foreach (var kv in attrs)
+            {
+                switch (kv.Key)
+                {
+                    case "from":
+                    case "to":
+                        if (!TryHour(kv.Value, out float h)) { error($"bad {kv.Key}= hour '{kv.Value}' (0-24)"); ok = false; break; }
+                        if (kv.Key == "from") { step.From = h; hasFrom = true; }
+                        else { step.To = h; hasTo = true; }
+                        break;
+                    case "at":
+                    case "act":
+                        if (string.IsNullOrEmpty(kv.Value)) { error($"{kv.Key}= needs a value — usage: {FreeTimeUsage}"); ok = false; break; }
+                        if (kv.Key == "at") step.At = kv.Value;
+                        else step.Activity = kv.Value;
+                        break;
+                    case "pose":
+                        if (kv.Value == "sit") step.Pose = NpcPose.Sit;
+                        else if (kv.Value == "lie") step.Pose = NpcPose.Lie;
+                        else { error($"pose= sit|lie (got '{kv.Value}')"); ok = false; }
+                        break;
+                    case "on_contact":
+                    case "on_timeout":
+                        if (!IsIdentifier(kv.Value)) { error($"{kv.Key}= needs a task id (got '{kv.Value}')"); ok = false; break; }
+                        if (kv.Key == "on_contact") step.OnContact = kv.Value;
+                        else step.OnTimeout = kv.Value;
+                        break;
+                    case "contact":
+                    case "seen":
+                    case "blend":
+                        if (!TryFloat(kv.Value, out float f) || f < 0f || (kv.Key == "contact" && f <= 0f)) { error($"bad {kv.Key}= '{kv.Value}'"); ok = false; break; }
+                        if (kv.Key == "contact") step.ContactDistance = f;
+                        else if (kv.Key == "seen") step.SeenSeconds = f;
+                        else step.Blend = f;
+                        break;
+                    case "no_contact_in":
+                        if (!Blackboard.IsValidKey(kv.Value)) { error($"bad zone id '{kv.Value}' in no_contact_in="); ok = false; break; }
+                        step.NoContactZone = kv.Value;
+                        break;
+                    default:
+                        error($"unknown option '{kv.Key}=' — usage: {FreeTimeUsage}");
+                        ok = false;
+                        break;
+                }
+            }
+            if (ok && (!hasFrom || !hasTo || step.At == null || step.Activity == null))
+            {
+                error("free_time needs from=, to=, at= and act= — usage: " + FreeTimeUsage);
+                ok = false;
+            }
+            if (ok && StoryClock.Forward(step.From, step.To) < 1f / 60f)
+            {
+                error($"free_time '{step.Id}': to= must be later than from=");
                 ok = false;
             }
             return ok ? step : null;

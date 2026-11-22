@@ -346,6 +346,8 @@ namespace FarmSide.Story
                 if (signal.StartsWith("radio:", StringComparison.Ordinal)) return "Yunfan（收音机订阅）";
                 if (signal.StartsWith("bed:", StringComparison.Ordinal)) return "Yunfan（床订阅）";
                 if (signal.StartsWith("sfx:", StringComparison.Ordinal)) return "待定（音效播放方）";
+                // R1 #008: Yunfan subscribes and decides which room items are reset (we reset nothing ourselves).
+                if (signal.StartsWith("day_start:", StringComparison.Ordinal)) return "Yunfan（订阅；由 Yunfan 决定重置范围）";
                 return "Shicheng";
             }
             if (signal.StartsWith("task_done:", StringComparison.Ordinal))
@@ -354,6 +356,7 @@ namespace FarmSide.Story
                 if (storyTaskIds != null && storyTaskIds.Contains(id)) return "Shicheng";
                 if (id.StartsWith("indoor_", StringComparison.Ordinal)) return "Yunfan";
                 if (id.StartsWith("outdoor_", StringComparison.Ordinal) || id.StartsWith("field_", StringComparison.Ordinal)) return "Zijian";
+                if (id == "harvest") return "Zijian";   // R1: harvest summary of the field
             }
             // P1-a patch: StoryZones raise their own enter:/exit: (D2-07 enter:study no longer comes from Yunfan).
             foreach (var zonePrefix in new[] { "enter:", "exit:" })
@@ -371,6 +374,8 @@ namespace FarmSide.Story
             ("player:look_up", "Shicheng"), ("player_awake", "Shicheng"), ("sleep:", "Shicheng"), ("vision:", "Shicheng"),
             ("bed_refused", "Shicheng"), ("bed_too_early", "Shicheng"), ("gift:", "Shicheng（receive 接物）"), ("lesson_done:", "Shicheng"), ("story:", "Shicheng"),
             ("wrist_tag:", "Shicheng"), ("finale:", "Shicheng"),
+            // R1: clicking her (#005 click entry, not built yet: the debug panel raises it)
+            ("npc:click", "Shicheng（#005 点击入口，待实现）"),
             // indoor interactions (Yunfan)
             ("light_on:", "Yunfan"), ("light_off:", "Yunfan"), ("outfit:", "Yunfan"), ("item_found:", "Yunfan"),
             ("item_placed:", "Yunfan"),
@@ -380,7 +385,7 @@ namespace FarmSide.Story
             ("door_tamper:", "Yunfan"), ("radio:", "Yunfan"), ("safe:", "Yunfan"), ("note_read:", "Yunfan"),
             // P1-b: Day 2 indoor (fireside, kitchen, night investigation)
             ("candle_lit:", "Yunfan"), ("fireplace_lit", "Yunfan"), ("radio_on", "Yunfan"), ("chopped:", "Yunfan"),
-            ("pot_added:", "Yunfan"), ("stirred:", "Yunfan"), ("washed:", "Yunfan"), ("served:", "Yunfan"),
+            ("pot_added:", "Yunfan"), ("stirred:", "Yunfan"), ("washed:", "Yunfan"), ("served:", "Yunfan"), ("cooked:", "Yunfan"),
             ("clue:", "Yunfan"), ("safe_open", "Yunfan"),
             // outdoor (Zijian)
             ("tilled:", "Zijian"), ("fertilized:", "Zijian"), ("sowed:", "Zijian"), ("watered:", "Zijian"),
@@ -396,6 +401,11 @@ namespace FarmSide.Story
         public static readonly Dictionary<string, string> AddedSignals = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["sfx:front_door"] = "P1-b：D2-08 远处的开门声（占位音效；总脉络只写了「一个音效」，没有信号名）",
+            ["day_start:2"] = "R1 #008：Day 2 早上剧情发出；由 Yunfan 决定重置哪些环境物品（剧情自己不重置任何物品）",
+            ["task_done:harvest"] = "R1：D2-03 收获的汇总信号（Zijian 的农田，收完即发；可以在自由时间里提前发）",
+            ["cooked:dish"] = "R1：D2-04 菜做好了的汇总信号（Yunfan 的厨房；替代 pot_added / stove_on / stirred）",
+            ["served:dish"] = "R1：D2-04 菜盛好上桌的汇总信号（Yunfan 的厨房；替代 served:plate_1 / plate_2）",
+            [FreeTime.ClickSignal] = "R1：玩家点击栗子（#005 点击入口待实现；现在用调试面板发），自由时间里算「找到她」",
         };
 
         /// <summary>Parameter shape of a signal for the catalog ("tilled:plot_&lt;n&gt;", "sowed:plot_&lt;n&gt;:&lt;crop&gt;").</summary>

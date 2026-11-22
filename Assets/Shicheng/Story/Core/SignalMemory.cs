@@ -57,13 +57,13 @@ namespace FarmSide.Story
             (key.StartsWith(SeenPrefix, StringComparison.Ordinal) || key.StartsWith(HeldPrefix, StringComparison.Ordinal) ||
              key.StartsWith(StoryZoneCatalog.PlayerInPrefix, StringComparison.Ordinal) ||
              key == PlayerInBedKey || key == PlayerAsleepKey || key == ModeFreeKey ||
-             key == Stage.OffstageKey || key == SightWatch.DebugKey);
+             key == Stage.OffstageKey || key == SightWatch.DebugKey || FreeTime.IsKey(key));
 
         /// <summary>False for system keys that a save file must not keep (held.*, the sleep state).</summary>
         public static bool IsSaved(string key) => key == null ||
             (!key.StartsWith(HeldPrefix, StringComparison.Ordinal) && !key.StartsWith(StoryZoneCatalog.PlayerInPrefix, StringComparison.Ordinal) &&
              key != PlayerInBedKey && key != PlayerAsleepKey && key != ModeFreeKey &&
-             key != Stage.OffstageKey && key != SightWatch.DebugKey);
+             key != Stage.OffstageKey && key != SightWatch.DebugKey && !FreeTime.IsKey(key));
 
         /// <summary>Keys scripts may read without declaring them (seen.*, held.*, wait.matched).</summary>
         public static bool IsKnownReadKey(string key) => IsSystemKey(key) || key == WaitMatchedKey;

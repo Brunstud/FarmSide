@@ -16,7 +16,7 @@ namespace FarmSide.Story.Runtime
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(NPCMotor))]
-    public partial class NpcActor : MonoBehaviour, INpcActor, IGaitActor, ILeadActor, IInnerVoice, IWarpActor
+    public partial class NpcActor : MonoBehaviour, INpcActor, IGaitActor, ILeadActor, IInnerVoice, IWarpActor, IWaypointActor
     {
         [Header("Wiring (auto-filled from this GameObject when empty)")]
         public NPCMotor motor;
@@ -724,6 +724,16 @@ namespace FarmSide.Story.Runtime
         NavMeshPath leadPath;
         string leadPoint;
         float leadDistance = float.PositiveInfinity, leadDistanceAt = -10f;
+
+        /// <summary>R1 ("lead ... via"): horizontal distance from her to an NPCPoint; +Infinity when the point is unknown.</summary>
+        public float DistanceToPoint(string pointId)
+        {
+            if (string.IsNullOrEmpty(pointId) || !NPCPoint.All.TryGetValue(pointId, out var point) || point == null)
+                return float.PositiveInfinity;
+            Vector3 d = point.transform.position - transform.position;
+            d.y = 0f;
+            return d.magnitude;
+        }
 
         /// <summary>Walking distance from the player's feet to an NPCPoint (refreshed every 0.25 s); +Infinity when unknown.</summary>
         public float PlayerPathDistanceTo(string pointId)

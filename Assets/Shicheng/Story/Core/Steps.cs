@@ -630,8 +630,12 @@ namespace FarmSide.Story.Steps
     // ====================================================================== P3a: game clock
 
     /// <summary>
-    /// clock jump &lt;hour&gt; [blendSeconds=4] | clock flow [minutesPerSecond] | clock fixed.
+    /// clock jump &lt;hour&gt; [blendSeconds=4] | clock flow [minutesPerSecond] [until=&lt;hour&gt;] | clock fixed.
     /// Goes through the director's <see cref="StoryClock"/> (GameClock API only). Without a clock: warned once, skipped.
+    /// R1: a jump to an hour the clock has just passed (up to 2 h behind) is skipped instead of wrapping a day.
+    /// R1: "clock flow ... until=&lt;hour&gt;" opens a <see cref="ClockWindow"/> on this run: inside a story task the clock
+    /// flows (although the task freezes time) until that hour, then stops there; "clock fixed" closes it. Without
+    /// until= flow / fixed only change the idle mode (applied once no time=frozen task runs).
     /// </summary>
     public sealed class ClockStep : Step
     {
@@ -646,10 +650,15 @@ namespace FarmSide.Story.Steps
         public float Blend = DefaultBlend;
         /// <summary>clock flow speed; &lt;= 0 keeps the current idle speed.</summary>
         public float MinutesPerSecond = -1f;
+        /// <summary>R1: clock flow until=&lt;hour&gt; (a flow window inside this task), or null.</summary>
+        public float? Until;
 
         public override StepStatus Enter(StepContext c)
         {
             var clock = c.Runner.Clock;
+            // R1: windows live on the runner, so they work (in real seconds) even without a story clock.
+            if (Mode == Kind.Flow && Until.HasValue) { OpenWindow(c, clock); return StepStatus.Done; }
+            if (Mode == Kind.Fixed) CloseWindow(c);
             if (clock == null)
             {
                 StoryClock.WarnNoClockOnce(Source);
@@ -662,6 +671,40 @@ namespace FarmSide.Story.Steps
                 default: clock.SetIdleMode(IdleClockMode.Fixed); break;
             }
             return StepStatus.Done;
+        }
+
+        void OpenWindow(StepContext c, StoryClock clock)
+        {
+            CloseWindow(c);
+            var w = new ClockWindow
+            {
+                Id = c.Runner.Task != null ? c.Runner.Task.Id : "clock",
+                MinutesPerSecond = MinutesPerSecond > 0 ? MinutesPerSecond : 1f,
+                UntilHour = Until.Value,
+            };
+            if (clock != null && clock.Available)
+            {
+                float ahead = StoryClock.Forward(clock.Hour, Until.Value);
+                w.Total = ahead >= StoryClock.BehindLimit ? 0 : ahead;
+            }
+            else
+            {
+                if (clock == null) StoryClock.WarnNoClockOnce(Source);
+                else clock.CheckAvailable(Source);
+                w.Total = 0;   // no clock: nothing to flow
+            }
+            w.Advance(c.Now, clock);
+            c.Runner.ClockWindow = w;
+            StoryLog.Info($"[Story] {Location} clock flows {w.MinutesPerSecond:0.##} min/s until {StoryClock.Format(Until.Value)} ({w.Total:0.##} h).");
+        }
+
+        static void CloseWindow(StepContext c)
+        {
+            var w = c.Runner.ClockWindow;
+            if (w == null) return;
+            w.Closed = true;
+            c.Runner.ClockWindow = null;
+            StoryLog.Info($"[Story] clock: flow window '{w.Id}' closed (clock fixed).");
         }
     }
 

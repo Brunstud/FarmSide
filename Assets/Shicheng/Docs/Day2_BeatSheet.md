@@ -2,15 +2,17 @@
 
 > 依据：[StoryMasterOutline.md](StoryMasterOutline.md) v0.3（0.2 台词原则、0.4 睡前约束、第 3 节 D2-01 ~ D2-08、第 13 节点位）、[KuriCharacterBible.md](KuriCharacterBible.md) 第 2、7、9、10、14、15、26、27、29、32 章、[KuriStateSystem.md](KuriStateSystem.md) 3.5 / 第 5 节。
 > 实现：`Assets/Shicheng/Story/Data/Scripts/day2.story`（入口任务 `d2_wake`，Day 1 睡眠转场后 `d1.done` 为真时自动开始）。
-> 状态：P1-b 草稿，2026-11-21。台词全部英文、内联（`say L_d2_xxx "..." tone="..."`），每句后有中文注释；心声用 `think`（不配音）。
+> 状态：P1-b 草稿，2026-11-21；**R1 节奏改版**（2026-11-21，第一轮试玩后，设计见 [Pacing_Plan.md](Pacing_Plan.md)）：上午 / 下午两段自由时间、收获和做饭改用汇总信号、`day_start:2`、可选任务回响；D2-05 之后不变（只把读 `seen.harvested.carrot` 的回响改成读 `seen.task_done.harvest`）。台词全部英文、内联（`say L_d2_xxx "..." tone="..."`），每句后有中文注释；心声用 `think`（不配音）。
 > 新的 DSL（P1-b）：`offstage` / `onstage <点位>`、`goto|approach … on_see=<任务>`、`wait_gaze`、`lead … missing=<台词>`、脚本键 `sleep.hold`。见 [StorySystem.md](StorySystem.md) 第 18 节。
 
 ## 0. 约定
 
-- **串联**：每个节拍是一个 `once` 的 story 任务，用 `d2.*` 键串起来（前一个任务结束时写入）。Day 2 全天 **Fixed**：每个节拍开头 `clock jump` 到总脉络的时间点，深夜调查每完成一步跳一次。
+- **串联**：每个节拍是一个 `once` 的 story 任务，用 `d2.*` 键串起来（前一个任务结束时写入）。剧情节拍 **Fixed**：每个节拍开头 `clock jump` 到总脉络的时间点，深夜调查每完成一步跳一次。
+- **时间（R1）**：名义时刻 D2-01 08:30 → **上午自由时间 08:30 → 10:30（Flow）** → D2-02 10:30 → D2-03 11:30 → D2-04 13:00（午餐结束 `clock jump 15`）→ **下午自由时间 15:00 → 18:00（Flow）** → D2-05 18:00 → 其后不变。Flow 恒为 1 游戏分钟 = 1 现实秒。自由时间提前结束时时钟不追赶，下一个节拍 `clock jump <名义时刻> 3`（平滑过渡）；已在那个时刻就跳过。
+- **自由时间块（R1）**：同 Day 1（`free_time`，StorySystem.md 第 19 节）：接触 → `on_contact`；到点 → 她走去找玩家（`seek`）→ `on_timeout`；两个出口都接同一个下一节拍。不瞬移玩家，不重复催促。
 - **台词规范**同 Day 1：只邀请、不命令（*let's / we / could you*）；说清楚物品位置；不做指向动作；不示范；夸具体的事。
 - **affection**：D2-04 +8、D2-05 +20（Day 1–2 只由剧情写入）。**suspicion**：只在 D2-08 写（走廊 +5 / 书房 +25，KuriStateSystem 3.5「剧情直接写入」）。anxiety 在剧情任务期间自动累积（D2-05 很长，会明显增加）；她离场期间不累积。
-- **等待写法**：玩家可能提前完成的事用 `wait_until seen.<信号>`；**昨天已经记过的信号**（`stove_on`）用 `wait_signal`（只认开始等待之后的）。必须完成的步骤：带提醒的等待后再接一个不带超时的等待。
+- **等待写法**：玩家可能提前完成的事用 `wait_until seen.<信号>`（R1：收获、烹饪、上桌都用汇总信号）。必须完成的步骤：带提醒的等待后再接一个不带超时的等待。
 - **深夜她不在场**：D2-07 的提示全部是玩家心声（`think`），不用她的提醒台词（测试 `TheNightNeedsNoHerVoiceWhileSheIsAway` 检查）。
 - **走流程**：队友信号接好之前，用 **FarmSide → Debug → Story Signal Panel**「正在等待」一键满足；见第 3 节。
 
@@ -21,62 +23,87 @@
 | 项 | 内容 |
 |---|---|
 | 触发 | `d1.done and !d2.wake`（Day 1 睡眠转场后；SleepController 已把 `day` 设为 2，脚本再兜底一次） |
-| 点位 | `bedroom_door` → `bed_side`（玩家在 `WakeSpawn`），然后她自己走去 `sheep_pen` |
-| 她的行为 | 复用 Day 1 写法：`warp bedroom_door`（她和门口都不在玩家视野里时瞬移，5 s 后还看得到就走过去）→ 走到床边、面向玩家；提醒换衣服；**不领路**，说完自己先走 |
+| 开头 | **R1 #008：`emit day_start:2`**（新信号，Yunfan 订阅并**由 Yunfan 决定重置哪些环境物品**；剧情自己不重置任何物品，也不清任何 d1.* 状态） |
+| 点位 | `bedroom_door` → `bed_side`（玩家在 `WakeSpawn`），然后她自己走去 `sheep_pen`（上午自由时间） |
+| 她的行为 | 复用 Day 1 写法：`warp bedroom_door`（她和门口都不在玩家视野里时瞬移，5 s 后还看得到就走过去）→ 走到床边、面向玩家；提醒换衣服；说今天教你照顾小羊、她先去羊圈、有兴趣随时来找她；**不领路**，说完自己先走 |
 | 等待 | 无（换衣服只提醒，不等待；工作服在 Day 1 已经换过一次） |
-| 台词 | `L_d2_wake_oh`、`L_d2_wake_morning`、`L_d2_wake_clothes`（"Clothes!"）、`L_d2_wake_pen`（"Meet me at the sheep pen — you remember where it is!"） |
+| 台词 | `L_d2_wake_oh`、`L_d2_wake_morning`、`L_d2_wake_clothes`（"Clothes!"）、`L_d2_free_intro_am`（R1 新：今天教你照顾小羊，我先过去）、`L_d2_wake_pen`（"Meet me at the sheep pen — you remember where it is!"） |
 | 状态 | 写 `d2.wake` |
-| 伏笔呼应 | 和 Day 1 同样从门外走进来（0.3）；"you remember where it is" 回收 D1-04 故意走错到羊圈 |
 
-### D2-02 小羊 `d2_sheep`（09:30）【养殖区待补充】
+### 上午自由时间 `d2_morning`（R1：08:30 → 10:30，Flow，现实 2 分钟）
 
 | 项 | 内容 |
 |---|---|
-| 触发 | `d2.wake and !d2.sheep_done` |
+| 触发 | `d2.wake and !d2.morning_done` |
+| 点位 | `sheep_pen` |
+| 她的行为 | `free_time d2_morning from=8.5 to=10.5 at=sheep_pen act=feed`：她走到羊圈，头顶 "Feeding the sheep…"；时钟流动 |
+| 出口 | **接触**（提前到羊圈找她）→ `d2_morning_found`：`L_d2_free_found_am`、affection +1、`did.found_d2_am` → 立即开始 D2-02；**到点 10:30** → 她走来找玩家（`seek`）→ `d2_morning_invite`：`L_d2_free_invite_am`（小羊很可爱，邀请一起去看）。**不瞬移玩家，不连续催促**（D2-02 原有的等待 / 接人照旧） |
+| 写入 | `d2.morning_done` |
+| 伏笔呼应 | 和 Day 1 同样从门外走进来（0.3）；"you remember where it is" 回收 D1-04 故意走错到羊圈 |
+
+### D2-02 小羊 `d2_sheep`（10:30）【养殖区待补充】
+
+| 项 | 内容 |
+|---|---|
+| 触发 | `d2.morning_done and !d2.sheep_done`（R1：名义时刻 09:30 → 10:30，开头 `clock jump 10.5 3`） |
 | 点位 | `sheep_pen`（蓝轴 = 面向羊圈） |
 | 她的行为 | `act feed`（头顶 "Feeding the sheep…"）等玩家到 4 m 内；一直不来：她走过去接，再领回羊圈；面向羊圈说小羊，再转向玩家 |
 | 等待 / 提示 | `wait_player 4`，60 s × 2 次 `L_d2_sheep_call`；之后 `approach player 4` + `lead sheep_pen`（回追台词 `L_d2_sheep_fetch`） |
 | 台词 | `L_d2_sheep_fav`（"This one's my favorite. She follows me everywhere."）、`L_d2_sheep_easy`（"Sheep are easy to love. They never wander off."，圣经 9.1）、`L_d2_sheep_field` |
 | 状态 | 写 `d2.sheep_done` |
-| 待补充 | 养殖任务（喂羊信号 `fed:sheep_*`）做好以后：她请玩家一起喂，等信号；现在只有标签和台词 |
+| 待补充 | 养殖任务（喂羊信号 `fed:sheep_*`）做好以后：她请玩家一起喂，等信号；现在只有标签和台词（R1：不做临时测试条件） |
+| 可选任务回响 | 开头 `if did.found_d2_am` → `L_d2_echo_found`（提前来找她）。「自由时间看过小羊」**省略**：没有羊圈区域（StoryZone）或喂羊信号可判定（见 Progress_R1.md 决策记录）；提前到羊圈找她已由上一行覆盖 |
 | 伏笔 | "never wander off" = 小羊即玩家（圣经 32.2：#5 是童谣里的小羊）；D1 闲聊 "The lambs were born this spring" |
 
-### D2-03 收获 `d2_harvest`（10:30）
+### D2-03 收获 `d2_harvest`（11:30）
 
 | 项 | 内容 |
 |---|---|
-| 触发 | `d2.sheep_done and !d2.harvest_done` |
-| 点位 | 领路到 `farm_field`（路上闲聊 `L_d2_chat_*`）→ 领路到 `kitchen_counter` |
-| 她的行为 | "Our first harvest!"（用 *our*）；等两样都收获；夸具体的事（"You grew these"）；领路去厨房，**要求两样都拿在手上** |
-| 等待 / 提示 | `wait_until seen.harvested.carrot and seen.harvested.tomato`（60 s × 2 次 `L_d2_harvest_nudge`，之后继续等）；`lead kitchen_counter require="held.carrot and held.tomato" missing=L_d2_need_both`：只拿了一样或半路掉了一样 → 停下说 "We'll need both! Don't forget the other one~"，两样都在手上才继续走（落后只说普通的 `L_d1_lead_wait`） |
-| 台词 | `L_d2_harvest_first`、`L_d2_harvest_how`、`L_d2_harvest_good`、`L_d2_harvest_kitchen`、`L_d2_need_both` |
+| 触发 | `d2.sheep_done and !d2.harvest_done`（R1：名义时刻 10:30 → 11:30，开头 `clock jump 11.5 3`） |
+| 点位 | 未收获：领路到 `farm_field`（路上闲聊 `L_d2_chat_*`）；然后领路到 `kitchen_counter` |
+| 她的行为 | **R1：只依赖一个汇总信号 `task_done:harvest`**（Zijian 的农田）。先看 `seen.task_done.harvest`：**已经收好**（自由时间里提前收了）→ 跳过教学，夸一句；**没收** → 领到田里，"Our first harvest!"（用 *our*），建议先浇水再试着收，表现出对收成的期待；收完夸具体的事（"You grew these"）。然后邀请去厨房，`lead kitchen_counter`（**无 require**：玩家可以带自己收的菜，也可以用冰箱里的） |
+| 等待 / 提示 | 未收获时 `wait_until seen.task_done.harvest`（60 s × 2 次 `L_d2_harvest_nudge`，之后继续等） |
+| 台词 | `L_d2_harvest_already`（R1 新：已经收好）、`L_d2_harvest_first`、`L_d2_harvest_water`（R1 新：先浇水再收）、`L_d2_harvest_good`、`L_d2_harvest_kitchen`。**删除**：`L_d2_need_both`（"We'll need both!"）和 `require="held.carrot and held.tomato"`；`L_d2_harvest_how`（"…We'll need both for lunch!"，只种一种时也不成立）不再使用 |
+| 可选任务回响 | 已收获分支的 `L_d2_harvest_already` = 「自由时间提前收获」；未收获分支 `if did.sow_both` → `L_d2_echo_both`（两样都种了：对收成的期待更具体） |
 | 状态 | 写 `d2.harvest_done` |
-| 伏笔 | D1-05 "Let's plant both! I love both."（喜好伏笔 1）→ 今天两样都收获、都要用 |
+| 伏笔 | D1-05 "Let's plant both! I love both."（喜好伏笔 1） |
+| #012 | 试玩里"做饭时她没去厨房"：很可能就是旧的 `lead kitchen_counter require="held.carrot and held.tomato"`——玩家手上没有同时被 ItemCatalog 识别为 carrot 和 tomato 的物品时，她停在原地反复说 "We'll need both!"，永远到不了厨房，D2-04 也不会开始。R1 删除 require 后排除了这个原因；如果复测仍出现，再查 `kitchen_counter` 点位和 NavMesh（见 Progress_R1.md） |
 
-### D2-04 做饭、吃饭 `d2_lunch`（12:00）
+### D2-04 做饭、吃饭 `d2_lunch`（13:00 → 15:00）
 
 | 项 | 内容 |
 |---|---|
-| 触发 | `d2.harvest_done and !d2.lunch_done` |
+| 触发 | `d2.harvest_done and !d2.lunch_done`（R1：名义时刻 12:00 → 13:00，开头 `clock jump 13 3`） |
 | 点位 | `kitchen_counter`（切菜板旁）→ `dining_table`（坐） |
-| 她的行为 | 站在切菜板旁**口头**一步一步指导，不示范；做完一起在餐桌坐下（`pose sit at=dining_table`），`act eat`，聊天 |
-| 步骤（等待） | ① 切菜 `seen.chopped.carrot and seen.chopped.tomato` → ② 下锅 `seen.pot_added.carrot and seen.pot_added.tomato` → ③ 搅拌 `seen.stirred.pot` → ④ 开火 `wait_signal stove_on`（昨天已记过 seen.stove_on，所以只认开始等待之后的；提醒两次后继续，灶台可能本来就开着）→ ⑤ 洗盘子 `seen.washed.plate_1 and seen.washed.plate_2` → ⑥ 盛两盘 `seen.served.plate_1 and seen.served.plate_2` → 玩家到餐桌 2.5 m 内 |
-| 提示 / 超时 | 每步 45 s × 2 次（`L_d2_cook_nudge_*`），①②③⑤⑥之后继续等（必须）；④ 40 s × 2 次后继续；餐桌 30 s × 2 次 `L_d2_lunch_come` |
-| 台词 | `L_d2_cook_intro`、`L_d2_cook_chop`、`L_d2_cook_chop_good`、`L_d2_cook_pot`、`L_d2_cook_stir`、`L_d2_cook_stove`、`L_d2_cook_simmer`、`L_d2_cook_wash`、`L_d2_cook_serve`、`L_d2_cook_done`、`L_d2_lunch_taste`、`L_d2_lunch_two`（"I haven't cooked for two in a long time."）、`L_d2_lunch_while`（"…Well. Not in a while."）、`L_d2_lunch_more`（迅速重新微笑，圣经 7.1 习惯三） |
+| 她的行为 | 站在切菜板旁**口头**一步一步指导，不示范；做完一起在餐桌坐下（`pose sit at=dining_table`），`act eat`，聊天；**午餐结束 `clock jump 15 3`** |
+| 步骤（R1，等待） | ① 切菜 `seen.chopped.carrot and seen.chopped.tomato` → ② 烹饪：她口头说放进锅里、开火、搅拌（`L_d2_cook_pot` → `L_d2_cook_stove` → `L_d2_cook_stir`），**只等 `seen.cooked.dish`**（新汇总信号，Yunfan 的厨房；不再等 `pot_added:*`、`stove_on`、`stirred:pot`，真实的烹饪互动照旧由厨房提供）→ ③ 洗两只盘子 `seen.washed.plate_1 and seen.washed.plate_2` → ④ 盛菜上桌 **只等 `seen.served.dish`**（新汇总信号，不再分别等 `served:plate_1/2`）→ ⑤ 玩家到餐桌 2.5 m 内，共进午餐（原样） |
+| 提示 / 超时 | 切菜：第一次 45 s 提示冰箱 `L_d2_cook_fridge`（"There's carrot and tomato in the fridge too~"），第二次 45 s 提示刀 `L_d2_cook_nudge_chop`；切菜期间玩家点击她（`npc:click`）也说冰箱这句（`d2_fridge_hint`）。烹饪：45 s 一次，依次 `L_d2_cook_nudge_pot` / `_stove` / `_stir`；洗盘、上桌 45 s × 2 次；以上之后都继续等（必须）。餐桌 30 s × 2 次 `L_d2_lunch_come` |
+| 台词 | `L_d2_cook_intro`、`L_d2_cook_chop`、`L_d2_cook_chop_good`、`L_d2_cook_pot`、`L_d2_cook_stove`、`L_d2_cook_stir`、`L_d2_cook_simmer`、`L_d2_cook_wash`、`L_d2_cook_serve`、`L_d2_cook_done`、`L_d2_cook_fridge`（R1 新）、`L_d2_lunch_taste`、`L_d2_lunch_two`（"I haven't cooked for two in a long time."）、`L_d2_lunch_while`（"…Well. Not in a while."）、`L_d2_lunch_more`（迅速重新微笑，圣经 7.1 习惯三） |
 | 状态 | affection **+8**；写 `d2.lunch_done` |
 | 待补充 | 物品位置（刀在切菜板旁、汤勺挂在锅边、盘子在水池边）按场景核对；盘子 id 约定 `plate_1` / `plate_2`（见第 2 节） |
 | 伏笔 | "for two… not in a while" = 前任们；D1-06 桌上本来就有两只杯子 |
+
+### 下午自由时间 `d2_afternoon`（R1：15:00 → 18:00，Flow，现实 3 分钟）
+
+| 项 | 内容 |
+|---|---|
+| 触发 | `d2.lunch_done and !d2.afternoon_done` |
+| 点位 | `study_room`（她在书房坐着休息） |
+| 她的行为 | 午饭后说有点累、想自己休息一会儿、你随意（`L_d2_free_intro_pm`）；`free_time d2_afternoon from=15 to=18 at=study_room act=rest pose=sit no_contact_in=study`：她去书房坐下，头顶 "Resting…"。玩家可以整理房屋、浇花、探索农舍，有机会注意到异常 |
+| 出口 | **接触**（在书房门口等处、书房区域外被她看见；或点击她）→ `d2_afternoon_found`：`L_d2_free_found_pm`、affection +1、`did.found_d2_pm`；**到点 18:00** → 她走出书房找玩家（`seek`，不传送）→ `d2_afternoon_invite`：`L_d2_free_invite_pm`（温柔邀请到壁炉旁坐坐）。两个出口都接 D2-05 |
+| 书房 | 走进书房（StoryZone `study`）= 心声 "She's resting in there. Better not disturb her."；3 s 后还在里面 = **硬闯**：她坐在书桌前 "Hm? Did you need something?" → 把玩家领到 `living_room` → "I'll rest a little longer. Make yourself at home." → 回书房，自由时间继续；不加 suspicion，detection +10（reactions.story：`react_study_resting` / `react_study_intrude` / `study_walk_out`）。在书房里不算「找到她」（`no_contact_in=study`） |
+| 写入 | `d2.afternoon_done` |
 
 ### D2-05 壁炉长谈 `d2_fireside`（18:00）⭐⭐ 全篇最大的高峰
 
 | 项 | 内容 |
 |---|---|
-| 触发 | `d2.lunch_done and !d2.fireside_done` |
+| 触发 | `d2.afternoon_done and !d2.fireside_done`（R1：下午自由时间之后；内容不改） |
 | 点位 | 领路到 `fireplace`，她坐下（`pose sit at=fireplace`） |
 | 准备 | 歪头请求（`anim head_tilt` 占位）："Could you light a candle? And the fireplace, too?" → `wait_signal candle_lit:*`（40 s × 2 次，之后继续，蜡烛只是气氛）→ `seen.fireplace_lit`（必须）→ "Could you turn on the radio?" → `seen.radio_on`（必须）→ `emit bgm:fireside`（占位） |
 | 新闻插播 | 收音机开机后自己播出 "…still no word on the missing—"（收音机的音频，Yunfan）；4 s 后她轻声 "Oh, not this one…" → `emit radio:switch`（收音机订阅、自己换台；**她不走过去**）→ "There. That's better." |
 | 长谈 6 段 | 每段之后沉默 5–10 s：`wait 5` + `wait_gaze timeout=5`（玩家看向她就提前结束 = 用视线回应；第 6 次在 "forever" 之后） |
-| ① 回顾这两天 | 只说真实发生过的事：`seen.item_found.hand_mirror` → 镜子（`seen.item_placed.hand_mirror.fireplace` 时补一句"就在壁炉台上，你放的地方"）；`seen.sowed.carrot`（+ `seen.harvested.carrot`）→ 胡萝卜；`seen.gift.tea_cup` → 你泡的茶；`d1.stars_done` → 饼干和饼干屑；收尾 "I keep a little list in my head. Of everything we've done." |
+| ① 回顾这两天 | 只说真实发生过的事：`seen.item_found.hand_mirror` → 镜子（`seen.item_placed.hand_mirror.fireplace` 时补一句"就在壁炉台上，你放的地方"）；`seen.sowed.carrot`（+ `seen.task_done.harvest`，R1：原来读 `seen.harvested.carrot`）→ 胡萝卜；`seen.gift.tea_cup` → 你泡的茶；`d1.stars_done` → 饼干和饼干屑；收尾 "I keep a little list in my head. Of everything we've done." |
 | ② 她的回忆 | 圣经 10.2：家里的下午茶（"Someone always put too much honey in mine"，回收蜂蜜喜好）、第一只小羊站不起来，她陪了一夜，早上站起来了 → "I'd always look after things. So they'd never be alone." |
 | ③ 孤独 | "It gets so quiet here in winter." 雪、羊圈、只有收音机说话；摆出两只杯子再放回去一只（圣经 9.7）；"You get used to it. …Mostly." |
 | ④ 曾经有人陪过她 | "Someone stayed with me once. For a very long time." 和她一起听这台收音机；"She could have gone anywhere, you know. But she stayed."；"She's up on the hill now. With the flowers."（暗指 Sora，不说名字） |
@@ -151,14 +178,13 @@
 
 | 信号 | 谁 | 节拍 | 说明 |
 |---|---|---|---|
-| `harvested:carrot` / `harvested:tomato` | Zijian | D2-03 | 也可以发 `harvested:plot_<n>:<crop>`（会自动记成同样的 `seen.harvested.<crop>`） |
-| `item_pickup:carrot` / `item_pickup:tomato`、`item_drop:*` | 自动（NpcDirector 读 XR 选中物 + ItemCatalog） | D2-03 | 队友也发的话会去重 |
+| `task_done:harvest` **（R1 新增）** | Zijian | D2-03 | 收获的汇总信号（收完即发；自由时间里提前收也一样） |
 | `chopped:carrot` / `chopped:tomato` | Yunfan | D2-04 | `chopped:<食材>` |
-| `pot_added:carrot` / `pot_added:tomato` | Yunfan | D2-04 | `pot_added:<食材>` |
-| `stirred:pot` | Yunfan | D2-04 | |
-| `stove_on` | Yunfan | D2-04 | 和 Day 1 泡茶是同一个信号（每次开火都发） |
+| `cooked:dish` **（R1 新增）** | Yunfan | D2-04 | 菜做好了的汇总信号 |
 | `washed:plate_1` / `washed:plate_2` | Yunfan | D2-04 | **约定：两个盘子的 id 是 `plate_1`、`plate_2`** |
-| `served:plate_1` / `served:plate_2` | Yunfan | D2-04 | 同上 |
+| `served:dish` **（R1 新增）** | Yunfan | D2-04 | 菜盛好上桌的汇总信号 |
+| `npc:click` **（R1 新增）** | Shicheng（#005 点击入口，待实现；调试面板可发） | 自由时间、D2-04 切菜 | 自由时间里算「找到她」；切菜时她提示冰箱 |
+| ~~`harvested:*`、`pot_added:*`、`stove_on`（D2-04）、`stirred:pot`、`served:plate_*`~~ | — | — | R1 起剧情**不再等待**（仍然接受、照常记录 `seen.*`；`stove_on` 仍用于 D1-06 泡茶） |
 | `candle_lit:<id>` | Yunfan | D2-05 | 任意一支蜡烛 |
 | `fireplace_lit`、`radio_on` | Yunfan | D2-05 | |
 | `clue:mirror_card`、`clue:red_book`、`clue:safe_note`、`safe_open` | Yunfan | D2-07 | |
@@ -170,6 +196,7 @@
 
 | 信号 | 订阅方 | 说明 |
 |---|---|---|
+| `day_start:2` **（R1 新增）** | Yunfan（订阅；**由 Yunfan 决定重置范围**） | D2-01 开头发出，#008 Day 2 早晨物品重置；剧情自己不重置任何物品 |
 | `bgm:fireside` | BGM_Player（P4） | 收音机音乐 |
 | `radio:switch` | Yunfan（收音机） | 新闻插播后自己换台 |
 | `bed:locked` / `bed:unlocked` | Yunfan（床，可选） | SleepController 已经读 `bed_locked`；床可以用它改提示 |
@@ -181,7 +208,7 @@
 
 1. Main → Start 进入 Day 1，用面板 **Jump To Task** 选 `d2_wake`（或走完 Day 1）。勾 prepare：Day 1 的任务记为完成，不会在 Day 2 之后重播。
 2. 每个等待都在「正在等待」里有按钮：`seen.*` → 对应信号、`held.*` → `item_pickup:*`、`player.in.study` → `enter:study`、`wait_player` / `wait_gaze` → 把玩家传送到她面前并面向她。**Satisfy all** 一次做完；**Auto Advance** 可以自动推进（但不会替你"被她看到"）。
-3. 直接跳：**Jump To Task** `d2_fireside`（D2-05）、`d2_investigate`（D2-07）、`d2_return`（D2-08）。
+3. 直接跳：**Jump To Task** `d2_morning`、`d2_afternoon`（R1 自由时间）、`d2_fireside`（D2-05）、`d2_investigate`（D2-07）、`d2_return`（D2-08）。自由时间期间「正在等待」显示剩余时间，按钮 **end free time early**（= 找到她）/ **jump to 10:30 / 18:00**（= 到点，她来找你）/ `npc:click`。
 4. D2-08 的三种分支（她走路时「正在等待」显示 `walking to farmhouse_door; on_see=d2_spotted`）：
    - **走廊**：点「she sees you outside the rooms (hallway)」→ "Sunshine? It's so late…"，suspicion +5。
    - **书房**：点「she sees you in the study」（= `enter:study` + 一次强制看见）→ 停 1 s，"…What are you doing in here?"，suspicion +25。
@@ -192,7 +219,19 @@
 
 | 节拍 | affection | suspicion |
 |---|---|---|
+| 上午自由时间：提前来找她 | +1（可选） | — |
 | D2-04 做饭吃饭 | +8 | — |
+| 下午自由时间：提前来找她 | +1（可选） | — |
 | D2-05 壁炉长谈 | +20 | — |
 | D2-08 被看到 | — | 走廊 +5 / 书房 +25 |
-| Day 2 合计 | +28（Day 1 是 +51；起点见 KuriStateSystem 3.3，上限 100） | 0 / 5 / 25 |
+| Day 2 合计 | +28（提前来找她最多再 +2；Day 1 是 +51；起点见 KuriStateSystem 3.3，上限 100） | 0 / 5 / 25 |
+
+## 5. 可选任务回响（R1，Pacing_Plan 第 5 节）
+
+| 可选任务 | 判定 | 回响位置 | 台词 |
+|---|---|---|---|
+| 两种作物都种 | `did.sow_both`（D1-05 写） | D2-03 未收获分支 | `L_d2_echo_both` "Carrots and tomatoes, side by side… I've been dreaming about both since yesterday!" |
+| 自由时间提前收获 | `seen.task_done.harvest`（D2-03 开始时） | D2-03 开头 | `L_d2_harvest_already` "You've already brought the harvest in? Look at you, Sunshine!" |
+| 自由时间看过小羊 | — | — | **省略**：没有现成的判定键（无羊圈 StoryZone、无喂羊信号），见 Progress_R1.md |
+| 提前来找她（上午） | `did.found_d2_am` | 接触时 `L_d2_free_found_am` + affection +1；D2-02 开头 `L_d2_echo_found` | "I hoped you'd come early. The lambs did too~" |
+| 提前来找她（下午） | `did.found_d2_pm` | 接触时 `L_d2_free_found_pm` + affection +1 | D2-05 一字不改，所以不在 D2-05 开头另加回响 |

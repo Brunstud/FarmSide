@@ -16,7 +16,9 @@ static class StoryPointsSetup
     const string ConfigureCommand = "FarmSide/Tools/Build/NPC/Confirm Selected Story Points";
     const string Navigation = "NPCNavigation";
 
-    // Mirrors StoryPoints.md and StoryMasterOutline section 13 (26 points). Change the docs first.
+    // Mirrors StoryPoints.md and StoryMasterOutline section 13 (28 points). Change the docs first.
+    // R1 (Playtest #006): sheep_fence (action point: she stops at the fence) and farm_junction (waypoint, passed without
+    // stopping) were added; farmhouse_door is no longer on the Day 1 route but stays for D2-06 / D2-08 and the routes.
     internal static readonly (string Group, string Id)[] Points =
     {
         ("PlayerSpawns", MenuFarmSpawn.WakeSpawnId),
@@ -28,6 +30,8 @@ static class StoryPointsSetup
         (Navigation, "fireplace"),
         (Navigation, "farmhouse_door"),
         (Navigation, "sheep_pen"),
+        (Navigation, "sheep_fence"),
+        (Navigation, "farm_junction"),
         (Navigation, "farm_field"),
         (Navigation, "kitchen_stove"),
         (Navigation, "kitchen_counter"),

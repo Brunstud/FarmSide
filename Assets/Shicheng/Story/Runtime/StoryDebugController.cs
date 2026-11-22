@@ -165,6 +165,21 @@ namespace FarmSide.Story.Runtime
         /// <summary>held.&lt;item&gt;: true = item_pickup:&lt;item&gt;, false = item_drop:&lt;item&gt;.</summary>
         public void SetHeld(string item, bool held) => Raise((held ? SignalMemory.PickupPrefix : SignalMemory.DropPrefix) + item);
 
+        /// <summary>R1: id of the free-time block running now ("" when none).</summary>
+        public string FreeTimeId => Ready ? Core.Board.GetString(FreeTime.ActiveKey) : "";
+
+        /// <summary>R1: the running free-time window (remaining time), or null.</summary>
+        public ClockWindow FreeTimeWindow => Ready && Core.Story.IsActive ? Core.Story.ClockWindow : null;
+
+        /// <summary>R1: end the running free-time block early (as if found) or jump to its end (time-out, she comes).</summary>
+        public void EndFreeTime(bool timeout)
+        {
+            if (!Ready) return;
+            Report(Core.RequestFreeTimeEnd(timeout)
+                ? (timeout ? "free time → time-out (clock to the end hour)" : "free time ended early (contact)")
+                : "no free time is running");
+        }
+
         public string JumpTo(string taskId, bool prepare = true)
         {
             if (!Ready) return null;

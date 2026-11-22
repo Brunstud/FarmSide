@@ -35,7 +35,7 @@ namespace FarmSide.Story.Tests
         public void PointListsAreConsistentInCode()
         {
             var ids = StoryPointsSetup.Points.Select(point => point.Id).ToArray();
-            Assert.AreEqual(26, ids.Length);
+            Assert.AreEqual(28, ids.Length);
             CollectionAssert.AllItemsAreUnique(ids);
             var retired = StoryPointsSetup.DeprecatedIds.ToArray();
             CollectionAssert.AllItemsAreUnique(retired);
