@@ -48,6 +48,18 @@ namespace FarmSide.Story
                     issues.Add(new StoryError(task.File, task.Line, "'interrupt=story' only has an effect on priority=reaction tasks", StorySeverity.Warning));
                 if (task.OnSignal != null && task.Priority == TaskPriority.Routine)
                     issues.Add(new StoryError(task.File, task.Line, "'on=' has no effect on routine tasks (they come from schedule.csv)", StorySeverity.Warning));
+                // D3-B: the chase owns her body until it ends; a body step right after chase start fights it for the body.
+                for (int i = 0; i < task.Steps.Count; i++)
+                {
+                    if (!(task.Steps[i] is Steps.ChaseStep chase) || !chase.Begin) continue;
+                    if (task.Priority == TaskPriority.Routine)
+                        issues.Add(new StoryError(chase.File, chase.Line, "chase start in a routine task: start chases from story / reaction tasks", StorySeverity.Warning));
+                    var next = i + 1 < task.Steps.Count ? task.Steps[i + 1] : null;
+                    if (next != null && next.UsesBody && !(next is Steps.ChaseStep) && !next.IsControlFlow)
+                        issues.Add(new StoryError(next.File, next.Line,
+                            $"'{next.Source}' right after chase start moves her body while the chase owns it; wait first (wait_signal chase:end|chase:caught)",
+                            StorySeverity.Warning));
+                }
             }
 
             foreach (var r in refs.Lines)
@@ -95,10 +107,17 @@ namespace FarmSide.Story
 
             // R2-P1: a flowing clock window whose talk is estimated to outlast until= (warning: the clock stops there).
             foreach (var est in TalkEstimate.All(lib))
+            {
                 if (est.PastUntil)
                     issues.Add(new StoryError(est.Flow.File, est.Flow.Line,
                         $"clock flow until={StoryClock.Format(est.UntilHour)}: the talk after it is estimated at {est} — it ends past until=, " +
                         "the clock stops there while the talk goes on", StorySeverity.Warning));
+                // D3-A: at 3 game min/s the stargazing window (21:00 -> 23:59) is about 60 real seconds.
+                if (est.TooLong)
+                    issues.Add(new StoryError(est.Flow.File, est.Flow.Line,
+                        $"clock flow until={StoryClock.Format(est.UntilHour)}: the talk is estimated at {est.Seconds:0} s, more than " +
+                        $"{TalkEstimate.WarnSeconds:0} s — shorten the lines / pauses", StorySeverity.Warning));
+            }
 
             return issues;
         }

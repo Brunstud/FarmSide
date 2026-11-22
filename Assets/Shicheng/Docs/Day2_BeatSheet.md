@@ -8,7 +8,7 @@
 ## 0. 约定
 
 - **串联**：每个节拍是一个 `once` 的 story 任务，用 `d2.*` 键串起来（前一个任务结束时写入）。剧情节拍 **Fixed**：每个节拍开头 `clock jump` 到总脉络的时间点，深夜调查每完成一步跳一次。
-- **时间（R1）**：名义时刻 D2-01 08:30 → **上午自由时间 08:30 → 10:30（Flow）** → D2-02 10:30 → D2-03 11:30 → D2-04 13:00（午餐结束 `clock jump 15`）→ **下午自由时间 15:00 → 18:00（Flow）** → D2-05 18:00 → 其后不变。Flow 恒为 1 游戏分钟 = 1 现实秒。自由时间提前结束时时钟不追赶，下一个节拍 `clock jump <名义时刻> 3`（平滑过渡）；已在那个时刻就跳过。
+- **时间（R1）**：名义时刻 D2-01 08:30 → **上午自由时间 08:30 → 10:30（Flow）** → D2-02 10:30 → D2-03 11:00 → D2-04 11:30（午餐结束 `clock jump 12`）→ **下午自由时间 12:00 → 18:00（Flow）** → D2-05 18:00 → 其后不变。D3-A：Flow 统一为 NpcStatsConfig `freeClockMinPerSec`（3 游戏分钟 / 现实秒）。自由时间提前结束时时钟不追赶，下一个节拍 `clock jump <名义时刻> 3`（平滑过渡）；已在那个时刻就跳过。
 - **自由时间块（R1）**：同 Day 1（`free_time`，StorySystem.md 第 19 节）：接触 → `on_contact`；到点 → 她走去找玩家（`seek`）→ `on_timeout`；两个出口都接同一个下一节拍。不瞬移玩家，不重复催促。
 - **台词规范**同 Day 1：只邀请、不命令（*let's / we / could you*）；说清楚物品位置；不做指向动作；不示范；夸具体的事。
 - **affection**：D2-04 +8、D2-05 +20（Day 1–2 只由剧情写入）。**suspicion**：只在 D2-08 写（走廊 +5 / 书房 +25，KuriStateSystem 3.5「剧情直接写入」）。anxiety 在剧情任务期间自动累积（D2-05 很长，会明显增加）；她离场期间不累积。
@@ -30,7 +30,7 @@
 | 台词 | `L_d2_wake_oh`、`L_d2_wake_morning`、`L_d2_wake_clothes`（"Clothes!"）、`L_d2_free_intro_am`（R1 新：今天教你照顾小羊，我先过去）、`L_d2_wake_pen`（"Meet me at the sheep pen — you remember where it is!"） |
 | 状态 | 写 `d2.wake` |
 
-### 上午自由时间 `d2_morning`（R1：08:30 → 10:30，Flow，现实 2 分钟）
+### 上午自由时间 `d2_morning`（R1：08:30 → 10:30，Flow，现实约 40 秒）
 
 | 项 | 内容 |
 |---|---|
@@ -55,11 +55,11 @@
 | 可选任务回响 | 开头 `if did.found_d2_am` → `L_d2_echo_found`（提前来找她）。「自由时间看过小羊」**省略**：没有羊圈区域（StoryZone）或喂羊信号可判定（见 Progress_R1.md 决策记录）；提前到羊圈找她已由上一行覆盖 |
 | 伏笔 | "never wander off" = 小羊即玩家（圣经 32.2：#5 是童谣里的小羊）；D1 闲聊 "The lambs were born this spring" |
 
-### D2-03 收获 `d2_harvest`（11:30）
+### D2-03 收获 `d2_harvest`（11:00）
 
 | 项 | 内容 |
 |---|---|
-| 触发 | `d2.sheep_done and !d2.harvest_done`（R1：名义时刻 10:30 → 11:30，开头 `clock jump 11.5 3`） |
+| 触发 | `d2.sheep_done and !d2.harvest_done`（D3-A：名义时刻 11:00，开头 `clock jump 11 3`） |
 | 点位 | 未收获：领路到 `farm_field`（路上闲聊 `L_d2_chat_*`）；然后领路到 `kitchen_counter` |
 | 她的行为 | **R1：只依赖一个汇总信号 `task_done:harvest`**（Zijian 的农田）。先看 `seen.task_done.harvest`：**已经收好**（自由时间里提前收了）→ 跳过教学，夸一句；**没收** → 领到田里，"Our first harvest!"（用 *our*），建议先浇水再试着收，表现出对收成的期待；收完夸具体的事（"You grew these"）。然后邀请去厨房，`lead kitchen_counter`（**无 require**：玩家可以带自己收的菜，也可以用冰箱里的） |
 | 等待 / 提示 | 未收获时 `wait_until seen.task_done.harvest`（60 s × 2 次 `L_d2_harvest_nudge`，之后继续等） |
@@ -69,11 +69,11 @@
 | 伏笔 | D1-05 "Let's plant both! I love both."（喜好伏笔 1） |
 | #012 | 试玩里"做饭时她没去厨房"：很可能就是旧的 `lead kitchen_counter require="held.carrot and held.tomato"`——玩家手上没有同时被 ItemCatalog 识别为 carrot 和 tomato 的物品时，她停在原地反复说 "We'll need both!"，永远到不了厨房，D2-04 也不会开始。R1 删除 require 后排除了这个原因；如果复测仍出现，再查 `kitchen_counter` 点位和 NavMesh（见 Progress_R1.md） |
 
-### D2-04 做饭、吃饭 `d2_lunch`（13:00 → 15:00）
+### D2-04 做饭、吃饭 `d2_lunch`（11:30 → 12:00）
 
 | 项 | 内容 |
 |---|---|
-| 触发 | `d2.harvest_done and !d2.lunch_done`（R1：名义时刻 12:00 → 13:00，开头 `clock jump 13 3`） |
+| 触发 | `d2.harvest_done and !d2.lunch_done`（D3-A：名义时刻 11:30，开头 `clock jump 11.5 3`，结束 `clock jump 12 3`） |
 | 点位 | `kitchen_counter`（切菜板旁）→ `dining_table`（坐） |
 | 她的行为 | 站在切菜板旁**口头**一步一步指导，不示范；做完一起在餐桌坐下（`pose sit at=dining_table`），`act eat`，聊天；**午餐结束 `clock jump 15 3`** |
 | 步骤（R1，等待） | ① 切菜 `seen.chopped.carrot and seen.chopped.tomato` → ② 烹饪：她口头说放进锅里、开火、搅拌（`L_d2_cook_pot` → `L_d2_cook_stove` → `L_d2_cook_stir`），**只等 `seen.cooked.dish`**（新汇总信号，Yunfan 的厨房；不再等 `pot_added:*`、`stove_on`、`stirred:pot`，真实的烹饪互动照旧由厨房提供）→ ③ 洗两只盘子 `seen.washed.plate_1 and seen.washed.plate_2` → ④ 盛菜上桌 **只等 `seen.served.dish`**（新汇总信号，不再分别等 `served:plate_1/2`）→ ⑤ 玩家到餐桌 2.5 m 内，共进午餐（原样） |
@@ -83,7 +83,7 @@
 | 待补充 | 物品位置（刀在切菜板旁、汤勺挂在锅边、盘子在水池边）按场景核对；盘子 id 约定 `plate_1` / `plate_2`（见第 2 节） |
 | 伏笔 | "for two… not in a while" = 前任们；D1-06 桌上本来就有两只杯子 |
 
-### 下午自由时间 `d2_afternoon`（R1：15:00 → 18:00，Flow，现实 3 分钟）
+### 下午自由时间 `d2_afternoon`（D3-A：12:00 → 18:00，Flow，现实 2 分钟）
 
 | 项 | 内容 |
 |---|---|
@@ -160,7 +160,7 @@
 | 路线 | `cemetery` → `farmhouse_door` → `bed_side`（先看一眼玩家）→ `study_room`；每段 `goto … on_see=d2_spotted`：**走路时一直用状态系统的视野（110° / 15 m、无遮挡）检测**，看到玩家就停下、按玩家所在的地方处理 |
 | 视线分支 | 见下表 |
 | 之后 | 被看到（走廊 / 书房）：她站在原地 `face player` + `look player`，话少、一直注视你，但仍劝睡；`set sleep.hold false` → `call bedtime_drowsy`（0.4：60 s 没上床 → 心声 + 视野变暗；再 60 s → 闭眼；已经在床上 = 立刻入睡）→ 睡眠转场（day → 3）→ Day 3 |
-| Day 3 入口 | `wait_until day >= 3`（90 s 兜底 `set day 3`）；`mode.free` 随 `day >= 3` 自动变真，早安由 `react_good_morning` 负责；当前脚本 `clock flow 1` 并写 `d2.done`。D3-01 将交接速度改为 3 游戏分钟/真实秒。板面与委托在 D3-11 处理 |
+| Day 3 入口 | `wait_until day >= 3`（90 s 兜底 `set day 3`）；`mode.free` 随 `day >= 3` 自动变真，早安由 `react_good_morning` 负责；脚本只写 `d2.done`；D3-A：进入自由模式时由 NpcDirector 以 `freeClockMinPerSec`（3 游戏分钟/真实秒）开始流动（不再 `clock flow 1`）。板面与委托在 D3-11 处理 |
 | 只是警告 | 不回检查点（圣经 15.6 的"该段重试"按总脉络 v0.3 改为只警告） |
 
 | 她看到玩家时，玩家在 | 判定 | 她的反应 | 状态 |

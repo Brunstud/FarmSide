@@ -1,7 +1,7 @@
 namespace FarmSide.Story
 {
-    /// <summary>P0: how the NPC moves between points.</summary>
-    public enum NpcGait { Walk, Run }
+    /// <summary>P0: how the NPC moves between points. D3-B: Jog (chase tiers 1-3; appended so Walk / Run keep their values).</summary>
+    public enum NpcGait { Walk, Run, Jog }
 
     /// <summary>
     /// P0: optional body capability (NpcActor; tests: FakeActor). Steps check "actor is IGaitActor" so older

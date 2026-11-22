@@ -46,8 +46,18 @@ namespace FarmSide.Story
         /// <summary>false = read only: no StopFlow / StartFlow / JumpTo from the story.</summary>
         public bool ControlClock = true;
 
+        /// <summary>D3-A (D-02): default of NpcStatsConfig freeClockMinPerSec (24 game hours = 8 real minutes).</summary>
+        public const float DefaultFlowMinutesPerSecond = 3f;
+
+        /// <summary>
+        /// D3-A (D-02): the one flow speed of the game (game minutes per real second). free_time blocks, "clock flow
+        /// until=" without a speed (Day 1 stargazing) and the Day 3+ free mode use it. NpcDirector sets it from
+        /// NpcStatsConfig (freeClockMinPerSec) at start; tests keep the default.
+        /// </summary>
+        public static float FlowMinutesPerSecond = DefaultFlowMinutesPerSecond;
+
         /// <summary>Speed of the "flow" idle mode (game minutes per real second).</summary>
-        public float IdleMinutesPerSecond = 0.5f;
+        public float IdleMinutesPerSecond = FlowMinutesPerSecond;
 
         public IdleClockMode IdleMode { get; private set; } = IdleClockMode.Fixed;
 

@@ -23,6 +23,8 @@ using UnityEngine.AI;
 ///   IsRunning (bool)  P0: gait Run and far enough from the goal (Walk &lt;-&gt; Run transitions).
 ///   RunSpeed  (float) P0: Run playback rate (0.8-1.25). With root motion this alone sets the running speed.
 ///   Added by FarmSide/Tools/Build/NPC/Add Run To Locomotion Animator; without them SetGait(Run) walks (warned once).
+///   IsJogging (bool) / JogSpeed (float) D3-B: gait Jog (chase tiers 1-3). Added by Add Jog To Locomotion Animator;
+///                     without them Jog plays the Run state at the jog rate (warned once).
 /// </summary>
 [RequireComponent(typeof(NavMeshAgent))]
 public class NPCMotor : MonoBehaviour
@@ -86,7 +88,7 @@ public class NPCMotor : MonoBehaviour
     public string speedParam = "Speed";
 
     /// <summary>P0: locomotion gait. Run plays the Run state of the locomotion animator (root motion, no In Place clip).</summary>
-    public enum Gait { Walk, Run }
+    public enum Gait { Walk, Run, Jog }
 
     [Header("Running (P0)")]
     public string isRunningParam = "IsRunning";
@@ -110,10 +112,56 @@ public class NPCMotor : MonoBehaviour
     int isRunningHash, runSpeedHash;
     bool hasIsRunningParam, hasRunSpeedParam, warnedNoRun;
 
-    /// <summary>P0: switch gait. speed &lt;= 0 keeps the current run multiplier; otherwise clamped to 0.8-1.25.</summary>
+    [Header("Jogging (D3-B)")]
+    public string isJoggingParam = "IsJogging";
+    public string jogSpeedParam = "JogSpeed";
+    [Tooltip("Jog playback multiplier (root motion scales with it). Without a Jog state, Jog plays Run at this rate.")]
+    public float jogSpeed = 1f;
+    [Tooltip("Agent speed while jogging (m/s); only moves the body when root motion is off.")]
+    public float jogAgentSpeed = 2.4f;
+
+    /// <summary>D3-B: playback range the chase may use (wider than the story's 0.8-1.25 run range).</summary>
+    public const float MinChaseRate = 0.6f, MaxChaseRate = 1.6f;
+
+    /// <summary>True while the Jog state is requested from the Animator this frame.</summary>
+    public bool IsJogging { get; private set; }
+    /// <summary>True when the Animator has the IsJogging parameter.</summary>
+    public bool CanJog => hasIsJoggingParam;
+
+    int isJoggingHash, jogSpeedHash;
+    bool hasIsJoggingParam, hasJogSpeedParam, warnedNoJog;
+    float turnScale = 1f, fastToWalkOverride = -1f;
+
+    /// <summary>D3-B: current turn speed multiplier (1 = normal).</summary>
+    public float TurnSpeedScale => turnScale;
+
+    /// <summary>
+    /// D3-B chase tuning: turn speed multiplier (1 = normal) and the distance to the goal under which Run / Jog drop to
+    /// Walk (&lt; 0 = <see cref="runToWalkDistance"/>). SetChaseTuning(1, -1) restores the normal values.
+    /// </summary>
+    public void SetChaseTuning(float turnSpeedScale, float fastToWalkDistance)
+    {
+        turnScale = Mathf.Clamp(turnSpeedScale, 0.1f, 2f);
+        fastToWalkOverride = fastToWalkDistance;
+    }
+
+    /// <summary>D3-B: gait with a playback rate in the chase range (0.6-1.6). Walk ignores the rate.</summary>
+    public void SetGaitRate(Gait gait, float rate)
+    {
+        rate = Mathf.Clamp(rate, MinChaseRate, MaxChaseRate);
+        if (gait == Gait.Jog) jogSpeed = rate;
+        else if (gait == Gait.Run) runSpeed = rate;
+        SetGait(gait);
+    }
+
+    /// <summary>P0: switch gait. speed &lt;= 0 keeps the current multiplier; otherwise clamped to 0.8-1.25 (Jog: jogSpeed, else runSpeed).</summary>
     public void SetGait(Gait gait, float speed = -1f)
     {
-        if (speed > 0f) runSpeed = Mathf.Clamp(speed, MinRunSpeed, MaxRunSpeed);
+        if (speed > 0f)
+        {
+            if (gait == Gait.Jog) jogSpeed = Mathf.Clamp(speed, MinRunSpeed, MaxRunSpeed);
+            else runSpeed = Mathf.Clamp(speed, MinRunSpeed, MaxRunSpeed);
+        }
         if (gait == CurrentGait) return;
         CurrentGait = gait;
         if (gait == Gait.Run && animator != null && parametersRead && !hasIsRunningParam && !warnedNoRun)
@@ -121,6 +169,15 @@ public class NPCMotor : MonoBehaviour
             warnedNoRun = true;
             Debug.LogWarning($"[NPCMotor] {name}: Animator has no '{isRunningParam}' bool, so she walks. Run 'FarmSide/Tools/Build/NPC/Add Run To Locomotion Animator'.");
         }
+        if (gait == Gait.Jog) WarnNoJog();
+    }
+
+    void WarnNoJog()
+    {
+        if (animator == null || !parametersRead || hasIsJoggingParam || warnedNoJog) return;
+        warnedNoJog = true;
+        Debug.LogWarning($"[NPCMotor] {name}: Animator has no '{isJoggingParam}' bool, so Jog plays Run at the jog rate. " +
+                         "Import Mixamo 'Jog Forward' (not In Place) into Assets/Shicheng/Animations and run 'FarmSide/Tools/Build/NPC/Add Jog To Locomotion Animator'.");
     }
 
     bool parametersRead;
@@ -285,6 +342,8 @@ public class NPCMotor : MonoBehaviour
         turnHash = Animator.StringToHash(turnParam);
         isRunningHash = Animator.StringToHash(isRunningParam);
         runSpeedHash = Animator.StringToHash(runSpeedParam);
+        isJoggingHash = Animator.StringToHash(isJoggingParam);
+        jogSpeedHash = Animator.StringToHash(jogSpeedParam);
         lastPosition = transform.position;
     }
 
@@ -299,8 +358,11 @@ public class NPCMotor : MonoBehaviour
                 if (p.nameHash == turnHash && p.type == AnimatorControllerParameterType.Int) hasTurnParam = true;
                 if (p.nameHash == isRunningHash && p.type == AnimatorControllerParameterType.Bool) hasIsRunningParam = true;
                 if (p.nameHash == runSpeedHash && p.type == AnimatorControllerParameterType.Float) hasRunSpeedParam = true;
+                if (p.nameHash == isJoggingHash && p.type == AnimatorControllerParameterType.Bool) hasIsJoggingParam = true;
+                if (p.nameHash == jogSpeedHash && p.type == AnimatorControllerParameterType.Float) hasJogSpeedParam = true;
             }
         parametersRead = true;
+        if (CurrentGait == Gait.Jog) WarnNoJog();
         if (CurrentGait == Gait.Run && animator != null && !hasIsRunningParam && !warnedNoRun)
         {
             warnedNoRun = true;
@@ -503,7 +565,7 @@ public class NPCMotor : MonoBehaviour
             Vector3 dir = linkEnd - transform.position;
             dir.y = 0f;
             if (dir.sqrMagnitude > 0.0001f)
-                transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(dir), turnSpeed * dt);
+                transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(dir), turnSpeed * turnScale * dt);
             UpdateAnimator();
             return;
         }
@@ -831,7 +893,7 @@ public class NPCMotor : MonoBehaviour
             clipTurnTime = 0f;
             dir = SteerDirection();
             if (dir.sqrMagnitude < 0.0001f) return;
-            transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(dir), turnSpeed * dt);
+            transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(dir), turnSpeed * turnScale * dt);
             return;
         }
 
@@ -976,14 +1038,23 @@ public class NPCMotor : MonoBehaviour
     void UpdateAnimator()
     {
         // P0: run while the gait asks for it and the goal is not close (the walk stop lands on the goal).
-        bool wantRun = CurrentGait == Gait.Run && AnimMoving && !traversingLink &&
-                       (!Agent.hasPath || Agent.pathPending || RemainingToStop() > runToWalkDistance);
-        IsRunning = wantRun && (hasIsRunningParam || !useRootMotion);
-        if (!useRootMotion) Agent.speed = IsRunning ? runAgentSpeed * runSpeed : walkSpeed;
+        // D3-B: Jog the same way; the chase may keep running / jogging closer to the goal (fastToWalkOverride).
+        float fastToWalk = fastToWalkOverride >= 0f ? fastToWalkOverride : runToWalkDistance;
+        bool fast = AnimMoving && !traversingLink &&
+                    (!Agent.hasPath || Agent.pathPending || RemainingToStop() > fastToWalk);
+        bool wantRun = CurrentGait == Gait.Run && fast;
+        bool wantJog = CurrentGait == Gait.Jog && fast;
+        bool jogAsRun = wantJog && !hasIsJoggingParam;   // no Jog state yet: Run at the jog rate
+        IsRunning = (wantRun || jogAsRun) && (hasIsRunningParam || !useRootMotion);
+        IsJogging = wantJog && !jogAsRun;
+        float fastRate = jogAsRun ? jogSpeed : runSpeed;
+        if (!useRootMotion) Agent.speed = IsRunning ? runAgentSpeed * fastRate : IsJogging ? jogAgentSpeed * jogSpeed : walkSpeed;
 
         if (animator == null) return;
         if (hasIsRunningParam) animator.SetBool(isRunningHash, IsRunning);
-        if (hasRunSpeedParam) animator.SetFloat(runSpeedHash, runSpeed);
+        if (hasRunSpeedParam) animator.SetFloat(runSpeedHash, fastRate);
+        if (hasIsJoggingParam) animator.SetBool(isJoggingHash, IsJogging);
+        if (hasJogSpeedParam) animator.SetFloat(jogSpeedHash, jogSpeed);
 
         // Only update the target rate while walking toward the goal; while braking / standing keep the last
         // value, so the stop clip plays at the same rate the walk had (no slow-down-then-speed-up).

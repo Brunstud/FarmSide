@@ -56,13 +56,13 @@ namespace FarmSide.Story.Tests
         }
 
         [Test]
-        public void EnergyUsesGameHoursAndHungerRealSeconds()
+        public void EnergyAndHungerUseGameHours()
         {
             var m = Free();
             // One game hour of tilling (-8 / game hour) spread over 60 real seconds; player unseen 10 m away.
             Run(m, 0, 60f, t => { var i = Input(t, 10f, false, "till", -8f); i.GameHours = Dt / 60f; return i; });
             Assert.AreEqual(90f - 8f, m.Get(NpcStat.Energy), 0.05f, "work -8 per game hour");
-            Assert.AreEqual(20f + 0.03f * 60f, m.Get(NpcStat.Hunger), 0.05f, "hunger +0.03 per real second");
+            Assert.AreEqual(20f + 6f, m.Get(NpcStat.Hunger), 0.05f, "D3-A: hunger +6 per game hour (was +0.03 per real second)");
             Assert.AreEqual(70f, m.Get(NpcStat.Trust), 1e-4f, "trust only changes through her tasks");
             Assert.AreEqual(0f, m.Get(NpcStat.Anxiety), 1e-4f, "not together");
 
@@ -174,12 +174,12 @@ namespace FarmSide.Story.Tests
         }
 
         [Test]
-        public void ControlIntegratesSuspicionAboveThirtyAndHasTiers()
+        public void ControlDoesNotFollowSuspicionAndHasTiers()
         {
             var m = Free();
             m.Set(NpcStat.Suspicion, 100f);
             Run(m, 0, 10f, t => Input(t, 10f, false));
-            Assert.AreEqual(0.15f * 10f, m.Get(NpcStat.Control), 0.01f, "k * (100-30)/70 = 0.15/s");
+            Assert.AreEqual(0f, m.Get(NpcStat.Control), 1e-5f, "D3-A: high suspicion alone never raises control (only a discovery does)");
 
             var low = Free();
             low.Set(NpcStat.Suspicion, 30f);

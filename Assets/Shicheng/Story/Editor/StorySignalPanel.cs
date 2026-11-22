@@ -20,7 +20,7 @@ namespace FarmSide.Story.EditorTools
     ///   Signals   - every signal of every .story (file -> task), searchable, one click to send.
     ///   Log       - last 50 signals with their source (panel / scene / system).
     ///   State     - P1: one slider per stat (direct, forced write), mood / P / control tier, the identity run and
-    ///               "simulate death" buttons (Tea / Chase1 / Finale -&gt; SunshineRegistry.RecordDeath).
+    ///               "simulate death" buttons (Tea / Chase1 / Finale -&gt; DeathCoordinator.Die, D3-A).
     /// </summary>
     public sealed class StorySignalPanel : EditorWindow
     {
@@ -35,6 +35,7 @@ namespace FarmSide.Story.EditorTools
         string setKey = "day", setValue = "3";
         bool prepareJump = true;
         int jumpIndex;
+        int chaseCause;   // D3-B: 0 = Tea, 1 = Chase1
         string customSignal = "";
         SignalCatalog diskCatalog;
         double scannedAt;
@@ -183,6 +184,18 @@ namespace FarmSide.Story.EditorTools
         void DrawAdvance(StoryDebugController c, bool live)
         {
             GUI.enabled = live;
+            // Debug-lite: routine switch (default Off in Sandbox), interrupt, follow mode.
+            if (live) EditorGUILayout.LabelField($"<b>Mode</b> {c.ModeText}", wrap);
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                GUI.enabled = live && !c.FollowMode;
+                bool routine = GUILayout.Toggle(live && c.RoutineOn, live && c.RoutineOn ? "Routine: On" : "Routine: Off", EditorStyles.miniButtonLeft);
+                if (live && routine != c.RoutineOn) c.SetRoutine(routine);
+                if (GUILayout.Button("Interrupt Routine", EditorStyles.miniButtonMid)) c.InterruptRoutine();
+                GUI.enabled = live;
+                bool follow = GUILayout.Toggle(live && c.FollowMode, live && c.FollowMode ? "Follow Mode: On" : "Follow Mode: Off", EditorStyles.miniButtonRight);
+                if (live && follow != c.FollowMode) c.SetFollowMode(follow);
+            }
             using (new EditorGUILayout.HorizontalScope())
             {
                 if (GUILayout.Button("Skip Current Step (satisfy & continue)")) c.SkipCurrent();
@@ -296,14 +309,32 @@ namespace FarmSide.Story.EditorTools
             var d = c.director;
             var st = d.State;
             EditorGUILayout.LabelField(
-                $"phase <b>{st.Phase}</b> · mood <b>{st.Mood:0.0}</b> ({st.MoodExpression}) · P <b>{st.CheckP:0.00}</b> · control tier <b>{(int)st.Tier} {NpcKeys.TierName(st.Tier)}</b> (floor {st.ControlFloor:0}) · sleep {(st.WantsSleep ? "wanted" : "no")} · routine [{d.RoutineMode}]",
+                $"phase <b>{st.Phase}</b> · mood <b>{st.Mood:0.0}</b> ({st.MoodExpression}) · P <b>{st.CheckP:0.00}</b> · control tier <b>{(int)st.Tier} {NpcKeys.TierName(st.Tier)}</b> · sleep {(st.WantsSleep ? "wanted" : "no")} · routine [{d.RoutineMode}]",
                 wrap);
+
+            // D3-A: day / clock / sleep window / death caps
+            float hour = d.CurrentHour;
+            bool free = st.Phase == StatPhase.Free;
+            EditorGUILayout.LabelField(
+                $"D3-A · day <b>{d.Board.GetInt(SleepRules.DayKey, 1)}</b> (settled {d.Days.SettledDay}) · <b>{StoryClock.Format(hour)}</b> · " +
+                $"clock {(d.ClockSpeedNow > 0f ? $"<b>{d.ClockSpeedNow:0.##}</b> min/s" : "<b>stopped</b>")} (flow {StoryClock.FlowMinutesPerSecond:0.##}) · " +
+                $"bed {(free ? (SleepRules.InFreeSleepWindow(hour) ? "<b>can sleep</b> (22-08)" : "not tired (22-08)") : "Day 1-2 rules")} · " +
+                $"control <b>{st.Get(NpcStat.Control):0}</b>/cap {d.Settings.controlCapOnDeath:0} · anxiety <b>{st.Get(NpcStat.Anxiety):0}</b>/cap {d.Settings.anxietyCapOnDeath:0}",
+                wrap);
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                bool blocked = EditorGUILayout.ToggleLeft("Sleep Blocked", d.SleepBlocked, GUILayout.Width(110));
+                if (blocked != d.SleepBlocked) d.SleepBlocked = blocked;
+                if (GUILayout.Button("跳到 21:59", GUILayout.Width(80))) d.DebugSetHour(21f + 59.5f / 60f);
+                if (GUILayout.Button("跳到 07:59", GUILayout.Width(80))) d.DebugSetHour(7f + 59.5f / 60f);
+                if (GUILayout.Button("player_in_bed", GUILayout.Width(100))) c.Raise(SignalMemory.SignalInBed);
+            }
             for (int i = 0; i < NpcStateModel.StatCount; i++)
             {
                 var stat = (NpcStat)i;
                 float v = st.Get(stat);
                 float next = EditorGUILayout.Slider(NpcKeys.Stats[i] + (NpcKeys.OnlyGrows(stat) ? " ↑" : ""), v, 0f, 100f);
-                if (Mathf.Abs(next - v) > 0.001f) d.SetStat(stat, next);
+                if (Mathf.Abs(next - v) > 0.001f) { c.BeforeStart(); d.SetStat(stat, next); }
             }
             EditorGUILayout.LabelField("↑ = only grows within one identity (the slider forces it anyway). Day 1-2: only the story writes them.", small);
 
@@ -325,6 +356,7 @@ namespace FarmSide.Story.EditorTools
                 if (GUILayout.Button("Set", GUILayout.Width(50)) && !string.IsNullOrWhiteSpace(setKey))
                 {
                     var v = StoryValue.TryParseLiteral(setValue.Trim(), out var parsed) ? parsed : StoryValue.From(setValue);
+                    c.BeforeStart();
                     d.Board.Set(setKey.Trim(), v);
                 }
                 GUILayout.Label("e.g. day = 3 (free mode)", small);
@@ -332,10 +364,27 @@ namespace FarmSide.Story.EditorTools
             using (new EditorGUILayout.HorizontalScope())
             {
                 GUILayout.Label("模拟死亡 Simulate death:", GUILayout.Width(150));
-                if (GUILayout.Button("Tea")) d.SimulateDeath(DeathCause.Tea);
-                if (GUILayout.Button("Chase1")) d.SimulateDeath(DeathCause.Chase1);
-                if (GUILayout.Button("Finale")) d.SimulateDeath(DeathCause.Finale);
+                if (GUILayout.Button("Tea")) { c.BeforeStart(); d.SimulateDeath(DeathCause.Tea); }
+                if (GUILayout.Button("Chase1")) { c.BeforeStart(); d.SimulateDeath(DeathCause.Chase1); }
+                if (GUILayout.Button("Finale")) { c.BeforeStart(); d.SimulateDeath(DeathCause.Finale); }
             }
+
+            // D3-B: the chase core (Anxiety slider above picks the gait tier: 0-33 / 34-66 / 67-99 / 100).
+            var chase = d.Core.Chase;
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                GUILayout.Label("追逐 Chase (D3-B):", GUILayout.Width(150));
+                chaseCause = EditorGUILayout.Popup(chaseCause, new[] { "Tea", "Chase1" }, GUILayout.Width(70));
+                using (new EditorGUI.DisabledScope(chase.IsActive))
+                    if (GUILayout.Button("Start Chase")) { c.BeforeStart(); d.StartChase(chaseCause == 0 ? DeathCause.Tea : DeathCause.Chase1); }
+                using (new EditorGUI.DisabledScope(!chase.IsActive))
+                    if (GUILayout.Button("Stop Chase")) d.StopChase();
+            }
+            if (chase.IsActive && d.Chase != null)
+                EditorGUILayout.LabelField(
+                    $"state <b>{chase.State}</b> · to {chase.TargetLabel} · sees {(chase.SeesPlayer ? "yes" : "no")} · unseen {chase.Unseen:0.0} s · " +
+                    $"catch {chase.CatchHeld:0.00} s · tier {ChaseGaitTable.Describe(chase.Tier)} {chase.Gait} · her {d.Chase.MeasuredSpeed:0.00} m/s · " +
+                    $"player {d.Chase.PlayerSpeed:0.00} m/s · in estate {(d.Chase.PlayerInEstate ? "yes" : "no")}", small);
         }
 
         // ------------------------------------------------------------------ all signals

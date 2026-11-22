@@ -374,6 +374,8 @@ namespace FarmSide.Story
             ("player:look_up", "Shicheng"), ("player_awake", "Shicheng"), ("sleep:", "Shicheng"), ("vision:", "Shicheng"),
             ("bed_refused", "Shicheng"), ("bed_too_early", "Shicheng"), ("gift:", "Shicheng（receive 接物）"), ("lesson_done:", "Shicheng"), ("story:", "Shicheng"),
             ("wrist_tag:", "Shicheng"), ("finale:", "Shicheng"), ("bedtime:", "Shicheng（剧情内部，BedtimeCurfew）"),
+            // D3-B: the chase core (Director.Chase) sends these itself
+            ("chase:", "Shicheng（追逐核心 ChaseTask）"),
             // R1: clicking her (#005 click entry, not built yet: the debug panel raises it)
             ("npc:click", "Shicheng（#005 点击入口，待实现）"),
             // indoor interactions (Yunfan)
@@ -407,6 +409,11 @@ namespace FarmSide.Story
             ["served:dish"] = "R1：D2-04 菜盛好上桌的汇总信号（Yunfan 的厨房；替代 served:plate_1 / plate_2）",
             [FreeTime.ClickSignal] = "R1：玩家点击栗子（#005 点击入口待实现；现在用调试面板发），自由时间里算「找到她」",
             [BedtimeCurfew.SignalStart] = "R2-P1：Day 1–2 晚安后开始睡前计时（剧情内部，Director 的 BedtimeCurfew 订阅；不需要队友）",
+            [ChaseTask.SignalStart] = "D3-B：追逐开始（chase start；危险茶 / 追逐战 1 共用）",
+            [ChaseTask.SignalLost] = "D3-B：连续 6 s 看不见玩家，转入局部搜索",
+            [ChaseTask.SignalCaught] = "D3-B：抓到玩家（1 m 内连续 0.4 s 且无遮挡），之后调 DeathCoordinator.Die(cause)",
+            [ChaseTask.SignalEnd] = "D3-B：追逐结束（抓到、chase stop 或导演中止）",
+            [ChaseTask.SignalStatePrefix + "*"] = "D3-B：追逐状态切换 chase:state:<prepare|chase|lost|search|patrol|guard|caught|exit>",
         };
 
         /// <summary>Parameter shape of a signal for the catalog ("tilled:plot_&lt;n&gt;", "sowed:plot_&lt;n&gt;:&lt;crop&gt;").</summary>

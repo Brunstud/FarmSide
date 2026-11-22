@@ -46,6 +46,8 @@
 | `basement_entrance` | 已序列化，configured=1 | 追逐时的巡航咽喉点 | 地下室入口外可以走的地方，避开门扇 |
 | `maze_entrance` | 已序列化，configured=0 | 追逐时的巡航咽喉点 | 正门外、迷宫入口处（Zijian 的室外 NavMesh 上） |
 | `maze_return_gate` | 已序列化，configured=0 | 追逐时的巡航咽喉点 | 迷宫绕回庄园的那扇门的内侧 |
+| `guard_maze_exit` | D3-B 新增（Add Chase Story Points 补缺，初始 (0,0,0)） | 追逐：玩家在庄园外时她在这里守候（迷宫出口） | 迷宫出口外、NavMesh 上，给玩家留出逃跑的余地；蓝轴朝向迷宫出口。不在 29 点主清单里（只给追逐用） |
+| `barn` | D3-B 新增（Add Chase Story Points 补缺，初始 (0,0,0)） | 追逐：庄园内巡航候选点（牛棚） | 牛棚门外可以走的地面，NavMesh 上；蓝轴朝向牛棚。不在 29 点主清单里（只给追逐用） |
 
 ## StoryAnchors
 
@@ -98,6 +100,7 @@
 3. 选中摆好的区域（选区域本身或它的任意盒子都可以），执行 **FarmSide → Tools → Build → NPC → Confirm Selected Story Zones**。
 4. **FarmSide → Tools → Validation → Story → Validate Story Zones**：检查缺失 / 重复 / 不在清单里的区域、未确认、盒子还是原点 1×1×1、盒子低于 2 m、没勾 Is Trigger 或层不对、两个区域重叠超过 5 cm。保存 Shicheng_NPC。
 5. 新增区域时：先改 StoryMasterOutline.md 第 13 节，再改本节，最后改 `StoryZoneCatalog.Defaults`（Story/Core/StoryZones.cs）。
+6. D3-B 追逐用的 `estate`（整个庄园，迷宫在外）不在上表里：**FarmSide → Tools → Build → NPC → Add Estate Zone (Chase)** 只在缺失时生成 200×30×200 m 占位盒子，不发 enter/exit 信号，只用 `player.in.estate`；手动调大小后 Confirm。Validate 缺失 / 未确认 / 仍是占位时警告，重叠检查跳过它。
 
 ## 点位审计与已废弃 ID（B1 补丁，2026-11-21）
 

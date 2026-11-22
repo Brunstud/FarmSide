@@ -17,7 +17,7 @@ namespace FarmSide.Story.Runtime
     [DisallowMultipleComponent]
     [RequireComponent(typeof(NPCMotor))]
     public partial class NpcActor : MonoBehaviour, INpcActor, IGaitActor, ILeadActor, IInnerVoice, IWarpActor, IWaypointActor,
-        ITalkDistanceActor, IPointQuery, IViaGoalActor
+        ITalkDistanceActor, IPointQuery, IViaGoalActor, IDebugBodyActor
     {
         [Header("Wiring (auto-filled from this GameObject when empty)")]
         public NPCMotor motor;
@@ -248,6 +248,21 @@ namespace FarmSide.Story.Runtime
         {
             goalPosition = position;
             goalStop = Mathf.Max(0f, stopDistance);
+            goalMoving = false;
+            SetGoal(GoalKind.Position);
+        }
+
+        bool goalMoving;
+
+        /// <summary>
+        /// D3-B (chase): walk toward a moving goal (the player's last-seen position, re-issued every 0.2 s). Not a
+        /// behaviour point: no settle, no final turn; the motor treats it like a follow goal.
+        /// </summary>
+        public void GoToMovingPosition(Vector3 position, float stopDistance)
+        {
+            goalPosition = position;
+            goalStop = Mathf.Max(0f, stopDistance);
+            goalMoving = true;
             SetGoal(GoalKind.Position);
         }
 
@@ -277,7 +292,7 @@ namespace FarmSide.Story.Runtime
             switch (goal)
             {
                 case GoalKind.Point: ok = motor.GoTo(goalPoint, goalVia); break;
-                case GoalKind.Position: ok = motor.GoTo(goalPosition, goalStop, true); break;
+                case GoalKind.Position: ok = motor.GoTo(goalPosition, goalStop, !goalMoving); break;
                 case GoalKind.Player:
                     if (!FindPlayer()) { status = MoveStatus.Unreachable; return; }
                     frontalIssued = approachFrontal > 0.01f && FrontalSpot(out frontalSpot);
@@ -788,17 +803,24 @@ namespace FarmSide.Story.Runtime
 
         // ------------------------------------------------------------------ P0: gait
 
-        public NpcGait Gait => motor != null && motor.CurrentGait == NPCMotor.Gait.Run ? NpcGait.Run : NpcGait.Walk;
+        public NpcGait Gait => motor == null ? NpcGait.Walk
+            : motor.CurrentGait == NPCMotor.Gait.Run ? NpcGait.Run
+            : motor.CurrentGait == NPCMotor.Gait.Jog ? NpcGait.Jog : NpcGait.Walk;
 
-        public float GaitSpeed => motor != null ? motor.runSpeed : GaitLimits.DefaultRunSpeed;
+        public float GaitSpeed => motor == null ? GaitLimits.DefaultRunSpeed
+            : motor.CurrentGait == NPCMotor.Gait.Jog ? motor.jogSpeed : motor.runSpeed;
 
         public void SetGait(NpcGait gait, float speed)
         {
             if (motor == null) return;
             var before = motor.CurrentGait;
-            motor.SetGait(gait == NpcGait.Run ? NPCMotor.Gait.Run : NPCMotor.Gait.Walk, speed > 0f ? GaitLimits.Clamp(speed) : -1f);
+            motor.SetGait(ToMotorGait(gait), speed > 0f ? GaitLimits.Clamp(speed) : -1f);
             if (motor.CurrentGait != before) StoryLog.Info($"[Story] {name}: gait {gait.ToString().ToLowerInvariant()} (run x{motor.runSpeed:0.##})");
         }
+
+        /// <summary>D3-B: story gait -&gt; motor gait (Jog added).</summary>
+        public static NPCMotor.Gait ToMotorGait(NpcGait gait) =>
+            gait == NpcGait.Run ? NPCMotor.Gait.Run : gait == NpcGait.Jog ? NPCMotor.Gait.Jog : NPCMotor.Gait.Walk;
 
         sealed class BodySnapshot
         {
@@ -830,6 +852,17 @@ namespace FarmSide.Story.Runtime
             ReleaseFollow("restore");
             Face(b.Face ?? "none");
             Look(b.Look ?? "none");
+        }
+
+        /// <summary>Debug (panel interrupt): stop walking, stand up, clear label / held props / follow / face / look.</summary>
+        public void ForceClearBody()
+        {
+            StopMoving();
+            ResetBody();
+            if (pose != NpcPose.Stand) SetPose(NpcPose.Stand, null);
+            else if (poseChanging) ForceStand();   // cut a sit / lie that is still sliding in (unlocks the motor)
+            Release(NpcHand.Right);
+            Release(NpcHand.Left);
         }
 
         public void ResetBody()

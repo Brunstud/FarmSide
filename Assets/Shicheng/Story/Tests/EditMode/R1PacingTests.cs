@@ -84,8 +84,8 @@ namespace FarmSide.Story.Tests
             Assert.IsFalse(s.C.Flowing, "no flow during the blend");
 
             s.Run(30);
-            Assert.IsTrue(s.C.Flowing, "1 game minute per second while the story task runs");
-            CollectionAssert.Contains(s.C.Log, "start 1");
+            Assert.IsTrue(s.C.Flowing, "D3-A: the flow speed (3 game minutes per second) while the story task runs");
+            CollectionAssert.Contains(s.C.Log, "start 3");
             Assert.Greater(s.C.Hour, 14.9f);
 
             // Seen within 2.5 m: contact after 1 s.
@@ -113,8 +113,8 @@ namespace FarmSide.Story.Tests
         {
             var s = Make();
             s.A.StatusAfterMoveCommand = MoveStatus.Arrived;
-            s.Run(3.5 + 180 + 2);
-            Assert.AreEqual(17.5f, s.C.Hour, 0.02f, "3 game hours = 3 real minutes, then the clock stops at to=");
+            s.Run(3.5 + 60 + 2);
+            Assert.AreEqual(17.5f, s.C.Hour, 0.02f, "D3-A: 3 game hours = 1 real minute at 3 min/s, then the clock stops at to=");
             Assert.IsFalse(s.C.Flowing);
             Assert.IsTrue(s.A.Log.Contains("approach player 2.5"), "she comes to find the player");
             CollectionAssert.Contains(s.A.Log, "say L_late");
@@ -498,7 +498,7 @@ namespace FarmSide.Story.Tests
             var am = Single<FreeTimeStep>(lib, "d2_morning");
             Assert.AreEqual((8.5f, 10.5f, "sheep_pen", "feed"), (am.From, am.To, am.At, am.Activity));
             var pm = Single<FreeTimeStep>(lib, "d2_afternoon");
-            Assert.AreEqual((15f, 18f, "study_room", "rest"), (pm.From, pm.To, pm.At, pm.Activity));
+            Assert.AreEqual((12f, 18f, "study_room", "rest"), (pm.From, pm.To, pm.At, pm.Activity));
             Assert.AreEqual("study", pm.NoContactZone, "walking into the study is an intrusion, not finding her");
             foreach (var ft in new[] { d1, am, pm })
             {
@@ -533,10 +533,10 @@ namespace FarmSide.Story.Tests
             Assert.IsTrue(sow.All(w => w.Condition.ToString().Contains(" or ")), "one crop is enough");
 
             var stars = lib.Find("d1_stars").Steps;
-            // R2-P1: 2 game minutes per second until she has finished (cap 01:00); no jump to 23:00 afterwards.
+            // D3-A: the one flow speed (no speed of its own) until she has finished (cap 03:00, may pass midnight); no jump to 23:00 afterwards.
             var flow = stars.OfType<ClockStep>().Single(c => c.Mode == ClockStep.Kind.Flow);
-            Assert.AreEqual(1f, flow.Until);
-            Assert.AreEqual(2f, flow.MinutesPerSecond);
+            Assert.AreEqual(3f, flow.Until.Value, 1e-4f);
+            Assert.LessOrEqual(flow.MinutesPerSecond, 0f, "no own speed: StoryClock.FlowMinutesPerSecond (NpcStatsConfig freeClockMinPerSec)");
             Assert.IsFalse(stars.OfType<ClockStep>().Any(c => c.Mode == ClockStep.Kind.Jump && c.Hour == 23f));
         }
 
@@ -558,7 +558,7 @@ namespace FarmSide.Story.Tests
             foreach (var old in new[] { "pot_added", "stirred", "served.plate", "stove_on" })
                 StringAssert.DoesNotContain(old, lunch);
             Assert.IsFalse(lib.Find("d2_lunch").Steps.OfType<WaitSignalStep>().Any(), "no wait_signal stove_on");
-            Assert.IsTrue(lib.Find("d2_lunch").Steps.OfType<ClockStep>().Any(c => c.Mode == ClockStep.Kind.Jump && c.Hour == 15f), "lunch ends at 15:00");
+            Assert.IsTrue(lib.Find("d2_lunch").Steps.OfType<ClockStep>().Any(c => c.Mode == ClockStep.Kind.Jump && c.Hour == 12f), "D3-A: lunch ends at 12:00");
 
             var fire = lib.Find("d2_fireside").Steps.OfType<IfStep>().Select(i => i.Condition.ToString()).ToList();
             CollectionAssert.Contains(fire, "seen.task_done.harvest");

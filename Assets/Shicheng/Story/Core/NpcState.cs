@@ -143,13 +143,12 @@ namespace FarmSide.Story
         [Header("Identity (KuriStateSystem 6)")]
         [Tooltip("Index of the first Sunshine the player plays (#5).")]
         public int firstPlayerIndex = 5;
-        [Tooltip("Trust at the start of the first player identity (#5).")]
+        [Tooltip("Trust at the start of the run (#5). D3-A (D-04): a new identity keeps the current trust.")]
         public float trustFirst = 70f;
-        [Tooltip("Each later identity starts this much lower.")]
-        public float trustStepPerIdentity = 10f;
-        public float trustMin = 30f;
-        [Tooltip("Every Tea death raises the control floor by this much.")]
-        public float controlFloorPerTeaDeath = 20f;
+
+        [Header("Death protection (D3-A, D-05/06): after any death control / anxiety = min(before, cap)")]
+        public float controlCapOnDeath = 80f;
+        public float anxietyCapOnDeath = 80f;
 
         [Header("Energy (per GAME hour; activities.csv energy_per_game_hour overrides while doing an activity)")]
         [Tooltip("Awake without an activity, or walking.")]
@@ -167,8 +166,8 @@ namespace FarmSide.Story
         [Tooltip("Clock jumps are simulated in steps of at most this many game hours (sleep rules applied per step).")]
         public float jumpStepHours = 0.25f;
 
-        [Header("Hunger")]
-        public float hungerRate = 0.03f;
+        [Header("Hunger (D3-A, D-04: per GAME hour of normal flow; clock jumps add nothing)")]
+        public float hungerPerGameHour = 6f;
         [Tooltip("Above this the routine inserts cook + eat.")]
         public float hungryAbove = 70f;
         [Tooltip("No cooking from this hour ...")]
@@ -215,10 +214,9 @@ namespace FarmSide.Story
         [Tooltip("At this value she goes 'hm?' (signal kuri:hm, once until detection is back to 0).")]
         public float detectionWarnAt = 50f;
 
-        [Header("Control (KuriStateSystem 3.7)")]
-        [Tooltip("d(control)/dt = k * max(0, suspicion - from) / (100 - from).")]
-        public float controlRate = 0.15f;
-        public float controlSuspicionFrom = 30f;
+        [Header("Control (D3-A, D-04: only an effective sighting raises it)")]
+        [Tooltip("Added once each time detection reaches 100 (a discovery). Nothing else changes control.")]
+        public float controlPerDiscovery = 15f;
 
         [Header("Anxiety (KuriStateSystem 3.8)")]
         [Tooltip("d(anxiety)/dt = r * affection / 100 while together.")]
@@ -288,9 +286,10 @@ namespace FarmSide.Story
         [Tooltip("Stargazing needs a clear sky. Without a weather system it is always clear.")]
         public string clearSkyKey = "weather.clear";
 
-        [Header("Clock (P3a)")]
-        [Tooltip("Speed of the 'flow' idle mode: game minutes per real second.")]
-        public float idleMinutesPerSecond = 0.5f;
+        [Header("Clock (D3-A, D-02: the one flow speed of the whole game)")]
+        [Tooltip("Game minutes per real second whenever the clock flows: free_time blocks, the Day 1 stargazing, 'clock flow' " +
+                 "without a speed and the Day 3+ free mode (3 = 24 game hours in 8 real minutes).")]
+        public float freeClockMinPerSec = StoryClock.DefaultFlowMinutesPerSecond;
 
         [Header("Bedtime (R2-P1, Day 1-2: after her good night, player not in bed)")]
         [Tooltip("Real seconds until the tired thought and the darker view edges (vision:drowsy). Clamped 10-600.")]
@@ -302,6 +301,9 @@ namespace FarmSide.Story
         [Tooltip("Real seconds for the drowsy vignette to reach its strength. Clamped 1-120.")]
         public float drowsyVignetteSeconds = BedtimeLimits.DefaultVignetteSeconds;
 
+        [Header("Chase (D3-B, D-08..D-10: shared by the danger tea and Chase 1)")]
+        public ChaseSettings chase = new ChaseSettings();
+
         /// <summary>Start value of a stat for the first identity (trust: <see cref="TrustStart"/>; control: 0).</summary>
         public float Start(NpcStat s)
         {
@@ -310,7 +312,7 @@ namespace FarmSide.Story
                 case NpcStat.Energy: return energy;
                 case NpcStat.Hunger: return hunger;
                 case NpcStat.Affection: return affection;
-                case NpcStat.Trust: return TrustStart(firstPlayerIndex);
+                case NpcStat.Trust: return trustFirst;
                 case NpcStat.Suspicion: return suspicion;
                 case NpcStat.Detection: return detection;
                 case NpcStat.Anxiety: return anxiety;
@@ -318,12 +320,8 @@ namespace FarmSide.Story
             }
         }
 
-        /// <summary>KuriStateSystem 6: #5 = 70, each later identity -10, at least 30.</summary>
-        public float TrustStart(int identityIndex) =>
-            Mathf.Max(trustMin, trustFirst - trustStepPerIdentity * Mathf.Max(0, identityIndex - firstPlayerIndex));
-
-        /// <summary>KuriStateSystem 6: every Tea death raises the floor by 20 (capped at 100).</summary>
-        public float ControlFloor(int teaDeaths) => Mathf.Clamp(controlFloorPerTeaDeath * Mathf.Max(0, teaDeaths), 0f, 100f);
+        /// <summary>D3-A (D-04): trust no longer starts lower for later identities (always trustFirst at the run start).</summary>
+        public float TrustStart(int identityIndex) => trustFirst;
 
         public bool IsNight(float hour) => InWindow(hour, nightStart, nightEnd);
 
@@ -421,6 +419,8 @@ namespace FarmSide.Story
     public sealed class NpcStateModel
     {
         public const int StatCount = 8;
+        /// <summary>D3-A: emitted once when control reaches 100 (for the danger tea, later batches).</summary>
+        public const string SignalControlMax = "control_max";
         public const int FlagCount = 8;
         /// <summary>Number of stored stats (kept for older callers; equals <see cref="StatCount"/>).</summary>
         public const int Count = StatCount;
@@ -444,7 +444,7 @@ namespace FarmSide.Story
         double idleSince;
         bool hasIdleAnchor;
         string lastActivity;
-        bool warned, flickering, maxLatched;
+        bool warned, flickering, maxLatched, controlMaxLatched;
         double nextFlicker;
         float lastHour = float.NaN;
         bool wokeInWindow;
@@ -467,9 +467,6 @@ namespace FarmSide.Story
         /// <summary>P1-a patch: current story day (Blackboard 'day'; 0 = unknown). Items with fromDay count from that day.</summary>
         public int Day;
 
-        /// <summary>Control never drops below this (raised by Tea deaths, KuriStateSystem 6).</summary>
-        public float ControlFloor { get; private set; }
-
         /// <summary>How many times detection reached 100 (story:caught).</summary>
         public int CaughtCount { get; private set; }
 
@@ -491,9 +488,9 @@ namespace FarmSide.Story
         public float Get(NpcStat s) => values[(int)s];
 
         /// <summary>
-        /// Set a stat (clamped 0-100). The one-way stats (affection, trust, suspicion, control, anxiety) never go down,
-        /// control never below <see cref="ControlFloor"/> and affection does not change while locked, unless force is
-        /// true (debug panel, save loading, identity reset). Returns false when the write was refused.
+        /// Set a stat (clamped 0-100). The one-way stats (affection, trust, suspicion, control, anxiety) never go down and
+        /// affection does not change while locked, unless force is true (debug panel, save loading, death protection).
+        /// Returns false when the write was refused.
         /// </summary>
         public bool Set(NpcStat s, float value, bool force = false)
         {
@@ -509,7 +506,6 @@ namespace FarmSide.Story
                     value = allowed;
                 }
                 else if (NpcKeys.OnlyGrows(s) && value < values[(int)s]) return false;
-                if (s == NpcStat.Control) value = Mathf.Max(value, ControlFloor);
             }
             values[(int)s] = value;
             if (s == NpcStat.Affection) AffectionMemory?.Store(value);
@@ -622,27 +618,21 @@ namespace FarmSide.Story
         // ------------------------------------------------------------------ identity / tasks
 
         /// <summary>
-        /// KuriStateSystem 6: a new Sunshine. trust -&gt; start of this identity (70 for #5, -10 each, at least 30);
-        /// suspicion, detection, anxiety -&gt; 0; control -&gt; floor (20 per Tea death). energy, hunger and (P1-a patch)
-        /// affection stay.
+        /// D3-A (D-04/05/06): a new Sunshine after a death (Tea / Chase1 / Finale). Death protection: control and anxiety
+        /// = min(before, controlCapOnDeath / anxietyCapOnDeath); detection -&gt; 0. Trust, suspicion (history), affection,
+        /// energy and hunger stay. There is no control floor any more. The arguments are only logged.
         /// </summary>
-        public void ResetForIdentity(int identityIndex, int teaDeaths)
+        public void ResetForIdentity(int identityIndex, int teaDeaths = 0)
         {
             var s = Settings;
-            ControlFloor = s.ControlFloor(teaDeaths);
-            Set(NpcStat.Trust, s.TrustStart(identityIndex), true);
-            Set(NpcStat.Suspicion, 0f, true);
+            Set(NpcStat.Control, Mathf.Min(Get(NpcStat.Control), s.controlCapOnDeath), true);
+            Set(NpcStat.Anxiety, Mathf.Min(Get(NpcStat.Anxiety), s.anxietyCapOnDeath), true);
             Set(NpcStat.Detection, 0f, true);
-            Set(NpcStat.Anxiety, 0f, true);
-            Set(NpcStat.Control, ControlFloor, true);
             warned = false;
-            maxLatched = false;
-            flickering = false;
-            StoryLog.Info($"[Story] state: new identity #{identityIndex} (trust {Get(NpcStat.Trust):0}, control floor {ControlFloor:0}, affection kept {Get(NpcStat.Affection):0}).");
+            if (Get(NpcStat.Control) < 100f) controlMaxLatched = false;
+            StoryLog.Info($"[Story] state: identity #{identityIndex}: control {Get(NpcStat.Control):0} / anxiety {Get(NpcStat.Anxiety):0} " +
+                          $"(capped), trust {Get(NpcStat.Trust):0} and affection {Get(NpcStat.Affection):0} kept.");
         }
-
-        /// <summary>Set the control floor without touching the other stats (loading a save).</summary>
-        public void SetControlFloor(float floor) => ControlFloor = Mathf.Clamp(floor, 0f, 100f);
 
         /// <summary>
         /// KuriStateSystem 3.4 (interface for the P2 task board): one of her assigned tasks was finished. expected = T
@@ -753,7 +743,9 @@ namespace FarmSide.Story
                 lastActivity = input.Activity;
                 if (input.Activity != null && input.ActivityResetsHunger) Set(NpcStat.Hunger, 0f);
             }
-            Add(NpcStat.Hunger, (s.hungerRate + input.ActivityHungerRate) * dt);
+            // D3-A (D-04): hunger per game hour of normal flow; a clock jump (sleep, clock jump) adds nothing.
+            if (!input.ClockJumped) Add(NpcStat.Hunger, s.hungerPerGameHour * Mathf.Max(0f, input.GameHours));
+            Add(NpcStat.Hunger, input.ActivityHungerRate * dt);
 
             // ---- affection: passive while she does something and the player is near (not in Day 1-2) ----
             bool working = input.Activity != null && !asleep && !input.IsMoving;
@@ -790,6 +782,8 @@ namespace FarmSide.Story
                     Set(NpcStat.Detection, 0f, true);
                     warned = false;
                     Emit("story:caught");
+                    // D3-A (D-04): one discovery = one control step; nothing else raises control.
+                    Add(NpcStat.Control, s.controlPerDiscovery);
                 }
                 else if (d <= 0f)
                 {
@@ -802,14 +796,6 @@ namespace FarmSide.Story
                 warned = false;
             }
 
-            // ---- control: integral of suspicion above 30 (Day 3+ only) ----
-            if (Phase == StatPhase.Free)
-            {
-                float from = s.controlSuspicionFrom;
-                float over = Mathf.Max(0f, Get(NpcStat.Suspicion) - from) / Mathf.Max(1f, 100f - from);
-                if (over > 0f) Add(NpcStat.Control, s.controlRate * over * dt);
-            }
-
             // ---- settled sessions: fixed values ----
             if (settled)
             {
@@ -818,6 +804,17 @@ namespace FarmSide.Story
                 Set(NpcStat.Control, 0f, true);
                 Set(NpcStat.Detection, 0f, true);
             }
+
+            // ---- D3-A: control reached 100 (once; again after it dropped below 100, e.g. death protection) ----
+            if (Get(NpcStat.Control) >= 100f)
+            {
+                if (!controlMaxLatched)
+                {
+                    controlMaxLatched = true;
+                    Emit(SignalControlMax);
+                }
+            }
+            else controlMaxLatched = false;
 
             // ---- legacy threshold signals (scene light flicker, P2 contract) ----
             float susp = Get(NpcStat.Suspicion);

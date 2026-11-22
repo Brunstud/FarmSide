@@ -89,7 +89,7 @@ namespace FarmSide.Story
 
             for (int i = 0; i < NpcStateModel.StatCount; i++)
                 data.stats.Add(new SaveStat { name = NpcKeys.Stats[i], value = state.Get((NpcStat)i) });
-            data.controlFloor = state.ControlFloor;
+            data.controlFloor = 0f;   // D3-A: no control floor any more (field kept, ignored on load)
             if (identity != null)
             {
                 data.hasIdentity = true;
@@ -215,16 +215,14 @@ namespace FarmSide.Story
 
         /// <summary>
         /// P1: stats from the file; removed v1 stats (longing, mask_crack, stored mood) are dropped with a warning; stats
-        /// the file lacks take the defaults of the current identity (trust start, control floor).
+        /// the file lacks take the start defaults (D3-A: no trust step, no control floor).
         /// </summary>
         static void ApplyStats(StorySaveData data, NpcStateModel state, SunshineIdentity run)
         {
             if (data.stats == null || data.stats.Count == 0) return;   // no stats in the file: the model keeps its values
             var s = state.Settings;
             int index = run != null ? run.CurrentIndex : s.firstPlayerIndex;
-            int teaDeaths = run != null ? run.TeaDeaths : 0;
-            float floor = data.version >= 2 ? data.controlFloor : s.ControlFloor(teaDeaths);
-            state.SetControlFloor(floor);
+            // D3-A: no control floor; old files' controlFloor is ignored (no save migration: every launch is a new game).
 
             var seen = new HashSet<string>(StringComparer.Ordinal);
             var dropped = new List<string>();
@@ -250,13 +248,12 @@ namespace FarmSide.Story
                 var stat = (NpcStat)i;
                 if (seen.Contains(NpcKeys.Stats[i])) continue;
                 if (stat == NpcStat.Affection) continue;   // P1-a patch: keep the run's affection
-                float v = stat == NpcStat.Trust ? s.TrustStart(index) : stat == NpcStat.Control ? floor : s.Start(stat);
+                float v = s.Start(stat);
                 state.Set(stat, v, true);
                 defaulted.Add(NpcKeys.Stats[i]);
             }
             if (defaulted.Count > 0 && data.stats != null && data.stats.Count > 0)
                 StoryLog.Warn($"[Story] save (version {data.version}): no value for {string.Join(", ", defaulted)}; using the defaults of identity #{index}.");
-            if (state.Get(NpcStat.Control) < floor) state.Set(NpcStat.Control, floor, true);
         }
 
         // ------------------------------------------------------------------ values

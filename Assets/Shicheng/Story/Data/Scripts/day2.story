@@ -2,9 +2,9 @@
 # Entry: d2_wake, started by the chain after Day 1's sleep transition (d1.done; SleepController already set day = 2).
 # Every beat is a once story task chained by d2.* keys. Story beats are Fixed: each beat (and each step of the night
 # investigation) jumps the clock (StoryMasterOutline 0.1).
-# R1 pacing (Docs/Pacing_Plan.md, Progress_R1.md): two free-time blocks (free_time, 1 game minute per real second):
-# morning 08:30 -> 10:30 at the sheep pen, afternoon 15:00 -> 18:00 resting in her study. Nominal hours: D2-01 08:30,
-# D2-02 10:30, D2-03 11:30, D2-04 13:00 -> 15:00, D2-05 18:00. Harvest / cooking / serving wait for one summary signal
+# R1 pacing (Docs/Pacing_Plan.md, Progress_R1.md): two free-time blocks (free_time, the one flow speed: NpcStatsConfig freeClockMinPerSec = 3 game minutes per real second):
+# morning 08:30 -> 10:30 at the sheep pen, afternoon 12:00 -> 18:00 resting in her study (D3-A). Nominal hours: D2-01 08:30,
+# D2-02 10:30, D2-03 11:00, D2-04 11:30 -> 12:00, D2-05 18:00. Harvest / cooking / serving wait for one summary signal
 # each (task_done:harvest, cooked:dish, served:dish). D2-01 raises day_start:2 (Yunfan decides which room items reset).
 # From D2-05 on nothing changes except the fireside echo reading seen.task_done.harvest.
 # Lines: English, invite never command, say where things are, no pointing, no demonstrations (KuriCharacterBible 2.2 / 26 / 27).
@@ -72,7 +72,7 @@ task d2_wake once when d1.done and !d2.wake
   look none
 end
 
-# ---------------------------------------------------------------- R1 上午自由时间 08:30 → 10:30（Flow，现实 2 分钟）
+# ---------------------------------------------------------------- R1 上午自由时间 08:30 → 10:30（Flow，3 游戏分钟/秒，现实约 40 秒）
 # 不领路：她自己先去羊圈（放手让玩家自己行动，本身就是信任）。提前到羊圈找她 → 立即开始照顾小羊（D2-02）；
 # 10:30 还没来 → 她走来找玩家，温柔地邀请一起去看小羊。不瞬移玩家，不连续催促。
 
@@ -129,14 +129,14 @@ task d2_sheep once when d2.morning_done and !d2.sheep_done
   set d2.sheep_done true
 end
 
-# ---------------------------------------------------------------- D2-03 收获 11:30
+# ---------------------------------------------------------------- D2-03 收获 11:00
 # R1：只依赖一个汇总信号 task_done:harvest（Zijian 的农田）。玩家可能在自由时间里就收完了：先检查，已完成就跳过教学。
 # 不再要求两样都拿在手上（玩家可以带自己收的菜，也可以用冰箱里的），去厨房的 lead 没有 require。
 
 line L_d2_harvest_nudge "[fun]Just grab them by the leaves and give a little tug~ Carrots and tomatoes!" tone="encouraging, light"   # 抓住叶子轻轻一拔就好~ 胡萝卜和番茄！
 
 task d2_harvest once when d2.sheep_done and !d2.harvest_done
-  clock jump 11.5 3
+  clock jump 11 3
   if seen.task_done.harvest
     # R1 可选任务回响：自由时间里已经收好了
     face player
@@ -161,7 +161,7 @@ task d2_harvest once when d2.sheep_done and !d2.harvest_done
   set d2.harvest_done true
 end
 
-# ---------------------------------------------------------------- D2-04 做饭、吃饭 13:00 → 15:00（口头一步一步指导，不示范）
+# ---------------------------------------------------------------- D2-04 做饭、吃饭 11:30 → 12:00（口头一步一步指导，不示范）
 # R1：切菜（chopped:carrot / chopped:tomato）→ 烹饪只等 cooked:dish → 洗两只盘子 → 上桌只等 served:dish → 共进午餐（原样）。
 # 真实的烹饪互动（下锅、开火、搅拌）照旧由厨房提供，剧情只是不逐步等待。
 
@@ -175,7 +175,7 @@ line L_d2_lunch_come "[shy]Come sit with me? The food's getting cold~" tone="sof
 line L_d2_cook_fridge "[fun]There's carrot and tomato in the fridge too~" tone="helpful, light"   # 冰箱里也有胡萝卜和番茄哦~
 
 task d2_lunch once when d2.harvest_done and !d2.lunch_done
-  clock jump 13 3
+  clock jump 11.5 3
   goto kitchen_counter
   face player
   look player
@@ -223,8 +223,8 @@ task d2_lunch once when d2.harvest_done and !d2.lunch_done
   say L_d2_lunch_more "[joy]Hehe. Eat up! There's plenty more in the pot." tone="bright again, quickly cheerful"   # 嘿嘿。多吃点！锅里还有好多。
   act eat 6
   reward affection 8
-  # R1：午餐结束 15:00
-  clock jump 15 3
+  # D3-A：午餐结束 12:00（不再占 13:00–15:00）
+  clock jump 12 3
   pose stand
   set d2.lunch_done true
 end
@@ -235,7 +235,7 @@ task d2_fridge_hint priority=reaction interrupt=story cooldown=20 on=npc:click w
   say L_d2_cook_fridge
 end
 
-# ---------------------------------------------------------------- R1 下午自由时间 15:00 → 18:00（Flow，现实 3 分钟）
+# ---------------------------------------------------------------- R1 下午自由时间 12:00 → 18:00（Flow，3 游戏分钟/秒，现实 2 分钟）
 # 她有点累，去书房坐着休息；玩家独处，可以整理房屋、浇花、探索，有机会注意到异常。进书房 = 心声；3 秒后还在里面 = 硬闯，
 # 她温和地把玩家领出来（reactions.story：react_study_resting / react_study_intrude / study_walk_out），自由时间继续。
 # 在书房里不算「找到她」（no_contact_in=study）；在门口等处被她看见、或点击她 = 找到她。两个出口都接 D2-05。
@@ -245,7 +245,7 @@ task d2_afternoon once when d2.lunch_done and !d2.afternoon_done
   look player
   say L_d2_free_intro_pm "[shy]Mm… I'm a little tired. I think I'll rest in my study for a while. Make yourself at home~" tone="soft, a little sleepy, content"   # 嗯……我有点累了。我去书房休息一会儿。你随意哦~
   look none
-  free_time d2_afternoon from=15 to=18 at=study_room act=rest pose=sit no_contact_in=study on_contact=d2_afternoon_found on_timeout=d2_afternoon_invite
+  free_time d2_afternoon from=12 to=18 at=study_room act=rest pose=sit no_contact_in=study on_contact=d2_afternoon_found on_timeout=d2_afternoon_invite
   set d2.afternoon_done true
 end
 
@@ -527,8 +527,8 @@ task d2_return once when d2.note_read and !d2.done
   if day < 3
     set day 3
   end
-  # Day 3 入口：时间开始流动（1 游戏分钟/秒）。TODO(P2)：D3-00 早安后第一次领路到任务板（task_board_kuri）
-  clock flow 1
+  # Day 3 入口：D3-A 起时间流速由代码设置——进入自由模式（day >= 3）时 NpcDirector 以 NpcStatsConfig 的 freeClockMinPerSec（3 游戏分钟/秒）开始流动，这里不再写死。
+  # TODO(P2)：D3-00 早安后第一次领路到任务板（task_board_kuri）
   set d2.done true
 end
 

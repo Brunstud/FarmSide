@@ -16,6 +16,12 @@ namespace FarmSide.Story
     {
         public const double SecondsPerWord = 0.4;
 
+        /// <summary>
+        /// D3-A: a flowing talk (the Day 1 stargazing) estimated longer than this many real seconds gets a validator
+        /// warning: at 3 game min/s 21:00 -> 03:00 is about 120 s, so the lines should be shortened.
+        /// </summary>
+        public const double WarnSeconds = 110.0;
+
         static readonly Regex Tags = new Regex(@"\[[^\]]*\]", RegexOptions.Compiled);
 
         public sealed class Result
@@ -37,6 +43,8 @@ namespace FarmSide.Story
             public float EndHour => HasStart ? (float)(((StartHour + GameHours) % 24.0 + 24.0) % 24.0) : float.NaN;
             /// <summary>True when the talk outlasts until= (the clock stops at until=, the talk goes on).</summary>
             public bool PastUntil => HasStart && GameHours > StoryClock.Forward(StartHour, UntilHour) + 1e-6;
+            /// <summary>D3-A: longer than <see cref="WarnSeconds"/> real seconds (shorten the lines).</summary>
+            public bool TooLong => Seconds > WarnSeconds;
 
             public override string ToString() =>
                 $"{Task.Id}: ~{Seconds:0} s talk ({Words} words x {SecondsPerWord:0.#} s + {WaitSeconds:0} s waits) at {MinutesPerSecond:0.##} min/s" +
@@ -66,7 +74,7 @@ namespace FarmSide.Story
             var r = new Result
             {
                 Task = task, Flow = flow, UntilHour = flow.Until.Value,
-                MinutesPerSecond = flow.MinutesPerSecond > 0 ? flow.MinutesPerSecond : 1f,
+                MinutesPerSecond = flow.MinutesPerSecond > 0 ? flow.MinutesPerSecond : StoryClock.FlowMinutesPerSecond,
             };
             for (int i = flowIndex - 1; i >= 0; i--)
                 if (task.Steps[i] is ClockStep j && j.Mode == ClockStep.Kind.Jump) { r.StartHour = j.Hour; break; }

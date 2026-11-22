@@ -13,11 +13,12 @@
 # Signals from teammates are listed in Docs/Day1_BeatSheet.md ("需要队友的信号").
 # R1 pacing (Docs/Pacing_Plan.md, Progress_R1.md): the light and the indoor plants are optional; the walk goes
 # sheep_fence (action point) -> farm_junction (waypoint, "lead ... via") -> farm_field; sowing one crop is enough; an
-# afternoon free-time block 14:30 -> 17:30 (free_time, 1 game minute per real second) follows the field lesson. Optional
-# tasks get a one-line echo later (if seen.* / did.*).
-# R2-P1 (Playtest_R2): the stargazing clock flows at 2 game minutes per real second (the only exception to 1 min/s)
-# from the moment the talk starts until she has finished (clock flow 2 until=1: it stops at 01:00 at the latest, the
-# talk goes on); no jump afterwards and no jump back at the good night. The walk home goes stargazing_kuri ->
+# afternoon free-time block 14:30 -> 17:30 (free_time; D3-A: the one flow speed, NpcStatsConfig freeClockMinPerSec =
+# 3 game minutes per real second, about 1 real minute) follows the field lesson. Optional tasks get a one-line echo later
+# (if seen.* / did.*).
+# D3-A: the stargazing clock flows at the same speed (clock flow until=3, no speed of its own) from the moment the
+# talk starts until she has finished; it stops at 03:00 at the latest (past midnight is fine; later it gets light), the talk goes on. At the
+# good night the clock jumps to 23:30 only when it is still earlier. The walk home goes stargazing_kuri ->
 # stargaze_return (waypoint) -> farmhouse_door (waypoint) -> bed_side. D1-03 ends with her mentioning the list of small
 # daily things on the board by the door (task_board_kuri; the Day 3 task board, not built yet).
 
@@ -358,11 +359,11 @@ task d1_stars once when d1.graves_done and !d1.stars_done
   # 玩家抬头（俯仰角 ≥ 45° 持续 3 秒）时 PlayerGazeProbe 发出 player:look_up；45 秒没抬头就轻轻提醒（最多 2 次），之后照常继续
   wait_signal player:look_up timeout=45 else=L_d1_stars_look nudges=2
   emit bgm:stargazing
-  # R2-P1：对话开始时（玩家抬头之后）时钟以 2 游戏分钟/秒流动（只有观星这一处例外），星空随时钟旋转（Main 的 StarField）。
-  # 以她把话说完为准（最后是玩家心声 "…I'm getting sleepy."）；上限 01:00（她最晚入睡的时间），到了就停住，对话照常说完。
-  # 台词 + 停顿估算约 90 秒 → 21:00 起约 3 游戏小时，结束在 00:00 前后（校验器按每词 0.4 s + wait 估算，超过 01:00 给警告）。
-  # 停顿比 R1 长（原 5/6/6/5/6/3 秒）：躺着看星星转动的安静时刻，台词一句不改。
-  clock flow 2 until=1
+  # D3-A：对话开始时（玩家抬头之后）时钟以全游戏统一流速流动（NpcStatsConfig freeClockMinPerSec，默认 3 游戏分钟/秒），
+  # 星空随时钟旋转（Main 的 StarField）。以她把话说完为准（最后是玩家心声 "…I'm getting sleepy."）；硬上限 03:00（会跨午夜，再晚天就亮了），
+  # 到了就停住，对话照常说完。3 分钟/秒下 21:00→03:00 约 120 秒；校验器按每词 0.4 s + wait 估算，超过 110 秒给警告（该缩短台词 / 停顿了）。
+  # 现状：台词 + 停顿估算约 90 秒（R2-P1 的长停顿）；R1 的停顿 5/6/6/5/6/3 秒约 47 秒。
+  clock flow until=3
   wait 8
   say L_d1_stars_names "[joy]See the bright one, just above the trees? I call it Biscuit. And the tiny one beside it is Crumb." tone="playful, dreamy"   # 看到树梢上那颗最亮的吗？我叫它饼干。旁边那颗小小的叫饼干屑。
   wait 14
@@ -387,7 +388,10 @@ end
 # ---------------------------------------------------------------- D1-09 晚安
 
 task d1_goodnight once when d1.stars_done and !d1.goodnight
-  # R2-P1：不跳时间——晚安发生在观星结束的时刻（约 00:00，最晚 01:00）。原来的 clock jump 22 会落后两小时以上而绕一整天，已删除。
+  # 观星最晚停在 03:00（可能已过午夜）。晚安时只有在 12:00–23:30 之间才跳到 23:30；过了午夜（0–3 点）不跳，否则会向前跳一整天。
+  if hour >= 12 and hour < 23.5
+    clock jump 23.5
+  end
   # 返回路线：stargazing_kuri → stargaze_return（途经点，不停；避免沿屋角贴墙走）→ farmhouse_door（农舍入口，途经点）→ bed_side
   lead stargaze_return via else=L_d1_lead_wait catchup=L_d1_lead_back
   lead farmhouse_door via else=L_d1_lead_wait catchup=L_d1_lead_back

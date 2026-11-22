@@ -23,7 +23,7 @@ namespace FarmSide.Story
         public readonly RoutineData Data;
         public readonly NpcStatsSettings Settings;
 
-        /// <summary>Game minutes per real second (converts activity durations). Null or &lt;= 0 = Settings.idleMinutesPerSecond.</summary>
+        /// <summary>Game minutes per real second (converts activity durations). Null or &lt;= 0 = Settings.freeClockMinPerSec (D3-A).</summary>
         public Func<float> MinutesPerSecond;
         /// <summary>Clear sky for "clear" windows (stargaze). Null = always clear.</summary>
         public Func<bool> ClearSky;
@@ -171,7 +171,7 @@ namespace FarmSide.Story
         float Seconds(float gameMinutes)
         {
             float mps = MinutesPerSecond != null ? MinutesPerSecond() : 0f;
-            if (!(mps > 0f)) mps = Settings.idleMinutesPerSecond > 0f ? Settings.idleMinutesPerSecond : 1f;
+            if (!(mps > 0f)) mps = Settings.freeClockMinPerSec > 0f ? Settings.freeClockMinPerSec : StoryClock.DefaultFlowMinutesPerSecond;
             return Math.Max(1f, gameMinutes / mps);
         }
 

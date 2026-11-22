@@ -53,6 +53,7 @@ namespace FarmSide.Story.Runtime
         void OnDisable()
         {
             if (Instance == this) Instance = null;
+            if (followMode && Core != null) Core.Suspended = false;
         }
 
         void Start()
@@ -105,6 +106,76 @@ namespace FarmSide.Story.Runtime
         /// <summary>Seconds the body owner's current wait has been running (auto advance clock).</summary>
         public double AutoWaited => timer.WaitingFor(Time.timeAsDouble);
 
+        // ------------------------------------------------------------------ Debug-lite: routine switch, interrupt, follow mode
+
+        bool followMode, routineBeforeFollow;
+
+        public bool FollowMode => followMode;
+        public bool RoutineOn => director != null && director.routineEnabled;
+
+        /// <summary>"Routine On/Off · Follow On/Off" for the panels.</summary>
+        public string ModeText => $"Routine {(RoutineOn ? "On" : "Off")} · Follow {(followMode ? "On" : "Off")}";
+
+        /// <summary>Routine switch. Off also stops the running activity at once. Ignored while Follow Mode owns it.</summary>
+        public void SetRoutine(bool on)
+        {
+            if (!Ready || followMode || director.routineEnabled == on) return;
+            director.routineEnabled = on;
+            if (!on) Core.InterruptRoutine();
+            Report("routine " + (on ? "on" : "off"));
+        }
+
+        /// <summary>Interrupt Routine button: stop the current activity (walk, wait, pose, label, props) and start nothing.</summary>
+        public void InterruptRoutine()
+        {
+            if (!Ready) return;
+            if (followMode) { Report("follow mode is on: nothing to interrupt"); return; }
+            bool had = Core.InterruptRoutine();
+            director.HoldRoutine(5f);   // with Routine On she picks her next activity after 5 s, not in the same frame
+            Report(had ? "routine interrupted" : "no routine activity running");
+        }
+
+        /// <summary>
+        /// Call before any panel action that can start a Story / Reaction task: leaves Follow Mode and stops the routine
+        /// activity at once (no "wait until the routine is done").
+        /// </summary>
+        public void BeforeStart()
+        {
+            if (!Ready) return;
+            if (followMode) SetFollowMode(false);
+            Core.InterruptRoutine();
+        }
+
+        /// <summary>
+        /// Follow Mode: interrupt everything (routine / reaction / story movement), suspend the director and only follow the
+        /// player (NPCFollowPlayer, follow distance from NPCMotor.tuning). Off: back to the Routine switch from before, she stops.
+        /// </summary>
+        public void SetFollowMode(bool on)
+        {
+            if (!Ready || followMode == on) return;
+            var actor = director.actor;
+            if (on)
+            {
+                routineBeforeFollow = director.routineEnabled;
+                director.routineEnabled = false;
+                actor.StopSpeaking();
+                Core.AbortAll();
+                actor.ForceClearBody();
+                Core.Suspended = true;
+                followMode = true;
+                actor.SetFollow(true);
+            }
+            else
+            {
+                followMode = false;
+                actor.SetFollow(false);   // NPCFollowPlayer.OnDisable stops her where she stands
+                Core.Suspended = false;
+                director.routineEnabled = routineBeforeFollow;
+            }
+            timer.Reset();
+            Report("follow mode " + (on ? "on" : "off"));
+        }
+
         // ------------------------------------------------------------------ actions
 
         /// <summary>Skip Current Step: satisfy the owner's wait (signals / keys / teleport / clock), or skip the step.</summary>
@@ -137,6 +208,7 @@ namespace FarmSide.Story.Runtime
                     Raise(string.IsNullOrEmpty(signalOverride) ? action.Signal : signalOverride, report);
                     break;
                 case WaitActionKind.SetKey:
+                    BeforeStart();
                     WaitInspector.ApplyKey(action, Core.Board);
                     director.State?.WriteTo(Core.Board);
                     if (report) Report(action.ToString());
@@ -146,6 +218,7 @@ namespace FarmSide.Story.Runtime
                     break;
                 case WaitActionKind.JumpHour:
                     if (GameClock.I == null) { Report("no GameClock"); return; }
+                    BeforeStart();
                     GameClock.I.JumpTo(action.Hour, 1f);
                     if (report) Report("clock → " + StoryClock.Format(action.Hour));
                     break;
@@ -158,6 +231,7 @@ namespace FarmSide.Story.Runtime
         public void Raise(string signal, bool report = true)
         {
             if (string.IsNullOrEmpty(signal)) return;
+            BeforeStart();
             StorySignalLog.RaiseAs(StorySignalLog.Source.Panel, signal.Trim());
             if (report) Report("sent " + signal.Trim());
         }
@@ -209,6 +283,7 @@ namespace FarmSide.Story.Runtime
         public string JumpTo(string taskId, bool prepare = true)
         {
             if (!Ready) return null;
+            BeforeStart();
             director.actor.StopSpeaking();
             string summary = Core.JumpToTask(taskId, prepare);
             timer.Reset();

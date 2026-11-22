@@ -6,6 +6,12 @@ namespace FarmSide.Story
     /// <summary>Director layers, highest priority first.</summary>
     public enum Layer { None = -1, Story = 0, Reaction = 1, Routine = 2 }
 
+    /// <summary>Debug: optional body capability for a forced, complete clean-up (stop, stand up, label, hands).</summary>
+    public interface IDebugBodyActor
+    {
+        void ForceClearBody();
+    }
+
     /// <summary>
     /// Preemption rules as pure functions (unit tested):
     ///   Story &gt; Reaction &gt; Routine, except a reaction with interrupt=story outranks the story layer.
@@ -61,6 +67,11 @@ namespace FarmSide.Story
         public readonly TaskRunner Story, Reaction, Routine;
         /// <summary>R2-P1: Day 1-2 bedtime constraint (counts outside the runners, so pauses never restart it).</summary>
         public readonly BedtimeCurfew Bedtime = new BedtimeCurfew();
+        /// <summary>
+        /// D3-B: the chase core. While active it holds the Story layer (no new story task auto-starts, ordinary reactions
+        /// and the routine wait); it is ticked after the story runner whenever the Story layer owns the body.
+        /// </summary>
+        public readonly ChaseTask Chase;
 
         /// <summary>Returns the routine task that should run now (same instance while unchanged), or null.</summary>
         public Func<StoryTask> RoutineProvider;
@@ -105,6 +116,7 @@ namespace FarmSide.Story
             // P3a: signals that arrive while a story / reaction task is paused are kept and delivered on resume.
             Story.BufferWhilePaused = true;
             Reaction.BufferWhilePaused = true;
+            Chase = new ChaseTask(this);
         }
 
         StoryClock clock;
@@ -139,7 +151,7 @@ namespace FarmSide.Story
 
         TaskRunner Make(string name)
         {
-            var r = new TaskRunner(Library, Board, Actor) { Name = name };
+            var r = new TaskRunner(Library, Board, Actor) { Name = name, Owner = this };
             r.Emitted += s =>
             {
                 Bedtime.OnSignal(s, Actor.Now, Board);   // R2-P1: armed in the same frame (the bus echo is ignored)
@@ -147,6 +159,14 @@ namespace FarmSide.Story
             };
             r.TaskEnded += (task, state) => OnTaskEnded(r, task, state);
             return r;
+        }
+
+        /// <summary>D3-B: a signal sent by the director itself (the chase), the same way as a script emit.</summary>
+        internal void EmitSystem(string signal)
+        {
+            StoryLog.Info($"[Story]   emit {signal}");
+            Bedtime.OnSignal(signal, Actor.Now, Board);
+            Emitted?.Invoke(signal);
         }
 
         public TaskRunner RunnerOf(Layer layer)
@@ -221,15 +241,59 @@ namespace FarmSide.Story
 
         // ------------------------------------------------------------------ tick
 
+        /// <summary>
+        /// Debug (Follow Mode): while true no layer starts, ticks or arbitrates (the body belongs to the debug behaviour).
+        /// Leaving it drops the signal triggers recorded meanwhile, so nothing fires late.
+        /// </summary>
+        public bool Suspended
+        {
+            get => suspended;
+            set
+            {
+                if (suspended == value) return;
+                suspended = value;
+                if (!value) triggers.Clear();
+            }
+        }
+        bool suspended;
+
+        /// <summary>
+        /// Debug: stop the routine activity at once (even mid-activity: sleeping, acting) and clean up the body when it
+        /// owned it (walk stopped, pose stood up, label / hands cleared). A story / reaction that owns the body is not touched.
+        /// Returns true when a routine task was running.
+        /// </summary>
+        public bool InterruptRoutine()
+        {
+            bool had = Routine.IsActive;
+            Routine.Abort();
+            savedBody.Remove(Layer.Routine);
+            if (ActiveLayer == Layer.Routine)
+            {
+                ActiveLayer = Layer.None;
+                SwitchingTo = Layer.None;
+                if (Actor is IDebugBodyActor debugBody) debugBody.ForceClearBody();
+                else Actor.ResetBody();
+                LayerChanged?.Invoke(Layer.Routine, Layer.None);
+            }
+            else if (SwitchingTo == Layer.Routine) SwitchingTo = Layer.None;
+            return had;
+        }
+
         public void Tick()
         {
-            TickLayers();
-            Bedtime.Tick(Actor.Now, Board);   // R2-P1
+            if (!suspended)
+            {
+                TickLayers();
+                Bedtime.Tick(Actor.Now, Board);   // R2-P1
+            }
             // R1: count the story's flowing window first, so a window that just reached its end freezes the clock this frame.
             var window = Story.IsActive ? Story.ClockWindow : null;
             window?.Advance(Actor.Now, Clock);
             Clock?.Tick(Actor.Now, ClockFreezer, window);   // P3a: time=frozen while such a task is active
         }
+
+        /// <summary>D3-B: a running chase counts as an active story (it owns the body on the Story layer). Read live.</summary>
+        bool StoryOwnsBody => Story.IsActive || Chase.IsActive;
 
         void TickLayers()
         {
@@ -241,7 +305,7 @@ namespace FarmSide.Story
             bool offstage = Stage.IsOffstage(Actor);
 
             // 1. candidates
-            if (AutoRunStory && !Story.IsActive)
+            if (AutoRunStory && !Story.IsActive && !Chase.IsActive)
             {
                 var t = FindEligible(TaskPriority.Story);
                 if (t != null) StartTask(Story, t);
@@ -255,11 +319,11 @@ namespace FarmSide.Story
                 {
                     // An idle reaction layer takes any allowed candidate; a busy one only an interrupt=story one.
                     var t = FindEligible(TaskPriority.Reaction, c =>
-                        Arbiter.CanStartReaction(Story.IsActive, running, runningInterrupts, c.InterruptStory) != Arbiter.ReactionDecision.Reject &&
+                        Arbiter.CanStartReaction(StoryOwnsBody, running, runningInterrupts, c.InterruptStory) != Arbiter.ReactionDecision.Reject &&
                         (!offstage || !NeedsBody(c)));
                     if (t != null)
                     {
-                        var decision = Arbiter.CanStartReaction(Story.IsActive, running, runningInterrupts, t.InterruptStory);
+                        var decision = Arbiter.CanStartReaction(StoryOwnsBody, running, runningInterrupts, t.InterruptStory);
                         if (decision == Arbiter.ReactionDecision.ReplaceCurrent)
                         {
                             StoryLog.Info($"[Story] reaction '{t.Id}' (interrupt=story) replaces '{Reaction.Task.Id}'");
@@ -293,7 +357,7 @@ namespace FarmSide.Story
             }
 
             // 2. arbitration
-            var wanted = Arbiter.Active(Story.IsActive, Reaction.IsActive, Reaction.IsActive && Reaction.Task.InterruptStory, Routine.IsActive);
+            var wanted = Arbiter.Active(StoryOwnsBody, Reaction.IsActive, Reaction.IsActive && Reaction.Task.InterruptStory, Routine.IsActive);
             if (wanted == ActiveLayer)
             {
                 // The reason to switch went away (e.g. the reaction ended while the owner was finishing its line).
@@ -346,6 +410,13 @@ namespace FarmSide.Story
 
             // 3. run the owner
             ActiveRunner?.Tick();
+
+            // D3-B: the chase moves her body only while the Story layer owns it (an interrupt=story reaction suspends it).
+            if (Chase.IsActive)
+            {
+                if (ActiveLayer == Layer.Story && SwitchingTo == Layer.None) Chase.Tick();
+                else Chase.Suspend();
+            }
         }
 
         // ------------------------------------------------------------------ P1-b: body use
@@ -541,6 +612,7 @@ namespace FarmSide.Story
         /// </summary>
         public void AbortAll()
         {
+            Chase.Stop("director abort");   // D3-B
             Story.Abort();
             Reaction.Abort();
             Routine.Abort();

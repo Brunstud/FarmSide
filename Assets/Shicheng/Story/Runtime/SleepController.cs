@@ -12,7 +12,7 @@ namespace FarmSide.Story.Runtime
     ///   sleep:request  -&gt; sleep (forced; the Day 1-2 bedtime constraint).
     ///   vision:drowsy  -&gt; the view edges darken slowly (until sleep / player_awake).
     /// Sleep: sleep:start -&gt; eyes close (the menu's VrEyeTransition when it is available, otherwise an own one with the
-    /// same fader) -&gt; GameClock to the next 08:30, blackboard day + 1, player to WakeSpawn -&gt; player_awake while still
+    /// same fader) -&gt; GameClock to the next 08:30 (D3-A: NpcDirector.ObserveDay settles the 08:00 passed: day + day_tick), player to WakeSpawn -&gt; player_awake while still
     /// black (so the good-morning reaction can place her) -&gt; eyes open.
     /// </summary>
     [DisallowMultipleComponent]
@@ -83,15 +83,24 @@ namespace FarmSide.Story.Runtime
         /// <summary>Ask for sleep (forced = the story's sleep:request).</summary>
         public SleepDecision Request(bool forced)
         {
-            var decision = SleepRules.Decide(IsSleeping, forced, Hour, Board);
+            // D3-A (D-03): Day 3+ free mode uses the 22:00-08:00 window and SleepBlocked; Day 1-2 rules are unchanged.
+            bool free = director != null && director.Phase == StatPhase.Free;
+            bool blocked = director != null && director.SleepBlocked;
+            var decision = SleepRules.Decide(IsSleeping, forced, Hour, Board, free, blocked);
             switch (decision)
             {
+                case SleepDecision.Blocked:
+                    Debug.Log("[Sleep] SleepBlocked (danger tea / chase): not now.", this);
+                    StorySignalLog.RaiseSystem(SleepRules.SignalTooEarly);   // inner voice only (react_bed_early)
+                    break;
                 case SleepDecision.Locked:
                     Debug.Log("[Sleep] bed_locked: the bed refuses.", this);
                     StorySignalLog.RaiseSystem(SleepRules.SignalRefused);
                     break;
                 case SleepDecision.TooEarly:
-                    Debug.Log($"[Sleep] {StoryClock.Format(Hour)} is too early to sleep (22:00, or set sleep.allowed).", this);
+                    Debug.Log(free
+                        ? $"[Sleep] {StoryClock.Format(Hour)} is outside the Day 3 sleep window (22:00-08:00)."
+                        : $"[Sleep] {StoryClock.Format(Hour)} is too early to sleep (22:00, or set sleep.allowed).", this);
                     StorySignalLog.RaiseSystem(SleepRules.SignalTooEarly);
                     break;
                 case SleepDecision.Held:
@@ -102,6 +111,20 @@ namespace FarmSide.Story.Runtime
                     break;
             }
             return decision;
+        }
+
+        bool afterDeath;
+
+        /// <summary>
+        /// D3-A (D-05): the Tea death = a sleep (no window check): eyes close, clock to the next 08:30 (day service),
+        /// WakeSpawn, she is warped to bed_side while still black. False when a sleep transition already runs.
+        /// </summary>
+        public bool SleepAfterDeath()
+        {
+            if (IsSleeping) return false;
+            afterDeath = true;
+            Begin(true);
+            return true;
         }
 
         void Begin(bool forced)
@@ -128,14 +151,17 @@ namespace FarmSide.Story.Runtime
             if (vignette != null) vignette.Clear(0f);
             float from = Hour;
             if (GameClock.I != null) GameClock.I.JumpTo(SleepRules.WakeHour, 0f);
+            // D3-A: the day service settles the 08:00 this jump passed (once; no more "day + 1" here).
+            if (director != null) director.ObserveDay();
             var board = Board;
-            if (board != null)
-            {
-                int day = SleepRules.NextDay(board);
-                board.Set(SleepRules.DayKey, day);
-                Debug.Log($"[Sleep] {StoryClock.Format(from)} -> {StoryClock.Format(SleepRules.WakeHour)}, day {day}.", this);
-            }
+            Debug.Log($"[Sleep] {StoryClock.Format(from)} -> {StoryClock.Format(SleepRules.WakeHour)}, day {(board != null ? board.GetInt(SleepRules.DayKey, 1) : 0)}.", this);
             MovePlayerToWakeSpawn();
+            if (afterDeath)
+            {
+                afterDeath = false;
+                // D-05 Tea: she is already standing by the bed when the eyes open (react_good_morning also warps her).
+                if (director != null && director.actor != null) director.actor.WarpToPoint("bed_side", true);
+            }
             double until = Time.realtimeSinceStartupAsDouble + blackSeconds;
             while (Time.realtimeSinceStartupAsDouble < until) yield return null;
             // Still black: the good-morning reaction may warp her next to the bed before the eyes open.
@@ -156,16 +182,43 @@ namespace FarmSide.Story.Runtime
             {
                 var marker = MenuFarmSpawn.FindDay1Marker(null);
                 if (marker == null) { Debug.LogWarning("[Sleep] No WakeSpawn marker; the player stays where they are.", this); return; }
-                if (!FinalePlayer.TeleportTo(marker.position, marker.forward))
-                {
-                    var desktop = FindAnyObjectByType<DesktopTestPlayer>();
-                    if (desktop != null) desktop.Teleport(marker.position, marker.eulerAngles.y);
-                }
+                TeleportPlayer(marker);
             }
             catch (System.Exception e)
             {
                 Debug.LogWarning("[Sleep] Could not move the player to WakeSpawn: " + e.Message, this);
             }
+        }
+
+        /// <summary>XR rig (FinalePlayer) or the desktop test player to a marker's position / facing.</summary>
+        public static void TeleportPlayer(Transform marker)
+        {
+            if (marker == null) return;
+            if (!FinalePlayer.TeleportTo(marker.position, marker.forward))
+            {
+                var desktop = FindAnyObjectByType<DesktopTestPlayer>();
+                if (desktop != null) desktop.Teleport(marker.position, marker.eulerAngles.y);
+            }
+        }
+
+        /// <summary>
+        /// D3-A: the player to a StoryPoints marker by id (e.g. PlayerSpawns/Chase1_Checkpoint). Prefers a configured
+        /// StoryPointPlacement, falls back to a GameObject of that name. False when none is found.
+        /// </summary>
+        public static bool TeleportPlayerToPoint(string pointId)
+        {
+            Transform marker = null;
+            foreach (var p in FindObjectsByType<StoryPointPlacement>(FindObjectsSortMode.None))
+                if (p != null && p.PointId == pointId && p.isActiveAndEnabled) { marker = p.transform; break; }
+            if (marker == null)
+            {
+                var go = GameObject.Find(pointId);
+                if (go != null) marker = go.transform;
+            }
+            if (marker == null) return false;
+            TeleportPlayer(marker);
+            Debug.Log($"[Sleep] player moved to '{pointId}'.");
+            return true;
         }
 
         /// <summary>The menu's eye transition when it is usable, else an own one (created once) with the same fade material.</summary>

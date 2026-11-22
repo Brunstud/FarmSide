@@ -21,9 +21,8 @@ MonoBehaviour:
     anxiety: 0
     firstPlayerIndex: 5
     trustFirst: 70
-    trustStepPerIdentity: 10
-    trustMin: 30
-    controlFloorPerTeaDeath: 20
+    controlCapOnDeath: 80
+    anxietyCapOnDeath: 80
     energyAwakePerHour: -5
     energySleepPerHour: 11
     sleepBelow: 10
@@ -31,7 +30,7 @@ MonoBehaviour:
     latestSleepHour: 1
     latestWakeHour: 8
     jumpStepHours: 0.25
-    hungerRate: 0.03
+    hungerPerGameHour: 6
     hungryAbove: 70
     noCookFrom: 22
     noCookUntil: 5
@@ -67,8 +66,7 @@ MonoBehaviour:
     detectionRange: 8
     detectionDecay: 20
     detectionWarnAt: 50
-    controlRate: 0.15
-    controlSuspicionFrom: 30
+    controlPerDiscovery: 15
     anxietyRate: 0.02
     togetherDistance: 6
     playerViewAngle: 110
@@ -106,4 +104,55 @@ MonoBehaviour:
     - tea
     - stargaze
     clearSkyKey: weather.clear
-    idleMinutesPerSecond: 0.5
+    freeClockMinPerSec: 3
+    bedtimeDrowsySeconds: 60
+    bedtimeSleepSeconds: 60
+    drowsyVignetteStrength: 0.85
+    drowsyVignetteSeconds: 25
+    chase:
+      visionRange: 25
+      visionAngle: 130
+      sightUpdateInterval: 0.2
+      loseSightSeconds: 6
+      catchDistance: 1
+      catchHoldSeconds: 0.4
+      caughtDelay: 1.2
+      approachStop: 0.6
+      prepareSeconds: 0.5
+      lookAroundMin: 2
+      lookAroundMax: 3
+      searchRadius: 5
+      searchPointsMin: 2
+      searchPointsMax: 3
+      searchSeconds: 10
+      legTimeout: 25
+      patrolPoints:
+      - farmhouse_door
+      - living_room
+      - kitchen_stove
+      - study_room
+      - bed_side
+      - basement_entrance
+      - farm_field
+      - sheep_pen
+      - barn
+      - cemetery
+      - stargazing_kuri
+      - maze_return_gate
+      guardPoints:
+      - guard_maze_exit
+      estateZone: estate
+      anxietyTierFrom:
+      - 34
+      - 67
+      - 100
+      tierSpeedRatio:
+      - 0.75
+      - 0.85
+      - 0.95
+      - 1.1
+      playerRefSpeed: 2
+      jogClipSpeed: 2.58
+      runClipSpeed: 3.72
+      chaseTurnSpeedScale: 0.7
+      chaseFastToWalkDistance: 0.6
