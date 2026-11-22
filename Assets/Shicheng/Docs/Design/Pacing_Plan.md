@@ -1,7 +1,7 @@
 # FarmSide · Day 1 / Day 2 剧情节奏优化方案
 
-> 状态：设计已定稿（2026-11-21，第一轮 VR 试玩后）。**尚未改代码和 `.story`**，实施顺序见 [TODO_Shicheng.md](TODO_Shicheng.md) 的 R1 / R2 两节。
-> 相关：[Playtest_R1.md](Playtest_R1.md)（14 项试玩反馈）、[Day1_BeatSheet.md](Day1_BeatSheet.md)、[Day2_BeatSheet.md](Day2_BeatSheet.md)、[StoryMasterOutline.md](StoryMasterOutline.md)
+> 状态：设计已定稿（2026-11-21，第一轮 VR 试玩后）。**尚未改代码和 `.story`**，实施顺序见 [TODO_Shicheng.md](../TODO_Shicheng.md) 的 R1 / R2 两节。
+> 相关：[Playtest_R1.md](../_Archive/Playtest_R1.md)（14 项试玩反馈）、[Day1_BeatSheet.md](Day1_BeatSheet.md)、[Day2_BeatSheet.md](Day2_BeatSheet.md)、[StoryMasterOutline.md](../StoryMasterOutline.md)
 
 ## 1. 设计原则
 
@@ -127,7 +127,7 @@ Day 1 清扫完成后，她提一下她列了一份日常小事，放在门边�
 D3-A：全游戏只有一个流速 NpcStatsConfig `freeClockMinPerSec`（默认 3 游戏分钟 / 秒），自由时间、观星与 Day 3+ 自由模式共用；Fixed 节拍时钟停住。
 
 
-## 10. 实施状态（S1 完成，2026-11-21；详见 [Progress_R1.md](Progress_R1.md)）
+## 10. 实施状态（S1 完成，2026-11-21；详见 [Progress_R1.md](../_Archive/Progress_R1.md)）
 
 **已实现**：`free_time` 自由时间块（接触 / 到点两个出口）、`seek player`、`lead … via`、`clock flow … until=`、书房心声与硬闯、四块自由时间的剧本、汇总信号（`task_done:harvest`、`task_done:cook_soup`、`served:dish`）、`day_start:2`、可选任务回响（除下面省略的）、Day 1 路线 `sheep_fence → farm_junction → farm_field`。
 

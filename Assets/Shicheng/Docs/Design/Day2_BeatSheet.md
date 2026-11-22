@@ -1,9 +1,9 @@
 # Day 2 节拍表（Beat Sheet）
 
-> 依据：[StoryMasterOutline.md](StoryMasterOutline.md) v0.3（0.2 台词原则、0.4 睡前约束、第 3 节 D2-01 ~ D2-08、第 13 节点位）、[KuriCharacterBible.md](KuriCharacterBible.md) 第 2、7、9、10、14、15、26、27、29、32 章、[KuriStateSystem.md](KuriStateSystem.md) 3.5 / 第 5 节。
+> 依据：[StoryMasterOutline.md](../StoryMasterOutline.md) v0.3（0.2 台词原则、0.4 睡前约束、第 3 节 D2-01 ~ D2-08、第 13 节点位）、[KuriCharacterBible.md](KuriCharacterBible.md) 第 2、7、9、10、14、15、26、27、29、32 章、[KuriStateSystem.md](KuriStateSystem.md) 3.5 / 第 5 节。
 > 实现：`Assets/Shicheng/Story/Data/Scripts/day2.story`（入口任务 `d2_wake`，Day 1 睡眠转场后 `d1.done` 为真时自动开始）。
 > 状态：P1-b 草稿，2026-11-21；**R1 节奏改版**（2026-11-21，第一轮试玩后，设计见 [Pacing_Plan.md](Pacing_Plan.md)）：上午 / 下午两段自由时间、收获和做饭改用汇总信号、`day_start:2`、可选任务回响；D2-05 之后不变（只把读 `seen.harvested.carrot` 的回响改成读 `seen.task_done.harvest`）。台词全部英文、内联（`say L_d2_xxx "..." tone="..."`），每句后有中文注释；心声用 `think`（不配音）。
-> 新的 DSL（P1-b）：`offstage` / `onstage <点位>`、`goto|approach … on_see=<任务>`、`wait_gaze`、`lead … missing=<台词>`、脚本键 `sleep.hold`。见 [StorySystem.md](StorySystem.md) 第 18 节。
+> 新的 DSL（P1-b）：`offstage` / `onstage <点位>`、`goto|approach … on_see=<任务>`、`wait_gaze`、`lead … missing=<台词>`、脚本键 `sleep.hold`。见 [StorySystem.md](../Systems/StorySystem.md) 第 18 节。
 
 ## 0. 约定
 
@@ -202,7 +202,7 @@
 | `bed:locked` / `bed:unlocked` | Yunfan（床，可选） | SleepController 已经读 `bed_locked`；床可以用它改提示 |
 | `sfx:front_door` **（新增）** | 待定（音效） | D2-08 远处的开门声；总脉络只写了"一个音效"，没有信号名 |
 
-完整、自动生成的清单见 [SignalCatalog.md](SignalCatalog.md)。
+完整、自动生成的清单见 [SignalCatalog.md](../SignalCatalog.md)。
 
 ## 3. 用调试面板走一遍 Day 2
 

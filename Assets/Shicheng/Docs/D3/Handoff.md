@@ -12,8 +12,8 @@
 
 ## D3-01 最小阅读集与代码入口
 
-1. [README](README.md) → [实施计划 D3-01](ImplementationPlan.md#d3-01) → [Decisions](Decisions.md) D-02–07、Q-01 → [IntegrationContracts](IntegrationContracts.md)「时间、感知和身份」。
-2. [KuriStateSystem](../KuriStateSystem.md) §3、6、10；[Day2_BeatSheet](../Day2_BeatSheet.md) 最后交接。遇到证据差异再看 [D3-00 详报](Progress/D3-00.md)。
+1. [README](README.md) → [实施计划 D3-01](../_Archive/D3_ImplementationPlan.md#d3-01) → [Decisions](Decisions.md) D-02–07、Q-01 → [IntegrationContracts](IntegrationContracts.md)「时间、感知和身份」。
+2. [KuriStateSystem](../Design/KuriStateSystem.md) §3、6、10；[Day2_BeatSheet](../Design/Day2_BeatSheet.md) 最后交接。遇到证据差异再看 D3-00 详报。
 3. 相对 `Assets/Shicheng/Story/`：从 `Data/Scripts/day2.story` 末尾、`Core/{StoryClock,SleepRules,Bedtime,NpcState,StorySave}.cs`、`Runtime/{GameClockDevice,NpcDirector,NpcStatsConfig,SleepController}.cs` 及 `Data/NpcStatsConfig.asset` 入手。只读 `Assets/_Shared/Scripts/GameClock.cs` 和 `Assets/Yunfan/Scripts/Bedroom/Bed.cs`。保留 R2P1Tests、P1StateRoutineIdentityTests 和 P3bTests 的兼容用例。
 4. 准备四个边界样例：普通过午夜、瞬跳跨 08:00、危险茶挂起禁睡、旧档带非零 floor。使用真实相位 StoryGameplay → day≥3；Sandbox 的 mode.free 不能代替正式相位。
 

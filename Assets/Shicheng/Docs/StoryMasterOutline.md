@@ -1,8 +1,8 @@
 # FarmSide 剧情总脉络（Story Master Outline）
 
 > 版本：v0.4（2026-11-21） · D3 机制已定稿，实施进度见 [D3 交接](D3/Handoff.md)。本页 D3 剧情节拍号早于工程批次号。
-> **R1 节奏改版（2026-11-21，第一轮试玩后）**：Day 1 / Day 2 的时间、路线和可选任务按 [Pacing_Plan.md](Pacing_Plan.md) 调整（自由时间块、汇总信号、`sheep_fence` / `farm_junction`）；详细见 [Day1_BeatSheet.md](Day1_BeatSheet.md)、[Day2_BeatSheet.md](Day2_BeatSheet.md)，进度见 [Progress_R1.md](Progress_R1.md)。
-> 依据：[KuriCharacterBible.md](KuriCharacterBible.md)、[KuriStateSystem.md](KuriStateSystem.md)、[FarmSideNarrative.md](FarmSideNarrative.md)、[Finale.md](Finale.md) M7
+> **R1 节奏改版（2026-11-21，第一轮试玩后）**：Day 1 / Day 2 的时间、路线和可选任务按 [Pacing_Plan.md](Design/Pacing_Plan.md) 调整（自由时间块、汇总信号、`sheep_fence` / `farm_junction`）；详细见 [Day1_BeatSheet.md](Design/Day1_BeatSheet.md)、[Day2_BeatSheet.md](Design/Day2_BeatSheet.md)，进度见 [Progress_R1.md](_Archive/Progress_R1.md)。
+> 依据：[KuriCharacterBible.md](Design/KuriCharacterBible.md)、[KuriStateSystem.md](Design/KuriStateSystem.md)、[FarmSideNarrative.md](Design/FarmSideNarrative.md)、[Finale.md](Systems/Finale.md) M7
 > **点位以本文为准**：本文出现的点位（`ID` 格式）和 [StoryPoints.md](StoryPoints.md) 必须完全一致；StoryPoints.md 是 Setup Story Points 编辑器的依据。
 > 标记说明：
 > - 🆕 新的 NPC 能力（见第 11 节）
@@ -305,7 +305,7 @@ R1（#006）：路线 屋内 → `sheep_fence` → `farm_junction` → `farm_fie
 
 ### D3-04 危险茶
 
-Control 满 100，她醒着便结束普通活动，去灶台制茶、持杯找玩家：“You look tired, Sunshine. I made you some tea.” 睡着则等自然醒。递杯后跟随，30 真实秒内点击这杯茶便闭眼，下一次早晨 08:30 她已在床边。超时借口加糖，回厨放杯取刀，去最后目击处；被抓同为 Tea 死亡。[完整分支](Day3_Design.md)
+Control 满 100，她醒着便结束普通活动，去灶台制茶、持杯找玩家：“You look tired, Sunshine. I made you some tea.” 睡着则等自然醒。递杯后跟随，30 真实秒内点击这杯茶便闭眼，下一次早晨 08:30 她已在床边。超时借口加糖，回厨放杯取刀，去最后目击处；被抓同为 Tea 死亡。[完整分支](Design/Day3_Design.md)
 
 ### D3-05 正门警报
 

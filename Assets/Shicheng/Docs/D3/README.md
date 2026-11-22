@@ -6,19 +6,19 @@
 
 ## 新对话从这里开始
 
-1. 先读本页与 [Handoff](Handoff.md)。从[实施计划](ImplementationPlan.md)只读当前批次标题下的范围、依赖、验收条件。
+1. 先读本页与 [Handoff](Handoff.md)。从[实施计划](../_Archive/D3_ImplementationPlan.md)只读当前批次标题下的范围、依赖、验收条件。
 2. 按下表读取指定主题。在[决策](Decisions.md)按 D 编号、在[接口台账](IntegrationContracts.md)按道具/事件/点位搜索。只打开当前入口相关代码。无需重扫工程或通读历史报告。
 3. 若上批未完，先续 Handoff 中的子任务、失败用例或缺口；已完成的前两天内容只做对应回归。
 
 | 批次 | 按需阅读 |
 |---|---|
-| 01–02 | D-02–07；接口「时间、感知和身份」；[状态](../KuriStateSystem.md)、[Day 2 末拍](../Day2_BeatSheet.md)，02 加 [Finale 身份](../Finale.md)。 |
-| 03–04 | D-01、08–10；接口 Animator、StoryPoints、StoryZone；[点位](../StoryPoints.md)、[三层导演](../StorySystem.md)。 |
-| 05–06 | D-03、05–13；[主线设计](../Day3_Design.md)、接口茶杯/钥匙/警报与本场景未验项。 |
-| 07–08 | D-13–15、22；接口旧门三事件；[Finale](../Finale.md)、[结局与模式](../EndingProgress.md)，08 读 05–07 尚未验证的分支。 |
-| 09–10 | D-16/17；[角色圣经](../KuriCharacterBible.md) §7/26、状态 §4、接口 Reaction。 |
-| 11–12 | D-03、18–21；接口委托/清单、[StorySystem](../StorySystem.md) §4/6、activities.csv。 |
-| 13 | D-22；完整接口清单与未通过验收表、[Day 1](../Day1_BeatSheet.md)/[Day 2](../Day2_BeatSheet.md)、双结局回归。 |
+| 01–02 | D-02–07；接口「时间、感知和身份」；[状态](../Design/KuriStateSystem.md)、[Day 2 末拍](../Design/Day2_BeatSheet.md)，02 加 [Finale 身份](../Systems/Finale.md)。 |
+| 03–04 | D-01、08–10；接口 Animator、StoryPoints、StoryZone；[点位](../StoryPoints.md)、[三层导演](../Systems/StorySystem.md)。 |
+| 05–06 | D-03、05–13；[主线设计](../Design/Day3_Design.md)、接口茶杯/钥匙/警报与本场景未验项。 |
+| 07–08 | D-13–15、22；接口旧门三事件；[Finale](../Systems/Finale.md)、[结局与模式](../Systems/EndingProgress.md)，08 读 05–07 尚未验证的分支。 |
+| 09–10 | D-16/17；[角色圣经](../Design/KuriCharacterBible.md) §7/26、状态 §4、接口 Reaction。 |
+| 11–12 | D-03、18–21；接口委托/清单、[StorySystem](../Systems/StorySystem.md) §4/6、activities.csv。 |
+| 13 | D-22；完整接口清单与未通过验收表、[Day 1](../Design/Day1_BeatSheet.md)/[Day 2](../Design/Day2_BeatSheet.md)、双结局回归。 |
 
 ## 依据与边界
 

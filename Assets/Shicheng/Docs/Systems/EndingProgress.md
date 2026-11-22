@@ -48,7 +48,7 @@
 - 前置：`FarmEntryBlocker(farmLife: true)` 要求 `FarmLifeAvailable`，否则在招牌上显示 `Farm entry is unavailable.`，Console 写 `Farm Life is locked.`。
 - 场景：Main + Indoor、Outdoor、NPC，**不加载 Finale**。NPC 场景中的 `FinaleSceneLoader` 与所有 `StoryRunner` 停用，导演以 sandbox 会话配置（无主线）。
 - 时间：Main GameClock 从 Sandbox 的起始时刻自由推进；`TimeRules` 不启用。
-- 出生点：`Shicheng_NPC/StoryPoints/PlayerSpawns/WakeSpawn`（P0 起与 Day 1 共用，见 [StoryPoints.md](StoryPoints.md)），必须存在、启用并已 Confirm，且有水平朝向；缺失时回退一个版本，依次使用旧的 `FarmLife_PlayerSpawn`、`Day1_PlayerSpawn` 并在 Console 警告；都没有时转场回滚到菜单并在 Console 说明缺项。
+- 出生点：`Shicheng_NPC/StoryPoints/PlayerSpawns/WakeSpawn`（P0 起与 Day 1 共用，见 [StoryPoints.md](../StoryPoints.md)），必须存在、启用并已 Confirm，且有水平朝向；缺失时回退一个版本，依次使用旧的 `FarmLife_PlayerSpawn`、`Day1_PlayerSpawn` 并在 Console 警告；都没有时转场回滚到菜单并在 Console 说明缺项。
 
 ## 结局后的自由游玩
 

@@ -1,8 +1,8 @@
 # Day 1 节拍表（Beat Sheet）
 
-> 依据：[StoryMasterOutline.md](StoryMasterOutline.md) v0.3 第 2 节（D1-01 ~ D1-09）、[KuriCharacterBible.md](KuriCharacterBible.md) 第 2.2、7、14、26、27 章、[StoryPoints.md](StoryPoints.md)。
+> 依据：[StoryMasterOutline.md](../StoryMasterOutline.md) v0.3 第 2 节（D1-01 ~ D1-09）、[KuriCharacterBible.md](KuriCharacterBible.md) 第 2.2、7、14、26、27 章、[StoryPoints.md](../StoryPoints.md)。
 > 实现：`Assets/Shicheng/Story/Data/Scripts/day1.story`（入口任务 `intro_wake`，由 `NpcDirector.BeginDay1()` 启动）。
-> 状态：P0 草稿，2026-11-21；**R1 节奏改版**（2026-11-21，第一轮试玩后，设计见 [Pacing_Plan.md](Pacing_Plan.md)）：开灯 / 浇植物可选、新路线、播种一种即可、下午自由时间、观星时间流动、可选任务回响。**R2-P1**（2026-11-21，第二轮试玩后，见 [Playtest_R2.md](Playtest_R2.md)、[Progress_R2P1.md](Progress_R2P1.md)）：D1-03 末尾的任务列表、观星 2 分钟/秒 + 以对话说完为准、回农舍经 `stargaze_return`、晚安不再跳时间、睡前计时不被打断。台词全部英文、内联（`say L_d1_xxx "..." tone="..."`），每句后有中文注释。
+> 状态：P0 草稿，2026-11-21；**R1 节奏改版**（2026-11-21，第一轮试玩后，设计见 [Pacing_Plan.md](Pacing_Plan.md)）：开灯 / 浇植物可选、新路线、播种一种即可、下午自由时间、观星时间流动、可选任务回响。**R2-P1**（2026-11-21，第二轮试玩后，见 [Playtest_R2.md](../_Archive/Playtest_R2.md)、Progress_R2P1.md）：D1-03 末尾的任务列表、观星 2 分钟/秒 + 以对话说完为准、回农舍经 `stargaze_return`、晚安不再跳时间、睡前计时不被打断。台词全部英文、内联（`say L_d1_xxx "..." tone="..."`），每句后有中文注释。
 
 ## 0. 约定
 
@@ -16,7 +16,7 @@
 - **领路**：`lead <点位> else=L_d1_lead_wait catchup=L_d1_lead_back [chat=L_d1_chat_]`，默认 near=3 / wait=6 / back=12。**行为点**（停下、面向玩家、等玩家走近）是默认；**途经点**写 `lead <点位> via`（经过不停，R1 #006）。
 - **B2 已接线（P0 收尾）**：`pose sit|lie|stand [at=<点位>]`（泡茶坐、看星星躺）、`receive tea_cup`（接茶，自动发 `gift:tea_cup`）、`release`、睡眠转场（SleepController 订阅 `vision:drowsy` / `sleep:request`，黑屏中 day + 1 并发 `player_awake`）、腕部 UI（R2-P1：手表已并入身份手环 `WristTag`，表盘在名字上方，见 StorySystem.md 第 20 节）。见 StorySystem.md 第 17 节。
 - **仍是占位**：`anim kneel|glance_watch|head_tilt`（没有 Animator 状态时什么也不做）、`emit bgm:<id>`（BGM_Player 订阅是 P4）。心声用 `think`（⑦ 已实现）。
-- **走流程**：队友信号接好之前，用 **FarmSide → Debug → Story Signal Panel**（或 VR 里长按左手菜单键）手动发信号；信号清单见 [SignalCatalog.md](SignalCatalog.md)。
+- **走流程**：队友信号接好之前，用 **FarmSide → Debug → Story Signal Panel**（或 VR 里长按左手菜单键）手动发信号；信号清单见 [SignalCatalog.md](../SignalCatalog.md)。
 
 ## 1. 节拍
 
@@ -174,7 +174,7 @@
 | `player_in_bed` / `player_out_of_bed` | Yunfan（床） | D1-09（⑧） |
 | `npc:click`（新增） | Shicheng（#005 点击入口，待实现；调试面板可发） | 下午自由时间：算「找到她」 |
 
-剧情发出、需要订阅方的信号：`bgm:stargazing`（P4）；`vision:drowsy`、`sleep:request` 已由 SleepController 订阅。完整、自动生成的清单见 [SignalCatalog.md](SignalCatalog.md)。
+剧情发出、需要订阅方的信号：`bgm:stargazing`（P4）；`vision:drowsy`、`sleep:request` 已由 SleepController 订阅。完整、自动生成的清单见 [SignalCatalog.md](../SignalCatalog.md)。
 
 ## 3. affection 汇总
 

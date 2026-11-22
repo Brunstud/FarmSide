@@ -34,7 +34,7 @@ M7 起，菜单是「Sunshine Farm 路边农产品小摊」，立在开阔的山
 
 ## 统一剧情点位（M4.8）
 
-正式点位目录、摆放规则和验收见 [StoryPoints.md](StoryPoints.md)。在 Open All Scenes 后执行 **FarmSide → Tools → Build → NPC → Setup Story Points**，保留已存摆位并补齐新点。移动后用 **Confirm Selected Story Points** 标记就绪，再用 **Validate Story Points** 检查 NavMesh 并保存 Shicheng_NPC。P0 起 Day 1 与 Farm Life 共用 `WakeSpawn`：Setup 会把已摆好的 `Day1_PlayerSpawn` 改名为 `WakeSpawn`（位置和确认状态不变）；旧场景里找不到 `WakeSpawn` 时回退到旧 ID 并警告。Start / Restart 在黑屏中先定位玩家，然后启动 `day1.story` 的 `intro_wake`（P0 草稿，第一步把时钟从 06:00 瞬间跳到 08:30）。
+正式点位目录、摆放规则和验收见 [StoryPoints.md](../StoryPoints.md)。在 Open All Scenes 后执行 **FarmSide → Tools → Build → NPC → Setup Story Points**，保留已存摆位并补齐新点。移动后用 **Confirm Selected Story Points** 标记就绪，再用 **Validate Story Points** 检查 NavMesh 并保存 Shicheng_NPC。P0 起 Day 1 与 Farm Life 共用 `WakeSpawn`：Setup 会把已摆好的 `Day1_PlayerSpawn` 改名为 `WakeSpawn`（位置和确认状态不变）；旧场景里找不到 `WakeSpawn` 时回退到旧 ID 并警告。Start / Restart 在黑屏中先定位玩家，然后启动 `day1.story` 的 `intro_wake`（P0 草稿，第一步把时钟从 06:00 瞬间跳到 08:30）。
 
 ## Main、Menu 与 Gameplay 生命周期
 
@@ -115,7 +115,7 @@ Shicheng_Menu
 
 ## 对白与字幕
 
-- Initial 入场等待约 0.8 秒后问候一次：*Welcome to FarmSide. I've been waiting for you so long.* **这是有意的设计**：招牌上写的是 Sunshine Farm，她却说出了真名 FarmSide，这是伏笔（[角色圣经 13.2](KuriCharacterBible.md)），不要改成 Sunshine Farm。Settings、Credits 与 Back 不重新触发。普通 Revealed 入场可在 MenuConfig 开启简短欢迎。
+- Initial 入场等待约 0.8 秒后问候一次：*Welcome to FarmSide. I've been waiting for you so long.* **这是有意的设计**：招牌上写的是 Sunshine Farm，她却说出了真名 FarmSide，这是伏笔（[角色圣经 13.2](../Design/KuriCharacterBible.md)），不要改成 Sunshine Farm。Settings、Credits 与 Back 不重新触发。普通 Revealed 入场可在 MenuConfig 开启简短欢迎。
 - 持续悬停默认 2.2 秒才可触发按钮台词，同次悬停只触发一次，按钮台词共用 8 秒冷却。开场和结局祝贺优先，切页取消待播的 Hover 台词，已经开始的按钮台词可自然播完。
 - 菜单和农场复用同一 `NpcLinePlayer`、`NpcSubtitleAnchor`、`SubtitlePlayer`、`Style_En` 和 `kuri` 说话者样式。菜单采用 `FollowAround`，以栗子根节点为原点，绕其身体平滑朝向 `Camera.main`，并使用现有组件的距离缩放。两个 Canvas 按句轮流使用，上句可原地落字。Canvas 无射线模块，保留原有欢迎、Hover 和祝贺台词。
 - M7 把字幕锚点从 0.9 m 提到 1.65 m（`MenuConfig.subtitleHeight`），避免被台面挡住；字幕底部对齐，文字在台面之上、遮阳棚之下。Validate 报告会给出站姿和坐姿下与遮阳棚的净空。
@@ -181,7 +181,7 @@ Settings 复用 Main 的相机与 XRI EventSystem。World Space Canvas 使用 `T
 
 暖门的 Credits 直接在地下室使用同一 CreditsConfig 和 CreditsPlayer。测试入口、点位、可选音效及 M6 完成信号见 [Finale.md](Finale.md)。Editor 与 Quest 需分别验证遮罩、字幕和回归后的每个菜单按钮。
 
-- **Day 1 出生点已摆放。** `bed_side` 及新增日程点需按 [StoryPoints.md](StoryPoints.md) 确认配置和 NavMesh。正式剧情开场已有 P0 草稿（`day1.story`，节拍表见 [Day1_BeatSheet.md](Day1_BeatSheet.md)）。
+- **Day 1 出生点已摆放。** `bed_side` 及新增日程点需按 [StoryPoints.md](../StoryPoints.md) 确认配置和 NavMesh。正式剧情开场已有 P0 草稿（`day1.story`，节拍表见 [Day1_BeatSheet.md](../Design/Day1_BeatSheet.md)）。
 - Start 和 Restart 共用新一轮 Day 1 入口。重新载入 NPC 场景会生成新一轮黑板、状态、任务历史及触发缓存。沿用存档保护策略，保留已有剧情文件和永久解锁数据，且对新一轮入口跳过自动读档。Finale 死亡检查点重试仍在 Finale 内处理。
 - 完整 Start、Restart 和日程巡游依赖上述场景点位，APK 依赖 Build Profile 注册。代码中的重复加载入口已接通，三种模式转换、巡游和 Quest 表现须实测验收。
 
@@ -209,7 +209,7 @@ M4 的低木栏、边缘花草与石头、远景树剪影已由 M7 生成器删�
 
 「Sunshine Farm 路边农产品小摊，坐落在开阔的山顶草甸」。菜单是全作品唯一没有墙的地方：360° 草甸一直延伸到地平线，风吹草动，远处有风车和一棵挂秋千的孤树，一条土路从栗子身边伸向山谷，山谷里有一个很小的庄园剪影，夜里有一扇窗亮着。小摊是温馨的农场生活模拟的门面：木台面、条纹遮阳棚、粉笔招牌，按钮是插在木箱里的手绘木牌，栗子是站在台后的店主。
 
-童谣伏笔（[角色圣经 32.1](KuriCharacterBible.md)）：招牌上的五只涂鸦依次是兔、鹿、狐、猫、羊。通关后猫旁多一朵小花，羊被粉笔圈起来；台面上多出第二只茶杯；旧标题被擦掉，FarmSide 写在上面。
+童谣伏笔（[角色圣经 32.1](../Design/KuriCharacterBible.md)）：招牌上的五只涂鸦依次是兔、鹿、狐、猫、羊。通关后猫旁多一朵小花，羊被粉笔圈起来；台面上多出第二只茶杯；旧标题被擦掉，FarmSide 写在上面。
 
 ## 旧对象 → 新对象
 

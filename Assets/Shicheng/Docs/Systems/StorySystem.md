@@ -1,6 +1,6 @@
 # FarmSide 剧情系统（Story System）
 
-> 2026-11-21 · D3-00 工程基线。下文带 P0/P1/R1 的章节记录该版代码与历史验证。当前设计见 [Day3_Design](Day3_Design.md)，信号发送端与真实场景证据见 [D3 接口清单](D3/IntegrationContracts.md)。
+> 2026-11-21 · D3-00 工程基线。下文带 P0/P1/R1 的章节记录该版代码与历史验证。当前设计见 [Day3_Design](../Design/Day3_Design.md)，信号发送端与真实场景证据见 [D3 接口清单](../D3/IntegrationContracts.md)。
 
 负责人：Shicheng（NPC）。代码全部在 `Assets/Shicheng/Story/`。
 本文件每个阶段结束时更新。最后更新：R1 节奏改版（2026-11-21，`free_time`、`seek`、`lead … via`、`clock flow … until=`、时钟规则、书房心声，见第 19 节）；之前：P1-b（2026-11-21，Day 2 剧情 day2.story、offstage / onstage、on_see=、wait_gaze、lead missing=、sleep.hold，见第 18 节）；之前：P0 + B1 补丁（DSL 扩展、跑步、领路、Day 1 草稿、warp、抬头检测、自由模式，见第 16 节）。
@@ -266,7 +266,7 @@ a and b   a or b   ( … )        字面量：true false 123 4.5 "字符串"
 
 ## 3. NPC 状态（当前代码基线，D3-01 待迁移）
 
-确认规格见 [KuriStateSystem.md](KuriStateSystem.md)。以下表格记录迁移前代码。代码：`Core/NpcState.cs`（NpcStateModel、NpcStatsSettings）、
+确认规格见 [KuriStateSystem.md](../Design/KuriStateSystem.md)。以下表格记录迁移前代码。代码：`Core/NpcState.cs`（NpcStateModel、NpcStatsSettings）、
 `Core/DailyRoutine.cs`（自由模式日常）、`Story/Identity/`（身份），接线在 `Runtime/NpcDirector.cs`。所有参数在
 `Data/NpcStatsConfig.asset`。速率默认按**真实秒**，体力按**游戏小时**。每帧镜像到黑板。
 
@@ -369,7 +369,7 @@ D3-12 将按需求中断普通活动，到点随机取时长并支持高好感�
 
 ## 5. 信号表（GameEvents 字符串）
 
-表中约定与实际生产端须分开核对。当前 D3 的命名差异、真实生产者、接入状态和调试能力见 [IntegrationContracts](D3/IntegrationContracts.md)。
+表中约定与实际生产端须分开核对。当前 D3 的命名差异、真实生产者、接入状态和调试能力见 [IntegrationContracts](../D3/IntegrationContracts.md)。
 
 | 信号                                                                            | 含义                             | 谁负责 Raise                         | 状态 / 奖励影响                                                           |
 | ------------------------------------------------------------------------------- | -------------------------------- | ------------------------------------ | ------------------------------------------------------------------------ |
@@ -481,9 +481,9 @@ D3-01 将正式自由模式改为 3 游戏分钟/真实秒；22:00 至次日 08:
   （wait_signal / on= / rewards.csv + 状态模型监听的信号）、NPC 会发出的信号（emit / unlock / hint / env:flicker …），
   对照**当前已加载的所有场景**标出缺失的点位和区域，检查玩家（Camera.main 的 CharacterController 所在物体）是否有 Player 标签，
   输出 `Assets/Shicheng/Docs/Integration_Checklist.md`（可直接发给队友）并在 Console 打印摘要。
-- **Validate Story Points**（M4.8）：检查 Shicheng_NPC 的正式摆位、重复 ID 和从 NPC 起点到目标的 NavMesh 路径。维护和摆放规范见 [StoryPoints.md](StoryPoints.md)。
+- **Validate Story Points**（M4.8）：检查 Shicheng_NPC 的正式摆位、重复 ID 和从 NPC 起点到目标的 NavMesh 路径。维护和摆放规范见 [StoryPoints.md](../StoryPoints.md)。
 - **FarmSide → Debug → Story Signal Panel**（P0 收尾）：手动发信号推进剧情的编辑器窗口，见 17.1。
-- **FarmSide → Tools → Story → Export Signal Catalog**（P0 收尾）：生成 [SignalCatalog.md](SignalCatalog.md)（发给队友的信号清单），见 17.1。
+- **FarmSide → Tools → Story → Export Signal Catalog**（P0 收尾）：生成 [SignalCatalog.md](../SignalCatalog.md)（发给队友的信号清单），见 17.1。
 - 旧 StoryTest 测试场景、生成菜单及 test_p2 已退役。test_p1 作为解析器单元测试夹具留在 `Story/Tests/EditMode/Fixtures`。日常运行验证从 **Open All Scenes** 进入 Sandbox，继续使用现有导演面板和手动任务入口。
 
 ### NpcDirector 的测试起点 debugStart（P3a，仅 Editor / Development Build）
@@ -545,7 +545,7 @@ NpcDirector 右键菜单：Start Task、Skip Step、Restart Task、Next Story Ta
 
 ## 11. 第一天剧情（P0 草稿，`Data/Scripts/day1.story`）
 
-**P0 起 day1.story 是正式 Day 1 的英文草稿**（入口 `intro_wake`，D1-01 ~ D1-09，77 句内联台词，全部带 tone 和中文注释）。逐节拍的触发、点位、信号、台词 id 和 affection 见 [Day1_BeatSheet.md](Day1_BeatSheet.md)。以下是 P3b 测试流程的历史记录（已被替换）。
+**P0 起 day1.story 是正式 Day 1 的英文草稿**（入口 `intro_wake`，D1-01 ~ D1-09，77 句内联台词，全部带 tone 和中文注释）。逐节拍的触发、点位、信号、台词 id 和 affection 见 [Day1_BeatSheet.md](../Design/Day1_BeatSheet.md)。以下是 P3b 测试流程的历史记录（已被替换）。
 
 开局：NpcDirector 空闲模式 = **Fixed**，GameClock 06:00 不流动，时间只由脚本 `clock jump` 推进。每段 story 任务冻结时钟，段与段之间用 `when` 串联
 （空档里日程和反应照常运行）。台词全部内联，id 以 `L_d1_` 开头，共 31 句（用 Export TTS Script 一次导出）。
@@ -603,7 +603,7 @@ NpcDirector 右键菜单：Start Task、Skip Step、Restart Task、Next Story Ta
 - **SandboxGameplay** 保留 Reaction、Routine 和 NPC 状态模型，关闭自动 Story、自动读档、启动调试任务及自动存档。`StoryClock` 只读，Main 自由推进 `GameClock`。可显式用导演组件的 Start Task 启动单个任务。日程移动须配置 `schedule.csv` / `routes.csv` 依赖的 `NPCPoint` 和 NavMesh。
 - **Menu** 保留 Main 时钟实例并暂停其推进。农场场景尚未载入，或者已在显式返回时卸载。
 
-正式 `intro_wake` 尚待实现。现有 Day 1 出生点可直接定位玩家。用 **FarmSide → Tools → Build → NPC → Setup Story Points** 在 `Shicheng_NPC/StoryPoints` 补齐其余点位，再摆放、确认并验证 NavMesh。后续 Day 1–3 剧情开发先阅读 [StoryPoints.md](StoryPoints.md)，优先复用集中点位，避免在 Indoor 或 Outdoor 中重复注册相同的 NPCPoint ID。
+正式 `intro_wake` 尚待实现。现有 Day 1 出生点可直接定位玩家。用 **FarmSide → Tools → Build → NPC → Setup Story Points** 在 `Shicheng_NPC/StoryPoints` 补齐其余点位，再摆放、确认并验证 NavMesh。后续 Day 1–3 剧情开发先阅读 [StoryPoints.md](../StoryPoints.md)，优先复用集中点位，避免在 Indoor 或 Outdoor 中重复注册相同的 NPCPoint ID。
 
 ### 场景接线参考
 
@@ -854,7 +854,7 @@ NpcDirector 的 `wristWatch`（默认开）生成。挂在左手控制器上（�
 
 ## 18. P1-b：Day 2 与离场 / 回场（2026-11-21）
 
-Day 2 剧情在 `Data/Scripts/day2.story`（入口 `d2_wake`，D2-01 ~ D2-08，87 句配音台词 + 13 句心声），逐节拍见 [Day2_BeatSheet.md](Day2_BeatSheet.md)。`Resources/FarmNpcContent.asset` 的 scripts 已加上 day2.story。新代码在 `Core/Stage.cs`、`Runtime/NpcActor.Stage.cs`，测试 `Tests/EditMode/P1bDay2Tests.cs`。
+Day 2 剧情在 `Data/Scripts/day2.story`（入口 `d2_wake`，D2-01 ~ D2-08，87 句配音台词 + 13 句心声），逐节拍见 [Day2_BeatSheet.md](../Design/Day2_BeatSheet.md)。`Resources/FarmNpcContent.asset` 的 scripts 已加上 day2.story。新代码在 `Core/Stage.cs`、`Runtime/NpcActor.Stage.cs`，测试 `Tests/EditMode/P1bDay2Tests.cs`。
 
 ### 18.1 离场 offstage / 回场 onstage
 
@@ -893,7 +893,7 @@ goto farmhouse_door on_see=d2_spotted
 - `lead … missing=<lineId>`：因为 `require=` 不满足而停下时说这句（没写就用 else=）；落后时仍说 else=。D2-03："We'll need both! Don't forget the other one~"。
 - `sleep.hold`（脚本键，day2.story 声明）：为 true 时玩家上床**不入睡**，也没有拒绝提示（`SleepDecision.Held`）；`sleep:request` 照常入睡。D2-08 她回来时设为 true，她看过玩家后设回 false，再走 0.4 睡前约束。
 - `react_bed_refused`、`react_bed_early` 改为 `interrupt=story`（只有心声，不用身体）：Day 1–2 一直有剧情任务在跑，否则点床时不会有心声。
-- 新增 / 改用的信号见 [SignalCatalog.md](SignalCatalog.md)：Day 2 等待的 `harvested:*`、`chopped:*`、`pot_added:*`、`stirred:pot`、`washed:plate_1|2`、`served:plate_1|2`、`candle_lit:*`、`fireplace_lit`、`radio_on`、`clue:*`、`safe_open`；发出的 `bgm:fireside`、`radio:switch`、`bed:locked` / `bed:unlocked`、`sfx:front_door`（**新增**：总脉络没有信号名）。
+- 新增 / 改用的信号见 [SignalCatalog.md](../SignalCatalog.md)：Day 2 等待的 `harvested:*`、`chopped:*`、`pot_added:*`、`stirred:pot`、`washed:plate_1|2`、`served:plate_1|2`、`candle_lit:*`、`fireplace_lit`、`radio_on`、`clue:*`、`safe_open`；发出的 `bgm:fireside`、`radio:switch`、`bed:locked` / `bed:unlocked`、`sfx:front_door`（**新增**：总脉络没有信号名）。
 
 ### 18.5 调试面板
 
@@ -903,7 +903,7 @@ goto farmhouse_door on_see=d2_spotted
 
 ## 19. R1：节奏改版——自由时间、找人、途经点、时钟规则（2026-11-21）
 
-设计见 [Pacing_Plan.md](Pacing_Plan.md)，进度和决策见 [Progress_R1.md](Progress_R1.md)。新代码在 `Core/FreeTime.cs`（`ClockWindow`、`FreeTimeStep`、`SeekStep`），测试 `Tests/EditMode/R1PacingTests.cs`。
+设计见 [Pacing_Plan.md](../Design/Pacing_Plan.md)，进度和决策见 [Progress_R1.md](../_Archive/Progress_R1.md)。新代码在 `Core/FreeTime.cs`（`ClockWindow`、`FreeTimeStep`、`SeekStep`），测试 `Tests/EditMode/R1PacingTests.cs`。
 
 ### 19.1 时钟规则（Fixed 与 Flow 混合）
 

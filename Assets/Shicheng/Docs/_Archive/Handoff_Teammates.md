@@ -1,8 +1,8 @@
 # 给 Yunfan / Zijian 的对接需求（Day 1–2）
 
-> D3-00 已核对当前 Indoor/Outdoor 资源。本文保留 Day 1–2 的对接请求；D3 的实际事件名、Prefab/实例、缺口和负责人见 [IntegrationContracts](D3/IntegrationContracts.md)。
+> D3-00 已核对当前 Indoor/Outdoor 资源。本文保留 Day 1–2 的对接请求；D3 的实际事件名、Prefab/实例、缺口和负责人见 [IntegrationContracts](../D3/IntegrationContracts.md)。
 
-> 需求方：Shicheng（NPC / 剧情）。和 [SignalCatalog.md](SignalCatalog.md) 一起发。SignalCatalog 是自动生成的信号表，本页补充**物品 prefab** 和**需要你订阅的信号**。
+> 需求方：Shicheng（NPC / 剧情）。和 [SignalCatalog.md](../SignalCatalog.md) 一起发。SignalCatalog 是自动生成的信号表，本页补充**物品 prefab** 和**需要你订阅的信号**。
 > 发出信号统一用 `GameEvents.Raise("信号名")`，区分大小写。
 
 ## 1. 你需要发的信号
@@ -58,7 +58,7 @@
 
 ## 6. 第一轮试玩后追加（2026-11-21）
 
-第一轮 VR 试玩后，Day 1 / Day 2 的剧情改为**少等信号、多用汇总信号**，并加入了自由时间（设计见 [Pacing_Plan.md](Pacing_Plan.md)）。下面是需要你们补的信号；完整清单见重新导出的 [SignalCatalog.md](SignalCatalog.md)（标「新增」的就是这次加的）。
+第一轮 VR 试玩后，Day 1 / Day 2 的剧情改为**少等信号、多用汇总信号**，并加入了自由时间（设计见 [Pacing_Plan.md](../Design/Pacing_Plan.md)）。下面是需要你们补的信号；完整清单见重新导出的 [SignalCatalog.md](../SignalCatalog.md)（标「新增」的就是这次加的）。
 
 ### 6.1 新信号
 

@@ -1,6 +1,6 @@
 # FarmSide 终局（Finale）
 
-> D3-07 接口边界：成功入锁 `finale:gate_unlocked` 停 Chase1 并启动门外挽留；`finale:gate_open` 只表示门扇开完；持亮灯实际进入才发 `story:finale_enter`，由原终局接管。此处为待接农场演出，玩家可自由走动/取灯。[契约及证据](D3/IntegrationContracts.md)
+> D3-07 接口边界：成功入锁 `finale:gate_unlocked` 停 Chase1 并启动门外挽留；`finale:gate_open` 只表示门扇开完；持亮灯实际进入才发 `story:finale_enter`，由原终局接管。此处为待接农场演出，玩家可自由走动/取灯。[契约及证据](../D3/IntegrationContracts.md)
 
 负责人为 Shicheng。代码在 `Assets/Shicheng/Finale/`。最后更新为会话 B。
 
@@ -444,7 +444,7 @@ Main 上现有的 `MenuSceneFlow.Ending` 记录转场、欢迎、封门、Credit
 
 1. 在 Edit Mode 执行 `FarmSide/Tools/Build/Finale/Setup Ending B Presentation`。该命令在独立预览场景创建 `Assets/Shicheng/Prefabs/EndingBSet.prefab`，并绑定到现有 FinaleConfig 的 Ending B Set。已绑定时重复执行会直接返回。展示板复用 Menu Builder 的 Credits 布局及同一份 CreditsConfig。无需执行 Build Finale Scene。
 2. 可在 FinaleConfig 的 Seal Door Close、Seal Hammer、Seal Tape、Seal Final Hit 上绑定四个真实 AudioClip。留空时相应段落静音。封板和展示板共用上述 Prefab，无需手工拖入场景。
-3. 执行 Setup Story Points 补齐缺少的玩家回归点。在地下室摆放玩家与栗子两个点，使门位于玩家身后。选择这两个点执行 Confirm Selected Story Points，再手工保存。磁盘中的栗子点已确认，玩家回归点已摆放，若其 Configured 仍未保存则先确认并保存。A 可以先独立测试。详见 [StoryPoints.md](StoryPoints.md)。
+3. 执行 Setup Story Points 补齐缺少的玩家回归点。在地下室摆放玩家与栗子两个点，使门位于玩家身后。选择这两个点执行 Confirm Selected Story Points，再手工保存。磁盘中的栗子点已确认，玩家回归点已摆放，若其 Configured 仍未保存则先确认并保存。A 可以先独立测试。详见 [StoryPoints.md](../StoryPoints.md)。
 4. Open All Scenes → Play → `FarmSide/Tools/Debug/Finale/Preview Ending A`。检查白色遮挡、Hierarchy 仅余 Main + Menu、一个启用的 XR Origin / AudioListener / EventSystem、三句空间字幕和滚动名单。名单后检查庭院内原地恢复活动。退出 Play，再进入并选 Preview Ending B。检查即时回头也已封门、门扇阻挡、字幕和声音方位、自由观察及地下室名单。重复触发时仍只完成一次。再进入新的 Sandbox 验证日程、Reaction 和 Finale 死亡重试。
 5. Editor / Development 的默认快捷键是 Ctrl+2 和 Ctrl+7。预览使用正式演出，跳过终局回合记录与正式选择、完成信号。有 Main 的场景由 StoryGameplay 或 SandboxGameplay 的实际门触发正式演出。Quest 上另验双眼覆盖、物理转头、玩家脚底和空间声方向。
 
@@ -454,7 +454,7 @@ Main 上现有的 `MenuSceneFlow.Ending` 记录转场、欢迎、封门、Credit
 
 ## M7 身份、机器人与线索（设计已定稿；M7.2 身份系统已接入（P1-a）；M7.3 数量与名字已实现（P1-a 补丁，2026-11-21），外观差异和 M7.4 线索待实现（P3））
 
-与 [KuriStateSystem.md](KuriStateSystem.md) 第 6 节（换身份时的重置）、[TODO_Shicheng.md](TODO_Shicheng.md) 配套。本节**取代**旧设计中的 baseCount 4 / maxExtra 6 和"前 4 个机器人签名 UV 留言"的方案。
+与 [KuriStateSystem.md](../Design/KuriStateSystem.md) 第 6 节（换身份时的重置）、[TODO_Shicheng.md](../TODO_Shicheng.md) 配套。本节**取代**旧设计中的 baseCount 4 / maxExtra 6 和"前 4 个机器人签名 UV 留言"的方案。
 
 ### M7.1 前任与童谣
 

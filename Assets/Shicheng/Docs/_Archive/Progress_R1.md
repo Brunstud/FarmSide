@@ -1,6 +1,6 @@
 # 进度：S1 · Day 1 / Day 2 叙事节奏改版（第一轮试玩后）
 
-> 设计：[Pacing_Plan.md](Pacing_Plan.md)；反馈：[Playtest_R1.md](Playtest_R1.md)；待办：[TODO_Shicheng.md](TODO_Shicheng.md) R1 一节。
+> 设计：[Pacing_Plan.md](../Design/Pacing_Plan.md)；反馈：[Playtest_R1.md](Playtest_R1.md)；待办：[TODO_Shicheng.md](../TODO_Shicheng.md) R1 一节。
 > 规则：只改 `Assets/Shicheng/`；不动 git；不开 Unity；场景改动只用编辑器菜单命令；离线编译 0 错误；day1 + day2 + reactions 联合校验 0 错误 0 警告；离线测试基线 8 个失败以外不新增失败。
 > 基线（改动前，2026-11-21）：6 个程序集 0 错误；离线测试 PASS 323 / FAIL 8；联合校验 36 个任务 0 错误 0 警告。
 
