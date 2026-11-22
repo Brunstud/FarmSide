@@ -1098,5 +1098,29 @@
  "L_d2_goodnight_soft": {
   "hash": "a0a1d14180a40978eea3f58a6385fbbb6a13eecc",
   "file": "L_d2_goodnight_soft.mp3"
+ },
+ "L_d1_talk_graves_farm": {
+  "hash": "b4f154e6336fe15f6494949841c47ab153f16271",
+  "file": "L_d1_talk_graves_farm.mp3"
+ },
+ "L_d1_talk_graves_land": {
+  "hash": "0ec70774b0f57e1fa5f83c7925e189f9d5dd825c",
+  "file": "L_d1_talk_graves_land.mp3"
+ },
+ "L_d1_talk_stars_night": {
+  "hash": "f11985d34c9b963c2cddaae146549db0a85a0815",
+  "file": "L_d1_talk_stars_night.mp3"
+ },
+ "L_d1_talk_stars_like": {
+  "hash": "af27781a8eb1016d5ea81c5ed14232d023052052",
+  "file": "L_d1_talk_stars_like.mp3"
+ },
+ "L_d1_talk_home_thanks": {
+  "hash": "0e57de44058c0d1d59d779045a621b44fcca3de3",
+  "file": "L_d1_talk_home_thanks.mp3"
+ },
+ "L_d1_talk_home_tomorrow": {
+  "hash": "ac00201015f893eac5260f6ffd682d3990962fb7",
+  "file": "L_d1_talk_home_tomorrow.mp3"
  }
 }
