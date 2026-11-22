@@ -22,6 +22,15 @@ namespace FarmSide.Story
     {
         float DistanceToPoint(string pointId);
     }
+
+    /// <summary>
+    /// R2-P1: optional body query for "goto &lt;point&gt; optional": false while the point is missing or not placed yet
+    /// (still at the origin, or its placement not confirmed). Without it every point counts as placed.
+    /// </summary>
+    public interface IPointQuery
+    {
+        bool IsPointPlaced(string pointId);
+    }
 }
 
 namespace FarmSide.Story.Steps
@@ -40,6 +49,9 @@ namespace FarmSide.Story.Steps
     /// R1 "via": the point is a waypoint (Playtest #006): while advancing, the step finishes as soon as she is within
     /// <see cref="ViaRadius"/> m of it (or arrived), without stopping, turning or waiting, so the next lead / goto takes
     /// over the walk. Falling behind still makes her wait / come back as usual. Default (no via) = an action point.
+    /// R2-P1 "timeout=&lt;s&gt;": she gives up on a player who does not follow — once the player has not been within near= m for
+    /// that many seconds (the count restarts whenever they are), the step ends where she is and the system key
+    /// lead.gave_up is true (false when a lead step finishes normally). Without timeout= she waits as long as it takes.
     /// Pausing (director) exits the step like any other: she stops, the line in progress may finish first, the gait is
     /// restored; on resume the step starts again in Advance. While advancing, an unreachable point for
     /// UnreachableTimeout skips the step (same rule as goto).
@@ -71,6 +83,10 @@ namespace FarmSide.Story.Steps
         public bool Via;
         /// <summary>R1: a via point counts as passed within this horizontal distance.</summary>
         public const float ViaRadius = 1.5f;
+        /// <summary>R2-P1: timeout= seconds (&lt;= 0 = none).</summary>
+        public float Timeout;
+        /// <summary>R2-P1: system key (read-only, not saved): the last lead step gave up (timeout=).</summary>
+        public const string GaveUpKey = "lead.gave_up";
 
         /// <summary>Random source for chat lines and intervals (tests replace it for determinism).</summary>
         public static Random Random = new Random();
@@ -94,6 +110,9 @@ namespace FarmSide.Story.Steps
             public bool GaitSaved;
             public NpcGait SavedGait;
             public float SavedSpeed;
+            /// <summary>R2-P1: since when the player has not been within near (timeout=).</summary>
+            public double AwaySince = -1;
+            public double Now;
         }
 
         static LeadRun Run_(StepContext c) => c.State as LeadRun;
@@ -102,6 +121,7 @@ namespace FarmSide.Story.Steps
         {
             var r = new LeadRun { RefTime = c.Now };
             c.State = r;
+            c.Board.SetSystem(GaveUpKey, StoryValue.From(false));
             if (c.Actor is IGaitActor body)
             {
                 r.GaitSaved = true;
@@ -123,6 +143,19 @@ namespace FarmSide.Story.Steps
             float d = c.Actor.PlayerPathDistance;
             bool required = Require == null || Require.Evaluate(c.Board);
             double now = c.Now;
+
+            if (Timeout > 0f)
+            {
+                if (d <= Near) r.AwaySince = -1;
+                else if (r.AwaySince < 0) r.AwaySince = now;
+                if (r.AwaySince >= 0 && now - r.AwaySince >= Timeout && r.Handle == 0)
+                {
+                    StoryLog.Info($"[Story] {Location} lead {PointId}: the player has not followed for {Timeout:0} s; she gives up (lead.gave_up).");
+                    c.Actor.StopMoving();
+                    c.Board.SetSystem(GaveUpKey, StoryValue.From(true));
+                    return StepStatus.Done;
+                }
+            }
 
             switch (r.Phase)
             {
@@ -216,11 +249,19 @@ namespace FarmSide.Story.Steps
                     }
                     break;
             }
+            r.Now = now;
             c.WaitReason = Describe(r, d, required);
             return StepStatus.Running;
         }
 
         string Describe(LeadRun r, float d, bool required)
+        {
+            string text = DescribePhase(r, d, required);
+            if (Timeout > 0f && r.AwaySince >= 0) text += $" · gives up in {Math.Max(0, Timeout - (r.Now - r.AwaySince)):0} s";
+            return text;
+        }
+
+        string DescribePhase(LeadRun r, float d, bool required)
         {
             switch (r.Phase)
             {

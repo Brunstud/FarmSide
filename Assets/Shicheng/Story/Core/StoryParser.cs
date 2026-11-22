@@ -411,12 +411,18 @@ namespace FarmSide.Story
             {
                 case "goto":
                 {
-                    const string usage = "goto <pointId> [run] [on_see=<taskId>]";
-                    if (!Args(1, 2, usage)) return null;
-                    bool run = args.Count == 2;
-                    if (run && args[1].Text != "run") { error($"{usage} (got '{args[1].Text}')"); return null; }
+                    // R2-P1: [optional] = skip when the point is not placed yet (she stays where she is)
+                    const string usage = "goto <pointId> [run] [optional] [on_see=<taskId>]";
+                    if (!Args(1, 3, usage)) return null;
+                    bool run = false, optional = false;
+                    for (int i = 1; i < args.Count; i++)
+                    {
+                        if (args[i].Text == "run" && !run) run = true;
+                        else if (args[i].Text == "optional" && !optional) optional = true;
+                        else { error($"{usage} (got '{args[i].Text}')"); return null; }
+                    }
                     if (!TakeOnSee(attrs, usage, error, out string onSee) || !NoAttrs()) return null;
-                    return new GotoStep { PointId = args[0].Text, Run = run, OnSee = onSee };
+                    return new GotoStep { PointId = args[0].Text, Run = run, Optional = optional, OnSee = onSee };
                 }
 
                 case "offstage":
@@ -468,13 +474,20 @@ namespace FarmSide.Story
 
                 case "seek":
                 {
-                    // R1: seek player [distance=2.5]
-                    const string usage = "seek player [distance]";
-                    if (!Args(1, 2, usage) || !NoAttrs()) return null;
+                    // R1: seek player [distance]; R2-P1: [dist=<m>] [call=<lineId>] [timeout=<s>] (no distance = talk distance)
+                    const string usage = "seek player [dist=<m>] [call=<lineId>] [timeout=<s>]";
+                    if (!Args(1, 2, usage)) return null;
                     if (args[0].Text != TargetNames.Player) { error($"seek only supports 'player' (got '{args[0].Text}') — usage: {usage}"); return null; }
-                    float dist = SeekStep.DefaultDistance;
-                    if (args.Count == 2 && (!TryFloat(args[1].Text, out dist) || dist < 0.3f)) { error($"bad distance '{args[1].Text}' (at least 0.3)"); return null; }
-                    return new SeekStep { Distance = dist };
+                    var seek = new SeekStep();
+                    if (args.Count == 2 && (!TryFloat(args[1].Text, out seek.Distance) || seek.Distance < 0.3f)) { error($"bad distance '{args[1].Text}' (at least 0.3)"); return null; }
+                    foreach (var kv in attrs)
+                    {
+                        if (kv.Key == "dist" && args.Count == 1 && TryFloat(kv.Value, out float dist) && dist >= 0.3f) seek.Distance = dist;
+                        else if (kv.Key == "call" && LineTable.IsValidId(kv.Value)) seek.CallLine = kv.Value;
+                        else if (kv.Key == "timeout" && TryFloat(kv.Value, out float t) && t >= 1f) seek.Timeout = t;
+                        else { error($"bad option '{kv.Key}={kv.Value}' — usage: {usage} (dist >= 0.3, timeout >= 1)"); return null; }
+                    }
+                    return seek;
                 }
 
                 case "warp":
@@ -829,7 +842,7 @@ namespace FarmSide.Story
         // ------------------------------------------------------------------ P0: lead
 
         const string LeadUsage = "lead <pointId> [near=3] [wait=6] [back=12] [chat=<lineId prefix | id,id,...>] " +
-                                 "[require=\"<condition>\"] [else=lineId] [missing=lineId] [catchup=lineId] [run] [via]";
+                                 "[require=\"<condition>\"] [else=lineId] [missing=lineId] [catchup=lineId] [run] [via] [timeout=s]";
 
         static Step ParseLead(List<Token> args, Dictionary<string, string> attrs, Action<string> error)
         {
@@ -875,6 +888,11 @@ namespace FarmSide.Story
                     case "require":
                         if (!Condition.TryParse(kv.Value, out var cond, out var condError)) { error("require=: " + condError); ok = false; }
                         else step.Require = cond;
+                        break;
+                    case "timeout":
+                        // R2-P1: give up on a player who does not follow (lead.gave_up)
+                        if (!TryFloat(kv.Value, out float giveUp) || giveUp < 1f) { error($"bad timeout= '{kv.Value}' (seconds >= 1)"); ok = false; break; }
+                        step.Timeout = giveUp;
                         break;
                     case "else":
                     case "catchup":

@@ -40,10 +40,10 @@
 
 ### 0.3 每天的固定反应（Reaction，第 1 天起生效）
 
-- **早安**：玩家每次醒来（睡眠转场结束、重生），她都会到 `bed_side` 说 Good morning。Day 1、2 写在剧情节拍里；**自由模式**（Day 3 起、Farm Life、Sandbox，黑板只读键 `mode.free`）由 Reaction 负责。
-  - 平时：她从 `bedroom_door` 走进来（**不做敲门音效和逻辑**）。
+- **早安**：玩家每次醒来（睡眠转场结束、重生），她都会来说 Good morning。Day 1、2 写在剧情节拍里；**自由模式**（Day 3 起、Farm Life、Sandbox，黑板只读键 `mode.free`）由 Reaction 负责。
+  - 平时：她从 `bedroom_door` 走进来（**不做敲门音效和逻辑**）。R2-P1：Day 1 走到 `bed_side`（特定演出）；**Day 2 起**进门后**找到玩家**（`seek player`：对话距离停下、面向玩家），不再一律走到 `bed_side`。
   - 刚死过一次之后：玩家睁眼时**她已经站在床边看着你**（黑屏期间 `warp bed_side`，不检查视野）。
-- **晚安**：自由模式（Day 3 起、Farm Life、Sandbox）下，她自己要去睡觉时，如果玩家还没睡，她会先找到玩家说 "Good night, Sunshine. Don't stay up too late."，然后再去睡。
+- **晚安**：自由模式（Day 3 起、Farm Life、Sandbox）下，她自己要去睡觉时，如果玩家还没睡，她会先找到玩家（R2-P1：`seek player`，走不到时远远喊一句，不传送）说 "Good night, Sunshine. Don't stay up too late."，然后再去睡。
 - **上床**：22:00 以后可以上床睡觉，固定在 **08:30** 醒来。她最晚 08:00 起床，所以每天早上都能说 Good morning。
 
 ### 0.4 第 1–2 天的睡前约束
@@ -54,8 +54,9 @@
 
 - 这种"犯困"是剧情里的自然现象，**和菜单按 Start 进入第一天早上用的是同一个闭眼转场**（VrEyeTransition）。
 - 不锁门，也不强行传送，但节奏仍然由剧情控制。
+- R2-P1：两天用同一套机制（reactions.story `bedtime_drowsy` + Director 的睡前计时 `BedtimeCurfew`），计时不会被插入的反应打断重来；**先暗角再闭眼**，不会突然黑屏。两个时间（约 60 s / 约 60 s）和暗角强度在 `NpcStatsConfig` → Bedtime。
 
-**Day 2 深夜例外**：保险箱里的纸条读到之前，床**不能用来睡觉**。点床时心声："I can't sleep… that mirror's still on my mind."
+**Day 2 深夜例外**：保险箱里的纸条读到之前，床**不能用来睡觉**。点床时心声："I can't sleep… that mirror's still on my mind."（R2-P1：这段时间睡前计时不走；纸条读完、她回来看过玩家之后才开始计时。）
 
 ---
 
@@ -64,7 +65,7 @@
 
 ---
 
-## 2. Day 1：培养真实的情感（08:30 起，Fixed；R1：下午 14:30 → 17:30 自由时间、观星 21:00 → 23:00 Flow）
+## 2. Day 1：培养真实的情感（08:30 起，Fixed；R1：下午 14:30 → 17:30 自由时间；R2-P1：观星 21:00 起 2 分钟/秒 Flow，以对话说完为准，上限 01:00）
 
 ### D1-01 醒来 `intro_wake` 📍`WakeSpawn` `bedroom_door` `bed_side`
 
@@ -115,6 +116,9 @@
    - 小伏笔（浇没浇都说）："I talk to them sometimes. They never talk back… but they never leave either." 说完马上笑。
 - **扫地、擦窗必须**（各一个汇总信号，剧情不逐项检查）。开灯做了的话，本节开头她提一句（可选任务回响）。
 - **完成**：affection +4。她说 "The field's waiting for us!"，**直接衔接下一段**，不处理午饭。
+- **R2-P1 任务列表**（只加剧情，不做 prefab）：说完 "The field's waiting for us!" 后，她顺口提一下自己列了一份日常小事（打扫屋子、浇室内植物、照顾田地、看看小羊），放在门边的板子上："Oh, and I keep a little list of everyday things on the board by the door — tidying up, watering the plants, the field, the sheep." / "If you ever have some free time, you could help with one or two. Only if you feel like it~" `task_board_kuri` 摆好了就走过去停一下再说（`goto … optional`），没摆好就原地说；写 `d1.tasklist_mentioned`，然后接 D1-04 领路。
+  - 这份清单就是 Day 1–2 自由时间的**可选任务**入口，和 Day 3 起的**任务板是同一个 prefab**。**任务内容、奖励、与自由时间的衔接等 Day 3 设计后补。**
+  - D1 下午自由时间的开场加一句 "The list on the board has a few small things, if you get bored."；D2-01 加一句 "There are a few new things on the list today, if you feel like it."
 
 ### D1-04 领路去田里（12:30） 📍`sheep_fence` `farm_junction` `farm_field`
 R1（#006）：路线 屋内 → `sheep_fence` → `farm_junction` → `farm_field`，**不再经过 `farmhouse_door`**（门感应自动开门照旧）。
@@ -179,20 +183,22 @@ R1（#006）：路线 屋内 → `sheep_fence` → `farm_junction` → `farm_fie
    - 哼两句童谣的旋律（第一次出现）。
    - *"I'm glad you came."*
 5. 心声："…I'm getting sleepy." 她说："Let's go home."
-   - **R1（#007）时间流逝**：对话开始时时钟 21:00 → 23:00 流动（1 游戏分钟 / 秒，最长 2 分钟），星空随之缓慢旋转（Main 的 StarField 按时钟转，15°/小时）；到 23:00 时钟停住。对话提前结束就平滑跳到 23:00，然后 "Let's go home." cut。
+   - **R2-P1 时间流逝**（取代 R1 的 21:00 → 23:00）：玩家抬头、对话开始时时钟以 **2 游戏分钟 / 秒**流动（全游戏只有这一处例外），星空转得更快（Main 的 StarField 按时钟转，15°/小时）。**以她把话说完为准**（最后一句是玩家心声 "…I'm getting sleepy."），说完 `clock fixed`，**不再跳到 23:00**；时钟上限 **01:00**（她最晚入睡的时间），到了就停住，对话照常说完。台词 + 停顿估算约 90 秒 → 结束在 00:00 前后（校验器估算，超过 01:00 给警告）。越过 24:00 不改 `day`（只有睡眠转场加一天）。
+   - 之后要加（S2，不在本轮）：玩家躺下视角、字幕在头顶、观星时锁移动。
 6. affection +15。
 
-### D1-09 晚安 📍`bed_side`
-- 🆕领路回卧室。她站在 `bed_side`："Sleep well, Sunshine. See you in the morning~" 然后离开，回 `study_room`。（R1：观星结束在 23:00，晚安也在 23:00。）
+### D1-09 晚安 📍`stargaze_return` `farmhouse_door` `bed_side`
+- 🆕领路回卧室。R2-P1 路线：`stargazing_kuri` → **`stargaze_return`**（中转点，途经不停；避免沿屋角贴墙走）→ `farmhouse_door`（农舍入口，途经）→ `bed_side`。她站在 `bed_side`："Sleep well, Sunshine. See you in the morning~" 然后离开，回 `study_room`。
+- R2-P1：**不跳时间**，晚安发生在观星结束的时刻（约 00:00，最晚 01:00）；原来的 `clock jump 22` 已删除（落后两小时以上会绕一整天）。
 - 睡前约束见 0.4。上床后睡眠转场 → D2-01。
 
 ---
 
 ## 3. Day 2：共同生活，然后第一次发现真相（Fixed；R1：上午 08:30 → 10:30、下午 15:00 → 18:00 两段自由时间 Flow）
 
-### D2-01 早安 📍`bed_side`
+### D2-01 早安 📍`bedroom_door`
 - R1：一开始剧情发出 `day_start:2`（#008，Yunfan 订阅，**由 Yunfan 决定重置哪些环境物品**；剧情自己不重置）。
-- 和平时一样，从门外走进来说早安。"Clothes!" 然后："Today I'll show you how to look after the sheep! I'll head over first — come find me whenever you like." "Meet me at the sheep pen — you remember where it is!"
+- 和平时一样，从门外走进来说早安。R2-P1：进门后**找到玩家**（`seek player`，对话距离停下、面向玩家；玩家在床上 = 停在床边最近的可走处），不再固定走到 `bed_side`。"Clothes!" 然后："Today I'll show you how to look after the sheep! I'll head over first — come find me whenever you like." "There are a few new things on the list today, if you feel like it."（R2-P1）"Meet me at the sheep pen — you remember where it is!"
 - **不领路**：放手让玩家自己行动，这本身就是信任的表现。
 
 ### 上午自由时间（R1：08:30 → 10:30，Flow，现实 2 分钟） 📍`sheep_pen`
@@ -426,7 +432,7 @@ R1（#006）：路线 屋内 → `sheep_fence` → `farm_junction` → `farm_fie
 
 | 天 | 时间 | 节拍 |
 |---|---|---|
-| D1 | 08:30 → 09:30 → 12:30 → 13:00 → **14:30–17:30 自由（Flow）** → 17:30 → 19:30 → **21:00–23:00（Flow）** → 23:00 睡觉 | 醒来、开灯换衣、清扫（手镜）、领路（走错到栅栏）、田间教学、下午自由时间、泡茶、扫墓、看星星、晚安 |
+| D1 | 08:30 → 09:30 → 12:30 → 13:00 → **14:30–17:30 自由（Flow）** → 17:30 → 19:30 → **21:00 起观星（Flow，2 分钟/秒，以对话说完为准，约 00:00，上限 01:00）** → 晚安、睡觉（不跳时间） | 醒来、开灯换衣、清扫（手镜）、领路（走错到栅栏）、田间教学、下午自由时间、泡茶、扫墓、看星星、晚安 |
 | D2 | 08:30 → **08:30–10:30 自由（Flow）** → 10:30 → 11:30 → 13:00–15:00 → **15:00–18:00 自由（Flow）** → 18:00 → 22:00 → 深夜 | 早安、上午自由时间、小羊、收获、做饭吃饭、下午自由时间（她在书房）、壁炉长谈、她离开、调查、她回来 |
 | D3+ | 自由流动，08:30 醒 | 任务板、委托、找人和查看、暗中调查、危险茶、正门警报 |
 
@@ -496,7 +502,7 @@ R1（#006）：路线 屋内 → `sheep_fence` → `farm_junction` → `farm_fie
 
 **B1 补丁审计（2026-11-21）**：逐个核对了 `StoryPointsSetup.Points`、StoryPoints.md 和 Shicheng_NPC 场景里 `StoryPoints` 根节点下的所有点位。保留标准：当前代码 / 脚本 / 配置在用，或本总脉络 v0.3 有明确节拍会用到；删除标准：没有使用方、总脉络里也没有对应节拍。26 个正式点位全部保留（下表）；旧 ID 见「已废弃 ID」，执行 Setup Story Points 时会从场景里直接删除。下面两张表与 StoryPoints.md 里的同名表逐字一致（有测试检查）。
 
-### 正式点位（28 个）
+### 正式点位（29 个）
 
 <!-- POINTS:BEGIN -->
 | ID | 分组 | 使用者 | 用在哪（总脉络节拍） | 谁在用（代码 / 脚本 / 配置 / 表） | 结论 |
@@ -505,10 +511,10 @@ R1（#006）：路线 屋内 → `sheep_fence` → `farm_junction` → `farm_fie
 | `Chase1_Checkpoint` | PlayerSpawns | 玩家 | 追逐战 1 被抓后重生（第 5 节） | 暂无（追逐战是 P3） | 保留 |
 | `ending_return_spawn` | PlayerSpawns | 玩家 | 结局 B 回到地下室（第 7 节） | 代码：FinaleConfig、FinaleController | 保留 |
 | `bedroom_door` | NPCNavigation | 栗子 | D1-01 开场她从门外进来；每日早安从这里走进来 | 脚本：day1.story intro_wake（warp）、day2.story d2_wake（warp）、reactions.story react_good_morning（goto） | 保留 |
-| `bed_side` | NPCNavigation | 栗子 | 早安、晚安、D1-02 开灯换衣、死后早晨她已经在床边 | 脚本：day1.story（intro_wake、d1_goodnight）、reactions.story（react_good_morning）；代码：MenuFarmSpawn.BedSideId | 保留 |
+| `bed_side` | NPCNavigation | 栗子 | D1-01 早安、D1-09 晚安、D1-02 开灯换衣、死后早晨她已经在床边（R2-P1：Day 2 起的早安改为 `seek player`，不再固定走到这里） | 脚本：day1.story（intro_wake、d1_goodnight）、reactions.story（react_good_morning 死后分支 warp）；代码：MenuFarmSpawn.BedSideId | 保留 |
 | `living_room` | NPCNavigation | 栗子 | D1-03 室内清扫；D2 下午硬闯书房时她把玩家领到这里；日常 sweep | 脚本：day1.story（d1_dress、d1_chores）、reactions.story study_walk_out；表：schedule.csv（sweep） | 保留 |
 | `fireplace` | NPCNavigation | 栗子 | 手镜、D2-05 壁炉长谈（坐）；日常 tea | 脚本：day2.story d2_fireside（lead、pose sit）；表：schedule.csv（tea） | 保留 |
-| `farmhouse_door` | NPCNavigation | 栗子 | D2-06 离场、D2-08 回场；路线经过点（R1：不再用于 D1-04 领路） | 脚本：day2.story（d2_leave、d2_return）；表：routes.csv（field_round、night_return） | 保留 |
+| `farmhouse_door` | NPCNavigation | 栗子 | D2-06 离场、D2-08 回场；路线经过点（R1：不再用于 D1-04 领路）；R2-P1：D1-09 观星回农舍的入口（途经点） | 脚本：day1.story d1_goodnight（lead via）、day2.story（d2_leave、d2_return）；表：routes.csv（field_round、night_return） | 保留 |
 | `sheep_pen` | NPCNavigation | 栗子 | D2 上午自由时间（喂羊）、D2-02 小羊；日常 feed | 脚本：day2.story（d2_morning、d2_sheep）；表：schedule.csv（feed） | 保留 |
 | `sheep_fence` | NPCNavigation | 栗子 | R1：D1-04 故意走错路、停下看小羊（行为点）；D1 下午自由时间她在这里照顾小羊 | 脚本：day1.story（d1_walk、d1_afternoon） | 保留 |
 | `farm_junction` | NPCNavigation | 栗子 | R1：D1-04 耕地区与动物区之间的岔路口（途经点，经过不停） | 脚本：day1.story d1_walk（lead via） | 保留 |
@@ -518,10 +524,11 @@ R1（#006）：路线 屋内 → `sheep_fence` → `farm_junction` → `farm_fie
 | `dining_table` | NPCNavigation | 栗子 | D1-06 泡茶（坐）、D2-04 吃饭；日常 eat | 脚本：day1.story d1_tea；配置：NpcStatsConfig.eatPoint；表：schedule.csv（eat） | 保留 |
 | `house_back` | NPCNavigation | 栗子 | D1-08 去看星星路上绕屋后的路线点 | 脚本：day1.story d1_stars | 保留 |
 | `stargazing_kuri` | NPCNavigation | 栗子 | D1-08 看星星时她躺的位置；日常 stargaze | 脚本：day1.story d1_stars；表：schedule.csv（stargaze） | 保留 |
+| `stargaze_return` | NPCNavigation | 栗子 | R2-P1：D1-09 观星后返回农舍的中转点（途经点，经过不停；避免沿屋角贴墙走） | 脚本：day1.story d1_goodnight（lead via） | 保留 |
 | `cemetery` | NPCNavigation | 栗子 | D1-07 扫墓、D2-06 离场的目的地；日常 tend_graves | 脚本：day1.story d1_graves；表：schedule.csv（tend_graves） | 保留 |
 | `study_room` | NPCNavigation | 栗子 | **她的夜间住处**（睡觉、阅读）；R1：D2 下午自由时间她在这里坐着休息；D2-08 回场的终点 | 脚本：day1.story d1_goodnight、day2.story d2_afternoon、reactions.story study_walk_out；配置：NpcStatsConfig.sleepPoint；表：routes.csv（night_return）、schedule.csv（read、sleep） | 保留 |
 | `knife_rack` | NPCNavigation | 栗子 | D3-04 危险茶拿刀、第 5 节追逐战 1 拿刀 | 暂无（P2 / P3） | 保留 |
-| `task_board_kuri` | NPCNavigation | 栗子 | D3-00 / D3-01 介绍任务板时她站的位置 | 暂无（P2） | 保留 |
+| `task_board_kuri` | NPCNavigation | 栗子 | R2-P1：D1-03 清扫后她提到任务列表（已摆放才走过去，没摆放就原地说）；D3-00 / D3-01 介绍任务板时她站的位置 | 脚本：day1.story d1_chores（goto optional） | 保留 |
 | `basement_entrance` | NPCNavigation | 栗子 | 追逐时的巡航咽喉点（地下室入口，5.1） | 暂无（P3） | 保留 |
 | `maze_entrance` | NPCNavigation | 栗子 | 追逐时的巡航咽喉点（正门外的迷宫入口，5.1） | 暂无（P3） | 保留 |
 | `maze_return_gate` | NPCNavigation | 栗子 | 追逐时的巡航咽喉点（迷宫绕回庄园的那扇门，5.1） | 暂无（P3） | 保留 |

@@ -59,6 +59,8 @@ namespace FarmSide.Story
         public readonly Blackboard Board;
         public readonly INpcActor Actor;
         public readonly TaskRunner Story, Reaction, Routine;
+        /// <summary>R2-P1: Day 1-2 bedtime constraint (counts outside the runners, so pauses never restart it).</summary>
+        public readonly BedtimeCurfew Bedtime = new BedtimeCurfew();
 
         /// <summary>Returns the routine task that should run now (same instance while unchanged), or null.</summary>
         public Func<StoryTask> RoutineProvider;
@@ -138,7 +140,11 @@ namespace FarmSide.Story
         TaskRunner Make(string name)
         {
             var r = new TaskRunner(Library, Board, Actor) { Name = name };
-            r.Emitted += s => Emitted?.Invoke(s);
+            r.Emitted += s =>
+            {
+                Bedtime.OnSignal(s, Actor.Now, Board);   // R2-P1: armed in the same frame (the bus echo is ignored)
+                Emitted?.Invoke(s);
+            };
             r.TaskEnded += (task, state) => OnTaskEnded(r, task, state);
             return r;
         }
@@ -180,6 +186,7 @@ namespace FarmSide.Story
             if (string.IsNullOrEmpty(signal)) return;
             // P0: written before the layers see the signal, so a wait_until on seen.* / held.* sees it this tick.
             if (RecordSignals) SignalMemory.Record(Board, signal);
+            Bedtime.OnSignal(signal, Actor.Now, Board);
             Story.PostSignal(signal);
             Reaction.PostSignal(signal);
             Routine.PostSignal(signal);
@@ -217,6 +224,7 @@ namespace FarmSide.Story
         public void Tick()
         {
             TickLayers();
+            Bedtime.Tick(Actor.Now, Board);   // R2-P1
             // R1: count the story's flowing window first, so a window that just reached its end freezes the clock this frame.
             var window = Story.IsActive ? Story.ClockWindow : null;
             window?.Advance(Actor.Now, Clock);
@@ -544,6 +552,7 @@ namespace FarmSide.Story
             }
             triggers.Clear();
             savedBody.Clear();
+            Bedtime.Stop(Board);   // R2-P1: a jump / load starts without a running bedtime count
             var previous = ActiveLayer;
             ActiveLayer = Layer.None;
             SwitchingTo = Layer.None;

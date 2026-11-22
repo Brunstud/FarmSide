@@ -53,17 +53,20 @@ task d2_wake once when d1.done and !d2.wake
   clock jump 8.5 0
   # R1 #008：新的一天开始。Yunfan 订阅它并决定重置哪些环境物品；剧情自己不重置任何物品，也不清任何 d1.* 状态
   emit day_start:2
-  # 和 Day 1 一样从门外走进来（她和门口都不在玩家视野里时瞬移；5 秒后还看得到就改成走过去）；不做敲门
+  # 和 Day 1 一样从门外进来（她和门口都不在玩家视野里时瞬移；5 秒后还看得到就改成走过去）；不做敲门
   warp bedroom_door
   look player
   say L_d2_wake_oh
-  goto bed_side
+  # R2-P1：Day 2 起不再一律走到 bed_side：找到玩家（对话距离停下、面向玩家；玩家在床上 = 床边最近的可走处）再打招呼
+  seek player
   face player
   look player
   say L_d2_wake_morning "[joy][wave]Good morning, Sunshine! Did you sleep well?" tone="warm, cheerful, a little sing-song"   # 早上好呀，Sunshine！睡得好吗？
   wait 1
   say L_d2_wake_clothes "[fun]Clothes!" tone="playful reminder, bright"   # 衣服！
   say L_d2_free_intro_am "[joy]Today I'll show you how to look after the sheep! I'll head over first — come find me whenever you like." tone="bright, easygoing, trusting"   # 今天教你照顾小羊！我先过去——你什么时候想来就来找我。
+  # R2-P1：板子上的清单（可选任务）今天有新的小事
+  say L_d2_free_list "[shy]There are a few new things on the list today, if you feel like it." tone="light, gentle, no pressure"   # 今天清单上有几件新的小事，你想做的话。
   say L_d2_wake_pen "[joy]Meet me at the sheep pen — you remember where it is!" tone="cheerful, trusting"   # 羊圈见——你还记得在哪儿吧！
   set d2.wake true
   look none

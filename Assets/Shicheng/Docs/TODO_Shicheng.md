@@ -2,54 +2,72 @@
 
 > 相关文档：[StoryMasterOutline.md](StoryMasterOutline.md)、[StoryPoints.md](StoryPoints.md)、[KuriStateSystem.md](KuriStateSystem.md)、[Finale.md](Finale.md) 的 M7 节。
 > 规则：每完成一项就删掉它；没完成的继续保留。每次开始新任务前先看一遍。按轻重缓急排序。
-> 最后更新：2026-11-21（S1 节奏改版完成：R1-B #004 #006 #012、#008 的信号部分、R1-C 全部、R1-D #007 已划掉，见 [Progress_R1.md](Progress_R1.md)；第一轮 VR 试玩新增 R1 一节；节奏优化方案见 [Pacing_Plan.md](Pacing_Plan.md)）
+> 最后更新：2026-11-21 晚（S1 节奏批次完成；第二轮试玩 R2 已排序；节奏方案见 [Pacing_Plan.md](Pacing_Plan.md)）
 
-## R1：第一轮 VR 试玩（2026-11-21，14 项 + 手表 + 跑步）
-> 原文见 [Playtest_R1.md](Playtest_R1.md)，节奏方案见 [Pacing_Plan.md](Pacing_Plan.md)。原则：功能优先，文本后期；不擅自给队友分配任务。
-> 说明：反馈里的 "Quli" 按"栗子（Kuri）"处理。
+## 现在做什么（2026-11-21 晚，S1 完成后的排序）
+> ⚠ 项目文档里另一份记录写着"S1 已补丁"，那只是提示词被改了；已跑完的 S1 **没有**包含 `stargaze_return`、2 分钟/秒、任务列表剧情、`seek` 通用化（已核对 StoryPoints.md 和 day1.story），所以这些都在下面的 P1 里重新做。
 
-### R1-A（最先做，影响所有剧情的移动系统，一个批次）
-- [ ] **#009 到点停稳（StopAtPoint）**：到达前提前减速、提前转向、提前播 Stop；到点自然停住并面向指定方向，不再原地转圈。Waypoint 经过不停，Action Point 才停并执行行为；点位可配置是否停、最终朝向、停止参数
-- [ ] **#003 开门流程**：到门口短停 → 开门动作 → 门开后等 1–2 秒 → 进入 → 身体完全通过（用 NPCDoorSensor 判定）后才关门，不提前关
-- [ ] **#011 跟随距离**：1.5 m → 3 m，并加滞回（超过 3 m 才启动跟随，靠近到约 2 m 才停），避免临界反复启停
-- [ ] **#010 跑步改成两档**：平时用 **Jogging（慢跑）**，只有追逐才用 **Running**。`SetGait` 增加 Jog 档（Walk / Jog / Run），`lead` 的默认追赶、回追、小跑一律 Jog，追逐战 Run。另查：速度和动画播放倍速是否匹配、转向、与 Idle / Stop 的过渡。→ **需要你找一个 Jogging 动画**（Mixamo 搜 "Jog Forward"，勾 **In Place 不勾**，沿用 root motion）
-- [ ] **手表 → 手环**（PlayerWristWatch）：
-  - bug：**表盘出现超大**。推测手柄或 XR Origin 的缩放不是 1（高度适配可能缩放了 rig），表盘直接继承了；改成运行时按 `lossyScale` 反向补偿，并在日志里打印手柄 lossyScale
-  - 造型：一条**表带**绕在手腕上，**表盘在表带上**，**名字在表盘下方**（靠肘的一侧）；仍只有时针；仍是运行时生成、不用贴图
-  - 验收：Quest 上抬手大小合适（表盘半径约 2 cm），名字随复制体名切换，不遮挡手柄模型
+| 顺序 | 批次 | 内容 | 推荐模型 |
+|---|---|---|---|
+| 0 | **你先验收 S1** | 见下方「S1 验收」：Unity 命令、摆放 `sheep_fence` / `farm_junction`、Quest 实测 | — |
+| 1 | **P1 补丁（马上做）** | ① 手表并入身份手环 ② Day 1–2 睡眠超时审计与补全 ③ 观星返回中转点 `stargaze_return` ④ 观星时钟 2 分钟/秒 ⑤ Day 1 任务列表剧情（只写剧情，不做 prefab）⑥ `seek` 通用化为"找到玩家并交谈"（Day 2+ 早安、晚安、自由时间结束）⑦ S1 遗留：书房硬闯不出来时的兜底 | Opus 5.5 / high |
+| 2 | **M1 移动批次** | #009 到点停稳、#003 开门流程、#011 跟随 3 m + 滞回、#010 Jog / Run 两档（需要你先找 Jogging 动画） | Opus 5.5 / high |
+| 3 | **P2 观星体验** | 玩家躺下的视角（降视点）、锁定移动但可转头、字幕出现在头顶正上方、以台词说完为准 | Opus 5.5 / high |
+| 4 | **Q1 增强** | #005 点击栗子 + `hint`；Day 2 动态寻找小羊（站位 + 目标追踪，不含喂养信号） | Sonnet 5.5 / high |
+| — | **Day 3 详细设计** | 你来做；之后补：任务板 prefab、自由时间可选任务（数据表 + 奖励）、委托系统 | — |
+| 最后 | 台词统一改 | #014、`L_d2_cook_wash` 顺序、可选任务回响补句 | Opus 5.5 / high |
 
-### R1-B（流程修复，A 之后）
-- [x] ~~**#006 Day 1 路线**：行为点 `sheep_fence`、途经点 `farm_junction`（`lead … via`）、删除 `farmhouse_door` 途经点；文档和 day1.story 已同步~~ ✅ S1。**还剩：你在 Unity 里摆放 `sheep_fence`、`farm_junction`**（见本页末尾）
-- [x] ~~**#004 开灯**：任一盏即完成（`light_on:bedroom`），开灯改为可选~~ ✅ S1。转达 Yunfan 两盏灯都发这个信号：已写进 Handoff_Teammates.md 第 6 节，由你发送
-- [x] ~~**#012 Day 2 做饭她没去厨房**~~ ✅ S1：很可能是旧的 `lead kitchen_counter require="held.carrot and held.tomato"`（手上没有同时被识别的胡萝卜和番茄时，她一直停在原地说 "We'll need both!"），已删除 require。**Unity 里按正常流程复测一次**；还出现再查点位和 NavMesh
-- [ ] **#005 点击栗子互动**：Day 1、Day 2、自由模式都能点；任务模式下按当前节拍给对应提醒（每个节拍配一句 `hint`，不同任务不同台词）；自由模式保留普通互动。需要新增点击入口和 `.story` 的 `hint` 语法
-- [ ] **#008 Day 2 早晨物品重置**：**交给队友决定**（Yunfan 管室内）。~~我们在 Day 2 醒来时发出一个触发信号（`day_start:2`）~~ ✅ S1 已发出（D2-01 开头）。还剩：给 Yunfan 说一句话（Handoff_Teammates.md 第 6 节），由他订阅并决定重置哪些
+### S1 验收（你要做的，来自 Progress_R1.md 最终报告）
+- [ ] **FarmSide → Open All Scenes**，再 **Tools → Build → NPC → Setup Story Points**（生成 `sheep_fence`、`farm_junction`）
+- [ ] 摆放两个点位（`sheep_fence`：羊圈栅栏外路边，蓝轴面向栅栏里的小羊；`farm_junction`：耕地区与动物区之间的岔路口），选中后 **Confirm Selected Story Points** → **Validate Story Points** → 保存 Shicheng_NPC
+- [ ] **Test Runner → EditMode → Run All**：`R1PacingTests`（32）通过；基线 8 个离线失败不算
+- [ ] Quest / Play 实测：三段自由时间的站位、`seek` 找人、经过岔路口不停、观星星空旋转、书房字幕与硬闯
+- [ ] #012（Day 2 做饭她没去厨房）在**正常流程**里复测一次（S1 已删掉"必须手持两样"的检查，很可能已解决）
+- [ ] 找一个 **Jogging** 动画（Mixamo "Jog Forward"，**不勾 In Place**，沿用 root motion）→ 给 M1 用
 
-### R1-C（节奏优化，设计见 [Pacing_Plan.md](Pacing_Plan.md)，B 之后）
-- [x] ~~**自由时间块**（`free_time`、`seek`、`clock flow … until=`；Fixed/Flow 切换、接触 / 到点两个出口、平滑过渡、不误启动 Day 3、提前完成会被记住）~~ ✅ S1（StorySystem.md 第 19 节）
-- [x] ~~Day 1：灯可选、扫地擦窗必须、浇植物可选、播种一种即可、**14:30→17:30 自由时间**~~ ✅ S1
-- [x] ~~Day 2：**08:30→10:30**、**15:00→18:00**（书房）两段自由时间；收获只看 `task_done:harvest`；做饭只看 `cooked:dish` / `served:dish`；午餐 13:00→15:00~~ ✅ S1
-- [x] ~~**书房心理字幕** + 硬闯~~ ✅ S1（reactions.story）
-- [x] ~~**可选任务回响**~~ ✅ S1（「看过小羊」没有判定键，省略；见 Progress_R1.md）
-- [x] ~~汇总信号写进 SignalCatalog / Handoff~~ ✅ S1（Handoff_Teammates.md 第 6 节）。**发给队友由你来**
+## R2：第二轮试玩（2026-11-21 晚）
+> 原文见 [Playtest_R2.md](Playtest_R2.md)。限制：只改 `Assets/Shicheng/`；不重置现有点位；复用现有寻路 / DSL / GameClock / VR UI；不大幅重构已正常的 Day 1–2 剧情。
 
-### R1-D（氛围与音频）
-- [x] ~~**#007 观星时间流逝**：21:00 → 23:00 Flow，星空随时钟旋转，到 23:00 cut~~ ✅ S1（Main 的 StarField 已按时钟旋转，不需要新脚本；流动从对话开始，见 Progress_R1.md）
-- [ ] **#013 收音机新闻**：每次打开**从头播**，关掉就停；只有 D2-05 那次会触发她的对话和推进，其余时候只是普通收音机，不影响任务。**AudioSource 由 Yunfan 挂，他的收音机已有，我们不用管**；我们只负责 D2-05 那次的剧情推进。只需确认他的收音机"关掉就停"（`radio_off` 若他没有就不用，剧情不依赖）
+### R2-P1 补丁（马上做，一个批次）
+- [ ] **手表并入身份手环**：以现有身份手环（`WristTag`）的外观和佩戴方向为准（横过手腕、正面朝上读）；删除独立的 `PlayerWristWatch` 及其多余文字；**时间用 GameClock 读（不另建计时器）**，名字调小、重排版（上时间、下名字）；任何时候只显示一套腕部 UI；终局的摘下 / 重置动画保留。Quest 上验收字号
+- [ ] **Day 1–2 睡眠超时**：先审计现状（`bedtime_drowsy` 已有：60 s 心声 + 视野变暗 → 再 60 s 闭眼转场）——Day 1 晚安后、Day 2 D2-08 结束后都要生效；**Day 2 深夜调查（`bed_locked` 期间）豁免**，调查中不会被强制入睡；不能黑屏突兀（沿用闭眼转场）；时间可调（参数放在一处）
+- [ ] **观星返回中转点**：新增 `stargaze_return`（初始 (0,0,0)，你手动摆；验证在 NavMesh 上）；D1-08 返回路线 `stargazing_kuri → stargaze_return → farmhouse_door`（用 `lead … via`）；同步 StoryPoints.md；**提醒你摆放**
+- [ ] **观星时钟**：流动速度改 **2 游戏分钟 / 现实秒**（星星转得更快）；从第一句台词开始流动；**以台词说完为准**（不再卡 23:00 截止）；上限用作息最晚入睡 01:00 兜底（超过就停住）；台词过长则在测试里提示。⚠ 2 倍速下 2 小时只有 60 秒，所以台词要控制在约 90 秒内，不然进入 00:00 之后
+- [ ] **Day 1 任务列表剧情**（只写剧情，不做 prefab）：D1-03 扫完房间后，她稍微提一下任务列表——"我把每天要做的事列了一张，放在这儿，你有空的话帮帮忙"，走到 `task_board`（占位：只走过去、说话，不生成板子），然后继续去田里。**这就是玩家自由时间的可选任务清单**，和 Day 3 的任务板是同一个 prefab；Day 2 早上可以再补一句"今天又添了几件"。具体清单、奖励等 Day 3 设计完成后再补
+- [ ] **`seek` 通用化 → "找到玩家并交谈"**：S1 的 `seek player` 已有；补全：停在**对话距离**（读状态系统的对话距离 d，而不是固定 2.5 m）→ 面向玩家 → 说话 → 回到原来的任务 / 日程；找不到路（15 s）要有兜底台词，不传送玩家、不瞬移她；应用：**Day 2 及以后的早安**（不再走到固定的 `bed_side`）、**日常晚安**（`react_good_night`）、**自由时间结束**；Day 1 早安保持"从卧室门走进来"的演出
+- [ ] **书房硬闯兜底**（S1 遗留）：玩家一直不跟她出来时，`lead living_room` 会一直等；加 20 s 超时：她说一句 "Well… I'll go back to my book." 自己回书房，自由时间继续
 
-### R1-E（台词，最后统一改）
-- [ ] **#014 午夜交谈（D2-05 壁炉）**：增加男主的简短回应（不限一个词，自然简洁），让对话有来有回，整段偏长也一并压缩。文字不急着定稿，等功能做完后你来监督节奏
+### R2-P2 观星体验（P1 之后；注意 VR 舒适度）
+- [ ] 躺下的视角：她说 "Lie down with me?" 后，玩家视点平滑降到躺姿高度（约 0.3–0.4 m；2 s 渐变），并固定在 `stargazing_player`；**不旋转玩家头部**（VR 里强制转头会晕）
+- [ ] 锁定移动：这段期间关掉走路 / 传送 / 转向，**头部转动不受影响**（可以左右看），结束后恢复
+- [ ] 字幕：这段时间的字幕出现在玩家**仰头方向**（世界固定，俯仰角做成参数，默认约 50°；真正的正上方 90° 在 VR 里太累，你试了再调；不跟头）；结束后恢复默认位置
+- [ ] 结束：以她把话说完为准 → 心声 "…I'm getting sleepy." → 解锁，回农舍（经 `stargaze_return`）→ 晚安 → 睡觉（不是原地睡着）
+- [ ] ⚠ 要改的是 Main 里的玩家 rig 运行时状态（不改文件）；先查 rig 上有哪些 locomotion provider，需要时只用运行时禁用
 
-### R1 待你确认的问题
-- [x] ~~**自由时间时长**~~ 已定（Pacing_Plan.md 第 9 节）；以后只改 `.story` 里 `free_time` 的 `from=` / `to=`
-- [ ] 🆕 **#005 点击入口**做好后发 `npc:click`：自由时间里算「找到她」，D2-04 切菜时她提示冰箱（现在用调试面板发）
-- [ ] 🆕 **Quest 实测 S1**：三段自由时间的两个出口、她在栅栏 / 羊圈 / 书房的站位、`seek` 找人、`farm_junction` 经过不停、观星星空旋转、书房心声和硬闯（步骤见 Progress_R1.md 最终报告）
-- [ ] 找一个 **Jogging** 动画
+### R2-Q1 增强（P2 之后）
+- [ ] **Day 2 动态找小羊**：栗子照顾小羊时找到指定小羊的实时位置 → 走到它前方合适位置（NavMesh 采样）→ 面向小羊 → 再开始喂养 / 介绍；小羊移动时更新目标（超过阈值才重算）；先只做站位和找目标的基础能力，正式喂养信号等 Zijian
+- [ ] **自由时间可选任务（数据表 + 奖励）**：等 Day 3 详细设计后做；与任务板 prefab、委托系统一起
+- [ ] **#005 点击栗子互动**：点击入口 + `hint`（见 R1）
+
+### R2 协作 / 未来（低优先级）
+- [ ] **手环时间同步（原写"与 Yunfan"）**：手环是我方代码，直接读 Main 的 GameClock，**不需要 Yunfan 动**；只需验证 `Sky Objects` 与手环在剧情跳时、自由时间流动时一致
+- [ ] **Zijian：农田 NavMesh**：请他检查农田及附近的烘焙，用 `NavMesh Modifier` 调整农田区域的导航参与方式（避免 NPC 穿过不该走的农田）；具体范围看实际 Bake；由场景所有者调整，我们不改他的资源。→ 加进给队友的清单
+- [ ] **NPC 换装系统**（不急）：流程 = 剧情或日程要求 → 她走到书房 → 玩家看不到时切模型 → 保持身份 / 表情 / 动画 / 状态 → 走出书房；之后在 Day 2 节拍表里写清每个阶段的服装；**角色系统设计时预留**，现在不做
+
+## R1 遗留（S1 已完成其余，见 Progress_R1.md）
+- [ ] **M1 移动批次**（见上表第 2 行）：#009 到点停稳；#003 开门（停留 → 开门 → 等 1–2 s → 进入 → 身体完全通过再关）；#011 跟随 3 m + 滞回；#010 Jog / Run（平时 Jog，只有追逐 Run）
+- [ ] **#005 点击栗子**（Q1）
+- [ ] **#014 午夜交谈**：增加男主简短回应、压缩长度；文字最后统一改
+- [ ] S1 台词小瑕疵：`L_d2_cook_wash` "While it cooks…" 现在在菜做好之后说（台词统一改时处理）
+- [ ] 真正的黑屏转场：S1 的 `clock jump … 3` 只是天空平滑过渡，没有黑屏；需要时接 SleepController 的眼睛转场
+- [ ] 通用非阻塞 `act`（S1 没做，自由时间块自带头顶标签）：P4
+- [ ] #013 收音机：AudioSource 由 Yunfan 挂，我们不管
 
 ## 对接队友（Day 1–2 走通后发送）
 - [ ] 发送 [Handoff_Teammates.md](Handoff_Teammates.md) + [SignalCatalog.md](SignalCatalog.md) 给 Yunfan / Zijian（信号、物品 prefab、需订阅的信号）
 - [ ] ItemCatalog 的匹配规则按 Handoff 第 2 节的关键词统一（TeaCup、Kettle、HandMirror、StudyKey、Fuse、GateKey、Carrot、Tomato、OldDoorKey），确认包含 `kettle` 条目；队友交付 prefab 后执行 Validate Item Catalog
-- [ ] 🆕 第一轮试玩后追加的信号：**已写进 [Handoff_Teammates.md](Handoff_Teammates.md) 第 6 节**（`day_start:2`、`task_done:harvest`、`cooked:dish`、`served:dish`、两盏灯都发 `light_on:bedroom`，以及不再等待的旧信号）；由你确认后发给队友。`radio_off`（收音机关掉）剧情不依赖
+- [ ] 🆕 第一轮试玩后追加的信号：**已写进 Handoff_Teammates.md 第 6 节「第一轮试玩后追加」，由你自己发给队友**：`day_start:2`（Yunfan 决定重置哪些环境物品，#008）、`task_done:harvest`（Zijian）、`cooked:dish`、`served:dish`（Yunfan）、两盏灯都发 `light_on:bedroom`（Yunfan）
+- [ ] 🆕 给 Zijian 的一句话：请检查农田及附近的 NavMesh 烘焙，用 `NavMesh Modifier` 调整农田区域，避免 NPC 穿过不该走的农田（R2）
 - [ ] （低优先级）Export Signal Catalog 自动附上 ItemCatalog 的物品表，以后只发一个文件
 
 ## P0：Day 1 能跑起来的前提
@@ -59,7 +77,7 @@
 - [ ] 转达 Yunfan：给门挂 `NPCDoorSensor`（三步说明见本页末尾「门感应」）；床发 `player_in_bed` / `player_out_of_bed`；茶杯要是 XRGrabInteractable，名字含 cup / mug / teacup（或在 ItemCatalog 里加规则）
 - [ ] Day 1 待补的信号（总脉络未定义）：扫墓时"看向某块墓"、"对没耕过的地施肥"（看星星的"抬头 45° / 3 秒"已由 PlayerGazeProbe 实现，在 Quest 上实测阈值）
 - [ ] DSL：非阻塞的 `act`（边做边等）
-- [ ] 🆕 **Quest 确认（P0 收尾）**：坐 / 躺的位置和朝向（躺反了把 NpcActor 的 `lieYawOffset` 改成 180，坐偏了调 `sitOffset`）；接茶的接收区大小（`receiveRadius` 0.4 m、`receiveReach` 0.3 m）；手表（R1-A 已改手环，位置 / 角度 / 字号以新版为准）；睡前视野变暗的强度（SleepController 的 `drowsyStrength`）；VR 调试面板的位置和按钮能否按到
+- [ ] 🆕 **Quest 确认（P0 收尾）**：坐 / 躺的位置和朝向（躺反了把 NpcActor 的 `lieYawOffset` 改成 180，坐偏了调 `sitOffset`）；接茶的接收区大小（`receiveRadius` 0.4 m、`receiveReach` 0.3 m）；手环（R2-P1 并入手表后的位置 / 字号）；睡前视野变暗的强度（SleepController 的 `drowsyStrength`）；VR 调试面板的位置和按钮能否按到
 - [ ] 玩家心声字幕（`think`，P0 已实现）：在 Quest 上确认位置 / 大小 / 颜色；决定 Finale 的 EntryGate 是否改用 PlayerVoiceSubtitle
 - [ ] 动作占位：她"看一眼手表"`anim glance_watch`、歪头 `anim head_tilt`、伸手接物的手臂动作（现在只有朝向 + 表情）、喝茶
 - [ ] 动画清单（StoryMasterOutline 第 12 节）：你找到后，我来核对
@@ -130,7 +148,7 @@
 
 ## 本轮新增、需要你摆放的点位
 等代码同步完成后，你需要摆放：
-- `bedroom_door`、`living_room`、`fireplace`、`sheep_pen`、`farm_field`；🆕 `sheep_fence`、`farm_junction`（R1，`farmhouse_door` 不再用于领路）
+- `bedroom_door`、`living_room`、`fireplace`、`sheep_pen`、`farm_field`；🆕 `sheep_fence`、`farm_junction`（S1，`farmhouse_door` 不再用于领路）、`stargaze_return`（R2-P1，观星返回中转点）
 - `kitchen_stove`、`kitchen_counter`、`dining_table`、`house_back`、`stargazing_kuri`、`cemetery`
 - `study_room`、`knife_rack`、`task_board_kuri`、`grave_memory`、`stargazing_player`、`task_board`
 - `basement_entrance`、`maze_entrance`、`maze_return_gate`（追逐巡航点）

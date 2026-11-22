@@ -519,8 +519,8 @@ namespace FarmSide.Story.Tests
             var walk = lib.Find("d1_walk").Steps.OfType<LeadStep>().ToList();
             CollectionAssert.AreEqual(new[] { "sheep_fence", "farm_junction", "farm_field" }, walk.Select(l => l.PointId).ToArray());
             CollectionAssert.AreEqual(new[] { false, true, false }, walk.Select(l => l.Via).ToArray());
-            Assert.IsFalse(lib.Tasks.Where(t => t.File == "day1.story").SelectMany(t => t.Steps)
-                .Any(st => st is LeadStep l && l.PointId == "farmhouse_door"), "farmhouse_door is off the Day 1 route");
+            // R1: off the D1-04 walk to the field. (R2-P1 puts it back on the D1-09 walk home: stargaze_return -> farmhouse_door.)
+            Assert.IsFalse(lib.Find("d1_walk").Steps.Any(st => st is LeadStep l && l.PointId == "farmhouse_door"), "farmhouse_door is off the D1-04 route");
 
             var plants = lib.Find("d1_chores").Steps.OfType<WaitUntilStep>()
                 .Where(w => w.Condition.ToString().Contains("indoor_plants")).ToList();
@@ -533,9 +533,11 @@ namespace FarmSide.Story.Tests
             Assert.IsTrue(sow.All(w => w.Condition.ToString().Contains(" or ")), "one crop is enough");
 
             var stars = lib.Find("d1_stars").Steps;
+            // R2-P1: 2 game minutes per second until she has finished (cap 01:00); no jump to 23:00 afterwards.
             var flow = stars.OfType<ClockStep>().Single(c => c.Mode == ClockStep.Kind.Flow);
-            Assert.AreEqual(23f, flow.Until);
-            Assert.IsTrue(stars.OfType<ClockStep>().Any(c => c.Mode == ClockStep.Kind.Jump && c.Hour == 23f));
+            Assert.AreEqual(1f, flow.Until);
+            Assert.AreEqual(2f, flow.MinutesPerSecond);
+            Assert.IsFalse(stars.OfType<ClockStep>().Any(c => c.Mode == ClockStep.Kind.Jump && c.Hour == 23f));
         }
 
         [Test]

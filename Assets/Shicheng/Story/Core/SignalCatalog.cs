@@ -373,7 +373,7 @@ namespace FarmSide.Story
             // story / NPC / sleep systems (Shicheng)
             ("player:look_up", "Shicheng"), ("player_awake", "Shicheng"), ("sleep:", "Shicheng"), ("vision:", "Shicheng"),
             ("bed_refused", "Shicheng"), ("bed_too_early", "Shicheng"), ("gift:", "Shicheng（receive 接物）"), ("lesson_done:", "Shicheng"), ("story:", "Shicheng"),
-            ("wrist_tag:", "Shicheng"), ("finale:", "Shicheng"),
+            ("wrist_tag:", "Shicheng"), ("finale:", "Shicheng"), ("bedtime:", "Shicheng（剧情内部，BedtimeCurfew）"),
             // R1: clicking her (#005 click entry, not built yet: the debug panel raises it)
             ("npc:click", "Shicheng（#005 点击入口，待实现）"),
             // indoor interactions (Yunfan)
@@ -406,6 +406,7 @@ namespace FarmSide.Story
             ["cooked:dish"] = "R1：D2-04 菜做好了的汇总信号（Yunfan 的厨房；替代 pot_added / stove_on / stirred）",
             ["served:dish"] = "R1：D2-04 菜盛好上桌的汇总信号（Yunfan 的厨房；替代 served:plate_1 / plate_2）",
             [FreeTime.ClickSignal] = "R1：玩家点击栗子（#005 点击入口待实现；现在用调试面板发），自由时间里算「找到她」",
+            [BedtimeCurfew.SignalStart] = "R2-P1：Day 1–2 晚安后开始睡前计时（剧情内部，Director 的 BedtimeCurfew 订阅；不需要队友）",
         };
 
         /// <summary>Parameter shape of a signal for the catalog ("tilled:plot_&lt;n&gt;", "sowed:plot_&lt;n&gt;:&lt;crop&gt;").</summary>

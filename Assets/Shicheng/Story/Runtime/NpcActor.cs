@@ -16,7 +16,8 @@ namespace FarmSide.Story.Runtime
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(NPCMotor))]
-    public partial class NpcActor : MonoBehaviour, INpcActor, IGaitActor, ILeadActor, IInnerVoice, IWarpActor, IWaypointActor
+    public partial class NpcActor : MonoBehaviour, INpcActor, IGaitActor, ILeadActor, IInnerVoice, IWarpActor, IWaypointActor,
+        ITalkDistanceActor, IPointQuery
     {
         [Header("Wiring (auto-filled from this GameObject when empty)")]
         public NPCMotor motor;
@@ -243,6 +244,9 @@ namespace FarmSide.Story.Runtime
             goalStop = Mathf.Max(0f, stopDistance);
             SetGoal(GoalKind.Position);
         }
+
+        /// <summary>R2-P1 (seek): the talk distance NpcDirector writes every frame (defaultApproachDistance).</summary>
+        public float TalkDistance => defaultApproachDistance;
 
         public void Approach(string target, float distance)
         {
@@ -691,6 +695,16 @@ namespace FarmSide.Story.Runtime
                 return false;                                                              // something is in the way
             }
             return true;
+        }
+
+        /// <summary>R2-P1 (goto ... optional): the NPCPoint exists, is active, is not at the origin and (when it has a
+        /// StoryPointPlacement) its placement is confirmed.</summary>
+        public bool IsPointPlaced(string pointId)
+        {
+            if (!NPCPoint.All.TryGetValue(pointId ?? "", out var point) || point == null || !point.isActiveAndEnabled) return false;
+            if (point.transform.position.sqrMagnitude < 1e-4f) return false;
+            var placement = point.GetComponent<StoryPointPlacement>();
+            return placement == null || placement.Configured;
         }
 
         public bool IsOutOfPlayerView(string pointId)

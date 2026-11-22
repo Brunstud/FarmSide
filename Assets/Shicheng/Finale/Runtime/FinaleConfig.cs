@@ -542,6 +542,22 @@ namespace FarmSide.Finale
         public string tagGlitchCharacters = "#%&@$*+=?/<>[]{}01";
         public float tagRemoveSeconds = 1.2f;
 
+        // R2-P1: the old hour-hand watch (PlayerWristWatch) is merged into this band: dial on the upper half of the plate,
+        // the name under it, read with the wrist turned across the body, plate facing up. Tune these on the Quest.
+        [Header("Wrist band clock + name layout (R2-P1, player only)")]
+        [Tooltip("Show the hour-hand dial (12 ticks, hour hand only, 12-hour, no numbers) above the name. Time = GameClock.I.hour.")]
+        public bool wristBandShowsClock = true;
+        [Tooltip("Dial radius in metres.")]
+        [Range(0.005f, 0.025f)] public float wristDialRadius = 0.011f;
+        [Tooltip("Largest height of the name line in metres (caps wristTagFontSize; long names shrink to the width).")]
+        [Range(0.002f, 0.015f)] public float wristNameMaxHeight = 0.005f;
+        [Tooltip("Width available to the name in metres (also sets the plate length along the forearm).")]
+        [Range(0.02f, 0.07f)] public float wristNameWidth = 0.042f;
+        [Tooltip("Gap between the plate edge, the dial and the name, in metres.")]
+        [Range(0f, 0.006f)] public float wristBandMargin = 0.002f;
+        [Tooltip("Cancel the XR rig scale (1 / the controller's lossy scale) so the band keeps its size in metres.")]
+        public bool wristCompensateRigScale = true;
+
         [Header("Robot tags (not lit; readable under the flashlight within ~3 m)")]
         public float robotTagFontSize = 0.16f;
         public Color robotTagTextColor = new Color(0.08f, 0.07f, 0.06f);

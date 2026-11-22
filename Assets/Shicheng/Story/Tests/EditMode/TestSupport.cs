@@ -6,9 +6,17 @@ namespace FarmSide.Story.Tests
 {
     /// <summary>Scriptable INpcActor: records every call in <see cref="Log"/>; time is advanced by hand.</summary>
     public sealed class FakeActor : INpcActor, IGaitActor, ILeadActor, IInnerVoice, IWarpActor, IPoseActor, IHoldActor, IReceiveActor,
-        IStageActor, IGazeActor, IWaypointActor
+        IStageActor, IGazeActor, IWaypointActor, ITalkDistanceActor, IPointQuery
     {
+        // R2-P1 (goto ... optional): points listed here count as not placed.
+        public readonly HashSet<string> Unplaced = new HashSet<string>();
+        public bool IsPointPlaced(string pointId) => !Unplaced.Contains(pointId);
+
         public readonly List<string> Log = new List<string>();
+
+        // R2-P1 (seek): NaN = unknown (seek falls back to 2.5 m).
+        public float Talk = float.NaN;
+        public float TalkDistance => Talk;
 
         // R1: her distance to a point for "lead ... via" (unknown points: +Infinity).
         public readonly Dictionary<string, float> PointDistance = new Dictionary<string, float>();

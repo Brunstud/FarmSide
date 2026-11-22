@@ -13,9 +13,13 @@
 # Signals from teammates are listed in Docs/Day1_BeatSheet.md ("需要队友的信号").
 # R1 pacing (Docs/Pacing_Plan.md, Progress_R1.md): the light and the indoor plants are optional; the walk goes
 # sheep_fence (action point) -> farm_junction (waypoint, "lead ... via") -> farm_field; sowing one crop is enough; an
-# afternoon free-time block 14:30 -> 17:30 (free_time, 1 game minute per real second) follows the field lesson; the
-# stargazing lets the clock flow 21:00 -> 23:00 (clock flow 1 until=23). Optional tasks get a one-line echo later
-# (if seen.* / did.*).
+# afternoon free-time block 14:30 -> 17:30 (free_time, 1 game minute per real second) follows the field lesson. Optional
+# tasks get a one-line echo later (if seen.* / did.*).
+# R2-P1 (Playtest_R2): the stargazing clock flows at 2 game minutes per real second (the only exception to 1 min/s)
+# from the moment the talk starts until she has finished (clock flow 2 until=1: it stops at 01:00 at the latest, the
+# talk goes on); no jump afterwards and no jump back at the good night. The walk home goes stargazing_kuri ->
+# stargaze_return (waypoint) -> farmhouse_door (waypoint) -> bed_side. D1-03 ends with her mentioning the list of small
+# daily things on the board by the door (task_board_kuri; the Day 3 task board, not built yet).
 
 var day 1
 var d1.wake false
@@ -24,6 +28,7 @@ var d1.light_first false
 var d1.chores_started false
 var d1.mirror_done false
 var d1.chores_done false
+var d1.tasklist_mentioned false
 var d1.walk_done false
 var d1.field_done false
 var d1.afternoon_done false
@@ -135,6 +140,15 @@ task d1_chores once when d1.dressed and !d1.chores_done
   say L_d1_plants_leave "[neutral]…but they never leave either." tone="quiet, slow"   # ……但它们也从来不会离开。
   # 说完马上笑
   say L_d1_chores_done "[joy]Hehe. The field's waiting for us!" tone="bright, quickly cheerful again"   # 嘿嘿。田里在等我们啦！
+  # R2-P1 任务列表：她顺口提一下门边板子上的日常小事清单（Day 3 起任务板的同一个 prefab 的入口；板子、任务内容和奖励等 Day 3 设计后补）。
+  # task_board_kuri 已摆放就走过去停一下再说；没摆放（还在原点 / 没确认）就在原地说。不命令，只是"有空的话"。
+  goto task_board_kuri optional
+  face player
+  look player
+  say L_d1_list_board "[shy]Oh, and I keep a little list of everyday things on the board by the door — tidying up, watering the plants, the field, the sheep." tone="light, a little shy, matter-of-fact"   # 噢，还有，我在门边的板子上列了一份日常小事——打扫屋子、浇植物、照顾田地、看看小羊。
+  say L_d1_list_help "[joy]If you ever have some free time, you could help with one or two. Only if you feel like it~" tone="warm, gentle, no pressure at all"   # 如果你哪天有空，可以帮忙做一两件。想做的时候再做就好~
+  set d1.tasklist_mentioned true
+  look none
   reward affection 4
   set d1.chores_done true
 end
@@ -215,6 +229,8 @@ task d1_afternoon once when d1.field_done and !d1.afternoon_done
   face player
   look player
   say L_d1_free_intro "[joy]That's the main work done! I'm going to look after the sheep for a while. Have a wander — and if you get bored, come find me~" tone="light, content, easygoing"   # 主要的活儿都干完啦！我去照顾一会儿小羊。你随便逛逛——无聊了就来找我~
+  # R2-P1：顺口提一下板子上的清单（可选任务的入口，不催）
+  say L_d1_free_list "[fun]The list on the board has a few small things, if you get bored." tone="light, offhand, easygoing"   # 板子上的清单有几件小事，无聊的话可以看看。
   look none
   free_time d1_afternoon from=14.5 to=17.5 at=sheep_fence act=tend_sheep on_contact=d1_afternoon_found on_timeout=d1_afternoon_invite
   set d1.afternoon_done true
@@ -342,24 +358,26 @@ task d1_stars once when d1.graves_done and !d1.stars_done
   # 玩家抬头（俯仰角 ≥ 45° 持续 3 秒）时 PlayerGazeProbe 发出 player:look_up；45 秒没抬头就轻轻提醒（最多 2 次），之后照常继续
   wait_signal player:look_up timeout=45 else=L_d1_stars_look nudges=2
   emit bgm:stargazing
-  # R1 #007：对话开始时时钟流动 21:00 → 23:00（1 游戏分钟/秒，最长 2 分钟），星空随时钟旋转（Main 的 StarField）；到 23:00 停住
-  clock flow 1 until=23
-  wait 5
+  # R2-P1：对话开始时（玩家抬头之后）时钟以 2 游戏分钟/秒流动（只有观星这一处例外），星空随时钟旋转（Main 的 StarField）。
+  # 以她把话说完为准（最后是玩家心声 "…I'm getting sleepy."）；上限 01:00（她最晚入睡的时间），到了就停住，对话照常说完。
+  # 台词 + 停顿估算约 90 秒 → 21:00 起约 3 游戏小时，结束在 00:00 前后（校验器按每词 0.4 s + wait 估算，超过 01:00 给警告）。
+  # 停顿比 R1 长（原 5/6/6/5/6/3 秒）：躺着看星星转动的安静时刻，台词一句不改。
+  clock flow 2 until=1
+  wait 8
   say L_d1_stars_names "[joy]See the bright one, just above the trees? I call it Biscuit. And the tiny one beside it is Crumb." tone="playful, dreamy"   # 看到树梢上那颗最亮的吗？我叫它饼干。旁边那颗小小的叫饼干屑。
-  wait 6
+  wait 14
   say L_d1_stars_before "[think]Do you ever feel like you've been somewhere before?" tone="quiet, wondering"   # 你有没有觉得，自己好像来过某个地方？
-  wait 6
+  wait 14
   # 哼两句童谣的旋律（第一次出现；待 B2：哼唱音频）
   say L_d1_stars_hum "[shy]Mm-mm, mm-mm-mm… mm-mm…" tone="humming softly, a gentle lullaby"   # （哼童谣）
-  wait 5
+  wait 12
   say L_d1_stars_glad "[joy]I'm glad you came." tone="sincere, almost a whisper"   # 我很高兴你来了。
-  wait 6
+  wait 14
   # 心声（玩家的内心独白，淡蓝字幕，不配音）
   think L_d1_think_sleepy "…I'm getting sleepy."   # ……我有点困了。
-  wait 3
-  # R1：对话提前结束 → 平滑跳到 23:00（已经到 23:00 就跳过），然后 cut
+  wait 12
+  # R2-P1：说完就停在当前时刻（不再 clock jump 23）
   clock fixed
-  clock jump 23 3
   pose stand
   say L_d1_stars_home "[joy]Let's go home." tone="soft, content"   # 我们回家吧。
   reward affection 15
@@ -369,7 +387,10 @@ end
 # ---------------------------------------------------------------- D1-09 晚安
 
 task d1_goodnight once when d1.stars_done and !d1.goodnight
-  clock jump 22
+  # R2-P1：不跳时间——晚安发生在观星结束的时刻（约 00:00，最晚 01:00）。原来的 clock jump 22 会落后两小时以上而绕一整天，已删除。
+  # 返回路线：stargazing_kuri → stargaze_return（途经点，不停；避免沿屋角贴墙走）→ farmhouse_door（农舍入口，途经点）→ bed_side
+  lead stargaze_return via else=L_d1_lead_wait catchup=L_d1_lead_back
+  lead farmhouse_door via else=L_d1_lead_wait catchup=L_d1_lead_back
   lead bed_side else=L_d1_lead_wait catchup=L_d1_lead_back
   face player
   look player

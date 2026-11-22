@@ -213,6 +213,19 @@ namespace FarmSide.Story.EditorTools
                 }
             }
 
+            // R2-P1: the Day 1-2 bedtime count and the wrist band's time source.
+            if (live)
+            {
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    EditorGUILayout.LabelField($"<b>Bedtime</b> {Escape(c.BedtimeStatus)}", wrap);
+                    GUI.enabled = c.BedtimeRunning;
+                    if (GUILayout.Button("Next stage", GUILayout.Width(90))) c.SkipBedtimeStage();
+                    GUI.enabled = true;
+                }
+                EditorGUILayout.LabelField($"<b>Wrist</b> {Escape(c.WristStatus)}", wrap);
+            }
+
             var tasks = live ? c.StoryTasks() : new List<StoryTask>();
             var names = tasks.Select(t => $"{t.File} / {t.Id}").ToArray();
             using (new EditorGUILayout.HorizontalScope())

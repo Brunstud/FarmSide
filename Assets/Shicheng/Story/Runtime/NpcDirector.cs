@@ -91,8 +91,13 @@ namespace FarmSide.Story.Runtime
         [Header("Player (B2)")]
         [Tooltip("Sleep transition: player_in_bed / sleep:request -> next 08:30, day + 1, WakeSpawn; vision:drowsy darkens the view edges.")]
         public bool sleepTransition = true;
-        [Tooltip("Hour-hand watch with the player's name on the left wrist.")]
-        public bool wristWatch = true;
+        [Tooltip("R2-P1: make sure the player wears the wrist band (hour-hand dial over the name, Finale WristTag). Uses the " +
+                 "Finale scene's band when it is loaded; otherwise one ambient band. The old separate watch is gone.")]
+        [UnityEngine.Serialization.FormerlySerializedAs("wristWatch")]
+        public bool wristBand = true;
+        [Tooltip("R2-P1: look of the ambient band when the Finale scene is not loaded (Sandbox / test scenes). Optional: " +
+                 "Assets/Shicheng/Finale/Data/FinaleConfig.asset; empty = plain runtime materials.")]
+        public FarmSide.Finale.FinaleConfig wristBandConfig;
         [Tooltip("P1-a patch: read what the player's XR interactors hold (ItemCatalog) -> held.<id>, item_pickup / item_drop.")]
         public bool trackHeldItems = true;
 
@@ -366,7 +371,7 @@ namespace FarmSide.Story.Runtime
                 ApplyDebugStart();
             }
             if (sleepTransition) SleepController.Attach(this);   // B2
-            if (wristWatch) PlayerWristWatch.Ensure(transform);    // B2
+            if (wristBand) FarmSide.Finale.WristTag.EnsureAmbient(transform, wristBandConfig);   // R2-P1 (was the B2 watch)
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             StoryDebugController.Attach(this);   // P0 wrap-up: signal panel (Editor window + VR panel)
 #endif
@@ -741,6 +746,8 @@ namespace FarmSide.Story.Runtime
             bool speaking = actor.IsSpeakingNow || (actor.linePlayer != null && actor.linePlayer.IsPlaying);
             Face.Tick(State, speaking, Time.time);
 
+            Core.Bedtime.DrowsySeconds = Settings.bedtimeDrowsySeconds;   // R2-P1: tunable in NpcStatsConfig > Bedtime
+            Core.Bedtime.SleepSeconds = Settings.bedtimeSleepSeconds;
             Core.AutoRunStory = autoRunStory && (!managedFarmSession || farmStoryStarted);
             Core.AutoRunReactions = autoRunReactions;
             Core.Tick();   // also ticks the StoryClock (time=frozen)

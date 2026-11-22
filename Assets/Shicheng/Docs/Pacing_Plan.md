@@ -1,6 +1,6 @@
 # FarmSide · Day 1 / Day 2 剧情节奏优化方案
 
-> 状态：设计已定稿（2026-11-21，第一轮 VR 试玩后）。**已实现**（S1，2026-11-21）：运行时（`free_time`、`seek`、`lead … via`、`clock flow … until=`）、`day1.story` / `day2.story` / `reactions.story`、节拍表；进度和决策记录见 [Progress_R1.md](Progress_R1.md)。
+> 状态：设计已定稿（2026-11-21，第一轮 VR 试玩后）。**尚未改代码和 `.story`**，实施顺序见 [TODO_Shicheng.md](TODO_Shicheng.md) 的 R1 / R2 两节。
 > 相关：[Playtest_R1.md](Playtest_R1.md)（14 项试玩反馈）、[Day1_BeatSheet.md](Day1_BeatSheet.md)、[Day2_BeatSheet.md](Day2_BeatSheet.md)、[StoryMasterOutline.md](StoryMasterOutline.md)
 
 ## 1. 设计原则
@@ -30,7 +30,7 @@
 | D1-05 田间教学 | 保留完整流程：耕地 → 施肥 → 播种 → 浇水。播种涉及胡萝卜和番茄（Day 2 收获、烹饪的铺垫） |
 | **新增：下午自由时间** | **14:30 → 17:30**（3 小时，现实 3 分钟；田间教学完成后时钟跳到 14:30）。她说主要农活做完了，去照顾小羊，玩家可随意逛逛、无聊就来找她。时钟 Flow。玩家提前找到她并互动 → 提前结束，下一个节拍（泡茶）用 `clock jump` 渐黑跳到 17:30，她邀请回屋泡茶；一直没来找 → 17:30 她结束照顾小羊，主动去找玩家邀请泡茶。栅栏旁和农田里能做的互动由队友的场景提供。期间不自动播下一段，不频繁催促 |
 | D1-06 泡茶 | 保持完整教学：接水 → 烧水 → 倒茶 → 递给她。接茶、表情、好感度奖励保留 |
-| D1-07 扫墓、D1-08 观星 | 保持现有剧情；玩家只负责跟随和观察。**观星改为 21:00 → 23:00 Flow（现实 2 分钟）**，星空随时间缓慢旋转，到 23:00 她说 "Let's go home." 并切到下一幕；对话提前结束则同样 `clock jump` 到 23:00 |
+| D1-07 扫墓、D1-08 观星 | 保持现有剧情；玩家只负责跟随和观察。**观星从 21:00 起 Flow，2 游戏分钟 = 1 现实秒**（星空转得更快），**以对话说完为准**（最后是玩家心声 "I'm getting sleepy"），时钟上限 01:00；返回农舍加中转点 `stargaze_return`。玩家躺下、锁移动、字幕出现在头顶方向见 S2 |
 | D1-09 晚安 | 保持现有设计 |
 
 ## 3. Day 2
@@ -75,16 +75,16 @@ D2-04 的新流程：
 
 有些任务不强制，但做了之后，后面的谈话里她可能会提到。做法：每个可选任务写入黑板 `did.<任务>`（沿用 `seen.*`），后面的谈话用 `if` 分支加一两句回响。没做就跳过，不扣分，也不催。
 
-| 可选任务 | 判定 | 回响位置 | 回响（已实现，一句话） |
-|---|---|---|---|
-| 开灯 | `if seen.light_on.bedroom` | D1-03 开头 | `L_d1_echo_light` "[joy]You got the lights on first thing — I love a bright start to the day." tone="cheerful, appreciative"（你一起来就把灯打开了——我喜欢亮堂堂地开始一天。） |
-| 浇室内植物 | `if seen.task_done.indoor_plants` | D1-06 进屋后（当场另有一句夸奖 `L_d1_plants_good`） | `L_d1_echo_plants` "[joy]The plants by the window look so perky since you watered them." tone="fond, light"（你浇过水以后，窗边的植物都精神多了。） |
-| 两种作物都种 | `if did.sow_both`（D1-05 结束时写） | D2-03 未收获分支 | `L_d2_echo_both` "[joy]Carrots and tomatoes, side by side… I've been dreaming about both since yesterday!" tone="excited, specific, eager"（胡萝卜和番茄并排长着……我从昨天就一直惦记着它们俩！） |
-| 自由时间提前收获 | `if seen.task_done.harvest`（D2-03 开始时） | D2-03 开头（跳过教学） | `L_d2_harvest_already` "[surprised]You've already brought the harvest in? Look at you, Sunshine!" tone="delighted, impressed, a little proud"（你已经把菜收好啦？真了不起，Sunshine！） |
-| 自由时间去看过小羊 | — | — | **省略**：没有现成的判定键（没有羊圈 StoryZone，喂羊信号 `fed:sheep_*` 还没做），见 Progress_R1.md；提前到羊圈找她由下一行覆盖 |
-| 提前来找她 | `did.found_d1` / `did.found_d2_am` / `did.found_d2_pm`（接触时写，affection +1，仅限本块） | 下一节拍开头：D1-06、D2-02；D2 下午只有接触那句（D2-05 一字不改） | `L_d1_echo_found` "[shy]I'm glad you came looking for me." tone="soft, quietly happy"（你来找我，我很开心。）；`L_d2_echo_found` "[shy]I hoped you'd come early. The lambs did too~" tone="soft, pleased"（我就希望你早点来。小羊们也是~） |
+| 可选任务 | 回响位置 | 回响示例（语气温柔，一句话） |
+|---|---|---|
+| 开灯 | D1-03 起 / D2-05 | 提一句"你起得早，屋子亮堂堂的" |
+| 浇室内植物 | D1-06 泡茶 / D2-05 | "植物都精神了" |
+| 两种作物都种 | D2-03 | 对收成的期待更具体 |
+| 自由时间提前收获 | D2-03 | 夸"你已经收好了" |
+| 自由时间去看过小羊 | D2-02 | 小羊认得你 |
+| 提前来找她 | 下一节拍开头 | 她很开心你来找她（affection 小幅增加） |
 
-> 节拍表的「可选任务回响」行：Day1_BeatSheet.md 第 4 节、Day2_BeatSheet.md 第 5 节。
+> 每条回响的具体位置和台词，在改 `.story` 时对着 `Day1_BeatSheet.md` / `Day2_BeatSheet.md` 一条条定，写进节拍表的"可选任务回响"一栏。
 
 ## 6. 对程序和信号系统的要求
 
@@ -95,15 +95,15 @@ D2-04 的新流程：
 5. **时间过渡要自然**：Flow 期间天空连续变化；玩家提前结束自由时间时，不让天色闪跳，用短时间的平滑时间过渡（或已有的安全闭眼转场）。
 6. **修改范围**：`Day1_BeatSheet.md`、`Day2_BeatSheet.md`、`StoryMasterOutline.md`、`day1.story`、`day2.story`、相关 SignalCatalog / StorySystem 文档和必要的运行时接线。**不动**队友的农活、厨房、室内场景系统。
 
-## 7. 暂定默认值（不反对就按这个做）——**已实现**（S1，2026-11-21）
+## 7. 暂定默认值（不反对就按这个做）
 
 | 项 | 默认 |
 |---|---|
-| Day 1 播种 | 种一种即可完成教学；两种都种有额外的回响台词 ✅ |
-| Day 2 上午自由时间 | 固定 10:30 她主动来找 ✅ |
-| Day 2 下午她去哪 | **书房**（已确认）✅ |
-| Day 2 收获、烹饪的汇总信号 | 收获 `task_done:harvest`（Zijian 的农田），烹饪 `cooked:dish`、上桌 `served:dish`（Yunfan 的厨房）；**命名已确认，由你自己发给队友** ✅（剧情已改为只等这三个；Handoff_Teammates.md「第一轮试玩后追加」） |
-| 自由时间时长 | 以后按 VR 试玩反馈调整（只改 `.story` 里 `free_time` 的 `from=` / `to=`） ✅ |
+| Day 1 播种 | 种一种即可完成教学；两种都种有额外的回响台词 |
+| Day 2 上午自由时间 | 固定 10:30 她主动来找 |
+| Day 2 下午她去哪 | **书房**（已确认） |
+| Day 2 收获、烹饪的汇总信号 | 收获 `task_done:harvest`（Zijian 的农田），烹饪 `cooked:dish`、上桌 `served:dish`（Yunfan 的厨房）；**命名已确认，由你自己发给队友** |
+| 自由时间时长 | 以后按 VR 试玩反馈调整 |
 
 ## 8. 已确认
 
@@ -111,13 +111,31 @@ D2-04 的新流程：
 - Day 1 观星 21:00 → 23:00（#007）。
 - 收音机的 AudioSource 由 Yunfan 挂，他已有，我们不管。
 
+## 10. 任务列表（Day 1 引入，Day 3 的任务板同一个 prefab）
+
+Day 1 清扫完成后，她提一下她列了一份日常小事，放在门边的板子上：打扫房间、浇室内植物、照顾农田、看看小羊；"有空的话可以帮忙"，然后继续领路。这份清单就是 Day 1–2 自由时间的**可选任务**入口，和 Day 3 起的任务板是同一个 prefab。**现在只加剧情提及，不做 prefab 和任务系统**；任务内容、奖励、与自由时间的衔接，等 Day 3 详细设计之后再补。
+
 ## 9. 自由时间一览（已确认）
 
 | 块 | 起止 | 现实时长 | 备注 |
 |---|---|---|---|
 | Day 1 下午 | 14:30 → 17:30 | 3 分钟 | 田间教学结束后跳到 14:30 |
-| Day 1 观星 | 21:00 → 23:00 | 2 分钟 | 星空旋转，到点 cut |
+| Day 1 观星 | 21:00 起，2 分钟/秒 | 以对话结束为准 | 上限 01:00；星空随时钟旋转 |
 | Day 2 上午 | 08:30 → 10:30 | 2 分钟 | 她在羊圈 |
 | Day 2 下午 | 15:00 → 18:00 | 3 分钟 | 她在书房；午餐 13:00 → 15:00 |
 
 流速恒为 1 分钟 / 秒。试玩后只调起止时刻，不调流速。
+
+
+## 10. 实施状态（S1 完成，2026-11-21；详见 [Progress_R1.md](Progress_R1.md)）
+
+**已实现**：`free_time` 自由时间块（接触 / 到点两个出口）、`seek player`、`lead … via`、`clock flow … until=`、书房心声与硬闯、四块自由时间的剧本、汇总信号（`task_done:harvest`、`cooked:dish`、`served:dish`）、`day_start:2`、可选任务回响（除下面省略的）、Day 1 路线 `sheep_fence → farm_junction → farm_field`。
+
+**与设计的差异**：
+- `clock jump … 3` 是 3 秒的天空平滑过渡，**没有黑屏**。
+- 观星的时钟从**玩家抬头后**才开始流动，台词说完再 `clock jump 23`。（R2 会改成 2 分钟 / 秒、以台词说完为准。）
+- 「自由时间看过小羊」的回响省略（没有对应的键）。
+- 通用非阻塞 `act` 没做（自由时间块自带头顶标签）。
+- 硬闯书房时，玩家不跟她出来会一直等（R2-P1 加兜底）。
+
+**R2 新增**（见 Playtest_R2.md）：Day 1 任务列表剧情（和 Day 3 任务板是同一个 prefab）；观星 2 分钟 / 秒、躺下视角、字幕在头顶、锁定移动。

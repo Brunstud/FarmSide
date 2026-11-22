@@ -79,9 +79,17 @@ namespace FarmSide.Story.Steps
         /// calls this task; the goto ends there (the script continues after it when the task returns). Null = off.
         /// </summary>
         public string OnSee;
+        /// <summary>R2-P1: "optional" — skip the walk (she stays where she is) when the point is not placed yet
+        /// (<see cref="IPointQuery"/>; bodies without it always walk).</summary>
+        public bool Optional;
 
         public override StepStatus Enter(StepContext c)
         {
+            if (Optional && c.Actor is IPointQuery points && !points.IsPointPlaced(PointId))
+            {
+                StoryLog.Info($"[Story] {Location} goto {PointId} optional: the point is not placed yet; she stays where she is.");
+                return StepStatus.Done;
+            }
             StepGait.Begin(c, Run, Location);
             if (SightWatch.Fire(c, this, OnSee)) return StepStatus.Done;
             c.Actor.GoToPoint(PointId);

@@ -180,6 +180,32 @@ namespace FarmSide.Story.Runtime
                 : "no free time is running");
         }
 
+        /// <summary>R2-P1: the Day 1-2 bedtime count ("drowsy in 0:42" / "eyes close in 0:37" / "off").</summary>
+        public string BedtimeStatus => Ready ? Core.Bedtime.Describe() : "-";
+
+        /// <summary>R2-P1: true while the bedtime count runs.</summary>
+        public bool BedtimeRunning => Ready && Core.Bedtime.Current != BedtimeCurfew.Phase.Off;
+
+        /// <summary>R2-P1: jump the bedtime count to its next stage (drowsy now / eyes close now).</summary>
+        public void SkipBedtimeStage()
+        {
+            if (!Ready) return;
+            Core.Bedtime.SkipStage(Core.Board);
+            Report("bedtime → next stage (" + Core.Bedtime.Describe() + ")");
+        }
+
+        /// <summary>R2-P1: where the wrist band's dial reads its time, and what it shows.</summary>
+        public string WristStatus
+        {
+            get
+            {
+                var band = FarmSide.Finale.WristTag.Shown;
+                int n = FarmSide.Finale.WristTag.AttachedCount;
+                string who = band == null ? "no band on the wrist" : $"{(band.ambient ? "ambient band" : "Finale band")} '{band.ShownName}'";
+                return $"{who}{(n > 1 ? $" (WARNING: {n} bands)" : "")} · time from {FarmSide.Finale.WristTag.TimeSource}";
+            }
+        }
+
         public string JumpTo(string taskId, bool prepare = true)
         {
             if (!Ready) return null;

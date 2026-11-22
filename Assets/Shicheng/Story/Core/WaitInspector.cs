@@ -165,7 +165,7 @@ namespace FarmSide.Story
                 {
                     need.Kind = WaitKind.Player;
                     need.What = "she is looking for the player";
-                    var near = Teleport(Math.Max(0.5f, seek.Distance * 0.8f));
+                    var near = Teleport(seek.Distance > 0f ? Math.Max(0.5f, seek.Distance * 0.8f) : 1.2f);
                     need.Actions.Add(near);
                     need.Satisfy.Add(near);
                     break;

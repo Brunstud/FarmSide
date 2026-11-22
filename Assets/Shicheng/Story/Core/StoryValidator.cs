@@ -93,6 +93,13 @@ namespace FarmSide.Story
                             $"audio '{line.Audio}' for line '{line.Id}' not found under Resources (subtitles only)",
                             StorySeverity.Warning));
 
+            // R2-P1: a flowing clock window whose talk is estimated to outlast until= (warning: the clock stops there).
+            foreach (var est in TalkEstimate.All(lib))
+                if (est.PastUntil)
+                    issues.Add(new StoryError(est.Flow.File, est.Flow.Line,
+                        $"clock flow until={StoryClock.Format(est.UntilHour)}: the talk after it is estimated at {est} — it ends past until=, " +
+                        "the clock stops there while the talk goes on", StorySeverity.Warning));
+
             return issues;
         }
 

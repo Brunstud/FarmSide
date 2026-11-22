@@ -94,6 +94,10 @@ var bed_locked false
 var wake.after_death false
 var night.greeted false
 
+# R2-P1: seek player calls this out once when she cannot get through to the player (6 s), then keeps trying; after the
+# time-out she waits where she is. Shared by every seek (good morning / good night / end of free time).
+line L_seek_call "[fun]Sunshine~? Over here!" tone="calling out from a distance, warm, light"   # Sunshine~？这边！
+
 # 9. Good morning: every time the player wakes up she comes in from the bedroom door (no knocking).
 #    After a death the player opens their eyes and she is already standing by the bed, watching.
 task react_good_morning priority=reaction interrupt=story cooldown=60 on=player_awake when mode.free
@@ -107,8 +111,9 @@ task react_good_morning priority=reaction interrupt=story cooldown=60 on=player_
     say L_r_morning_after "[joy]Good morning, Sunshine." tone="warm, perfectly calm"   # 早上好，Sunshine。
     set wake.after_death false
   else
+    # R2-P1：从卧室门进来后找到玩家（对话距离），不再一律走到 bed_side
     goto bedroom_door
-    goto bed_side
+    seek player
     face player
     look player
     say L_r_morning "[joy][wave]Good morning, Sunshine!" tone="bright, cheerful"   # 早上好呀，Sunshine！
@@ -117,8 +122,10 @@ task react_good_morning priority=reaction interrupt=story cooldown=60 on=player_
 end
 
 # 10. Good night: when she goes to sleep and the player is still up, she finds them first.
+#     R2-P1: she seeks the player (talk distance, calls out when she cannot get through, never teleports), says good night,
+#     then the routine takes her to bed.
 task react_good_night priority=reaction cooldown=600 when mode.free and activity == "sleep" and !player_asleep and !player_in_bed and !night.greeted
-  approach player
+  seek player
   face player
   look player
   say L_r_goodnight "[shy]Good night, Sunshine. Don't stay up too late." tone="soft, sleepy, fond"   # 晚安，Sunshine。别熬太晚哦。
@@ -139,17 +146,27 @@ task react_bed_early priority=reaction interrupt=story cooldown=20 on=bed_too_ea
   think L_r_think_not_sleepy "I'm not sleepy yet."   # 心声：我还不困。
 end
 
-# Bedtime constraint for Day 1-2 (0.4), called by the day scripts after her good night (priority=routine = call only):
-# 60 s without getting into bed -> inner voice + dim the view edges; 60 s more -> close the eyes (sleep transition).
-# The drowsiness timing lives here; the visuals are requests (vision:drowsy, sleep:request) for VrEyeTransition (B2).
+# Bedtime constraint for Day 1-2 (0.4), called by both day scripts after her good night (priority=routine = call only):
+# about 60 s without getting into bed -> inner voice + the view edges darken slowly; about 60 s more -> the eyes close
+# (sleep transition, next day). Never a sudden black screen: the vignette always comes first.
+# R2-P1: the count runs on the director (BedtimeCurfew, armed by bedtime:start), so a reaction that pauses this task
+# never restarts it. Both times: NpcStatsConfig > Bedtime (bedtimeDrowsySeconds / bedtimeSleepSeconds); the curfew sets
+# the read-only keys bedtime.drowsy / bedtime.sleep. Exempt while bed_locked / sleep.hold (Day 2 night investigation
+# until the safe note; her return): the count stays at 0. Getting into bed (not locked) sleeps at once; already
+# asleep = nothing to do. The visuals are requests (vision:drowsy, sleep:request) for the SleepController (B2).
 task bedtime_drowsy priority=routine
-  wait_until player_in_bed timeout=60
-  if !player_in_bed
-    think L_r_think_tired "We did so much today… I'm so tired."   # 心声：今天做了好多事……我好累。
-    emit vision:drowsy
-    wait_until player_in_bed timeout=60
+  if !player_asleep
+    emit bedtime:start
+    wait_until player_asleep or (player_in_bed and !bed_locked) or bedtime.drowsy
+    if !player_asleep and !player_in_bed
+      think L_r_think_tired "We did so much today… I'm so tired."   # 心声：今天做了好多事……我好累。
+      emit vision:drowsy
+      wait_until player_asleep or (player_in_bed and !bed_locked) or bedtime.sleep
+    end
+    if !player_asleep
+      emit sleep:request
+    end
   end
-  emit sleep:request
 end
 
 # ---------------------------------------------------------------- P1: daily routine invitations (StoryMasterOutline 8)
@@ -183,7 +200,11 @@ task react_study_private priority=reaction interrupt=story cooldown=60 on=enter:
   think L_r_think_study_private "Walking into someone else's room doesn't feel right."   # 心声：随便进别人的房间，好像不太好。
 end
 
-task react_study_resting priority=reaction interrupt=story cooldown=60 on=enter:study when !mode.free and free.active == "d2_afternoon"
+# R2-P1: study.let_be = she gave up walking the player out (they did not follow for 20 s); no more walk-outs until the
+# player has left the study once (react_study_left).
+var study.let_be false
+
+task react_study_resting priority=reaction interrupt=story cooldown=60 on=enter:study when !mode.free and free.active == "d2_afternoon" and !study.let_be
   think L_r_think_study_resting "She's resting in there. Better not disturb her."   # 心声：她在里面休息。还是别打扰她了。
   wait_until !player.in.study timeout=3
   if player.in.study
@@ -192,11 +213,16 @@ task react_study_resting priority=reaction interrupt=story cooldown=60 on=enter:
 end
 
 # Back in again within the minute (the thought is cooling down): no second thought, the same gentle walk-out.
-task react_study_intrude priority=reaction interrupt=story cooldown=10 when !mode.free and free.active == "d2_afternoon" and player.in.study
+task react_study_intrude priority=reaction interrupt=story cooldown=10 when !mode.free and free.active == "d2_afternoon" and player.in.study and !study.let_be
   wait_until !player.in.study timeout=3
   if player.in.study
     call study_walk_out
   end
+end
+
+# R2-P1: the player left the study: the next visit gets the thought and the walk-out again.
+task react_study_left priority=reaction interrupt=story cooldown=1 on=exit:study when study.let_be
+  set study.let_be false
 end
 
 line L_r_study_this_way "[shy]Come on, this way~" tone="soft, gently guiding"   # 来，这边走~
@@ -211,8 +237,14 @@ task study_walk_out priority=routine
   say L_r_study_need "[surprised]Hm? Did you need something?" tone="mildly surprised, gentle, not annoyed"   # 嗯？你有什么事吗？
   reward detection 10
   pose stand
-  lead living_room else=L_r_study_this_way catchup=L_r_study_this_way
+  # R2-P1：玩家 20 秒都没跟出来（一直不在 near 范围内）→ 她不勉强：说一句，自己回书房坐下（反应结束后自由时间接着走，剩余时间不变）
+  lead living_room else=L_r_study_this_way catchup=L_r_study_this_way timeout=20
   face player
-  say L_r_study_rest "[shy]I'll rest a little longer. Make yourself at home." tone="soft, a little sleepy, warm"   # 我再休息一会儿。你就当在自己家一样。
+  if lead.gave_up
+    say L_r_study_back "[shy]Well… I'll go back to my book." tone="soft, mild, a little wistful, not upset"   # 嗯……那我回去看书了。
+    set study.let_be true
+  else
+    say L_r_study_rest "[shy]I'll rest a little longer. Make yourself at home." tone="soft, a little sleepy, warm"   # 我再休息一会儿。你就当在自己家一样。
+  end
   look none
 end

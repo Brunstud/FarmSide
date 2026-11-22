@@ -7,7 +7,7 @@ namespace FarmSide.Story.Runtime
 {
     /// <summary>
     /// P1: connects SunshineRegistry (Story/Identity, pure) to the scene services, without any scene object:
-    ///   - the watch: PlayerIdentity.Provider reads SunshineRegistry.CurrentName;
+    ///   - the wrist band (R2-P1, was the watch): PlayerIdentity.Provider reads SunshineRegistry.CurrentName;
     ///   - the cemetery (Zijian's IGraveyard, Assets/_Shared/Scripts/Graveyard.cs): full sync on a new / restored run and
     ///     whenever a graveyard registers (Reset(seed) -&gt; SetFixedNames("Sora", #1-#3) -&gt; AddGrave for every death, in
     ///     order); AddGrave(name) on every later death. No graveyard = nothing happens; registering later catches up.

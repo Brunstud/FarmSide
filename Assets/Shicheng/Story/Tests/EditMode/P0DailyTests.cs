@@ -64,7 +64,9 @@ namespace FarmSide.Story.Tests
             d.PostSignal("player_awake");
             d.Tick();
             Assert.AreEqual("react_good_morning", d.Reaction.Task?.Id);
-            CollectionAssert.IsSubsetOf(new[] { "goto bedroom_door", "goto bed_side" }, actor.Log);
+            // R2-P1: in from the bedroom door, then she seeks the player (talk distance; 2.5 m without one) instead of bed_side.
+            CollectionAssert.IsSubsetOf(new[] { "goto bedroom_door", "approach player 2.5" }, actor.Log);
+            CollectionAssert.DoesNotContain(actor.Log, "goto bed_side");
             Assert.AreEqual(1, actor.Count("say L_r_morning"));
         }
 
@@ -114,31 +116,37 @@ namespace FarmSide.Story.Tests
         [Test]
         public void BedtimeDrowsinessRequestsTheEyeTransition()
         {
+            // R2-P1: the count runs on the director (BedtimeCurfew), so the task is run by a Director now.
             var lib = LoadShipped();
             var actor = new FakeActor();
             var board = new Blackboard();
+            lib.ApplyDefaults(board);
+            var d = new Director(lib, board, actor) { AutoRunStory = false, AutoRunReactions = false };
             var emitted = new List<string>();
-            var runner = new TaskRunner(lib, board, actor);
-            runner.Emitted += emitted.Add;
-            runner.Start(lib.Find("bedtime_drowsy"));
-            TickAt(runner, actor, 0);
-            TickAt(runner, actor, 59);
+            d.Emitted += s => { if (s == "vision:drowsy" || s == "sleep:request") emitted.Add(s); };
+            void At(double t) { actor.Now = t; d.Tick(); }
+            d.StartTaskById("bedtime_drowsy");
+            At(0);
+            At(59);
             Assert.IsEmpty(emitted);
-            TickAt(runner, actor, 60.1);
+            At(60.1);
+            At(60.2);
             Assert.AreEqual(1, actor.Count("think L_r_think_tired"));
-            TickAt(runner, actor, 62);
+            At(62);
             CollectionAssert.AreEqual(new[] { "vision:drowsy" }, emitted);
-            TickAt(runner, actor, 125);
+            At(120.1);
+            At(120.2);
             CollectionAssert.AreEqual(new[] { "vision:drowsy", "sleep:request" }, emitted);
-            Assert.AreEqual(RunnerState.Finished, runner.State);
+            Assert.IsFalse(d.Routine.IsActive || d.Story.IsActive || d.Reaction.IsActive);
 
             // Getting into bed in time: straight to sleep, no drowsiness.
             emitted.Clear();
-            actor.Now = 200;
-            runner.Start(lib.Find("bedtime_drowsy"));
-            TickAt(runner, actor, 200);
+            d.Bedtime.Stop(board);
+            At(200);
+            d.StartTaskById("bedtime_drowsy");
+            At(200.1);
             SignalMemory.Record(board, "player_in_bed");
-            TickAt(runner, actor, 210);
+            At(210);
             CollectionAssert.AreEqual(new[] { "sleep:request" }, emitted);
         }
 

@@ -44,10 +44,11 @@
 | `dining_table` | 待生成及摆放 | D1 泡茶（坐）、D2 吃饭（坐）；日常 eat；`NpcStatsConfig.eatPoint` | 她的椅子位置，蓝轴是坐下时的朝向；餐具交给交互系统处理 |
 | `house_back` | 待生成及摆放 | D1 去看星星时绕屋后的路线点 | 屋后可以走的空地 |
 | `stargazing_kuri` | 待生成及摆放 | D1 看星星（躺）；日常 stargaze | 草地上的平地，**蓝轴是她躺下后头部的朝向**；留出 2 m 让玩家站在旁边 |
+| `stargaze_return` | 🆕 R2-P1 待生成及摆放（初始 `(0,0,0)`） | D1-09 观星后回农舍的**途经点**（经过不停）：路线 `stargazing_kuri` → `stargaze_return` → `farmhouse_door` → `bed_side` | 观星地点和农舍入口之间、**离开屋角和墙至少 1.5 m** 的开阔地面，NavMesh 上；朝向不重要（途经点不转身）。没摆放时 Validate 只给警告 |
 | `cemetery` | 待生成及摆放【墓地待补充】 | 扫墓、D2 离场的目的地；日常 tend_graves | 墓地中间可以走的空地 |
 | `study_room` | 待生成及摆放 | **她的夜间住处**（睡觉、阅读）、D2 回场的终点；`NpcStatsConfig.sleepPoint` | 书房里，避开门扇；蓝轴是她躺下或坐下时的朝向 |
 | `knife_rack` | 待生成及摆放 | 危险茶和追逐战 1 拿刀 | 厨房刀架前 |
-| `task_board_kuri` | 待生成及摆放 | D3 介绍任务板时她站的位置 | `task_board` 旁边，和玩家站的位置隔开约 1 m |
+| `task_board_kuri` | 待生成及摆放 | R2-P1：D1-03 提到任务列表时她走过去（没摆放就原地说）；D3 介绍任务板时她站的位置 | `task_board` 旁边，和玩家站的位置隔开约 1 m |
 | `basement_entrance` | 待生成及摆放 | 追逐时的巡航咽喉点 | 地下室入口外可以走的地方，避开门扇 |
 | `maze_entrance` | 待生成及摆放 | 追逐时的巡航咽喉点 | 正门外、迷宫入口处（Zijian 的室外 NavMesh 上） |
 | `maze_return_gate` | 待生成及摆放 | 追逐时的巡航咽喉点 | 迷宫绕回庄园的那扇门的内侧 |
@@ -106,9 +107,9 @@
 
 ## 点位审计与已废弃 ID（B1 补丁，2026-11-21）
 
-逐个核对了 `StoryPointsSetup.Points`、本页和场景里 `StoryPoints` 根节点下的所有点位。保留标准：当前代码 / 脚本 / 配置在用，或总脉络 v0.3 有明确节拍会用到；删除标准：没有使用方、总脉络里也没有对应节拍。结果：26 个正式点位全部保留（R1 又新增 `sheep_fence`、`farm_junction`，共 28 个），每个点位的用途见上面各分组表（摆放约定）和下面的审计表；旧 ID 全部废弃。**下面两张表与 StoryMasterOutline.md 第 13 节逐字一致**（`StoryPointsSetupTests` 会检查）。
+逐个核对了 `StoryPointsSetup.Points`、本页和场景里 `StoryPoints` 根节点下的所有点位。保留标准：当前代码 / 脚本 / 配置在用，或总脉络 v0.3 有明确节拍会用到；删除标准：没有使用方、总脉络里也没有对应节拍。结果：26 个正式点位全部保留（R1 又新增 `sheep_fence`、`farm_junction`，R2-P1 新增 `stargaze_return`，共 29 个），每个点位的用途见上面各分组表（摆放约定）和下面的审计表；旧 ID 全部废弃。**下面两张表与 StoryMasterOutline.md 第 13 节逐字一致**（`StoryPointsSetupTests` 会检查）。
 
-### 正式点位（28 个）
+### 正式点位（29 个）
 
 <!-- POINTS:BEGIN -->
 | ID | 分组 | 使用者 | 用在哪（总脉络节拍） | 谁在用（代码 / 脚本 / 配置 / 表） | 结论 |
@@ -117,10 +118,10 @@
 | `Chase1_Checkpoint` | PlayerSpawns | 玩家 | 追逐战 1 被抓后重生（第 5 节） | 暂无（追逐战是 P3） | 保留 |
 | `ending_return_spawn` | PlayerSpawns | 玩家 | 结局 B 回到地下室（第 7 节） | 代码：FinaleConfig、FinaleController | 保留 |
 | `bedroom_door` | NPCNavigation | 栗子 | D1-01 开场她从门外进来；每日早安从这里走进来 | 脚本：day1.story intro_wake（warp）、day2.story d2_wake（warp）、reactions.story react_good_morning（goto） | 保留 |
-| `bed_side` | NPCNavigation | 栗子 | 早安、晚安、D1-02 开灯换衣、死后早晨她已经在床边 | 脚本：day1.story（intro_wake、d1_goodnight）、reactions.story（react_good_morning）；代码：MenuFarmSpawn.BedSideId | 保留 |
+| `bed_side` | NPCNavigation | 栗子 | D1-01 早安、D1-09 晚安、D1-02 开灯换衣、死后早晨她已经在床边（R2-P1：Day 2 起的早安改为 `seek player`，不再固定走到这里） | 脚本：day1.story（intro_wake、d1_goodnight）、reactions.story（react_good_morning 死后分支 warp）；代码：MenuFarmSpawn.BedSideId | 保留 |
 | `living_room` | NPCNavigation | 栗子 | D1-03 室内清扫；D2 下午硬闯书房时她把玩家领到这里；日常 sweep | 脚本：day1.story（d1_dress、d1_chores）、reactions.story study_walk_out；表：schedule.csv（sweep） | 保留 |
 | `fireplace` | NPCNavigation | 栗子 | 手镜、D2-05 壁炉长谈（坐）；日常 tea | 脚本：day2.story d2_fireside（lead、pose sit）；表：schedule.csv（tea） | 保留 |
-| `farmhouse_door` | NPCNavigation | 栗子 | D2-06 离场、D2-08 回场；路线经过点（R1：不再用于 D1-04 领路） | 脚本：day2.story（d2_leave、d2_return）；表：routes.csv（field_round、night_return） | 保留 |
+| `farmhouse_door` | NPCNavigation | 栗子 | D2-06 离场、D2-08 回场；路线经过点（R1：不再用于 D1-04 领路）；R2-P1：D1-09 观星回农舍的入口（途经点） | 脚本：day1.story d1_goodnight（lead via）、day2.story（d2_leave、d2_return）；表：routes.csv（field_round、night_return） | 保留 |
 | `sheep_pen` | NPCNavigation | 栗子 | D2 上午自由时间（喂羊）、D2-02 小羊；日常 feed | 脚本：day2.story（d2_morning、d2_sheep）；表：schedule.csv（feed） | 保留 |
 | `sheep_fence` | NPCNavigation | 栗子 | R1：D1-04 故意走错路、停下看小羊（行为点）；D1 下午自由时间她在这里照顾小羊 | 脚本：day1.story（d1_walk、d1_afternoon） | 保留 |
 | `farm_junction` | NPCNavigation | 栗子 | R1：D1-04 耕地区与动物区之间的岔路口（途经点，经过不停） | 脚本：day1.story d1_walk（lead via） | 保留 |
@@ -130,10 +131,11 @@
 | `dining_table` | NPCNavigation | 栗子 | D1-06 泡茶（坐）、D2-04 吃饭；日常 eat | 脚本：day1.story d1_tea；配置：NpcStatsConfig.eatPoint；表：schedule.csv（eat） | 保留 |
 | `house_back` | NPCNavigation | 栗子 | D1-08 去看星星路上绕屋后的路线点 | 脚本：day1.story d1_stars | 保留 |
 | `stargazing_kuri` | NPCNavigation | 栗子 | D1-08 看星星时她躺的位置；日常 stargaze | 脚本：day1.story d1_stars；表：schedule.csv（stargaze） | 保留 |
+| `stargaze_return` | NPCNavigation | 栗子 | R2-P1：D1-09 观星后返回农舍的中转点（途经点，经过不停；避免沿屋角贴墙走） | 脚本：day1.story d1_goodnight（lead via） | 保留 |
 | `cemetery` | NPCNavigation | 栗子 | D1-07 扫墓、D2-06 离场的目的地；日常 tend_graves | 脚本：day1.story d1_graves；表：schedule.csv（tend_graves） | 保留 |
 | `study_room` | NPCNavigation | 栗子 | **她的夜间住处**（睡觉、阅读）；R1：D2 下午自由时间她在这里坐着休息；D2-08 回场的终点 | 脚本：day1.story d1_goodnight、day2.story d2_afternoon、reactions.story study_walk_out；配置：NpcStatsConfig.sleepPoint；表：routes.csv（night_return）、schedule.csv（read、sleep） | 保留 |
 | `knife_rack` | NPCNavigation | 栗子 | D3-04 危险茶拿刀、第 5 节追逐战 1 拿刀 | 暂无（P2 / P3） | 保留 |
-| `task_board_kuri` | NPCNavigation | 栗子 | D3-00 / D3-01 介绍任务板时她站的位置 | 暂无（P2） | 保留 |
+| `task_board_kuri` | NPCNavigation | 栗子 | R2-P1：D1-03 清扫后她提到任务列表（已摆放才走过去，没摆放就原地说）；D3-00 / D3-01 介绍任务板时她站的位置 | 脚本：day1.story d1_chores（goto optional） | 保留 |
 | `basement_entrance` | NPCNavigation | 栗子 | 追逐时的巡航咽喉点（地下室入口，5.1） | 暂无（P3） | 保留 |
 | `maze_entrance` | NPCNavigation | 栗子 | 追逐时的巡航咽喉点（正门外的迷宫入口，5.1） | 暂无（P3） | 保留 |
 | `maze_return_gate` | NPCNavigation | 栗子 | 追逐时的巡航咽喉点（迷宫绕回庄园的那扇门，5.1） | 暂无（P3） | 保留 |
@@ -161,7 +163,7 @@
 | `midnight_cemetery` | 合并进 `cemetery` | Setup 直接删除 |
 <!-- RETIRED:END -->
 
-R1（第一轮试玩后）新增：`sheep_fence`（行为点）、`farm_junction`（途经点）。相对 M4.8 新增的点位：`bedroom_door`、`kitchen_counter`、`house_back`、`stargazing_kuri`、`knife_rack`、`task_board_kuri`、`maze_entrance`、`maze_return_gate`、`stargazing_player`、`task_board`。`study_room`、`basement_entrance` 保留，用途改了。
+R1（第一轮试玩后）新增：`sheep_fence`（行为点）、`farm_junction`（途经点）。R2-P1（第二轮试玩后）新增：`stargaze_return`（途经点）。相对 M4.8 新增的点位：`bedroom_door`、`kitchen_counter`、`house_back`、`stargazing_kuri`、`knife_rack`、`task_board_kuri`、`maze_entrance`、`maze_return_gate`、`stargazing_player`、`task_board`。`study_room`、`basement_entrance` 保留，用途改了。
 
 ## 追逐巡航点图
 
@@ -182,7 +184,7 @@ R1（第一轮试玩后）新增：`sheep_fence`（行为点）、`farm_junction
 
 ## 代码同步（P0 已完成，2026-11-21）
 
-- `StoryPointsSetup.Points`：28 个点位（R1 新增 `sheep_fence`、`farm_junction`），与本页一致。
+- `StoryPointsSetup.Points`：29 个点位（R1 新增 `sheep_fence`、`farm_junction`；R2-P1 新增 `stargaze_return`，`StoryPointsSetup.Unplaced` 里的点在原点时 Validate 只提醒摆放），与本页一致。
 - **WakeSpawn 迁移**：Setup 时如果场景里没有 `WakeSpawn`、只有一个 `Day1_PlayerSpawn`，就把它改名为 `WakeSpawn`（GameObject 名和 `StoryPointPlacement.PointId`），世界姿态和 configured 状态不变（可 Undo）。`Day2_WakeSpawn`、`FarmLife_PlayerSpawn` 如果和 `WakeSpawn` 在同一位置（1 cm 内）会被删除，否则只在 Console 报告，由你决定。
 - **废弃 ID（B1 补丁起自动删除）**：`StoryPointsSetup.DeprecatedPoints` 是已废弃列表（对应上面的「已废弃 ID」表）；Setup 会把 `StoryPoints` 下残留的这些点位删掉（Undo 一步撤销）。Validate 对残留的废弃点位、以及不在清单里也不在废弃列表里的点位给出 warning。新增 / 删除点位时，先改总脉络第 13 节，再改本页，最后改 `Points` / `DeprecatedPoints`。
 - `MenuFarmSpawn.WakeSpawnId = "WakeSpawn"`；`Day1SpawnId`、`FarmLifeSpawnId` 保留（值也是 WakeSpawn）。Day 1 和 Farm Life 都从 `WakeSpawn` 出生；找不到时**回退一个版本**：Day 1 用 `Day1_PlayerSpawn`，Farm Life 依次用 `FarmLife_PlayerSpawn`、`Day1_PlayerSpawn`，并在 Console 警告。`MenuConfig.day1SpawnPath` 留空 = `StoryPoints/PlayerSpawns/WakeSpawn`。

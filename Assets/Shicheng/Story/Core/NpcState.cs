@@ -292,6 +292,16 @@ namespace FarmSide.Story
         [Tooltip("Speed of the 'flow' idle mode: game minutes per real second.")]
         public float idleMinutesPerSecond = 0.5f;
 
+        [Header("Bedtime (R2-P1, Day 1-2: after her good night, player not in bed)")]
+        [Tooltip("Real seconds until the tired thought and the darker view edges (vision:drowsy). Clamped 10-600.")]
+        public float bedtimeDrowsySeconds = BedtimeLimits.DefaultDrowsySeconds;
+        [Tooltip("Real seconds after that until the eyes close (sleep:request -> next day). Clamped 10-600.")]
+        public float bedtimeSleepSeconds = BedtimeLimits.DefaultSleepSeconds;
+        [Tooltip("Darkest view edges of the drowsy vignette (0 = none, 1 = black). Clamped 0.1-0.95; the centre stays clear.")]
+        public float drowsyVignetteStrength = BedtimeLimits.DefaultVignetteStrength;
+        [Tooltip("Real seconds for the drowsy vignette to reach its strength. Clamped 1-120.")]
+        public float drowsyVignetteSeconds = BedtimeLimits.DefaultVignetteSeconds;
+
         /// <summary>Start value of a stat for the first identity (trust: <see cref="TrustStart"/>; control: 0).</summary>
         public float Start(NpcStat s)
         {

@@ -9,7 +9,7 @@ namespace FarmSide.Story.Identity
     /// any scene. Initialized by RuntimeInitializeOnLoadMethod (a fresh run with a random seed); the menu's Start /
     /// Restart calls <see cref="Reset"/> for a new run. The name pool is Resources/SunshineNames (one name per line,
     /// '#' comments, an optional 'name' header), falling back to a built-in list.
-    /// Readers: the watch (PlayerIdentity.Provider), the Finale (CopyRegistry / NameTag / WristTag / NameWall), the
+    /// Readers: the wrist band (PlayerIdentity.Provider), the Finale (CopyRegistry / NameTag / WristTag / NameWall), the
     /// graveyard sync and the NPC state (identity reset). Writers: RecordDeath (Tea / Chase1 / Finale) and the save.
     /// </summary>
     public static class SunshineRegistry

@@ -97,101 +97,213 @@ namespace FarmSide.Story
     }
 }
 
+namespace FarmSide.Story
+{
+    /// <summary>
+    /// R2-P1: optional body query for seek: her current talk distance in metres (KuriStateSystem, P1-a patch:
+    /// d = 2.0 - 0.6·affection/100 - 0.4·max(0, control-40)/60, clamped 1.0-2.0; NpcDirector keeps it on the body every frame).
+    /// NaN or &lt;= 0 = unknown (seek then stops at <see cref="Steps.SeekStep.DefaultDistance"/>).
+    /// </summary>
+    public interface ITalkDistanceActor
+    {
+        float TalkDistance { get; }
+    }
+}
+
 namespace FarmSide.Story.Steps
 {
     /// <summary>
-    /// R1: seek player [distance=2.5] — she walks straight to the player along the NavMesh (no sight check; the target
-    /// follows the player, NpcActor re-paths every 0.3 s), stops <see cref="Distance"/> m away and faces the player. Never
-    /// teleports the player. Walk gait for the step (restored afterwards).
+    /// R1 / R2-P1: seek player [dist=&lt;m&gt;] [call=&lt;lineId&gt;] [timeout=&lt;s&gt;] (the old "seek player 2.5" still works)
+    /// — she finds the player and stops where she can talk to them:
+    ///   - walks along the NavMesh towards the player's current position (no sight check; the body re-paths every 0.3 s
+    ///     and samples the nearest reachable NavMesh point, so a player in bed or behind furniture is met beside it);
+    ///   - stops at the talk distance (<see cref="ITalkDistanceActor"/>; dist= overrides; 2.5 m without either) and faces
+    ///     the player; the talk distance is re-read every tick (affection / control may change);
+    ///   - no progress (path unreachable / standing still) for <see cref="CallAfter"/> s: she calls out once from where
+    ///     she is (call=, default <see cref="DefaultCallLine"/> "Sunshine~? Over here!") and keeps trying;
+    ///   - no progress for timeout= s (default the runner's unreachable timeout, 15 s): she stops and waits where she is,
+    ///     facing the player (calling first if she has not yet), until the player comes within <see cref="WaitNear"/> m.
+    /// Never teleports the player, never warps her. Walk gait for the step (restored afterwards).
     /// TODO jog: use the Jog gait once R1-A #010 adds it (never Run here).
     /// </summary>
     public sealed class SeekStep : Step
     {
+        /// <summary>Stop distance when neither dist= nor the body's talk distance is known.</summary>
         public const float DefaultDistance = 2.5f;
         /// <summary>Close enough even when the body has not reported the arrival yet.</summary>
         public const float ArriveMargin = 0.3f;
+        /// <summary>Seconds without progress before she calls out.</summary>
+        public const float CallAfter = 6f;
+        public const string DefaultCallLine = "L_seek_call";
+        /// <summary>After the time-out she waits in place until the player is this close.</summary>
+        public const float WaitNear = 3f;
 
-        public float Distance = DefaultDistance;
+        /// <summary>dist=; negative = the talk distance.</summary>
+        public float Distance = -1f;
+        /// <summary>call=; null = <see cref="DefaultCallLine"/>.</summary>
+        public string CallLine;
+        /// <summary>timeout=; negative = the runner's unreachable timeout.</summary>
+        public float Timeout = -1f;
 
         public override StepStatus Enter(StepContext c)
         {
-            Seek.Begin(c, Distance);
+            var run = new SeekRun(Distance, CallLine, Timeout);
+            c.State = run;
+            run.Begin(c);
             return Tick(c);
         }
 
         public override StepStatus Tick(StepContext c)
         {
-            var result = Seek.Tick(c, this, Distance);
-            if (result == Seek.Result.Moving) return StepStatus.Running;
+            if (!(c.State is SeekRun run)) return StepStatus.Done;
+            if (run.Tick(c, this) != SeekRun.Result.Arrived) return StepStatus.Running;
             c.Actor.Face(TargetNames.Player);
             return StepStatus.Done;
         }
 
         public override void Exit(StepContext c, bool interrupted)
         {
+            if (!(c.State is SeekRun run)) return;
             if (interrupted) c.Actor.StopMoving();
-            Seek.End(c);
+            run.End(c);
         }
+
+        public override bool CanPauseNow(StepContext c) => !(c.State is SeekRun run) || !run.Speaking(c);
+
+        public override void CollectRefs(StoryRefs refs)
+        {
+            if (CallLine != null) refs.Line(CallLine, this);
+        }
+
+        /// <summary>Phase of the running seek (debug / tests), or null.</summary>
+        public static SeekRun.Phase? PhaseOf(StepContext c) => (c?.State as SeekRun)?.Current;
+
+        /// <summary>Stop distance in use (debug / tests), or NaN.</summary>
+        public static float StopOf(StepContext c) => c?.State is SeekRun run ? run.Stop : float.NaN;
     }
 
-    /// <summary>Shared by seek and the time-out exit of free_time.</summary>
-    static class Seek
+    /// <summary>The seek logic, shared by <see cref="SeekStep"/> and the time-out exit of free_time.</summary>
+    public sealed class SeekRun
     {
-        public enum Result { Moving, Arrived, GaveUp }
+        public enum Result { Moving, Waiting, Arrived }
+        public enum Phase { Seeking, Waiting }
 
-        sealed class Saved
+        readonly float requested;
+        readonly string callLine;
+        readonly float timeout;
+
+        public Phase Current { get; private set; } = Phase.Seeking;
+        public float Stop { get; private set; } = SeekStep.DefaultDistance;
+        public bool Called { get; private set; }
+
+        bool gaitSaved;
+        NpcGait savedGait;
+        float savedSpeed;
+        double stuckSince = -1;
+        int handle;
+
+        public SeekRun(float distance, string callLine, float timeout)
         {
-            public NpcGait Gait;
-            public float Speed;
+            requested = distance;
+            this.callLine = string.IsNullOrEmpty(callLine) ? SeekStep.DefaultCallLine : callLine;
+            this.timeout = timeout;
         }
 
-        // The saved gait lives in c.ValueA / ValueB (State may belong to the caller).
-        public static void Begin(StepContext c, float distance)
+        /// <summary>dist= when given, else the body's talk distance, else 2.5 m.</summary>
+        public static float ResolveStop(INpcActor actor, float requested)
+        {
+            if (requested >= 0f) return requested;
+            if (actor is ITalkDistanceActor talk)
+            {
+                float d = talk.TalkDistance;
+                if (!float.IsNaN(d) && d > 0f) return d;
+            }
+            return SeekStep.DefaultDistance;
+        }
+
+        public void Begin(StepContext c)
         {
             if (c.Actor is IGaitActor body)
             {
-                c.ValueA = 1 + (int)body.Gait;
-                c.ValueB = body.GaitSpeed;
+                gaitSaved = true;
+                savedGait = body.Gait;
+                savedSpeed = body.GaitSpeed;
                 // TODO jog: NpcGait.Jog once it exists (R1-A #010); walk until then.
                 if (body.Gait != NpcGait.Walk) body.SetGait(NpcGait.Walk, body.GaitSpeed);
             }
-            c.TimerStart = -1;
-            c.Actor.Approach(TargetNames.Player, distance);
+            Stop = ResolveStop(c.Actor, requested);
+            c.Actor.Approach(TargetNames.Player, Stop);
         }
 
-        public static Result Tick(StepContext c, Step step, float distance)
+        public bool Speaking(StepContext c) => handle != 0 && c.Actor.IsSpeaking(handle);
+
+        public Result Tick(StepContext c, Step step)
         {
             float d = c.Actor.PlayerDistance;
             var status = c.Actor.MoveStatus;
-            if (status == MoveStatus.Arrived || d <= distance + SeekStep.ArriveMargin)
+            if (handle != 0 && !c.Actor.IsSpeaking(handle)) handle = 0;
+
+            if (Current == Phase.Waiting)
+            {
+                if (d <= Math.Max(Stop + SeekStep.ArriveMargin, SeekStep.WaitNear) && handle == 0) return Result.Arrived;
+                c.WaitReason = $"seek: waiting where she is for the player to come ({Format(d)}, done within {SeekStep.WaitNear:0.#} m)";
+                return Result.Waiting;
+            }
+
+            // The talk distance follows affection / control; re-aim when it moved noticeably.
+            float stop = ResolveStop(c.Actor, requested);
+            if (Math.Abs(stop - Stop) > 0.2f)
+            {
+                Stop = stop;
+                c.Actor.Approach(TargetNames.Player, Stop);
+            }
+
+            if ((status == MoveStatus.Arrived || d <= Stop + SeekStep.ArriveMargin) && handle == 0)
             {
                 if (status != MoveStatus.Arrived) c.Actor.StopMoving();
                 return Result.Arrived;
             }
+
             if (status == MoveStatus.Unreachable || status == MoveStatus.Idle)
             {
-                if (c.TimerStart < 0) c.TimerStart = c.Now;
-                if (c.Now - c.TimerStart >= c.Runner.UnreachableTimeout)
+                if (stuckSince < 0) stuckSince = c.Now;
+                double stuck = c.Now - stuckSince;
+                if (!Called && stuck >= SeekStep.CallAfter) Call(c, step, "no way through yet");
+                float limit = timeout >= 0f ? timeout : c.Runner.UnreachableTimeout;
+                if (stuck >= limit)
                 {
-                    StoryLog.Warn($"[Story] {step.Location} seek: the player is not reachable for {c.Runner.UnreachableTimeout:0} s, giving up.");
+                    StoryLog.Warn($"[Story] {step.Location} seek: the player is not reachable for {limit:0} s; she waits where she is (no teleport).");
+                    if (!Called) Call(c, step, "time-out");
                     c.Actor.StopMoving();
-                    return Result.GaveUp;
+                    c.Actor.Face(TargetNames.Player);
+                    Current = Phase.Waiting;
+                    return Result.Waiting;
                 }
             }
-            else c.TimerStart = -1;
+            else stuckSince = -1;
+
             c.WaitReason = float.IsInfinity(d)
                 ? "seeking the player (no player)"
-                : $"seeking the player ({d.ToString("0.0", CultureInfo.InvariantCulture)} m, stops at {distance.ToString("0.#", CultureInfo.InvariantCulture)} m)";
+                : $"seeking the player ({Format(d)}, stops at {Stop.ToString("0.0#", CultureInfo.InvariantCulture)} m{(Called ? ", called out" : "")})";
             return Result.Moving;
         }
 
-        public static void End(StepContext c)
+        void Call(StepContext c, Step step, string why)
         {
-            if (c.ValueA < 0.5 || !(c.Actor is IGaitActor body)) return;
-            var gait = (NpcGait)(int)(c.ValueA - 1);
-            c.ValueA = 0;
-            if (body.Gait != gait) body.SetGait(gait, (float)c.ValueB);
+            Called = true;
+            c.Actor.Face(TargetNames.Player);
+            if (c.Actor.Say(callLine, out int h)) handle = h;
+            StoryLog.Info($"[Story] {step.Location} seek: she calls out ({callLine}, {why}).");
         }
+
+        public void End(StepContext c)
+        {
+            if (!gaitSaved || !(c.Actor is IGaitActor body)) return;
+            gaitSaved = false;
+            if (body.Gait != savedGait) body.SetGait(savedGait, savedSpeed);
+        }
+
+        static string Format(float d) => float.IsInfinity(d) ? "no player" : d.ToString("0.0", CultureInfo.InvariantCulture) + " m";
     }
 
     /// <summary>
@@ -210,7 +322,8 @@ namespace FarmSide.Story.Steps
     ///            time) or the debug request "contact":
     ///            she stops, faces the player and the clock is fixed again where it is; then call on_contact.
     ///   time-out the clock reaches to (or the debug request "timeout", which jumps the clock there): the clock is fixed
-    ///            at to; she seeks the player (walk, 2.5 m, no sight check), faces them, then call on_timeout.
+    ///            at to; she seeks the player (<see cref="SeekRun"/>: walk, talk distance, no sight check, call-out and
+    ///            wait in place when unreachable), faces them, then call on_timeout.
     /// A pause (reaction) re-enters the step: the block resumes (no second jump) and she walks back to at.
     /// Blackboard: free.active = id while it runs (system key).
     /// </summary>
@@ -245,6 +358,8 @@ namespace FarmSide.Story.Steps
             /// <summary>The player has been out of range once (see the class summary).</summary>
             public bool Armed;
             public double UnreachableSince = -1;
+            /// <summary>R2-P1: the time-out exit's search (talk distance, call-out, wait in place).</summary>
+            public SeekRun Seek;
         }
 
         static Run R(StepContext c) => c.State as Run;
@@ -316,13 +431,13 @@ namespace FarmSide.Story.Steps
 
             if (r.Phase == Phase.Seeking)
             {
-                var result = Seek.Tick(c, this, SeekStep.DefaultDistance);
-                if (result == Seek.Result.Moving)
+                var result = r.Seek.Tick(c, this);
+                if (result != SeekRun.Result.Arrived)
                 {
                     c.WaitReason = $"free time {Id}: time is up, " + c.WaitReason;
                     return StepStatus.Running;
                 }
-                Seek.End(c);
+                r.Seek.End(c);
                 c.Actor.Face(TargetNames.Player);
                 return Finish(c, OnTimeout, "time-out");
             }
@@ -400,7 +515,8 @@ namespace FarmSide.Story.Steps
             r.Phase = Phase.Seeking;
             c.Actor.EndActivity();
             StoryLog.Info($"[Story] {Location} free time '{Id}': {why}; she goes to find the player.");
-            Seek.Begin(c, SeekStep.DefaultDistance);
+            r.Seek = new SeekRun(-1f, null, -1f);   // R2-P1: talk distance, call-out, wait in place (same as seek player)
+            r.Seek.Begin(c);
             return Tick(c);
         }
 
@@ -428,7 +544,7 @@ namespace FarmSide.Story.Steps
             // Paused (or aborted): she stops; the window stays on the runner for the resume (the runner drops it on abort).
             c.Actor.StopMoving();
             c.Actor.EndActivity();
-            if (R(c)?.Phase == Phase.Seeking) Seek.End(c);
+            R(c)?.Seek?.End(c);
         }
 
         public override void CollectRefs(StoryRefs refs)

@@ -16,7 +16,9 @@ static class StoryPointsSetup
     const string ConfigureCommand = "FarmSide/Tools/Build/NPC/Confirm Selected Story Points";
     const string Navigation = "NPCNavigation";
 
-    // Mirrors StoryPoints.md and StoryMasterOutline section 13 (28 points). Change the docs first.
+    // Mirrors StoryPoints.md and StoryMasterOutline section 13 (29 points). Change the docs first.
+    // R2-P1 (Playtest_R2 #3): stargaze_return (waypoint on the way home from the stargazing spot, so she does not hug the
+    // house corner) was added; created at (0,0,0) like every new point, placed by hand; existing points are never moved.
     // R1 (Playtest #006): sheep_fence (action point: she stops at the fence) and farm_junction (waypoint, passed without
     // stopping) were added; farmhouse_door is no longer on the Day 1 route but stays for D2-06 / D2-08 and the routes.
     internal static readonly (string Group, string Id)[] Points =
@@ -38,6 +40,7 @@ static class StoryPointsSetup
         (Navigation, "dining_table"),
         (Navigation, "house_back"),
         (Navigation, "stargazing_kuri"),
+        (Navigation, "stargaze_return"),
         (Navigation, "cemetery"),
         (Navigation, "study_room"),
         (Navigation, "knife_rack"),
@@ -50,6 +53,9 @@ static class StoryPointsSetup
         ("StoryAnchors", "task_board"),
         ("EndingAnchors", "ending_b_kuri_wait"),
     };
+
+    /// <summary>R2-P1: new points whose (0,0,0) position only warns "place it" (no NavMesh check until placed).</summary>
+    internal static readonly string[] Unplaced = { "stargaze_return" };
 
     /// <summary>Player spawns merged into WakeSpawn (StoryPoints.md, "相对 M4.8 的变化").</summary>
     internal static readonly string[] MergedSpawnIds =
@@ -374,6 +380,12 @@ static class StoryPointsSetup
                 item.parent.parent.name != "StoryPoints" || item.parent.parent.parent != null)
                 Debug.LogWarning($"[Story Points] '{id}' belongs under StoryPoints/{group}.", item);
             var state = item.GetComponent<StoryPointPlacement>();
+            if (Unplaced.Contains(id) && item.position == Vector3.zero)
+            {
+                // R2-P1: a new point still at the origin is a reminder, not an error.
+                Debug.LogWarning($"[Story Points] '{id}' is still at (0,0,0): place it (see StoryPoints.md), then Confirm Selected Story Points.", item);
+                continue;
+            }
             if (state == null || state.PointId != id || !state.Configured || !item.gameObject.activeInHierarchy)
             {
                 Debug.LogWarning($"[Story Points] '{id}' is missing its stable ID, inactive, or placement is not confirmed.", item);

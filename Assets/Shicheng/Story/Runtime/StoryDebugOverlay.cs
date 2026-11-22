@@ -327,6 +327,10 @@ namespace FarmSide.Story.Runtime
                 sb.Append("Clock rule: ").Append(clock.IsFrozen ? "<color=#f88>" : "<color=#8f8>").Append(clock.Describe()).Append("</color>")
                   .Append("  <color=#aaa>last: ").Append(clock.LastAction).Append("</color>\n");
             }
+            // R2-P1: bedtime count (Day 1-2) and the wrist band's time source.
+            if (d.Core != null && d.Core.Bedtime.Current != BedtimeCurfew.Phase.Off)
+                sb.Append("Bedtime: <color=#fc6>").Append(d.Core.Bedtime.Describe()).Append("</color>\n");
+            sb.Append("Wrist: <color=#aaa>").Append(FarmSide.Finale.WristTag.TimeSource).Append("</color>\n");
 
             var planner = d.Planner;
             var actor = d.actor;

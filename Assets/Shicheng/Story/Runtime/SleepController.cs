@@ -23,8 +23,9 @@ namespace FarmSide.Story.Runtime
         [Min(0f)] public float openSeconds = 1.6f;
         [Tooltip("Real seconds the screen stays black (clock jump, day change, move to WakeSpawn).")]
         [Min(0f)] public float blackSeconds = 1.5f;
-        [Tooltip("Seconds for the drowsy vignette to reach full strength.")]
+        [Tooltip("Fallback only: NpcStatsConfig > Bedtime (drowsyVignetteSeconds) is used when the director has settings (R2-P1).")]
         [Min(0.1f)] public float drowsySeconds = 25f;
+        [Tooltip("Fallback only: NpcStatsConfig > Bedtime (drowsyVignetteStrength) is used when the director has settings (R2-P1).")]
         [Range(0f, 1f)] public float drowsyStrength = 0.85f;
 
         public bool IsSleeping { get; private set; }
@@ -66,7 +67,15 @@ namespace FarmSide.Story.Runtime
             {
                 case SignalMemory.SignalInBed: Request(false); break;
                 case SleepRules.SignalRequest: Request(true); break;
-                case SleepRules.SignalDrowsy: Vignette().Begin(drowsySeconds, drowsyStrength); break;
+                case SleepRules.SignalDrowsy:
+                {
+                    // R2-P1: the numbers live in NpcStatsConfig (Bedtime), clamped so the view never goes fully black.
+                    var s = director != null ? director.Settings : null;
+                    float seconds = BedtimeLimits.ClampVignetteSeconds(s != null ? s.drowsyVignetteSeconds : drowsySeconds);
+                    float strength = BedtimeLimits.ClampStrength(s != null ? s.drowsyVignetteStrength : drowsyStrength);
+                    Vignette().Begin(seconds, strength);
+                    break;
+                }
                 case SignalMemory.SignalAwake: if (!IsSleeping && vignette != null) vignette.Clear(0.5f); break;
             }
         }

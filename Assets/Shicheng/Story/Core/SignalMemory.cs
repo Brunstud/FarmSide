@@ -19,6 +19,7 @@ namespace FarmSide.Story
     /// collapse and outer dots are trimmed. seen.* is saved, held.* is not (what the player holds is not restored).
     /// P1-a patch: player.in.&lt;zoneId&gt; (StoryZones, written by the NPC state) is read-only and not saved either.
     /// P1-b: npc.offstage (Director) and debug.sees_player (debug panel, consumed by on_see) are read-only and not saved.
+    /// R2-P1: bedtime.drowsy / bedtime.sleep (BedtimeCurfew) and lead.gave_up (lead ... timeout=) are read-only and not saved.
     /// </summary>
     public static class SignalMemory
     {
@@ -57,13 +58,13 @@ namespace FarmSide.Story
             (key.StartsWith(SeenPrefix, StringComparison.Ordinal) || key.StartsWith(HeldPrefix, StringComparison.Ordinal) ||
              key.StartsWith(StoryZoneCatalog.PlayerInPrefix, StringComparison.Ordinal) ||
              key == PlayerInBedKey || key == PlayerAsleepKey || key == ModeFreeKey ||
-             key == Stage.OffstageKey || key == SightWatch.DebugKey || FreeTime.IsKey(key));
+             key == Stage.OffstageKey || key == SightWatch.DebugKey || FreeTime.IsKey(key) || BedtimeCurfew.IsKey(key) || key == Steps.LeadStep.GaveUpKey);
 
         /// <summary>False for system keys that a save file must not keep (held.*, the sleep state).</summary>
         public static bool IsSaved(string key) => key == null ||
             (!key.StartsWith(HeldPrefix, StringComparison.Ordinal) && !key.StartsWith(StoryZoneCatalog.PlayerInPrefix, StringComparison.Ordinal) &&
              key != PlayerInBedKey && key != PlayerAsleepKey && key != ModeFreeKey &&
-             key != Stage.OffstageKey && key != SightWatch.DebugKey && !FreeTime.IsKey(key));
+             key != Stage.OffstageKey && key != SightWatch.DebugKey && !FreeTime.IsKey(key) && !BedtimeCurfew.IsKey(key) && key != Steps.LeadStep.GaveUpKey);
 
         /// <summary>Keys scripts may read without declaring them (seen.*, held.*, wait.matched).</summary>
         public static bool IsKnownReadKey(string key) => IsSystemKey(key) || key == WaitMatchedKey;
