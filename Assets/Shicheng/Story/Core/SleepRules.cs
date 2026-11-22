@@ -85,4 +85,34 @@ namespace FarmSide.Story
         /// <summary>Game hours from <paramref name="hour"/> forward to the wake hour (always the next 08:30).</summary>
         public static float HoursUntilWake(float hour) => StoryClock.Forward(hour, WakeHour) < 1e-4f ? 24f : StoryClock.Forward(hour, WakeHour);
     }
+
+    /// <summary>
+    /// G: the entrance from Yunfan's real bed. His Bed raises player_in_bed:&lt;n&gt; on EVERY pillow grab (a held grip or a
+    /// few quick grabs = a burst) and never player_out_of_bed; on Day 1 the same grab may also raise task_done:sleep_day1.
+    ///   - only player_in_bed[:n] asks for sleep (task_done:sleep_day1 never does: one grab = at most one request);
+    ///   - a repeat within <see cref="DebounceSeconds"/> real seconds of the last accepted one is ignored;
+    ///   - a running sleep transition answers Busy anyway (SleepRules.Decide).
+    /// Since the bed has no "got up" signal, a refused grab (locked / too early / blocked) does not leave the player "in
+    /// bed": <see cref="ClearsInBed"/> tells the controller to reset player_in_bed; waking up resets it as before.
+    /// </summary>
+    public sealed class BedEntry
+    {
+        public const double DefaultDebounceSeconds = 1.0;
+
+        public double DebounceSeconds = DefaultDebounceSeconds;
+        double lastAccepted = double.NegativeInfinity;
+
+        /// <summary>True when this signal should become one sleep request now.</summary>
+        public bool Accept(string signal, double now)
+        {
+            if (SignalAliases.Canonical(signal) != SignalMemory.SignalInBed) return false;
+            if (now - lastAccepted < DebounceSeconds) return false;
+            lastAccepted = now;
+            return true;
+        }
+
+        /// <summary>The grab was refused: the player is not lying in bed afterwards.</summary>
+        public static bool ClearsInBed(SleepDecision decision) =>
+            decision == SleepDecision.Locked || decision == SleepDecision.TooEarly || decision == SleepDecision.Blocked;
+    }
 }

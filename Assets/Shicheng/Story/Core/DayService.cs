@@ -56,5 +56,30 @@ namespace FarmSide.Story
 
         /// <summary>Forget the last hour (the next call only records it).</summary>
         public void Resync() => lastHour = float.NaN;
+
+        /// <summary>G: the last day announced to the teammates (day_tick:&lt;n&gt;). Day 1 needs no tick.</summary>
+        public int LastAnnounced { get; private set; } = 1;
+
+        /// <summary>
+        /// G: the teammates' day (Zijian's FarmCare.BeginDay, Yunfan's TaskTracker.Day) only moves on day_tick:&lt;n&gt;. When the
+        /// blackboard day got ahead of the last announced one without a tick (a script "set day 2/3" fallback, a jump into a
+        /// later beat, a loaded save), announce it once: returns the day to raise, else 0. Following a lower day back (debug)
+        /// lets a later rise be announced again; the teammates ignore days they already have (n &lt;= their day).
+        /// Call <see cref="NoteAnnounced"/> for ticks raised by <see cref="Observe"/>.
+        /// </summary>
+        public int Announce(int boardDay)
+        {
+            if (boardDay <= 0) return 0;
+            if (boardDay < LastAnnounced) { LastAnnounced = boardDay; return 0; }
+            if (boardDay == LastAnnounced) return 0;
+            LastAnnounced = boardDay;
+            return boardDay;
+        }
+
+        /// <summary>G: a day_tick:&lt;day&gt; went out (the normal 08:00 path).</summary>
+        public void NoteAnnounced(int day)
+        {
+            if (day > LastAnnounced) LastAnnounced = day;
+        }
     }
 }

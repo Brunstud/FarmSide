@@ -201,30 +201,10 @@
 
 ### 配方 12：把某事件从"面板模拟"换成"队友真实信号"（别名表怎么用）
 
-- **现状（grep 核实）**：`gate_open:front` 在 `Assets` 下除 Shicheng 自己的文件外**没有任何发射点**；Yunfan 目录里**没有** `player_in_bed`；`npc:click` 在 `Story/Runtime` 里没有发射点（#005 未实现）。`task_done:restore_power` / `task_done:get_gate_key` 是 Yunfan 的 TaskTracker 已在发的真实名字，`d3_main.story:28/33` 已经同时接收。
-- **改哪里**：`Core/SignalAliases.cs` 的 `Renames` 数组（:30）。每行 `new Rename(旧名, 规范名, 负责人)`：**规范名 = 队友代码里实际发的名字**，旧名 = 我们脚本 / 面板里用过的名字；入口 `StoryBus.OnGameEvent`（`Runtime/StoryBus.cs:61`）与 `Director.PostSignal`（`Core/Director.cs:207`）都会先翻译，之后所有监听者只看到规范名；旧名永远继续被接受（面板按钮不会失效）。带天数后缀的信号（`player_in_bed:3`）由 `DayArgumentSignals` 剥掉（`SignalAliases.cs:43`，`TryStripDay` :63），队友要是给别的信号也加 `:n`，把名字加进那个数组。
-- **怎么改**（假设 Zijian 的正门锁实际发 `gate:front_open`）：
-  ```csharp
-  // SignalAliases.cs:30 Renames 追加
-  new Rename("gate_open:front", "gate:front_open", "Zijian"),   // FarmGateLock.cs:<行>
-  ```
-  然后把我们这边用旧名的地方统一改成规范名：`MainLineCoordinator.SignalGateOpenFront`（`MainLineCoordinator.cs:32`）、`d3_main.story` 的 `on=`（如有）、面板按钮（`StorySignalPanel.cs:445`）、测试。
-- **怎么验证**：Test Runner 跑 `F2bSignalNameTests`（Renames 的翻译、幂等和 owner 登记）+ `FlowLintTests`；Play 里真实触发队友动作，F1 / 面板 "日志 Log" 区看到 `system` / `game` 来源的该信号（`StorySignalPanel.cs:536-551`），并确认 `MainLineLogic` 的幂等（`did.alarm`）：面板按钮与真实信号同时到只会处理一次。
-- **常见坑**：①**只列语义完全相同的对**；不确定的（`radio_on`、`candle_lit:*`、`washed:plate_n`、`light_on:bedroom`、`clue:*`）在 Handoff F2b 里是悬而未决，不要猜；②只改我们这边，**不要改队友目录**（`Assets/Yunfan`、`Assets/Zijian`、`Assets/_Shared` 只读，要队友改请写进 `Docs/Handoff/`）；③如果队友的名字带动态后缀（如 `gate:front_open:2`）别名表不能处理，需要扩展剥后缀逻辑 **【未核实】是否已有通用手段**；④`gate_open:front` 的方案 B（Shicheng 侧只读轮询门的 `IsOpen`）只在 Handoff F1 里作为推荐方案出现，当前未实现。
-
-### 配方 13：改睡眠窗口
-
-- **改哪里**：Day 3+ 玩家床：**只改** `Core/SleepRules.cs:43` `FreeSleepFrom = 18f` 与 `:45` `FreeSleepUntil = 5f`（区间是 `from ≤ 小时 < until`，可跨午夜；05:00 整点不能睡）。面板文字、按钮（"跳到 17:59 / 04:59"）、日志都由这两个常量派生（`SleepRules.cs:47`、`StorySignalPanel.cs:360/367/368`、`SleepController.cs:103`）。
-- **怎么改**：
-  ```csharp
-  public const float FreeSleepFrom  = 18f;  →  20f
-  public const float FreeSleepUntil = 5f;   →  6f
-  ```
-  其他相关但**不是同一个东西**的数：Day 1–2 床规则 `BedtimeHour=22 / NightEndHour=6`（:38-39）；睡眠后起床时刻 `WakeHour=8.5`（:40）；每天换日点 `DayService.DayStartHour=8`（`DayService.cs:19`）；栗子自己的睡眠 `latestSleepHour=1 / latestWakeHour=8 / sleepBelow=10 / wakeAbove=90`（`NpcState.cs:159-165`）；不开火 `noCookFrom=22 / noCookUntil=5`（:174-176）。
-- **怎么验证**：面板 "状态 State" 区：`跳到 17:59`（窗口前一分钟）→ `player_in_bed` → 只出心声 "I'm not sleepy yet."；到窗口内再点 → 闭眼睡到 08:30；勾 `Sleep Blocked` 再点只出心声（`StorySignalPanel.cs:363-371`）。Test Runner：`F2bSignalNameTests`（:160-162 写死 18 / 5 / "18:00-05:00"）与 `D3ATimeSleepDeathTests`。
-- **常见坑**：①**这两个测试会因你改窗口而失败**，一起改；②Decisions D-03 里写的 22:00–08:00 已被 F2b 的 18–05 取代（D-03 文字未更新，按代码为准）；③真床目前不会发 `player_in_bed`（Yunfan 的 Bed 要他自己改，Handoff F2b；我们不做场景侧适配），所以现在只能靠面板按钮验证；④窗口外 / `SleepBlocked` 只播心声 `bed_too_early`；转场中重复点击由 `Busy` 吃掉。
-
----
+- **现状（G 批，2026-11-22 核实队友代码）**：两人回传的信号**全部是真实的**，登记在 `Core/TeammateSignals.cs`（每行：信号模式 · 发出者 · 文件:行 · 频率）；`gate_open:front` = Zijian `FarmGateLock.cs:34`，`player_in_bed:<n>` = Yunfan `Bed.cs:43`（每次抓枕头，无 `player_out_of_bed`）。面板按钮只是调试捷径，"正在等待"区每个按钮旁标 `real: Yunfan/Zijian`。已不再发出的名字在 `TeammateSignals.Retired`（`task_done:kitchen_light`、`player_out_of_bed`），校验器对等待它们的脚本报 "would never end"。`npc:click` 仍只有面板。
+- **改哪里**：①队友新增 / 改了信号 → `TeammateSignals.All` 加 / 改一行；②我们脚本里用的旧名 → `Core/SignalAliases.cs` 的 `Renames`（旧名 → 队友的名字，旧名永远被接受）；③剧本里**玩家可能先做完**的等待写 `wait_signal <模式> seen …`（G 新增：开始等待时若 `seen.*` 里已有匹配的信号就直接通过；`wait_until seen.<键>` 本来就是锁存的）。
+- **怎么验证**：Test Runner 跑 `GSignalHookupTests`、`GCommissionHarvestTests`、`F2bSignalNameTests`、`FlowLintTests`；Unity 里先跑 `FarmSide/Tools/Validate/Integration Check`，Play 时看 Story Signal Panel 的 **Signal Log（最近 30 条）**：来源列应是 `Yunfan` / `Zijian`（真实），不是 `Panel`。逐项清单见 `Docs/Handoff/Handoff_README.md` §6。
+- **常见坑**：①连发信号（`fed:*` 每只、`task_done:harvest` 每株、`stove_on` / `radio_on` / `light_on:bedroom` 每次）——剧情等待只认第一次，委托一条只完成一次（`CommissionBoard.OnSignal`）；②`served:dish` 每天只有一次，委托"做菜"同一天只发布一次（`CommissionDef.OncePerDay`）；③不要改队友目录（`Assets/Yunfan`、`Assets/Zijian`、`Assets/_Shared` 只读），调用队友组件只走 `Runtime/TeammateBridge.cs`（SendMessage / 按名字找对象，无编译依赖）。
 
 ## 3. DSL 速查
 

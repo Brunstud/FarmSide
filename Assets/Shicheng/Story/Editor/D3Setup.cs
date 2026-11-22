@@ -112,6 +112,44 @@ namespace FarmSide.Story.EditorTools
                 : $"[Story] Day 3 props: {string.Join(", ", changes)}. Tune holdPosition / holdEuler of the knife in the ItemCatalog so they sit in her palm.", catalog);
         }
 
+        /// <summary>
+        /// G: the old door key the Finale's old door takes (Prefabs/Key.prefab, KeyItem keyId = basement) as "OldDoorKey" in the
+        /// open Shicheng_Finale scene, only when no object named like OldDoorKey exists in any open scene (idempotent, Undo).
+        /// Where it starts does not matter: at run time TeammateBridge puts it on Zijian's OldDoorKeyPedestal/OldDoorKeySpot.
+        /// </summary>
+        [MenuItem("FarmSide/Tools/Build/Story/Add Old Door Key", false, 1025)]
+        static void AddOldDoorKey()
+        {
+            for (int s = 0; s < UnityEngine.SceneManagement.SceneManager.sceneCount; s++)
+            {
+                var open = UnityEngine.SceneManagement.SceneManager.GetSceneAt(s);
+                if (!open.isLoaded) continue;
+                foreach (var root in open.GetRootGameObjects())
+                    foreach (var t in root.GetComponentsInChildren<Transform>(true))
+                    {
+                        string n = ItemRules.Normalize(t.name);
+                        if (n.Contains("olddoorkey") && !n.Contains("pedestal") && !n.Contains("spot"))
+                        {
+                            Debug.Log($"[Story] Old door key already in the scene: {TeammateBridge.PathOf(t)} ({open.name}). Nothing added.", t);
+                            return;
+                        }
+                    }
+            }
+            var finale = UnityEngine.SceneManagement.SceneManager.GetSceneByName("Shicheng_Finale");
+            if (!finale.IsValid() || !finale.isLoaded)
+            {
+                Debug.LogWarning("[Story] Open Shicheng_Finale first (FarmSide/Open All Scenes), then run Add Old Door Key again.");
+                return;
+            }
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabFolder + "/Key.prefab");
+            if (prefab == null) { Debug.LogWarning("[Story] " + PrefabFolder + "/Key.prefab not found."); return; }
+            var key = (GameObject)PrefabUtility.InstantiatePrefab(prefab, finale);
+            key.name = "OldDoorKey";
+            Undo.RegisterCreatedObjectUndo(key, "Add Old Door Key");
+            UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(finale);
+            Debug.Log("[Story] Added OldDoorKey (Key.prefab, keyId basement) to Shicheng_Finale. At run time it is moved onto the maze pedestal. Save the scene.", key);
+        }
+
         static GameObject MakeKnife()
         {
             var go = GameObject.CreatePrimitive(PrimitiveType.Cube);

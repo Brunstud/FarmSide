@@ -136,6 +136,7 @@ namespace FarmSide.Story.Runtime
             Board.MaxActive = Mathf.Max(1, s.maxActive);
             EnsureView();
             if (!Timers.Armed) ArmTimers();
+            WatchTeaHandOver();
 
             if (Current != Mode.None)
             {
@@ -474,6 +475,29 @@ namespace FarmSide.Story.Runtime
         }
 
         static string DoneLine(CommissionKind kind) => "L_d3_done_" + CommissionCatalog.Of(kind).Id;
+
+        /// <summary>G: hand-over distance for the tea commission (player's head to her, m).</summary>
+        const float TeaHandOverDistance = 1.5f;
+        float nextTeaCheck;
+
+        /// <summary>
+        /// G: in free mode no "receive" step runs, so gift:tea_cup would never come. While a tea commission is open, the
+        /// player bringing the scene's tea cup (held.tea_cup, from the XR selection) to within 1.5 m of her counts as giving
+        /// it to her: gift:tea_cup once (the line is then done). Whether the cup is full is not checked (Yunfan's TeaCup has
+        /// no signal for it; simplest rule, see Handoff G).
+        /// </summary>
+        void WatchTeaHandOver()
+        {
+            if (Time.unscaledTime < nextTeaCheck) return;
+            nextTeaCheck = Time.unscaledTime + 0.25f;
+            bool open = false;
+            foreach (var e in Board.Entries) if (e.Kind == CommissionKind.Tea && !e.Done) { open = true; break; }
+            if (!open || Actor == null || Actor.IsOffstage) return;
+            string heldKey = SignalMemory.HeldKey(DangerousTeaCup.ItemId);
+            if (heldKey == null || !director.Board.GetBool(heldKey) || Actor.PlayerDistance > TeaHandOverDistance) return;
+            Debug.Log("[Social] the player brought her the tea cup: gift:tea_cup.", this);
+            StorySignalLog.RaiseSystem(Steps.ReceiveStep.GiftPrefix + DangerousTeaCup.ItemId);
+        }
 
         /// <summary>A completed commission is answered at once when she is free and the player is near, else at the next find.</summary>
         void FlushReply()

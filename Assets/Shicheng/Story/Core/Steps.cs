@@ -444,12 +444,28 @@ namespace FarmSide.Story.Steps
     public sealed class WaitSignalStep : NudgeWaitStep, ISignalWait
     {
         public string Pattern;
+        /// <summary>
+        /// G: "wait_signal ... seen" — a matching signal recorded before this step (seen.*) also counts, checked when the
+        /// step starts. For beats the player may finish before she asks (chores have no day lock).
+        /// </summary>
+        public bool AcceptSeen;
 
         public string WaitPattern => Pattern;
 
         public override bool WantsSignals => true;
 
         protected override bool Satisfied(StepContext c) => c.Flag;
+
+        public override StepStatus Enter(StepContext c)
+        {
+            if (AcceptSeen && !c.Flag && SignalMemory.AnySeen(c.Board, Pattern, out string matched))
+            {
+                c.Flag = true;
+                c.Board?.SetSystem(SignalMemory.WaitMatchedKey, StoryValue.From(matched));
+                StoryLog.Info($"[Story] {Location} '{matched}' already happened: the wait passes at once.");
+            }
+            return base.Enter(c);
+        }
 
         public override void CollectRefs(StoryRefs refs)
         {

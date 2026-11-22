@@ -2,6 +2,8 @@
 
 2026-11-22（F2b 修订）· 以代码为准（SignalCatalog.cs、SignalAliases.cs、day1/day2/d3_*.story、MainLineCoordinator、ItemCatalog、Yunfan / Zijian 目录，均只读）。队友文档：[Handoff_Yunfan.md](Handoff_Yunfan.md)、[Handoff_Zijian.md](Handoff_Zijian.md)；回传模板：[Handoff_Return_Template.md](Handoff_Return_Template.md)（队友填好后命名 `Return_Yunfan.md` / `Return_Zijian.md`，放本目录）。
 
+> **G（2026-11-22，两人已回传并合入）**：§0–§5 是交接前的记录，其中"面板模拟 / 待回答 / 队友未交付"已过时——**两人的信号现在全部是真实的**（§7）。接入后的逐项验证看 **§6 连接验证**，需要队友做的事看 **§8**。登记表：`Story/Core/TeammateSignals.cs`；导出：`Docs/SignalCatalog.md` §4。
+
 ## 0. F2b 之后变了什么
 
 1. **名字已对齐**：我方 .story / 协调器 / SignalCatalog / 面板 / 测试全部改用队友代码**已经在发**的名字，旧名保留为被接受的别名（`Story/Core/SignalAliases.cs` 的 `Renames` 表，数据驱动；入口统一翻译：`StoryBus.OnGameEvent` + `Director.PostSignal`；`SignalPattern.Match` 与 `seen.*` 也认旧名）。共 8 条（旧 → 新）：`task_done:indoor_sweep → task_done:sweep_dust`（Cleanable.cs:55）· `indoor_windows → task_done:clean_window`（Cleanable.cs:55）· `indoor_plants → task_done:water_houseplant`（Plant.cs:39）· `outfit:work → task_done:get_dressed`（GrabReport.cs:37）· `fireplace_lit → task_done:light_fire`（Flammable.cs:29）· `tea_poured → task_done:make_tea`（TeaCup.cs:37）· `cooked:dish → task_done:cook_soup`（SoupPot.cs:31）· `safe_open → task_done:safe_opened`（Keypad.cs:53）。**队友不需要改任何已有信号。**
@@ -115,3 +117,39 @@
 **6. 从 Main 菜单进各阶段的快速验证路径。** Main 菜单进 **Story**（正式相位）→ 打开 Story Signal Panel →「推进 Advance」区 **Jump To Task**：选 `d1_dress`（Day 1 起点）/ `d1_field`（农田）/ `d1_tea`（泡茶）/ `d2_wake`（Day 2）/ `d2_investigate`（夜间调查）/ `d3_*`（Day 3 主线）→ Jump；Day 3 的睡眠、日更新、委托需要真实相位（`day >= 3`，Sandbox 的 `mode.free` 不能代替）。Sandbox 只适合单点测试（信号、委托、门感应器）。
 
 **7. 整局走通。** Main → Story，从 Day 1 起床一路真实玩到 Day 3：Day 1 室内 + 农田 → 睡 → Day 2 收获 / 做饭 / 夜间调查 → 睡 → Day 3 警报 → 追逐战 1 → 旧钥匙（台子上）→ 地窖 → 终局。全程面板日志里不应再出现来源 `panel` 的信号；卡住时看「正在等待」。
+
+## 6. 连接验证（G：逐个真实信号，P0 → P2）
+
+先 **FarmSide → Open All Scenes** → **FarmSide → Tools → Validate → Integration Check**（只读，Console 一张表，FAIL 清零）。Play 时开 **FarmSide → Debug → Story Signal Panel** 的 **Signal Log（最近 30 条）**：来源列 `Yunfan` / `Zijian` = 队友真实代码发的，`Shicheng` = 我方，`Panel` = 调试按钮。下表"日志"列就是应看到的行。
+
+| 优 | 信号 | 游戏里怎么触发 | Signal Log 应看到 | 我方应有的反应 |
+|---|---|---|---|---|
+| P0 | `player_in_bed:<n>` | 抓卧室枕头 PillowSleep | `Yunfan player_in_bed:1`（连抓连发；Day 1 夜里同时有 `task_done:sleep_day1`） | 1 s 去抖；Day 1–2 22:00 后 / Day 3+ 18:00–05:00 闭眼入睡**一次**；窗外或锁床只播心声，且"在床上"状态复位 |
+| P0 | `day_tick:<n>` | 睡一晚 / Day 3+ 自然过 08:00 / 危险茶死亡 | `Shicheng day_tick:2` | Zijian 作物过夜、动物刷新；Yunfan 家务复位（灰、汤碗、盆栽、工作服） |
+| P0 | `task_done:get_dressed` · `sweep_dust` · `clean_window` | 衣柜工作服 / 扫三堆灰 / 擦窗 | `Yunfan task_done:…` | Day 1 换衣 / 清扫节拍推进；提前做完则直接通过不再提醒 |
+| P0 | `tilled:plot_n` → `sowed:plot_n:carrot/tomato` → `fertilized:plot_n` → `watered:plot_n` | Day 1 田间：锄头、种子袋、肥料、水壶 | `Zijian tilled:plot_1` …（地块 plot_1–6） | 她按 翻地 → 播种 → 施肥 → 浇水 口头引导；提前做过的步骤直接通过 |
+| P0 | `kettle_filled` · `stove_on` · `kettle_boiled` · `task_done:make_tea` | 接水、开灶、等水开、倒茶 | `Yunfan kettle_filled` … | Day 1 泡茶推进；递杯给她 → `Shicheng gift:tea_cup`，她喝完把杯子放回桌上（空杯） |
+| P0 | `task_done:harvest` | Day 2 拔成熟作物（每株一次） | `Zijian task_done:harvest`（可连发） | 收获节拍通过；约 90 s 无收获 → 她说 "…need another night…"，改用厨房食材 |
+| P0 | `chopped:carrot/tomato` · `task_done:cook_soup` · `washed:plate_1/2` · `served:dish` | 切菜、煮汤搅拌、洗两盘、汤碗放到餐垫 | `Yunfan chopped:carrot` … `served:dish` | Day 2 午饭逐步推进 |
+| P0 | `candle_lit:candle_n` · `task_done:light_fire` · `radio_on` | 点蜡烛、点壁炉、开收音机 | `Yunfan radio_on`（+ `anomaly:radio_sos`） | 约 4 s 后 "Oh, not this one…" → `Shicheng radio:switch` 换台；只响应一次 |
+| P0 | `clue:mirror_card` → `clue:red_book` → `item_pickup:study_key` → `task_done:safe_opened` → `clue:safe_note` | Day 2 深夜：手镜读卡片、红书、八音盒钥匙、书房保险箱、放大镜读地图 | `Yunfan clue:…`；钥匙为 `Shicheng item_pickup:study_key` | 每步推进；读完心声三条；之前抓枕头只出心声 "I can't sleep…" |
+| P0 | `task_done:restore_power` · `task_done:get_gate_key`（+ `item_pickup:gate_key`） | 地窖装保险丝拉闸、拿 GateKey_Front | `Yunfan task_done:restore_power` | 心声 "…What's behind that door?"；两条同到只处理一次 |
+| P0 | `gate_open:front` | 真钥匙开 Front Key Gate | `Zijian gate_open:front` | 警报 → 追逐战 1 |
+| P0 | `item_pickup:old_door_key` | 迷宫台子上拿旧钥匙（运行时已放到 OldDoorKeySpot） | `Shicheng item_pickup:old_door_key` | 主线推进到地下室 / Finale |
+| P1 | 委托完成：`watered:*` `tilled:*` `fed:sheep` `milked:cow` `sheared:sheep` `task_done:harvest` `task_done:sweep_dust` `task_done:water_houseplant` `served:dish` `gift:tea_cup` | Day 3+ 按板上的委托去做 | 对应 `Zijian` / `Yunfan` 行；连发只第一次有效 | 板上该行打勾一次、她回应一句；`fed:cow` 不算喂羊；"做菜"一天只发布一次 |
+| P1 | 活板门 / 门 | 追逐巡航到 basement_entrance、哭诉演出 | 无信号 | 门感应器自动开；活板门她走近时向上翻开、离开后合上（玩家开的不关） |
+| P2 | `light_on:bedroom` · `item_found:hand_mirror` · `item_placed:hand_mirror@fireplace` · `door_tamper:study_door` | 开卧室灯、扫出手镜、放壁炉台、没钥匙压书房门把手 | `Yunfan …`（灯 / 门可重复） | 少量回响台词；门把手 → 怀疑上升 |
+
+## 7. 两人信号状态（面板模拟 → 真实）与 Q 答案要点
+
+- **全部真实**，文件:行见 `TeammateSignals.cs` / `SignalCatalog.md` §4。Zijian：`FarmCareSite.cs:312/334/322/342/252`（翻地 / 播种 / 浇水 / 施肥 / 收获）、`FarmGateLock.cs:34`、`FarmFeedingWalk.cs:39`（`fed:sheep|cow`）、`FarmAnimalCare.cs:35`（`milked:cow` / `sheared:sheep`）、`FarmCare.cs:116–125` 订阅 `day_tick`。Yunfan：`Bed.cs:43`（`player_in_bed:<n>`）/ `:46`（`sleep_day1`）、`Kettle.cs:47/64`、`StoveBurner.cs:33`、`Ingredient.cs:31`、`Cleanable.cs:80/82`、`PlaceSpot.cs:39`、`Radio.cs:45/66`、`Flammable.cs:34`、`SecretPanel.cs:48–49`、`LightSwitch.cs:23`、`KeyLock.cs:63`、`TaskTracker.cs:60`（订阅 `day_tick`）/ `:93–94`（`task_done:*` 与 `clue:mirror_card` / `clue:safe_note`）/ `:96`（清单汇总）。
+- **已不再发**：`task_done:kitchen_light`、`player_out_of_bed`（我方不等待；校验器会报）。**语义变化**：`indoor_day1` = 清单 + 换衣 + 扫灰 + 擦窗；`indoor_day2` = 蜡烛 + 壁炉 + 收音机；`kitchen_day1` = 泡茶 + 煮汤 + 洗盘 + 上桌——我方一律等单项信号，不等汇总。`task_done:tune_radio` 改为开机时发。
+- **Yunfan Q**：Q1 镜子读卡 = `clue:mirror_card`，红书 = `clue:red_book`，"三件事"= 保险箱地图，放大镜读到发 `clue:safe_note`；Q2 `radio_on` 每次开机；Q3 `plate_1` = 桌上、`plate_2` = 台面，汤碗放餐垫发 `served:dish`；Q4 `candle_1` / `candle_2`；Q5 无 `player_out_of_bed`；Q6 工作服日更新后再出现；Q7 `TeaCup.SetFull(bool)`；Q8 书房门上锁也能开、暗门不行；Q9 地窖地面 y = -2.8，从 `door_in` 可达；Q10 卧室两盏灯任一都发 `light_on:bedroom`；Q11 `ResetTask` 他自己调；G3 断电也能拿正门钥匙。
+- **Zijian Q**：Q1 地块 ID 固定 plot_1–6；Q2 每株收获一次；Q3 喂食到位 6 s 才算、每只一条，挤奶 / 剪毛每只每天一次；Q4 正门首次开后一直开、重试不再报警；Q5 真钥匙 = `GateKey_Front`，任意加载顺序都搬到地窖；Q6 Day 从 1 开始；Q7 `day_tick` 幂等；Q8 死亡后 08:30 发新日号即正常过夜。
+
+## 8. 需队友处理
+
+目前**没有必须项**（发现的问题都在我方解决了：重名点位运行时用我方点、活板门用它自己的合页马达翻开、茶杯用 SendMessage 调 `SetFull`）。以下两条是**条件项**，在 Unity 里验证后才决定：
+
+1. **Yunfan · 暗门**：若 Integration Check 的"路线不穿暗门"为 FAIL（她的室内路线贴着 / 穿过 `Study/SecretDoor`），请在暗门处把 NavMesh 挖掉（Not Walkable 或 Carve）。证据：回传 §2"暗门没挂感应器，她不能开"，而 House_NavMesh 未说明暗门处是否可走。
+2. **Yunfan · 活板门**：若 Play 里活板门被马达翻开时抖动 / 翻不到位，请给 `NPCDoorSensor` 加"固定开启方向"并挂到 `Cellar/StairCover/CellarHatch`（回传 §8 已说明方向不可靠），我方再删掉运行时开门逻辑（`TeammateBridge.cs` 第 3 部分）。

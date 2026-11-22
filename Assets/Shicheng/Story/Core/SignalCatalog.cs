@@ -327,6 +327,15 @@ namespace FarmSide.Story
                     return "kitchen";
                 case "player":
                     return "look_up";
+                // G: the teammates' real arguments, so panel buttons send what the scene sends
+                case "candle_lit": return "candle_1";
+                case "chopped": return "carrot";
+                case "washed": return "plate_1";
+                case "fed": return "sheep";
+                case "milked": return "cow";
+                case "sheared": return "sheep";
+                case "door_tamper": return "study_door";
+                case "light_on": return "bedroom";
                 default:
                     return "test";
             }
@@ -370,6 +379,9 @@ namespace FarmSide.Story
                     return "Shicheng（StoryZone 自动发出）";
             foreach (var (prefix, owner) in OwnerRules)
                 if (signal.StartsWith(prefix, StringComparison.Ordinal)) return owner;
+            // G: anything else a teammate really raises (TeammateSignals: milked:cow, sheared:sheep, anomaly:*, ...)
+            string real = TeammateSignals.OwnerOf(signal);
+            if (real != null) return real;
             return "?（待定）";
         }
 
@@ -387,7 +399,7 @@ namespace FarmSide.Story
             // F1: registered so the flow lint finds an owner (NpcState emits kuri:hm; NpcDirector.ObserveDay emits day_tick:<n>)
             ("kuri:", "Shicheng（NpcState：detection 到 50）"), ("day_tick:", "Shicheng（A：每天经过 08:00 一次）"),
             ("alarm:", "Shicheng（警报占位；音频待补）"), ("chase1:", "Shicheng（A：追逐战 1 被抓后复位）"),
-            ("gate_open:", "待定（正门警报，队友未交付；暂用面板）"), ("fuse_installed", "待定（保险丝，队友未交付；暂用面板）"), ("control_max", "Shicheng（A：Control 达到 100）"),
+            ("gate_open:", "Zijian（FarmGateLock.cs:34，真实）"), ("fuse_installed", "待定（保险丝，队友未交付；暂用面板）"), ("control_max", "Shicheng（A：Control 达到 100）"),
             // R1: clicking her (#005 click entry, not built yet: the debug panel raises it)
             ("npc:click", "Shicheng（#005 点击入口，待实现）"),
             // indoor interactions (Yunfan)
@@ -403,7 +415,7 @@ namespace FarmSide.Story
             ("clue:", "Yunfan"), ("safe_open", "Yunfan"),
             // outdoor (Zijian)
             ("tilled:", "Zijian"), ("fertilized:", "Zijian"), ("sowed:", "Zijian"), ("watered:", "Zijian"),
-            ("harvested:", "Zijian"), ("fed:", "Zijian"), ("grave:", "Zijian"), ("enter:cemetery", "Zijian"),
+            ("harvested:", "Zijian"), ("fed:", "Zijian"), ("milked:", "Zijian"), ("sheared:", "Zijian"), ("grave:", "Zijian"), ("enter:cemetery", "Zijian"),
             ("gate:", "Zijian"), ("enter:", "场景作者（AreaTrigger）"), ("exit:", "场景作者（AreaTrigger）"),
             ("noise", "交互 / 物理"),
         };

@@ -76,6 +76,7 @@ namespace FarmSide.Story
                     issues.Add(new StoryError(r.File, r.Line, $"call to undefined task '{r.Id}'"));
 
             CheckCallCycles(lib, issues);
+            CheckTeammateWaits(lib, refs, issues);
 
             var known = new HashSet<string>(StringComparer.Ordinal);
             foreach (var r in refs.KeysWritten) known.Add(r.Id);
@@ -120,6 +121,44 @@ namespace FarmSide.Story
             }
 
             return issues;
+        }
+
+        /// <summary>
+        /// G: a wait_signal / on= for a name a teammate no longer raises (TeammateSignals.Retired), or for a signal whose owner
+        /// is Yunfan / Zijian but that their code does not raise (TeammateSignals), would never end: warning.
+        /// </summary>
+        static void CheckTeammateWaits(StoryLibrary lib, StoryRefs refs, List<StoryError> issues)
+        {
+            var taskIds = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var t in lib.Tasks) taskIds.Add(t.Id);
+            var uses = new List<(string Pattern, string File, int Line)>();
+            foreach (var r in refs.SignalsWaited) uses.Add((r.Id, r.File, r.Line));
+            foreach (var t in lib.Tasks)
+                if (!string.IsNullOrEmpty(t.OnSignal)) uses.Add((t.OnSignal, t.File, t.Line));
+            var reported = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var (pattern, file, line) in uses)
+                foreach (var alt in SignalPattern.Alternatives(pattern))
+                {
+                    string why = null;
+                    if (TeammateSignals.IsRetired(alt)) why = "no teammate raises it any more";
+                    else
+                    {
+                        string owner = SignalCatalog.SuggestOwner(alt, SignalUseKind.Wait, taskIds);
+                        bool teammate = owner.StartsWith(TeammateSignals.Yunfan, StringComparison.Ordinal) || owner.StartsWith(TeammateSignals.Zijian, StringComparison.Ordinal);
+                        if (teammate && !RaisedByTeammate(alt)) why = owner + " does not raise it (TeammateSignals)";
+                    }
+                    if (why != null && reported.Add(alt + "@" + file + ":" + line))
+                        issues.Add(new StoryError(file, line, $"waits for '{alt}': {why} — the wait would never end", StorySeverity.Warning));
+                }
+        }
+
+        static bool RaisedByTeammate(string pattern)
+        {
+            string example = SignalCatalog.Example(pattern);
+            foreach (var row in TeammateSignals.All)
+                foreach (var alt in SignalPattern.Alternatives(row.Pattern))
+                    if (SignalPattern.Match(pattern, SignalCatalog.Example(alt)) || SignalPattern.Match(alt, example)) return true;
+            return false;
         }
 
         static void CheckCallCycles(StoryLibrary lib, List<StoryError> issues)

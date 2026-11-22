@@ -60,6 +60,15 @@ line L_d3_post_harvest_1 "[joy]The vegetables look ready. Could you bring in the
 line L_d3_post_harvest_2 "[fun]The field is full of ripe things. Harvest day, maybe?" tone="cheerful, light"   # 田里全是熟透的东西。也许该收菜了？
 line L_d3_post_sheep_1 "[joy]The sheep might be hungry. Would you feed them for me?" tone="warm, asking"   # 小羊可能饿了。你能帮我喂喂它们吗？
 line L_d3_post_sheep_2 "[shy]The little ones would love some food from you." tone="soft, fond"   # 小家伙们会喜欢你给的食物的。
+# G：新委托（全部是队友的真实信号：挤奶 milked:cow、翻地 tilled:*、剪毛 sheared:sheep 由 Zijian 发；浇盆栽 task_done:water_houseplant 由 Yunfan 发）
+line L_d3_post_milk_1 "[joy]The cow's ready for milking. Would you give it a try?" tone="warm, asking"   # 奶牛该挤奶了。你要不要试试？
+line L_d3_post_milk_2 "[fun]Fresh milk would be lovely today, if you have a moment~" tone="playful, hopeful"   # 今天要是有新鲜牛奶就好了，你有空的话~
+line L_d3_post_till_1 "[joy]Could you till a bed in the field? The soil's gone hard again." tone="warm, asking"   # 能帮我翻一块田吗？土又变硬了。
+line L_d3_post_till_2 "[fun]The hoe misses you. Maybe turn over a bed or two?" tone="playful, light"   # 锄头想你了。翻一两块田怎么样？
+line L_d3_post_shear_1 "[joy]One of the sheep is getting so woolly. Would you shear her?" tone="fond, asking"   # 有只小羊毛长得好厚了。你能帮它剪剪吗？
+line L_d3_post_shear_2 "[shy]A little trim would keep them cool. Only if you like~" tone="soft, no pressure"   # 剪一剪毛它们会凉快些。你愿意的话~
+line L_d3_post_houseplant_1 "[shy]The plant by the window looks thirsty again. Could you water it?" tone="soft, asking"   # 窗边的盆栽好像又渴了。你能浇一下吗？
+line L_d3_post_houseplant_2 "[joy]Would you give the house plant a drink? It perks up for you." tone="warm, light"   # 能给盆栽浇点水吗？你一浇它就精神了。
 
 # ---- commissions: her reply when one is done (one each)
 line L_d3_done_water "[joy]The field looks so green. Thank you, Sunshine!" tone="bright, grateful"   # 田里绿油油的。谢谢你，Sunshine！
@@ -68,6 +77,10 @@ line L_d3_done_tea "[shy]Oh, tea for me? You're so sweet." tone="shy, touched"  
 line L_d3_done_dish "[joy]That smells wonderful. Thank you for cooking!" tone="delighted, warm"   # 闻起来真香。谢谢你做饭！
 line L_d3_done_harvest "[joy]What a haul! You did great." tone="cheerful, proud"   # 收获真多！你做得太棒了。
 line L_d3_done_sheep "[fun]The sheep are happy. So am I." tone="soft, content"   # 小羊很开心。我也是。
+line L_d3_done_milk "[joy]Fresh milk! You're a natural, Sunshine." tone="delighted, warm"   # 新鲜牛奶！你天生就会，Sunshine。
+line L_d3_done_till "[joy]Nice and soft again. Thank you for the hard work!" tone="pleased, grateful"   # 又变得松松软软了。辛苦你啦！
+line L_d3_done_shear "[fun]She looks so light now. I think she's smiling." tone="playful, fond"   # 它现在看起来好轻快。我觉得它在笑呢。
+line L_d3_done_houseplant "[shy]Look at it perk up. Thank you for remembering." tone="soft, touched"   # 你看它精神起来了。谢谢你还记得。
 
 # ---- body tasks (started by id from SocialCoordinator; d3.manual is never true, so the director never starts them itself)
 task d3_social_find priority=story cooldown=2 when d3.manual

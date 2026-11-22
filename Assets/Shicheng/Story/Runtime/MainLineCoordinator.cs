@@ -220,6 +220,7 @@ namespace FarmSide.Story.Runtime
                 cup.Grabbed -= OnCupGrabbed;
                 cup.Grabbed += OnCupGrabbed;
                 cup.Arm(true, Actor != null ? Actor.transform : null);
+                TeammateBridge.SetCupFull(cup.gameObject, true);   // G: Yunfan's TeaCup.SetFull (SendMessage, no compile dependency)
             }
             Debug.Log($"[D3] danger tea: cup held out, {Logic.Tea.OfferSeconds:0} s timer started.", this);
         }
@@ -270,7 +271,7 @@ namespace FarmSide.Story.Runtime
             Debug.Log("[D3] danger tea: not taken in time -> expired (sugar, knife, Tea chase from where the player stands now).", this);
             director.Board.Set("d3.tea_expired", true);
             if (director.Chase != null && director.Chase.HasPlayer) director.Core.Chase.MarkLastSeen(director.Chase.PlayerPosition);
-            if (cup != null) cup.Arm(false);
+            if (cup != null) { cup.Arm(false); TeammateBridge.SetCupFull(cup.gameObject, false); }
             StorySignalLog.RaiseSystem(SignalExpired);
         }
 
@@ -386,7 +387,7 @@ namespace FarmSide.Story.Runtime
         /// <summary>The cup goes away now (stove / alarm / old door): not grabbable, off her hand.</summary>
         void CleanupCup()
         {
-            if (cup != null) { cup.Grabbed -= OnCupGrabbed; cup.Arm(false); }
+            if (cup != null) { cup.Grabbed -= OnCupGrabbed; cup.Arm(false); TeammateBridge.SetCupFull(cup.gameObject, false); }
             cup = null;
             if (fallbackCup != null) Destroy(fallbackCup);
             fallbackCup = null;

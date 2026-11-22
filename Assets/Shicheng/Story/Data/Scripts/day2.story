@@ -21,6 +21,8 @@ var d2.wake false
 var d2.morning_done false
 var d2.sheep_done false
 var d2.harvest_done false
+# G：Day 2 收获兜底触发过（作物还没熟，用厨房的食材做饭）
+var d2.harvest_skipped false
 var d2.lunch_done false
 var d2.afternoon_done false
 var d2.fireside_done false
@@ -152,11 +154,19 @@ task d2_harvest once when d2.sheep_done and !d2.harvest_done
       say L_d2_echo_both "[joy]Carrots and tomatoes, side by side… I've been dreaming about both since yesterday!" tone="excited, specific, eager"   # 胡萝卜和番茄并排长着……我从昨天就一直惦记着它们俩！
     end
     say L_d2_harvest_water "[fun]Give them a little water first, then see if they're ready to come up~" tone="encouraging, hopeful"   # 先给它们浇点水，再看看能不能收了~
-    wait_until seen.task_done.harvest timeout=60 else=L_d2_harvest_nudge nudges=2
-    wait_until seen.task_done.harvest
-    say L_d2_harvest_good "[surprised]Look at the size of them! You grew these, Sunshine." tone="delighted, genuinely impressed"   # 你看它们多大！这是你种出来的，Sunshine。
+    # G：Zijian 的规则——施过肥一夜成熟，只浇水要两晚，未浇未施肥会萎蔫，所以作物可能还没熟。
+    # 兜底（参数：下面的 timeout=30 × 3 段 ≈ 90 s 没有 task_done:harvest）：她圆场一句，改用厨房现成的食材继续（做饭不依赖收获）。
+    wait_until seen.task_done.harvest timeout=30 else=L_d2_harvest_nudge nudges=2
+    if seen.task_done.harvest
+      say L_d2_harvest_good "[surprised]Look at the size of them! You grew these, Sunshine." tone="delighted, genuinely impressed"   # 你看它们多大！这是你种出来的，Sunshine。
+    else
+      set d2.harvest_skipped true
+      say L_d2_harvest_later "[fun]Hmm, they need another night. Let's cook with what's in the pantry." tone="light, reassuring"   # 嗯，它们还要再长一晚。我们用储藏柜里的菜来做吧。
+    end
   end
-  say L_d2_harvest_kitchen "[joy]Let's take them to the kitchen!" tone="bright, eager"   # 我们把它们拿去厨房吧！
+  if !d2.harvest_skipped
+    say L_d2_harvest_kitchen "[joy]Let's take them to the kitchen!" tone="bright, eager"   # 我们把它们拿去厨房吧！
+  end
   lead kitchen_counter else=L_d1_lead_wait catchup=L_d1_lead_back
   set d2.harvest_done true
 end
@@ -288,7 +298,8 @@ task d2_fireside once when d2.afternoon_done and !d2.fireside_done
   # 圣经 7.1 习惯一：请求前微微歪头（待动画）
   anim head_tilt
   say L_d2_fire_ask "[shy]Could you light a candle? And the fireplace, too?" tone="hesitant, hopeful, a little shy"   # 能点一支蜡烛吗？壁炉也点上？
-  wait_signal candle_lit:* timeout=40 else=L_d2_fire_nudge_candle nudges=2
+  # G：seen = 之前点过的蜡烛也算（candle_lit:candle_1 / candle_2 各只发一次）
+  wait_signal candle_lit:* seen timeout=40 else=L_d2_fire_nudge_candle nudges=2
   say L_d2_fire_candle "[joy]Mm. Lovely." tone="soft, pleased"   # 嗯。真好看。
   wait_until seen.task_done.light_fire timeout=40 else=L_d2_fire_nudge_fire nudges=2
   wait_until seen.task_done.light_fire

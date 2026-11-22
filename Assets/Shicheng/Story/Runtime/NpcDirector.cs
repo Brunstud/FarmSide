@@ -535,12 +535,22 @@ namespace FarmSide.Story.Runtime
         {
             if (Board == null || GameClock.I == null) return;
             var sleep = GetComponent<SleepController>();
-            bool count = Phase == StatPhase.Free || (sleep != null && sleep.IsSleeping);
+            // G: Farm Life / Sandbox (Settled) count every 08:00 like Day 3+, so the teammates' day never stalls there.
+            bool count = Phase == StatPhase.Free || Phase == StatPhase.Settled || (sleep != null && sleep.IsSleeping);
             int day = Days.Observe(GameClock.I.hour, Board.GetInt(SleepRules.DayKey, 1), count);
-            if (day <= 0) return;
-            Board.Set(SleepRules.DayKey, day);
-            Debug.Log($"[Story] day {day} begins ({StoryClock.Format(GameClock.I.hour)}).", this);
-            StorySignalLog.RaiseSystem(DayService.SignalPrefix + day);
+            if (day > 0)
+            {
+                Board.Set(SleepRules.DayKey, day);
+                Debug.Log($"[Story] day {day} begins ({StoryClock.Format(GameClock.I.hour)}).", this);
+                Days.NoteAnnounced(day);
+                StorySignalLog.RaiseSystem(DayService.SignalPrefix + day);
+                return;
+            }
+            // G: the day moved without a tick (script fallback "set day", jump into a later beat, loaded save): tell the teammates once.
+            int behind = Days.Announce(Board.GetInt(SleepRules.DayKey, 1));
+            if (behind <= 0) return;
+            Debug.Log($"[Story] day {behind} announced to the teammates (the day changed without passing 08:00 here).", this);
+            StorySignalLog.RaiseSystem(DayService.SignalPrefix + behind);
         }
 
         /// <summary>D3-A (D-02): entering the Day 3+ free mode starts the shared flow (freeClockMinPerSec).</summary>

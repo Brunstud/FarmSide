@@ -83,13 +83,14 @@ task d1_dress once when d1.wake and !d1.dressed
   face player
   say L_d1_dress_light "[think]It's still dim in here… maybe turn on a light?" tone="light, conversational"   # 这里还有点暗……要不要开个灯？
   say L_d1_dress_clothes "[joy]And your work clothes are in the wardrobe. Want to change? We've got a fun day ahead!" tone="bright, inviting"   # 你的工作服在衣柜里。要换上吗？今天会很好玩的！
-  wait_signal light_on:bedroom|task_done:get_dressed timeout=45 else=L_d1_dress_nudge nudges=2
-  if wait.matched == "light_on:bedroom"
-    set d1.light_first true
-    say L_d1_dress_better "[joy]Much better! Now, the wardrobe~" tone="pleased, playful"   # 好多了！接下来是衣柜~
+  # G：seen = 她开口前玩家已经开灯 / 换好衣服也算（Yunfan 的家务没有按天加锁）；已换好就直接夸
+  wait_signal light_on:bedroom|task_done:get_dressed seen timeout=45 else=L_d1_dress_nudge nudges=2
+  if seen.task_done.get_dressed
+    say L_d1_dress_found "[surprised]Oh, you found them already!" tone="delighted, surprised"   # 噢，你已经找到啦！
   else
-    if wait.matched == "task_done:get_dressed"
-      say L_d1_dress_found "[surprised]Oh, you found them already!" tone="delighted, surprised"   # 噢，你已经找到啦！
+    if wait.matched == "light_on:bedroom"
+      set d1.light_first true
+      say L_d1_dress_better "[joy]Much better! Now, the wardrobe~" tone="pleased, playful"   # 好多了！接下来是衣柜~
     end
   end
   # 换衣服是必须的：提醒两次以后继续安静地等
@@ -203,16 +204,18 @@ task d1_field once when d1.walk_done and !d1.field_done
   face player
   look player
   say L_d1_till "[joy]The hoe's right next to the seed table. Want to try tilling? It makes the soil nice and soft." tone="inviting, warm"   # 锄头就在种子台旁边。想试试翻地吗？这样土会变得松松软软的。
-  wait_signal tilled:plot_* timeout=45 else=L_d1_till_nudge nudges=2
+  # G：顺序改为 翻地 → 播种 → 施肥 → 浇水（Zijian：施过肥的作物一夜成熟，只浇水要两晚；肥要施在种了的地块上）。
+  # 每一步 seen = 她开口前已经做过也算，不会卡住；没做到就提醒两次后照常继续（Day 2 收获有兜底）。
+  wait_signal tilled:plot_* seen timeout=45 else=L_d1_till_nudge nudges=2
   say L_d1_till_good "[joy]Look at that, nice and soft!" tone="pleased"   # 你看，松松软软的！
-  say L_d1_fert "[fun]The fertilizer's on the other side. A little goes a long way!" tone="light, cheerful"   # 肥料在另一边。一点点就很管用！
-  wait_signal fertilized:plot_* timeout=45 else=L_d1_fert_nudge nudges=2
   say L_d1_sow "[joy]Seeds are on the seed table — carrots and tomatoes. Let's plant both! I love both." tone="excited, fond"   # 种子在种子台上——胡萝卜和番茄。两样都种吧！我两样都喜欢。（喜好伏笔 1）
   # R1：种一种就算完成（sowed:<plotId>:<crop> 也会记成 seen.sowed.<crop>）；两种都种了记 did.sow_both（D2-03 回响）
   wait_until seen.sowed.carrot or seen.sowed.tomato timeout=60 else=L_d1_sow_nudge nudges=2
   wait_until seen.sowed.carrot or seen.sowed.tomato
+  say L_d1_fert "[fun]The fertilizer's on the other side. A little goes a long way!" tone="light, cheerful"   # 肥料在另一边。一点点就很管用！
+  wait_signal fertilized:plot_* seen timeout=45 else=L_d1_fert_nudge nudges=2
   say L_d1_water "[fun]The watering can's by the seed table too. Just toss it onto the soil — that counts!" tone="playful, matter-of-fact"   # 水壶也在种子台旁边。往土里一泼就行——那就算浇过啦！（第四面墙暗示）
-  wait_signal watered:plot_* timeout=45 else=L_d1_water_nudge nudges=2
+  wait_signal watered:plot_* seen timeout=45 else=L_d1_water_nudge nudges=2
   face player
   say L_d1_field_done "[joy]Look! We did it. They'll be ready by tomorrow." tone="proud, beaming"   # 你看！我们做到了。明天就能收获啦。
   reward affection 5

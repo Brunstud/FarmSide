@@ -116,6 +116,56 @@ namespace FarmSide.Story
             return Compose(SeenPrefix, first + "." + last);
         }
 
+        /// <summary>
+        /// G: the seen key pattern of a signal pattern ("tilled:plot_*" -&gt; "seen.tilled.plot_*"; '*' / '?' are kept),
+        /// or null. Same conversion as <see cref="ToKeyPart"/> otherwise.
+        /// </summary>
+        public static string SeenKeyPattern(string signalPattern)
+        {
+            if (string.IsNullOrEmpty(signalPattern)) return null;
+            var sb = new StringBuilder(signalPattern.Length);
+            foreach (char raw in signalPattern)
+            {
+                char c = raw >= 'A' && raw <= 'Z' ? (char)(raw + 32) : raw;
+                bool ok = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '*' || c == '?';
+                if (ok) sb.Append(c);
+                else if (sb.Length > 0 && sb[sb.Length - 1] != '.') sb.Append('.');
+            }
+            while (sb.Length > 0 && sb[sb.Length - 1] == '.') sb.Length--;
+            return sb.Length > 0 ? SeenPrefix + sb : null;
+        }
+
+        /// <summary>
+        /// G ("wait_signal ... seen"): has a signal matching the pattern already been recorded under seen.*? Each '|' alternative
+        /// is tried in order (also under its canonical name); <paramref name="matched"/> = that alternative (the concrete
+        /// signal when it has no wildcard). Lets a beat pass when the player did the thing before she asked.
+        /// </summary>
+        public static bool AnySeen(Blackboard board, string signalPattern, out string matched)
+        {
+            matched = null;
+            if (board == null || string.IsNullOrEmpty(signalPattern)) return false;
+            foreach (var alternative in SignalPattern.Alternatives(signalPattern))
+            {
+                foreach (var form in new[] { alternative, SignalAliases.Canonical(alternative) })
+                {
+                    string keyPattern = SeenKeyPattern(form);
+                    if (keyPattern == null) continue;
+                    if (!SignalPattern.HasWildcard(keyPattern))
+                    {
+                        if (board.GetBool(keyPattern)) { matched = alternative; return true; }
+                        continue;
+                    }
+                    foreach (var key in board.Keys)
+                        if (key.StartsWith(SeenPrefix, StringComparison.Ordinal) && SignalPattern.Match(keyPattern, key) && board.GetBool(key))
+                        {
+                            matched = alternative;
+                            return true;
+                        }
+                }
+            }
+            return false;
+        }
+
         /// <summary>Write seen.* / held.* for one signal (system writes). Returns true when something was recorded.</summary>
         public static bool Record(Blackboard board, string signal)
         {

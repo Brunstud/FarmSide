@@ -121,7 +121,31 @@ namespace FarmSide.Story.Runtime
             string tag;
             try { tag = go.tag; }
             catch (UnityException) { tag = null; }
-            return ItemRules.Matches(names, tag, e.nameContains, e.tags, e.excludeContains);
+            return ItemRules.Matches(names, tag, e.nameContains, e.tags, ExcludesOf(e));
+        }
+
+        /// <summary>
+        /// G: teammates' scene objects whose names contain an item's fragment but are not the item (always excluded, on top
+        /// of the asset's excludeContains, so an older catalog asset is safe too): Yunfan's hidden GateKey_StandIn and the
+        /// GateKeySpot anchor, Zijian's OldDoorKeyPedestal / OldDoorKeySpot, the MirrorNote / MirrorSpot by the fireplace.
+        /// </summary>
+        static readonly Dictionary<string, string[]> BuiltInExcludes = new Dictionary<string, string[]>
+        {
+            ["gate_key"] = new[] { "standin", "gatekeyspot" },
+            ["old_door_key"] = new[] { "pedestal", "olddoorkeyspot" },
+            ["hand_mirror"] = new[] { "mirrornote", "mirrorspot" },
+        };
+
+        static readonly Dictionary<Entry, IList<string>> excludeCache = new Dictionary<Entry, IList<string>>();
+
+        static IList<string> ExcludesOf(Entry e)
+        {
+            if (e == null || string.IsNullOrEmpty(e.id) || !BuiltInExcludes.TryGetValue(e.id, out var extra)) return e?.excludeContains;
+            if (excludeCache.TryGetValue(e, out var cached)) return cached;
+            var list = new List<string>(e.excludeContains ?? new string[0]);
+            foreach (var x in extra) if (!list.Contains(x)) list.Add(x);
+            excludeCache[e] = list;
+            return list;
         }
     }
 }

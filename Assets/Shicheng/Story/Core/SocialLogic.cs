@@ -178,7 +178,8 @@ namespace FarmSide.Story
 
     // ====================================================================== task board
 
-    public enum CommissionKind { Water, Sweep, Tea, Dish, Harvest, FeedSheep }
+    /// <summary>G: the order is the catalog order (CommissionCatalog.All is indexed by the kind); new kinds go at the end.</summary>
+    public enum CommissionKind { Water, Sweep, Tea, Dish, Harvest, FeedSheep, MilkCow, Till, ShearSheep, Houseplant }
 
     /// <summary>One kind of commission: the signal that completes it and the board label (D-19 pool, only signals that exist).</summary>
     public sealed class CommissionDef
@@ -190,14 +191,20 @@ namespace FarmSide.Story
         /// <summary>Panel button signal (a concrete signal that matches Pattern).</summary>
         public readonly string PanelSignal;
         public readonly string Label;
+        /// <summary>
+        /// G: the completing signal comes at most once a day (Yunfan's served:dish: the soup bowl resets on day_tick). Once it
+        /// came today — posted or not — the kind is not handed out again before the 08:00 clear.
+        /// </summary>
+        public readonly bool OncePerDay;
 
-        public CommissionDef(CommissionKind kind, string id, string pattern, string panelSignal, string label)
+        public CommissionDef(CommissionKind kind, string id, string pattern, string panelSignal, string label, bool oncePerDay = false)
         {
             Kind = kind;
             Id = id;
             Pattern = pattern;
             PanelSignal = panelSignal;
             Label = label;
+            OncePerDay = oncePerDay;
         }
     }
 
@@ -209,10 +216,16 @@ namespace FarmSide.Story
             new CommissionDef(CommissionKind.Sweep, "sweep", "task_done:sweep_dust", "task_done:sweep_dust", "Sweep the floor"),   // F2b: Yunfan's own name (the old indoor_sweep is translated at the entry)
             // F1: the hand-over raises gift:<itemId> and the cup's id is tea_cup (P0 B2); the old gift:tea stays accepted.
             new CommissionDef(CommissionKind.Tea, "tea", "gift:tea_cup|gift:tea", "gift:tea_cup", "Make me a cup of tea"),
-            new CommissionDef(CommissionKind.Dish, "dish", "served:*", "served:dish", "Cook a dish"),
+            // G: Yunfan's PlaceSpot raises served:dish once a day (bowl on the place mat)
+            new CommissionDef(CommissionKind.Dish, "dish", "served:dish", "served:dish", "Cook a dish", oncePerDay: true),
             new CommissionDef(CommissionKind.Harvest, "harvest", "task_done:harvest", "task_done:harvest", "Bring in the harvest"),
-            // The sheep-feeding signal is not decided yet (Zijian's fed:<animal> family); fed:sheep is the placeholder, panel only.
+            // G: Zijian raises fed:sheep / fed:cow per animal (one bell = several); fed:cow does not count for the sheep.
             new CommissionDef(CommissionKind.FeedSheep, "sheep", "fed:sheep", "fed:sheep", "Feed the sheep"),
+            // G (all real, Zijian): milking (per cow per day), tilling (per plot), shearing (per sheep per day); Yunfan: the house plant
+            new CommissionDef(CommissionKind.MilkCow, "milk", "milked:cow", "milked:cow", "Milk the cow"),
+            new CommissionDef(CommissionKind.Till, "till", "tilled:*", "tilled:plot_1", "Till a bed in the field"),
+            new CommissionDef(CommissionKind.ShearSheep, "shear", "sheared:sheep", "sheared:sheep", "Shear a sheep"),
+            new CommissionDef(CommissionKind.Houseplant, "houseplant", "task_done:water_houseplant", "task_done:water_houseplant", "Water the house plant"),
         };
 
         public static CommissionDef Of(CommissionKind kind) => All[(int)kind];
@@ -240,6 +253,8 @@ namespace FarmSide.Story
     public sealed class CommissionBoard
     {
         readonly List<CommissionEntry> entries = new List<CommissionEntry>();
+        /// <summary>G: once-a-day kinds whose signal already came today (cleared at 08:00 with the done lines).</summary>
+        readonly HashSet<CommissionKind> usedToday = new HashSet<CommissionKind>();
         public int Capacity = 5;
         public int MaxActive = 3;
 
@@ -260,7 +275,10 @@ namespace FarmSide.Story
             return false;
         }
 
-        public bool CanPost(CommissionKind kind) => entries.Count < Capacity && ActiveCount < MaxActive && !Has(kind);
+        public bool CanPost(CommissionKind kind) => entries.Count < Capacity && ActiveCount < MaxActive && !Has(kind) && !usedToday.Contains(kind);
+
+        /// <summary>G: the signal of a once-a-day kind already came today (it cannot come again before 08:00).</summary>
+        public bool UsedToday(CommissionKind kind) => usedToday.Contains(kind);
 
         /// <summary>The kinds that could be posted now.</summary>
         public List<CommissionKind> Postable()
@@ -282,6 +300,10 @@ namespace FarmSide.Story
         public CommissionEntry OnSignal(string signal, double now)
         {
             if (string.IsNullOrEmpty(signal)) return null;
+            foreach (var def in CommissionCatalog.All)
+                if (def.OncePerDay && SignalPattern.Match(def.Pattern, signal)) usedToday.Add(def.Kind);
+            // One signal completes at most one line, and a done line never again: bursts (fed:* per animal, one
+            // task_done:harvest per plant, repeated light_on) pay once.
             foreach (var e in entries)
             {
                 if (e.Done || !SignalPattern.Match(e.Def.Pattern, signal)) continue;
@@ -293,9 +315,17 @@ namespace FarmSide.Story
         }
 
         /// <summary>08:00: completed lines go, unfinished ones stay. Returns how many were removed.</summary>
-        public int ClearDone() => entries.RemoveAll(e => e.Done);
+        public int ClearDone()
+        {
+            usedToday.Clear();   // G: a new day: once-a-day signals can come again
+            return entries.RemoveAll(e => e.Done);
+        }
 
-        public void Clear() => entries.Clear();
+        public void Clear()
+        {
+            entries.Clear();
+            usedToday.Clear();
+        }
     }
 
     /// <summary>What a finished commission pays (D-19: Affection and Trust up; Control not lowered unless the parameter says so).</summary>

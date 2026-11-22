@@ -660,9 +660,13 @@ namespace FarmSide.Story
 
                 case "wait_signal":
                 {
-                    if (!Args(1, 1, "wait_signal <signal pattern>[|<pattern>...] [timeout=s] [else=lineId] [nudges=n]")) return null;
+                    // G: a bare "seen" after the pattern = a signal recorded before the step counts too
+                    bool acceptSeen = false;
+                    for (int i = args.Count - 1; i >= 1; i--)
+                        if (args[i].Text == "seen" && !args[i].Quoted) { acceptSeen = true; args.RemoveAt(i); }
+                    if (!Args(1, 1, "wait_signal <signal pattern>[|<pattern>...] [seen] [timeout=s] [else=lineId] [nudges=n]")) return null;
                     if (SignalPattern.Alternatives(args[0].Text).Length == 0) { error("wait_signal needs a signal pattern"); return null; }
-                    var step = new WaitSignalStep { Pattern = args[0].Text };
+                    var step = new WaitSignalStep { Pattern = args[0].Text, AcceptSeen = acceptSeen };
                     return ReadNudgeAttrs(step, attrs, error) ? step : null;
                 }
 
