@@ -27,9 +27,12 @@ public sealed class FarmGateLock : MonoBehaviour
     }
     public bool TryUseKey(Rigidbody key)
     {
-        if(rule!=GateRule.FrontKey || HasExited || key==null || key!=requiredKey)return false;
-        if (!IsOpen) FarmActionAudio.Play(FarmActionAudio.Cue.Unlock, this, key.worldCenterOfMass);
-        SetOpen(true);return true;
+        if(rule!=GateRule.FrontKey || key==null || key!=requiredKey)return false;
+        if (IsOpen) return true;
+        FarmActionAudio.Play(FarmActionAudio.Cue.Unlock, this, key.worldCenterOfMass);
+        SetOpen(true);
+        GameEvents.Raise("gate_open:front");
+        return true;
     }
     public bool TryReleaseLatch(Vector3 playerEyePosition)
     {
@@ -50,7 +53,7 @@ public sealed class FarmGateLock : MonoBehaviour
         if(!trackedPlayers.Remove(other))return;
         float side=transform.InverseTransformPoint(other.bounds.center).z;
         if(rule==GateRule.FrontKey && IsOpen && side<0)
-        { HasExited=true;SetOpen(false);trackedPlayers.Clear(); }
+        { HasExited=true;trackedPlayers.Clear(); }
         else if((rule==GateRule.OutsideOnly || rule==GateRule.OutsideLatch) && trackedPlayers.Count==0)SetOpen(false);
     }
     void SetOpen(bool open)

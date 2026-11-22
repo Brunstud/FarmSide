@@ -33,7 +33,11 @@ public sealed class FarmFeedingWalk : FarmPastureWalk
         {
             animator.speed = 0;
             feedingTime += delta;
-            if (feedingTime >= 6f) CalledToGate = false;
+            if (feedingTime >= 6f)
+            {
+                CalledToGate = false;
+                GameEvents.Raise(GetComponent<FarmAnimalCare>().FeedingSignal);
+            }
             return;
         }
         if (route.Count == 0 && !PlanRoute(goal))

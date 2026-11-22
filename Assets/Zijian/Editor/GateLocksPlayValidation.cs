@@ -45,8 +45,8 @@ public static class GateLocksPlayValidation
                 case 3:Require(front.IsOpen,"Retreat inside must leave unlocked gate open");Move(0,50);break;
                 case 4:Move(0,46);break;
                 case 5:
-                    Require(!front.IsOpen && front.HasExited,"Outward crossing must relock front");
-                    Require(!front.TryUseKey(front.RequiredKey),"Front must not reopen after outward departure");
+                    Require(front.IsOpen && front.HasExited,"Outward crossing preserves the unlock");
+                    Require(front.TryUseKey(front.RequiredKey),"Previously unlocked key is accepted");
                     Require(!side.TryUseKey(front.RequiredKey),"Front key must not bypass side rule");Move(25,72);break;
                 case 6:Move(27,72);break;
                 case 7:Require(!side.IsOpen,"Side must not open from farm side");Move(25,72);break;
@@ -56,8 +56,8 @@ public static class GateLocksPlayValidation
                 case 11:
                     Require(!side.IsOpen,"Side must close after player returns inside");
                     Require(side.Barrier.GetComponent<Collider>().Raycast(new Ray(new Vector3(25,1.5f,72),Vector3.right),out _,6),"Side closed panel must block movement");
-                    Require(front.Barrier.GetComponent<Collider>().Raycast(new Ray(new Vector3(0,1.5f,46),Vector3.forward),out _,6),"Front closed panel must block return");
-                    Debug.Log("GATE_LOCK_PLAYMODE_OK: key socket opens front; wrong key rejected; front relocks after exit; side rejects inside approach and opens only from outside, then recloses.");
+                    Require(front.IsOpen,"Front passage stays open for checkpoint retry");
+                    Debug.Log("GATE_LOCK_PLAYMODE_OK: key socket opens front; wrong key rejected; front stays unlocked after exit; side rejects inside approach and opens only from outside, then recloses.");
                     EditorApplication.update-=Tick;EditorApplication.ExitPlaymode();break;
             }
         }

@@ -55,6 +55,16 @@ public static class OutdoorNavMeshSetup
             EditorUtility.SetDirty(modifier);
         }
 
+        // The moving leaf has its own modifier, which takes precedence over the hinge.
+        // Exclude its physical colliders individually so a closed editor pose cannot seal the bake.
+        var front = root.GetComponentsInChildren<FarmGateLock>().Single(g => g.Rule == FarmGateLock.GateRule.FrontKey);
+        foreach (var collider in front.Motion.Hinge.GetComponentsInChildren<Collider>(true).Append(front.Motion.DoorwayBlocker))
+        {
+            var modifier = collider.GetComponent<NavMeshModifier>() ?? Undo.AddComponent<NavMeshModifier>(collider.gameObject);
+            Undo.RecordObject(modifier, "Exclude movable front door from navigation bake");
+            modifier.ignoreFromBuild = true;
+            EditorUtility.SetDirty(modifier);
+        }
         ConfigureGroundOnlyNavigation(root.transform);
 
         if (!AssetDatabase.IsValidFolder(DataFolder)) AssetDatabase.CreateFolder("Assets/Zijian", "Navigation");
@@ -94,6 +104,7 @@ public static class OutdoorNavMeshSetup
                 || solid.bounds.max.y <= root.position.y + .5f
                 || solid.GetComponentInParent<XRBaseInteractable>() != null) continue;
             var modifier = solid.GetComponent<NavMeshModifier>();
+            if (modifier != null && modifier.ignoreFromBuild) continue;
             if (modifier != null && modifier.overrideArea && modifier.area == NavMesh.GetAreaFromName("Walkable")) continue;
             if (modifier == null) modifier = Undo.AddComponent<NavMeshModifier>(solid.gameObject);
             Undo.RecordObject(modifier, "Mark elevated outdoor geometry not walkable");

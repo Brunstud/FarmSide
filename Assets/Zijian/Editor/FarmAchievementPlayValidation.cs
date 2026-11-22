@@ -37,6 +37,8 @@ public static class FarmAchievementPlayValidation
         SessionState.EraseBool(Pending);
         try
         {
+            var signals = new System.Collections.Generic.List<string>();
+            GameEvents.OnEvent += signals.Add;
             var farm = UnityEngine.Object.FindAnyObjectByType<FarmCare>();
             var animals = farm.transform.root.GetComponentsInChildren<FarmAnimalCare>();
             var cow = animals.Single(a => a.name == "Cow");
@@ -62,6 +64,8 @@ public static class FarmAchievementPlayValidation
             void Care(FarmAnimalCare animal, bool success)
             {
                 string call = animal == cow || animal == secondCow ? "Moo" : "Baa";
+                string careSignal = call == "Moo" ? "milked:cow" : "sheared:sheep";
+                int beforeCare = signals.Count(s => s == careSignal);
                 int before = Sounds(call);
                 int hearts = animal.GetComponentsInChildren<ParticleSystem>().Length;
                 Physics.SyncTransforms();
@@ -70,6 +74,7 @@ public static class FarmAchievementPlayValidation
                     out var hit, 3, 1, QueryTriggerInteraction.Ignore) && hit.collider == body,
                     "Animal ray selection surface " + animal.name);
                 Select(animal);
+                Require(signals.Count(s => s == careSignal) == beforeCare + (success ? 1 : 0), "Animal story event");
                 Require(Sounds(call) == before + (success ? 1 : 0), "Animal sound count " + call);
                 var bursts = animal.GetComponentsInChildren<ParticleSystem>();
                 Require(bursts.Length == hearts + (success ? 1 : 0), "Animal heart count");
@@ -96,8 +101,9 @@ public static class FarmAchievementPlayValidation
             for (int i=0; i<beds.Length; i++)
             {
                 var bed=beds[i];
+                signals.Clear();
                 var soil=bed.transform.parent.GetComponentsInChildren<Collider>().Single(c=>c.name=="Soil");
-                foreach (string tool in new[] {"Hoe", i%2==0 ? "Carrot Seed Packet" : "Tomato Seed Packet", "Compost Pellet"})
+                foreach (string tool in new[] {"Hoe", i%2==0 ? "Carrot Seed Packet" : "Tomato Seed Packet", "Watering Can", "Compost Pellet"})
                 {
                     var item=farm.GetComponentsInChildren<XRGrabInteractable>().First(g=>g.name==tool);
                     item.interactionManager.SelectEnter(hand,item);
@@ -107,13 +113,23 @@ public static class FarmAchievementPlayValidation
                 int before=farm.Crops;
                 bed.Work();
                 Require(farm.Crops==before,"Immature plant yielded food");
-                farm.NextDay();
+                string plot = "plot_" + (i + 1);
+                string crop = i % 2 == 0 ? "carrot" : "tomato";
+                Require(signals.SequenceEqual(new[]{"tilled:"+plot,"sowed:"+plot+":"+crop,"watered:"+plot,"fertilized:"+plot}), "Successful plot events and no early harvest");
+                int day = farm.Day + 1;
+                GameEvents.Raise("day_tick:"+day);
+                GameEvents.Raise("day_tick:"+day);
+                GameEvents.Raise("day_tick:"+(day-1));
+                Require(farm.Day==day, "Duplicate or stale story day");
                 Select(bed.transform.Find("Model Anchor").GetComponentInChildren<XRSimpleInteractable>());
+                bed.Work();
+                Require(signals.Count(s=>s=="task_done:harvest")==1,"One harvest event per ripe plant");
                 Require(farm.Crops-before==(i<3?2:4),"Yield on harvested plant "+(i+1));
                 Require(Shines(farmer)==(i>=2),"Farmer Master unlock timing");
             }
             Require(farm.Carrots==4 && farm.Tomatoes==6 && farm.CarrotSeeds==3 && farm.TomatoSeeds==3,
                 "Mixed harvest and seed totals");
+            GameEvents.OnEvent -= signals.Add;
             Debug.Log("FARM_ACHIEVEMENTS_PASS: individual daily locks, species milestones, labeled trophies, hearts and calls, mixed harvest yields 2/2/2/4.");
             EditorApplication.Exit(0);
         }

@@ -65,9 +65,9 @@ public static class SimulatorCollisionPlayValidation
                 case 11:Require(front.Motion.IsFullyOpen,"Opening animation must finish");Pose(new Vector3(0,1.7f,46));break;
                 case 12:Require(Eye.z<49,"Open door must allow passage");next=Time.timeAsDouble+1.5;break;
                 case 13:
-                    Require(front.HasExited&&!front.IsOpen,$"Runtime player sensor must relock front after departure: exited={front.HasExited}, open={front.IsOpen}");
+                    Require(front.HasExited&&front.IsOpen,$"Runtime player sensor must preserve front unlock after departure: exited={front.HasExited}, open={front.IsOpen}");
                     Require(guard.GetComponentsInChildren<Collider>().Any(c=>c.CompareTag("Player")&&c.isTrigger),"Default XR rig needs its runtime gate sensor");
-                    Debug.Log("SIMULATOR_COLLISION_PLAYMODE_OK: actual simulated HMD input and saved XR rig; reproduced baseline; blocked both doors both ways, maze, low fence, ground and roof; wall sliding; open passage and gate sensor relock.");
+                    Debug.Log("SIMULATOR_COLLISION_PLAYMODE_OK: actual simulated HMD input and saved XR rig; reproduced baseline; blocked both doors both ways, maze, low fence, ground and roof; wall sliding; open passage and gate sensor exit tracking.");
                     EditorApplication.update-=Tick;EditorApplication.ExitPlaymode();break;
             }
         }

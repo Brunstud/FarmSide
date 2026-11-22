@@ -8,6 +8,7 @@ public sealed class FarmAnimalCare : XRSimpleInteractable
     [SerializeField] bool milking;
     [SerializeField] Material heartMaterial;
     int lastCareDay;
+    internal string FeedingSignal => milking ? "fed:cow" : "fed:sheep";
     internal FarmActionAudio.Cue CallSound => milking ? FarmActionAudio.Cue.Moo : FarmActionAudio.Cue.Baa;
 
     protected override void OnHoverEntered(HoverEnterEventArgs args)
@@ -31,6 +32,7 @@ public sealed class FarmAnimalCare : XRSimpleInteractable
         farm.RecordAnimalCare(milking, above);
         FarmActionAudio.Play(milking ? FarmActionAudio.Cue.Moo : FarmActionAudio.Cue.Baa, this, bounds.center);
         EmitHearts(above);
+        GameEvents.Raise(milking ? "milked:cow" : "sheared:sheep");
     }
 
     void EmitHearts(Vector3 position)

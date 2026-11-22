@@ -14,18 +14,32 @@ namespace Yunfan
         public FeedbackPlayer foundFeedback;
 
         bool placed, found;
-        float nextLook, giveUp;
+        void OnEnable()
+        {
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded += OnSceneLoaded;
+            SceneBootstrap.AllScenesLoaded += PlaceKey;
+        }
+
+        void OnDisable()
+        {
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnSceneLoaded;
+            SceneBootstrap.AllScenesLoaded -= PlaceKey;
+        }
 
         void Start()
         {
             standIn.selectEntered.AddListener(_ => Found());
-            giveUp = Time.time + 30f;
+            PlaceKey();
         }
 
-        void Update()
+        void OnSceneLoaded(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode)
         {
-            if (placed || Time.time < nextLook || Time.time > giveUp) return;
-            nextLook = Time.time + 0.5f;
+            if (scene.name == "Zijian_Outdoor") PlaceKey();
+        }
+
+        void PlaceKey()
+        {
+            if (placed) return;
             foreach (var gate in FindObjectsByType<FarmGateLock>(FindObjectsSortMode.None))
             {
                 var key = gate.RequiredKey;
