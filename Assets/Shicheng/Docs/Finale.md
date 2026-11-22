@@ -1,5 +1,7 @@
 # FarmSide 终局（Finale）
 
+> D3-07 接口边界：成功入锁 `finale:gate_unlocked` 停 Chase1 并启动门外挽留；`finale:gate_open` 只表示门扇开完；持亮灯实际进入才发 `story:finale_enter`，由原终局接管。此处为待接农场演出，玩家可自由走动/取灯。[契约及证据](D3/IntegrationContracts.md)
+
 负责人为 Shicheng。代码在 `Assets/Shicheng/Finale/`。最后更新为会话 B。
 
 终局是庄园地下一个 15 m × 27 m、净高 2.6 m 的废弃机器人地下室，玩家经 Yunfan 地下室墙洞和 Finale 的入口门步行进入。房间里的瓷白机器人是前几个没能逃出去的角色
@@ -475,7 +477,7 @@ Main 上现有的 `MenuSceneFlow.Ending` 记录转场、欢迎、封门、Credit
   - `History`：每条记录包含 name、index、cause
   - `RecordDeath(cause)`，cause 为 Tea、Chase1 或 Finale
   - 事件 `OnIdentityChanged`、`OnDeathRecorded`
-- `CopyRegistry`、`WristTag`、`NameTag`、`NameWall`、`GraveyardBinder` 都从这里读数据。
+- `CopyRegistry`、`WristTag`、`NameTag`、`NameWall`、`IdentityBindings` / `GraveyardSync` 都从这里读数据。
 
 **已实现（P1-a，2026-11-21）**
 
@@ -491,13 +493,13 @@ Main 上现有的 `MenuSceneFlow.Ending` 记录转场、欢迎、封门、Credit
   "初始保持 4 个、名字循环"的旧做法已删除；终局内每次死亡（被抓、放弃、调试）调用 `RecordDeath(Finale)`。`FinaleConfig.characterNames` 不再使用。
 - 墓园（Zijian 的 `IGraveyard`）：新的一局、读档恢复、或 `Graveyard.Registered` 时全量同步：`Reset(本局种子)` → `SetFixedNames("Sora", #1–#3)` →
   按顺序对本局所有死者 `AddGrave`；之后每次死亡 `AddGrave(刚死去的名字)`（返回 false = 写进纪念碑，不用处理）。`Graveyard.Current` 为空时什么也不做，等注册后补发。
-- 状态：`OnIdentityChanged` 时 NpcDirector 按 KuriStateSystem 第 6 节重置。
+- 状态：现行 `OnIdentityChanged` 调 NpcStateModel.ResetForIdentity（旧惩罚）；D3-01/02 迁移为长期心理保留与 Control/Anxiety 独立封顶，Finale 只保留一次 CopyRegistry 记死。
 - 存档：StorySave 版本 2 保存种子、名字游标、#1–#3、当前名字和编号、死亡记录。
 - 调试：Story Signal Panel「状态」区的「模拟死亡 Tea / Chase1 / Finale」按钮，并显示当前身份、历任、墓园连接状态。
 
 | 死因 | 回到哪里 | 换名字 | 墓碑 | 机器人 | 名字墙清算 |
 |---|---|---|---|---|---|
-| Tea | 当天早上床边 | ✓ | ✓ | A 层 +1（最多 1 次） | ✗ |
+| Tea | 接下来的 08:30 卧室床边 | ✓ | ✓ | A 层 +1（最多 1 次） | ✗ |
 | Chase1 | 警报检查点 | ✓ | ✓ | B 层 +1 | ✗ |
 | Finale | 终局入口内侧 | ✓ | ✓ | C 层 +1 | ✓ |
 
@@ -535,7 +537,9 @@ Main 上现有的 `MenuSceneFlow.Ending` 记录转场、欢迎、封门、Credit
 - UV 留言的署名：沿用 #1–#3 + 终局前死者循环（`CopyRegistry.SignerName`，`FinaleConfig.UVSignerCount` = 4），M7.4 的新线索布局是 P3。
 - 调试：终局 F1 面板显示每台机器人的层和名字；Story Signal Panel「状态」区的模拟死亡按钮可以组合出各种分层（见 Progress_P1.md 补丁验证步骤）。
 
-### M7.4 线索（按"死在哪里，就在哪里留下字"的原则）
+### M7.4 终局内部的留言与清算（历史方案）
+
+D3 农场的前任线索开局即有。原终局中本轮死者的刻名、划线和遗言属于终局专有清算；此历史提案不设农场谜题或关键物的死亡次数门槛。
 
 | 线索 | 作者 | 位置 | 性质 |
 |---|---|---|---|

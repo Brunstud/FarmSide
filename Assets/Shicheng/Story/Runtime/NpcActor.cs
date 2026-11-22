@@ -17,7 +17,7 @@ namespace FarmSide.Story.Runtime
     [DisallowMultipleComponent]
     [RequireComponent(typeof(NPCMotor))]
     public partial class NpcActor : MonoBehaviour, INpcActor, IGaitActor, ILeadActor, IInnerVoice, IWarpActor, IWaypointActor,
-        ITalkDistanceActor, IPointQuery
+        ITalkDistanceActor, IPointQuery, IViaGoalActor
     {
         [Header("Wiring (auto-filled from this GameObject when empty)")]
         public NPCMotor motor;
@@ -109,6 +109,7 @@ namespace FarmSide.Story.Runtime
 
         GoalKind goal;
         string goalPoint;
+        bool goalVia;
         Vector3 goalPosition;
         float goalStop;
         bool issued;
@@ -224,8 +225,13 @@ namespace FarmSide.Story.Runtime
             Issue();
         }
 
+        /// <summary>M1-lite (IViaGoalActor): the next GoToPoint is a waypoint she passes without stopping (lead via).</summary>
+        public bool NextGoalIsVia { get; set; }
+
         public void GoToPoint(string pointId)
         {
+            goalVia = NextGoalIsVia;
+            NextGoalIsVia = false;
             goalPoint = pointId;
             if (!NPCPoint.All.ContainsKey(pointId ?? ""))
             {
@@ -270,8 +276,8 @@ namespace FarmSide.Story.Runtime
             bool ok;
             switch (goal)
             {
-                case GoalKind.Point: ok = motor.GoTo(goalPoint); break;
-                case GoalKind.Position: ok = motor.GoTo(goalPosition, goalStop); break;
+                case GoalKind.Point: ok = motor.GoTo(goalPoint, goalVia); break;
+                case GoalKind.Position: ok = motor.GoTo(goalPosition, goalStop, true); break;
                 case GoalKind.Player:
                     if (!FindPlayer()) { status = MoveStatus.Unreachable; return; }
                     frontalIssued = approachFrontal > 0.01f && FrontalSpot(out frontalSpot);
@@ -312,7 +318,7 @@ namespace FarmSide.Story.Runtime
             // Progress / stuck detection.
             Vector3 moved = transform.position - lastPos;
             moved.y = 0f;
-            if (moved.sqrMagnitude > 0.05f * 0.05f || motor.IsMoving)
+            if (moved.sqrMagnitude > 0.05f * 0.05f || motor.IsMoving || motor.HoldingAtDoor)   // waiting at a door is not stuck
             {
                 lastProgress = Time.time;
                 lastPos = transform.position;
@@ -374,13 +380,13 @@ namespace FarmSide.Story.Runtime
             if (goal == GoalKind.Player && frontalIssued)
             {
                 // Frontal approach: arrived when standing on the spot in front of the player.
-                float frontalLimit = FrontalStop + Mathf.Max(arriveTolerance, motor.brakeDistance + motor.restartMargin + 0.05f);
+                float frontalLimit = FrontalStop + Mathf.Max(arriveTolerance, motor.brakeDistance + motor.RestartMargin + 0.05f);
                 return agent.hasPath ? PathRemaining(agent) <= frontalLimit : NearFrontalSpot();
             }
             float stop = goal == GoalKind.Point ? 0.1f : goalStop;
             // NPCMotor never starts walking when the goal is within brakeDistance + restartMargin, so anything
             // inside that band must count as arrived or the step would wait forever.
-            float limit = stop + Mathf.Max(arriveTolerance, motor.brakeDistance + motor.restartMargin + 0.05f);
+            float limit = stop + Mathf.Max(arriveTolerance, motor.brakeDistance + motor.RestartMargin + 0.05f);
             if (agent.hasPath) return PathRemaining(agent) <= limit;
 
             Vector3 target;
@@ -405,8 +411,8 @@ namespace FarmSide.Story.Runtime
             Vector3 f = p.transform.forward;
             f.y = 0f;
             if (f.sqrMagnitude < 1e-4f) return true;
-            // NPCMotor only turns its body beyond turnStartAngle (smaller offsets are head / eyes), so that is "facing".
-            return Vector3.Angle(transform.forward, f) <= motor.turnStartAngle + 2f;
+            // M1-lite #009: the motor turns her to the final facing itself (capped speed, snap after 0.8 s standing).
+            return motor.FinalFacingSettled;
         }
 
         float PathRemaining(NavMeshAgent agent)

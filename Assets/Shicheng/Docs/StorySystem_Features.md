@@ -1,5 +1,7 @@
 # FarmSide NPC 剧情系统 — 功能清单与演示方法
 
+> D3-00 · 本表是既有代码与演示方法。D3 计划功能、运行态与场景实测分列在 [交接页](D3/Handoff.md) 和 [接口表](D3/IntegrationContracts.md)；旧测试场景只作夹具。
+
 > M4.8 已退役 StoryTest 和 test_p2。下文涉及这两项及旧 Day 1 剧情的演示为历史记录。当前使用 Open All Scenes／Sandbox 和 [StoryPoints.md](StoryPoints.md) 验证正式点位。
 
 负责人：Shicheng（NPC）。本文逐条列出已实现的功能、**在哪里演示**（场景 + 操作 + 预期现象）和**对应代码文件**。
@@ -35,24 +37,21 @@
 | **暂停期间信号缓冲**（队列上限 32，溢出丢最旧并警告） | 先把 `Data/Scripts/test_p2.story` 拖进 NpcDirector.scripts；Debug Start 里 `startTask = test_p3a_wait`，她在 wait_signal 时进 forbidden_cellar 被抓；她训话期间按 1（watered:field_b）→ 训话结束后任务直接继续往下走；面板显示 `buffered signals: n` | `Core/TaskRunner.cs`、`Core/Director.cs` |
 | 日程自动回到「现在该做的事」，不补过去的时段 | F8 跳到下一个时段；被打断后她回到现在时段的活动 | `Core/Routine.cs` |
 
-## 3. NPC 状态系统
+## 3. NPC 状态与感知
 
-| 功能 | 演示 | 代码 |
-| --- | --- | --- |
-| 8 个状态（energy / hunger / trust / suspicion / longing / mood / detection / mask_crack）和 8 个标志，每帧镜像到黑板 | 调试面板的 Stats 进度条和 Flags 列表；F7 选状态、`[` `]` 减 / 加 10；Shift+1–8 强制标志 | `Core/NpcState.cs`、`Runtime/NpcDirector.cs` |
-| 视野（110°、15 m、射线遮挡）、玩家发呆、噪音、可疑物、动门 | 躲到 HideWall 后面（面板 `sees no`）；站着不动 20 s → `player_idle`；按 4（item_pickup:knife）→ suspicion +10、`holding_suspicious_item` | `Runtime/NpcDirector.cs`、`Core/NpcState.cs` |
-| 被抓：进禁区被看见，detection 涨到 100，emit `story:caught` | 走进红色禁区 forbidden_cellar 并站在她视野内，几秒后被抓；Rewards 面板出现 `story:caught -> trust -10, suspicion +30` | `Core/NpcState.cs`、`Data/rewards.csv` |
-| 面具裂缝：对话距离随 mask_crack 缩小，高值时偶发表情闪烁；suspicion 高时冷脸、不哼歌、灯闪（emit `env:flicker`） | `]` 把 mask_crack 加到 60 → 她和你说话时站得更近、偶尔 0.3 s 表情异常；suspicion 到 70 → Console 出现 `env:flicker` | `Runtime/NpcFaceDriver.cs`、`Core/NpcState.cs` |
-| 被动增长（Passive Dynamics）：她工作时玩家在 3 m 内 trust 缓慢增长（默认 0.05/s，可配置） | 她在做活动（如 till）时站在她身边一分钟，trust 约 +3 | `Core/NpcState.cs`（trustWorkNearRate）、`Runtime/NpcStatsConfig.cs` |
+| 现有能力 | 如何观察 | D3 缺口 |
+|---|---|---|
+| Energy、Hunger、Affection、Trust、Suspicion、Detection、Control、Anxiety；mood 派生 | NpcDirector 镜像到黑板，F1 选状态，观察 Flag 和 phase | Hunger 现按真实秒；01 改按游戏时长。 |
+| 视锥、距离和遮挡；禁区与可疑持物；50 发 kuri:hm、100 写怀疑并发 story:caught | 在正式自由模式分别站墙两侧，检查 sees 与 Detection；发现可疑行为不会记死亡 | 01 仅有效目击加 Control，09 做 Hm? 表现。 |
+| 共处积累 Anxiety，工作时玩家靠近可加 Affection；身份/腕带/墓园链 | F1 看实际值，身份调试与真死亡分别记录 | 01/02 去掉 Control 下限、Trust 递减及清空心理。 |
 
-## 4. 日程、路线、活动
+## 4. 日常与身体控制
 
-| 功能 | 演示 | 代码 |
-| --- | --- | --- |
-| 表格驱动的一天（schedule / routes / activities），跨午夜时段，需求插入（低能量去睡、饿了做饭吃饭） | 面板 Activity 行显示当前活动和时段剩余；F8 快进；`[` 把 energy 调到 10 → 她去睡觉 | `Data/schedule.csv`、`Data/routes.csv`、`Data/activities.csv`、`Core/Routine.cs` |
-| 头顶活动标签（"[浇水]"，哼歌时加 ♪） | 任何活动时她头顶的文字 | `Runtime/ActivityLabel.cs`、`Runtime/NpcActor.cs` |
+正式自由模式用 DailyPlanner（Core/DailyRoutine.cs），活动表提供时段/权重/地点和英文头顶标签；schedule.csv 属旧日程夹具。当前时长在建任务时确定，邀请为有限活动的两种分支。到点随机时长、三种联络和需求打断排入 D3-12。Arbiter 允许 interrupt=story 的 Reaction 抢占；D3-03 起给正式逃亡建立独占条件，保留前两天原打断语义。
 
 ## 5. 时间规则（只通过共享的 GameClock）
+
+D3-00 静态核对：观星 2、D2 末尾 1，正式 D3 设计为 3 游戏分钟/真实秒。SleepController 当前普通窗口 22–06；扩展至次日 08:00 及禁睡状态均在 D3-01。
 
 | 功能 | 演示 | 代码 |
 | --- | --- | --- |
@@ -63,11 +62,7 @@
 
 ## 6. 奖励表
 
-| 功能 | 演示 | 代码 |
-| --- | --- | --- |
-| rewards.csv：信号 → trust / suspicion / longing，支持通配、`once`、多行累加 | 按 1（watered:field_b）trust +1；按 3（task_done:indoor_dishes）trust +3、suspicion −3；面板 `Rewards` 列出最近 5 次「信号 → 变化」 | `Data/rewards.csv`、`Core/Rewards.cs`、`Runtime/NpcDirector.cs` |
-| 脚本里 `reward trust 5`（等价于 add，但出现在最近奖励里） | day1 的 chores_together 完成时 `script:chores_together -> trust +3` | `Core/Steps.cs`（RewardStep） |
-| 送礼暂不加分（待手部交互完成），react_gift 反应保留 | Ctrl+4（gift:flower）→ 她收下并道谢，trust 不变 | `Data/reactions.story` |
+`Core/Rewards.cs` 读取 `Data/rewards.csv` 的 affection/trust/suspicion；支持通配与 once。自由模式中 watered:* 等家务提升 Affection，喜欢的礼物有独立行。委托账本和按本次行为计数留 D3-11，完成提升 Affection/Trust。
 
 ## 7. 教学（lesson）
 

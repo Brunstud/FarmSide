@@ -160,7 +160,7 @@
 | 路线 | `cemetery` → `farmhouse_door` → `bed_side`（先看一眼玩家）→ `study_room`；每段 `goto … on_see=d2_spotted`：**走路时一直用状态系统的视野（110° / 15 m、无遮挡）检测**，看到玩家就停下、按玩家所在的地方处理 |
 | 视线分支 | 见下表 |
 | 之后 | 被看到（走廊 / 书房）：她站在原地 `face player` + `look player`，话少、一直注视你，但仍劝睡；`set sleep.hold false` → `call bedtime_drowsy`（0.4：60 s 没上床 → 心声 + 视野变暗；再 60 s → 闭眼；已经在床上 = 立刻入睡）→ 睡眠转场（day → 3）→ Day 3 |
-| Day 3 入口 | `wait_until day >= 3`（90 s 兜底 `set day 3`）；`mode.free` 随 `day >= 3` 自动变真，早安由 `react_good_morning` 负责；`clock flow 1`（Day 3 起时间流动，1 游戏分钟/秒）；写 `d2.done`。**TODO(P2)**：D3-00 早安后第一次领路到任务板 |
+| Day 3 入口 | `wait_until day >= 3`（90 s 兜底 `set day 3`）；`mode.free` 随 `day >= 3` 自动变真，早安由 `react_good_morning` 负责；当前脚本 `clock flow 1` 并写 `d2.done`。D3-01 将交接速度改为 3 游戏分钟/真实秒。板面与委托在 D3-11 处理 |
 | 只是警告 | 不回检查点（圣经 15.6 的"该段重试"按总脉络 v0.3 改为只警告） |
 
 | 她看到玩家时，玩家在 | 判定 | 她的反应 | 状态 |

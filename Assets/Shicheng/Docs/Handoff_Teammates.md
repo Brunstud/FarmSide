@@ -1,5 +1,7 @@
 # 给 Yunfan / Zijian 的对接需求（Day 1–2）
 
+> D3-00 已核对当前 Indoor/Outdoor 资源。本文保留 Day 1–2 的对接请求；D3 的实际事件名、Prefab/实例、缺口和负责人见 [IntegrationContracts](D3/IntegrationContracts.md)。
+
 > 需求方：Shicheng（NPC / 剧情）。和 [SignalCatalog.md](SignalCatalog.md) 一起发。SignalCatalog 是自动生成的信号表，本页补充**物品 prefab** 和**需要你订阅的信号**。
 > 发出信号统一用 `GameEvents.Raise("信号名")`，区分大小写。
 
@@ -13,7 +15,7 @@
 - 拿起 / 放下物品（`item_pickup`、`item_drop`）
 - 进出房间（`enter:study` 等）
 - 递给她东西（`gift:*`）
-- 睡眠相关
+- 睡眠转场通知（床原始点击/离床仍由 Yunfan 提供，见第 4 节）
 
 ## 2. 需要做成 prefab 的物品（栗子要认得、或者要拿在手上）
 
@@ -47,7 +49,7 @@
 
 ## 4. 床
 - 玩家躺上床时发 `player_in_bed`，起身时发 `player_out_of_bed`。
-- 睡眠转场、早安、晚安都由 Shicheng 负责，床只需要发这两个信号。
+- 睡眠转场、早安、晚安由 Shicheng 负责。D3 需要每次点击均可传达睡眠意图，包括白天和危险茶等待期间。现有 Bedroom/Bed 只在自己的条件通过后一次性发 `task_done:sleep_day1`，新契约待双方确认。
 
 ## 5. 约定
 - `plot_<n>` 是地块编号（`plot_1`、`plot_2`…）。

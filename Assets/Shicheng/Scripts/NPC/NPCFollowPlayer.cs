@@ -2,8 +2,10 @@ using UnityEngine;
 using UnityEngine.AI;
 
 /// <summary>
-/// Behaviour: follow the player and stop at talking distance, facing and looking at them.
+/// Behaviour: follow the player and keep a distance (NPCMotor.tuning.followDistance, 3 m), facing and looking at them.
 /// Distance is measured along the walking path (goes around fences / through doors).
+/// M1-lite #011: the follow distance no longer comes from the talk distance (affection / control); she starts walking
+/// again only followResumeMargin beyond the stop clip (hysteresis), so small player moves do not make her start and stop.
 ///
 /// Behaviour rules (same for future behaviours such as "cook", "farm"):
 ///   - Only one behaviour is enabled at a time; enable/disable the component to switch.
@@ -14,8 +16,8 @@ using UnityEngine.AI;
 [RequireComponent(typeof(NPCMotor))]
 public class NPCFollowPlayer : MonoBehaviour
 {
-    [Tooltip("Stop this far from the player, measured along the walking path (metres). " +
-             "Leave room for talking and subtitles.")]
+    [Tooltip("Not used for stopping any more (M1-lite): the follow distance is NPCMotor.tuning.followDistance. " +
+             "NpcDirector still writes the current talk distance here.")]
     public float talkDistance = 2.8f;
     public float repathInterval = 0.25f;
 
@@ -32,8 +34,15 @@ public class NPCFollowPlayer : MonoBehaviour
         gaze = GetComponent<NPCGaze>();
     }
 
+    void OnEnable()
+    {
+        if (motor == null) motor = GetComponent<NPCMotor>();
+        motor.SetRestartMargin(motor.tuning.followResumeMargin);
+    }
+
     void OnDisable()
     {
+        motor.SetRestartMargin(-1f);
         motor.SetFaceTarget(null);
         if (gaze != null) gaze.Clear();
         motor.Stop();
@@ -55,7 +64,7 @@ public class NPCFollowPlayer : MonoBehaviour
         if (Time.time < nextRepath) return;
         nextRepath = Time.time + repathInterval;
 
-        if (!motor.GoTo(FeetPosition(), talkDistance))
+        if (!motor.GoTo(FeetPosition(), motor.tuning.followDistance))
             return;   // player not above any NavMesh within 2.5 m (e.g. on a roof); keep the previous goal
 
         var agent = motor.Agent;

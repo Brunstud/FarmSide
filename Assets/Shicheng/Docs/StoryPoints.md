@@ -10,62 +10,56 @@
 
 只有 `NPCNavigation` 挂 `NPCPoint`。所有点位都用 `StoryPointPlacement.PointId` 标识。
 
-**状态说明**
-- **已摆放**：保存的场景里已经有非零的位置。
-- **待生成及摆放**：执行 Setup Story Points 后生成在 `(0,0,0)`，需要手动移动，然后执行 Confirm。
-- **改名 / 合并**：代码已同步（P0）；执行 Setup Story Points 时自动迁移（见本页末尾的"代码同步"）。
-- **删除**：总脉络里已经不用了，代码里记入「已废弃 ID」，Setup Story Points 会把场景里的旧物体直接删掉。
-
----
+**状态说明（2026-11-21）**：下表按保存的 Shicheng_NPC 场景逐项读取 `pointId` 与 `configured`。1 表示有 Confirm 标记；0 表示已有物体、未 Confirm。缺项先与负责人现场版本核对。三种状态都不等同于实机可达。
 
 ## PlayerSpawns
 
 | Point ID | 状态 | 用在哪 | 摆放约定 |
 | --- | --- | --- | --- |
-| `WakeSpawn` | **合并**：Setup 时由 `Day1_PlayerSpawn` 自动改名，沿用已有的位置和确认状态，待确认 | 每天早上醒来、Start / Restart、死亡后重生（危险茶）、Farm Life 开局 | 床边，脚底着地；蓝轴是起床后的朝向。别和 `bed_side` 重叠 |
-| `Chase1_Checkpoint` | 待生成及摆放 | 追逐战 1 被抓后重生 | 正门警报附近，避开门扇、碰撞体和重新触发警报的区域 |
-| `ending_return_spawn` | 已摆放，待确认 | 结局 B 回到地下室 | 地下室地面，旧门在玩家身后，玩家面向 `ending_b_kuri_wait` |
+| `WakeSpawn` | 已序列化，configured=1 | 每天早上醒来、Start / Restart、死亡后重生（危险茶）、Farm Life 开局 | 床边，脚底着地；蓝轴是起床后的朝向。别和 `bed_side` 重叠 |
+| `Chase1_Checkpoint` | 已序列化，configured=1 | 追逐战 1 被抓后重生 | 正门警报附近，避开门扇、碰撞体和重新触发警报的区域 |
+| `ending_return_spawn` | 已序列化，configured=1 | 结局 B 回到地下室 | 地下室地面，旧门在玩家身后，玩家面向 `ending_b_kuri_wait` |
 
 ## NPCNavigation
 
 | Point ID | 状态 | 剧情 / 日常用途 | 摆放约定 |
 | --- | --- | --- | --- |
-| `bedroom_door` | 待生成及摆放 | 早安时她从这里走进来 | 卧室**门外**，避开门扇扫过的范围，蓝轴朝向门 |
-| `bed_side` | 已摆放，待确认 | 早安、晚安、D1 开灯换衣 | 床边留出玩家的位置，蓝轴朝向床或玩家醒来的位置 |
-| `living_room` | 待生成及摆放 | D1 室内清扫；日常 sweep | 客厅中间可以走的地方，能看到扫帚、窗户和植物 |
-| `fireplace` | 待生成及摆放 | 手镜、D2 壁炉长谈（坐）；日常 tea | 壁炉旁的座位前，避开炉体和蜡烛；蓝轴是**坐下时的朝向** |
-| `farmhouse_door` | 待生成及摆放 | D2 离场 / 回场；路线 `field_round`、`night_return`（R1：不再用于 D1 领路，不删） | 门外，避开门扇扫过的范围 |
-| `sheep_pen` | 待生成及摆放 | D2 上午自由时间、D2 小羊；日常 feed | 羊圈外的通道，蓝轴**面向羊圈** |
-| `sheep_fence` | 🆕 R1 待生成及摆放 | D1 领路时停下看小羊（**行为点**）；D1 下午自由时间她在这里照顾小羊 | 羊圈**栅栏外**、从屋子去田里的路边可以走的地面；蓝轴**面向栅栏里的小羊**；留出玩家站在她旁边的位置 |
-| `farm_junction` | 🆕 R1 待生成及摆放 | D1 领路的**途经点**（经过不停）：耕地区与小羊 / 小牛照料区之间的岔路口 | 两条路分叉处的路中间，NavMesh 上；朝向不重要（途经点不转身） |
-| `farm_field` | 待生成及摆放 | D1 田间教学、D2 收获；日常 till | 种子台旁边可以走的地面，蓝轴面向田地 |
-| `kitchen_stove` | 待生成及摆放 | D1 泡茶、危险茶；日常 cook；`NpcStatsConfig.cookPoint` | 对着 `Kitchen/Stove`，留出玩家操作的空间 |
-| `kitchen_counter` | 待生成及摆放 | D2 做饭教学 | 切菜板旁边，**和 `kitchen_stove` 分开** |
-| `dining_table` | 待生成及摆放 | D1 泡茶（坐）、D2 吃饭（坐）；日常 eat；`NpcStatsConfig.eatPoint` | 她的椅子位置，蓝轴是坐下时的朝向；餐具交给交互系统处理 |
-| `house_back` | 待生成及摆放 | D1 去看星星时绕屋后的路线点 | 屋后可以走的空地 |
-| `stargazing_kuri` | 待生成及摆放 | D1 看星星（躺）；日常 stargaze | 草地上的平地，**蓝轴是她躺下后头部的朝向**；留出 2 m 让玩家站在旁边 |
-| `stargaze_return` | 🆕 R2-P1 待生成及摆放（初始 `(0,0,0)`） | D1-09 观星后回农舍的**途经点**（经过不停）：路线 `stargazing_kuri` → `stargaze_return` → `farmhouse_door` → `bed_side` | 观星地点和农舍入口之间、**离开屋角和墙至少 1.5 m** 的开阔地面，NavMesh 上；朝向不重要（途经点不转身）。没摆放时 Validate 只给警告 |
-| `cemetery` | 待生成及摆放【墓地待补充】 | 扫墓、D2 离场的目的地；日常 tend_graves | 墓地中间可以走的空地 |
-| `study_room` | 待生成及摆放 | **她的夜间住处**（睡觉、阅读）、D2 回场的终点；`NpcStatsConfig.sleepPoint` | 书房里，避开门扇；蓝轴是她躺下或坐下时的朝向 |
-| `knife_rack` | 待生成及摆放 | 危险茶和追逐战 1 拿刀 | 厨房刀架前 |
-| `task_board_kuri` | 待生成及摆放 | R2-P1：D1-03 提到任务列表时她走过去（没摆放就原地说）；D3 介绍任务板时她站的位置 | `task_board` 旁边，和玩家站的位置隔开约 1 m |
-| `basement_entrance` | 待生成及摆放 | 追逐时的巡航咽喉点 | 地下室入口外可以走的地方，避开门扇 |
-| `maze_entrance` | 待生成及摆放 | 追逐时的巡航咽喉点 | 正门外、迷宫入口处（Zijian 的室外 NavMesh 上） |
-| `maze_return_gate` | 待生成及摆放 | 追逐时的巡航咽喉点 | 迷宫绕回庄园的那扇门的内侧 |
+| `bedroom_door` | 已序列化，configured=1 | 早安时她从这里走进来 | 卧室**门外**，避开门扇扫过的范围，蓝轴朝向门 |
+| `bed_side` | 已序列化，configured=1 | 早安、晚安、D1 开灯换衣 | 床边留出玩家的位置，蓝轴朝向床或玩家醒来的位置 |
+| `living_room` | 已序列化，configured=1 | D1 室内清扫；日常 sweep | 客厅中间可以走的地方，能看到扫帚、窗户和植物 |
+| `fireplace` | 已序列化，configured=1 | 手镜、D2 壁炉长谈（坐）；日常 tea | 壁炉旁的座位前，避开炉体和蜡烛；蓝轴是**坐下时的朝向** |
+| `farmhouse_door` | 已序列化，configured=1 | D2 离场 / 回场；路线 `field_round`、`night_return`（R1：不再用于 D1 领路，不删） | 门外，避开门扇扫过的范围 |
+| `sheep_pen` | 已序列化，configured=1 | D2 上午自由时间、D2 小羊；日常 feed | 羊圈外的通道，蓝轴**面向羊圈** |
+| `sheep_fence` | 工具已声明，保存场景未见 | D1 领路时停下看小羊（**行为点**）；D1 下午自由时间她在这里照顾小羊 | 羊圈**栅栏外**、从屋子去田里的路边可以走的地面；蓝轴**面向栅栏里的小羊**；留出玩家站在她旁边的位置 |
+| `farm_junction` | 工具已声明，保存场景未见 | D1 领路的**途经点**（经过不停）：耕地区与小羊 / 小牛照料区之间的岔路口 | 两条路分叉处的路中间，NavMesh 上；朝向不重要（途经点不转身） |
+| `farm_field` | 已序列化，configured=1 | D1 田间教学、D2 收获；日常 till | 种子台旁边可以走的地面，蓝轴面向田地 |
+| `kitchen_stove` | 已序列化，configured=1 | D1 泡茶、危险茶；日常 cook；`NpcStatsConfig.cookPoint` | 对着 `Kitchen/Stove`，留出玩家操作的空间 |
+| `kitchen_counter` | 已序列化，configured=0 | D2 做饭教学 | 切菜板旁边，**和 `kitchen_stove` 分开** |
+| `dining_table` | 已序列化，configured=1 | D1 泡茶（坐）、D2 吃饭（坐）；日常 eat；`NpcStatsConfig.eatPoint` | 她的椅子位置，蓝轴是坐下时的朝向；餐具交给交互系统处理 |
+| `house_back` | 已序列化，configured=1 | D1 去看星星时绕屋后的路线点 | 屋后可以走的空地 |
+| `stargazing_kuri` | 已序列化，configured=1 | D1 看星星（躺）；日常 stargaze | 草地上的平地，**蓝轴是她躺下后头部的朝向**；留出 2 m 让玩家站在旁边 |
+| `stargaze_return` | 工具已声明，保存场景未见 | D1-09 观星后回农舍的**途经点**（经过不停）：路线 `stargazing_kuri` → `stargaze_return` → `farmhouse_door` → `bed_side` | 观星地点和农舍入口之间、**离开屋角和墙至少 1.5 m** 的开阔地面，NavMesh 上；朝向不重要（途经点不转身）。没摆放时 Validate 只给警告 |
+| `cemetery` | 已序列化，configured=1 | 扫墓、D2 离场的目的地；日常 tend_graves | 墓地中间可以走的空地 |
+| `study_room` | 已序列化，configured=1 | **她的夜间住处**（睡觉、阅读）、D2 回场的终点；`NpcStatsConfig.sleepPoint` | 书房里，避开门扇；蓝轴是她躺下或坐下时的朝向 |
+| `knife_rack` | 已序列化，configured=0 | 危险茶和追逐战 1 拿刀 | 厨房刀架前 |
+| `task_board_kuri` | 已序列化，configured=1 | R2-P1：D1-03 提到任务列表时她走过去（没摆放就原地说）；自由模式介绍任务板时她站的位置 | `task_board` 旁边，和玩家站的位置隔开约 1 m |
+| `basement_entrance` | 已序列化，configured=1 | 追逐时的巡航咽喉点 | 地下室入口外可以走的地方，避开门扇 |
+| `maze_entrance` | 已序列化，configured=0 | 追逐时的巡航咽喉点 | 正门外、迷宫入口处（Zijian 的室外 NavMesh 上） |
+| `maze_return_gate` | 已序列化，configured=0 | 追逐时的巡航咽喉点 | 迷宫绕回庄园的那扇门的内侧 |
 
 ## StoryAnchors
 
 | Point ID | 状态 | 用途 | 摆放约定 |
 | --- | --- | --- | --- |
-| `grave_memory` | 待生成及摆放【墓地待补充】 | 扫墓时她面向的墓碑 | 放在要讲的那块墓碑前 |
-| `stargazing_player` | 待生成及摆放 | 看星星时玩家的站位提示 | `stargazing_kuri` 旁 1–2 m，视野开阔 |
-| `task_board` | 待生成及摆放 | 任务板放置的位置和朝向 | 室内墙边，蓝轴是板面朝外的方向，中心高度约 1.4 m |
+| `grave_memory` | 已序列化，configured=0 | 扫墓时她面向的墓碑 | 放在要讲的那块墓碑前 |
+| `stargazing_player` | 已序列化，configured=0 | 看星星时玩家的站位提示 | `stargazing_kuri` 旁 1–2 m，视野开阔 |
+| `task_board` | 已序列化，configured=0 | 任务板放置的位置和朝向 | 室内墙边，蓝轴是板面朝外的方向，中心高度约 1.4 m |
 
 ## EndingAnchors
 
 | Point ID | 状态 | 用途 | 摆放约定 |
 | --- | --- | --- | --- |
-| `ending_b_kuri_wait` | 已摆放并确认 | 终局入口的哭戏、结局 B 重逢 | 和玩家至少隔 0.65 m；玩家面向她时，旧门在玩家身后 |
+| `ending_b_kuri_wait` | 已序列化，configured=1 | 终局入口的哭戏、结局 B 重逢 | 和玩家至少隔 0.65 m；玩家面向她时，旧门在玩家身后 |
 
 ## 复用、不生成点位
 
@@ -134,14 +128,14 @@
 | `stargaze_return` | NPCNavigation | 栗子 | R2-P1：D1-09 观星后返回农舍的中转点（途经点，经过不停；避免沿屋角贴墙走） | 脚本：day1.story d1_goodnight（lead via） | 保留 |
 | `cemetery` | NPCNavigation | 栗子 | D1-07 扫墓、D2-06 离场的目的地；日常 tend_graves | 脚本：day1.story d1_graves；表：schedule.csv（tend_graves） | 保留 |
 | `study_room` | NPCNavigation | 栗子 | **她的夜间住处**（睡觉、阅读）；R1：D2 下午自由时间她在这里坐着休息；D2-08 回场的终点 | 脚本：day1.story d1_goodnight、day2.story d2_afternoon、reactions.story study_walk_out；配置：NpcStatsConfig.sleepPoint；表：routes.csv（night_return）、schedule.csv（read、sleep） | 保留 |
-| `knife_rack` | NPCNavigation | 栗子 | D3-04 危险茶拿刀、第 5 节追逐战 1 拿刀 | 暂无（P2 / P3） | 保留 |
-| `task_board_kuri` | NPCNavigation | 栗子 | R2-P1：D1-03 清扫后她提到任务列表（已摆放才走过去，没摆放就原地说）；D3-00 / D3-01 介绍任务板时她站的位置 | 脚本：day1.story d1_chores（goto optional） | 保留 |
-| `basement_entrance` | NPCNavigation | 栗子 | 追逐时的巡航咽喉点（地下室入口，5.1） | 暂无（P3） | 保留 |
-| `maze_entrance` | NPCNavigation | 栗子 | 追逐时的巡航咽喉点（正门外的迷宫入口，5.1） | 暂无（P3） | 保留 |
-| `maze_return_gate` | NPCNavigation | 栗子 | 追逐时的巡航咽喉点（迷宫绕回庄园的那扇门，5.1） | 暂无（P3） | 保留 |
+| `knife_rack` | NPCNavigation | 栗子 | 危险茶超时取刀、正式警报取刀（工程 D3-05/06） | 暂无（P2 / P3） | 保留 |
+| `task_board_kuri` | NPCNavigation | 栗子 | R2-P1：D1-03 清扫后她提到任务列表（已摆放才走过去，没摆放就原地说）；自由模式介绍任务板时她站的位置（工程 D3-11） | 脚本：day1.story d1_chores（goto optional） | 保留 |
+| `basement_entrance` | NPCNavigation | 栗子 | 地下室入口；室内巡航与终局门外演出的候选点，待核可达性 | 暂无（P3） | 保留 |
+| `maze_entrance` | NPCNavigation | 栗子 | 正门外的迷宫入口；正门落点候选，迷宫内部不巡航 | 暂无（P3） | 保留 |
+| `maze_return_gate` | NPCNavigation | 栗子 | 迷宫返回门；出口巡航与守候位置由负责人核对 | 暂无（P3） | 保留 |
 | `grave_memory` | StoryAnchors | 双方 | D1-07 扫墓时她面向的墓碑（cemetery 的朝向也对着它） | 暂无（墓碑做好后接入） | 保留 |
 | `stargazing_player` | StoryAnchors | 玩家 | D1-08 看星星时玩家的站位提示 | 暂无（抬头检测不依赖它，只作摆放提示） | 保留 |
-| `task_board` | StoryAnchors | 道具 | D3-01 任务板放置的位置和朝向（任务板 prefab 见 TODO P2） | 暂无（P2） | 保留 |
+| `task_board` | StoryAnchors | 道具 | 自由模式任务板放置位置与朝向（工程 D3-11） | 暂无（P2） | 保留 |
 | `ending_b_kuri_wait` | EndingAnchors | 栗子 | 终局入口的哭戏、结局 B 重逢（第 6、7 节） | 代码：MenuSceneFlow.Endings | 保留 |
 <!-- POINTS:END -->
 
@@ -165,9 +159,9 @@
 
 R1（第一轮试玩后）新增：`sheep_fence`（行为点）、`farm_junction`（途经点）。R2-P1（第二轮试玩后）新增：`stargaze_return`（途经点）。相对 M4.8 新增的点位：`bedroom_door`、`kitchen_counter`、`house_back`、`stargazing_kuri`、`knife_rack`、`task_board_kuri`、`maze_entrance`、`maze_return_gate`、`stargazing_player`、`task_board`。`study_room`、`basement_entrance` 保留，用途改了。
 
-## 追逐巡航点图
+## D3 追逐巡航点
 
-巡航点包括：`farmhouse_door`、`living_room`、`kitchen_stove`、`study_room`、`house_back`、`farm_field`、`sheep_pen`、`cemetery`、`basement_entrance`、`maze_entrance`、`maze_return_gate`。规则见 StoryMasterOutline 5.1。
+庄园正门、迷宫出口、观星点、墓园、农田、羊圈、牛棚，以及卧室、客厅、灶台前、书房和地下室。排除迷宫内部；搜寻失败按庄园内外巡航或守候。各位置与现有 ID 的对应、Estate 盒及另需负责人确认的入口/守候位置见 [D3 接口台账](D3/IntegrationContracts.md)。
 
 ## 日程路线（routes.csv 需要同步）
 
@@ -178,7 +172,7 @@ R1（第一轮试玩后）新增：`sheep_fence`（行为点）、`farm_junction
 
 ## 操作流程
 
-1. 用 **FarmSide → Open All Scenes** 加载农场，然后执行 **Tools → Build → NPC → Setup Story Points**（支持 Undo，保存由你操作）。
+1. 负责人在农场加载后先 Validate，对照手摆坐标。历史 Setup 会删除列为废弃的对象（当前仍有 configured=1 的 front_gate）；D3 补缺需保留这些现场对象与变换。
 2. 手动摆放后，选中这些点执行 **Confirm Selected Story Points**，再执行 **Validate Story Points**，检查缺失、重复的 ID、没有确认的点、玩家出生点重叠，以及 NavMesh 路径是否完整。
 3. 需要新的点位时，先改 StoryMasterOutline.md 第 13 节，再改本页，最后改 `StoryPointsSetup.Points`。
 

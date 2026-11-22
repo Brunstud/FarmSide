@@ -1,5 +1,7 @@
 # FarmSide 剧情系统（Story System）
 
+> 2026-11-21 · D3-00 工程基线。下文带 P0/P1/R1 的章节记录该版代码与历史验证。当前设计见 [Day3_Design](Day3_Design.md)，信号发送端与真实场景证据见 [D3 接口清单](D3/IntegrationContracts.md)。
+
 负责人：Shicheng（NPC）。代码全部在 `Assets/Shicheng/Story/`。
 本文件每个阶段结束时更新。最后更新：R1 节奏改版（2026-11-21，`free_time`、`seek`、`lead … via`、`clock flow … until=`、时钟规则、书房心声，见第 19 节）；之前：P1-b（2026-11-21，Day 2 剧情 day2.story、offstage / onstage、on_see=、wait_gaze、lead missing=、sleep.hold，见第 18 节）；之前：P0 + B1 补丁（DSL 扩展、跑步、领路、Day 1 草稿、warp、抬头检测、自由模式，见第 16 节）。
 
@@ -262,9 +264,9 @@ a and b   a or b   ( … )        字面量：true false 123 4.5 "字符串"
 
 ---
 
-## 3. NPC 状态（P1：KuriStateSystem v1.1，已实现）
+## 3. NPC 状态（当前代码基线，D3-01 待迁移）
 
-设计依据是 [KuriStateSystem.md](KuriStateSystem.md)（规则、阶段、身份更替）。代码：`Core/NpcState.cs`（NpcStateModel、NpcStatsSettings）、
+确认规格见 [KuriStateSystem.md](KuriStateSystem.md)。以下表格记录迁移前代码。代码：`Core/NpcState.cs`（NpcStateModel、NpcStatsSettings）、
 `Core/DailyRoutine.cs`（自由模式日常）、`Story/Identity/`（身份），接线在 `Runtime/NpcDirector.cs`。所有参数在
 `Data/NpcStatsConfig.asset`。速率默认按**真实秒**，体力按**游戏小时**。每帧镜像到黑板。
 
@@ -293,8 +295,10 @@ a and b   a or b   ( … )        字面量：true false 123 4.5 "字符串"
 | Settled | Farm Life / Sandbox | trust = 100、suspicion = control = detection = 0、anxiety 不用；energy、hunger、affection、mood 正常 |
 | EndingB | 结局 B 自由生活 | 同 Settled，且 affection 锁定 |
 
-**身份更替**（SunshineRegistry.OnIdentityChanged）：trust → 该身份的起点；suspicion、detection、anxiety → 0；
+**现行代码，待 D3-01 迁移**（SunshineRegistry.OnIdentityChanged）：trust → 该身份的起点；suspicion、detection、anxiety → 0；
 control → 下限；energy、hunger、affection（P1-a 补丁）保持。
+
+**D3-01 差异**：Hunger 与 Energy 按游戏时长。Control 仅在本次真实目击完成时加可配置值；死亡保留 Trust、Suspicion，Control/Anxiety 分别封顶，初始上限各 80。读档时亦须移除旧 floor。当前代码的 `Blink` 档名不代表已实现闪现，80–99 设计为概率更高的尾随。
 
 ### 3.2 标志（bool，每帧计算）
 
@@ -340,14 +344,16 @@ anxiety 只升：往下写会被忽略并警告；结局 B 里 affection 锁定�
 | 对话距离 | `NpcStatsSettings.TalkDistanceFor(affection, control)`；`NpcActor.approachFrontal`（control > 40 时走向玩家视线正前方）。F1 显示 d、正面程度、所在区域、手里的东西。 |
 | affection | 启动 20；`AffectionMemory.Run` 记住整次运行；`IAffectionPolicy` 预留减少；读档取 max。 |
 
-## 4. 日程（P1：自由模式日常表）
+## 4. 日程（当前 DailyPlanner 实现）
 
-**正式游戏**（自由模式：Day 3 起、Farm Life、Sandbox、结局 B）用 `Core/DailyPlanner`，表是 `Data/activities.csv`（StoryMasterOutline 第 8 节）：
+**正式游戏**（自由模式：Day 3 起、Farm Life、Sandbox、结局 B）用 `Core/DailyRoutine.cs` 中的 `DailyPlanner`，表是 `Data/activities.csv`（StoryMasterOutline 第 8 节）：
 
 1. 需求优先：`WantsSleep`（体力 < 10、01:00 起、睡到 ≥ 90 或 08:00）→ 去 `sleepPoint`（study_room）睡；hunger > 70 且不在 22:00–05:00 → 做饭 → 吃饭。
 2. 否则在当前时段可做的活动里按 weight 加权随机挑一个，**不连续重复**（只剩它一个时允许重复）；任务 = [邀请] → 走到 point → 做 game_minutes 游戏分钟（按当前时钟速度换算成秒）。
 3. 邀请：affection ≥ 67 时，开始 tea / stargaze 前 50% 概率先 `call routine_invite_<活动>`（reactions.story，英文台词带 tone）。
 4. 头顶标签用字幕英文字体显示 label，不加方括号（例如 `Cooking…`）。stargaze 的 `clear` 需要晴天：黑板键 `weather.clear`（没有这个键 = 晴天）。
+
+D3-12 将按需求中断普通活动，到点随机取时长并支持高好感三路联络。当前代码仅在选新任务前判断饥饿，见 DailyPlanner.Choose。
 
 **正式剧情 Day 1–2 没有日常**（由剧情控制）。不在自由模式的单独测试场景仍用旧的 `schedule.csv`（RoutinePlanner，第一个覆盖当前时刻的时段）。
 
@@ -362,6 +368,8 @@ anxiety 只升：往下写会被忽略并警告；结局 B 里 affection 锁定�
 ---
 
 ## 5. 信号表（GameEvents 字符串）
+
+表中约定与实际生产端须分开核对。当前 D3 的命名差异、真实生产者、接入状态和调试能力见 [IntegrationContracts](D3/IntegrationContracts.md)。
 
 | 信号                                                                            | 含义                             | 谁负责 Raise                         | 状态 / 奖励影响                                                           |
 | ------------------------------------------------------------------------------- | -------------------------------- | ------------------------------------ | ------------------------------------------------------------------------ |
@@ -416,7 +424,9 @@ anxiety 只升：往下写会被忽略并警告；结局 B 里 affection 锁定�
 
 ---
 
-## 7. 时间规则（P3a）
+## 7. 时间规则（P3a 与 D3 边界）
+
+D3-01 将正式自由模式改为 3 游戏分钟/真实秒；22:00 至次日 08:00 的普通入睡推进到下一次 08:30。按日追踪经过 08:00，不能同时依赖 OnHourPassed 和睡眠回调各刷一遍。D1–2 的 Bedtime、观星和锁床分支保持原节拍。
 
 时间的**唯一来源**是共享的 `GameClock`（主场景天空也读它）。剧情只通过它的公开 API 读写
 （hour、flowing、gameMinutesPerSecond、JumpTo、StartFlow、StopFlow、OnHourPassed），不自己计时。
@@ -589,7 +599,7 @@ NpcDirector 右键菜单：Start Task、Skip Step、Restart Task、Next Story Ta
 
 `MenuSceneFlow` 管理 Main 上的 `Menu`、`StoryGameplay` 和 `SandboxGameplay`。进入农场时复用 `Shicheng_NPC` 的 NPC。场景里已有 `NpcDirector` 时使用现有实例。当前场景缺少导演和 `NpcActor`，因此运行时使用 `Story/Resources/FarmNpcContent.asset` 给现有 NPC 接入同一导演、Reaction、日程和 Day 1 脚本资源。场景卸载时释放当轮对象和事件订阅。`Director` 仍按 Story > Reaction > Routine 仲裁，保留已有 `interrupt=story` 的反应例外。
 
-- **StoryGameplay** 在闭眼期间先冻结并设置 06:00，完成玩家床边定位与场景检查后显式调用 `NpcDirector.BeginDay1()`，从 `intro_wake` 开始，再启用 Story 自动调度。跳过自动读档和 Play 启动调试任务。仍使用 `StoryClock` 处理 `time=frozen`、`clock jump` 和剧情指定的时间窗口。Day 2 内容及 Day 3 的切换条件待后续接入，可复用 `NpcDirector.Clock.SetIdleMode(IdleClockMode.Flow)`。
+- **StoryGameplay** 在闭眼期间先冻结并设置 06:00，完成玩家床边定位与场景检查后显式调用 `NpcDirector.BeginDay1()`，从 `intro_wake` 开始，再启用 Story 自动调度。跳过自动读档和 Play 启动调试任务。仍使用 `StoryClock` 处理 `time=frozen`、`clock jump` 和剧情指定的时间窗口。day2.story 已接入；day >= 3 进入自由相位。结尾的 `clock flow 1` 是 D3-01 修改入口。
 - **SandboxGameplay** 保留 Reaction、Routine 和 NPC 状态模型，关闭自动 Story、自动读档、启动调试任务及自动存档。`StoryClock` 只读，Main 自由推进 `GameClock`。可显式用导演组件的 Start Task 启动单个任务。日程移动须配置 `schedule.csv` / `routes.csv` 依赖的 `NPCPoint` 和 NavMesh。
 - **Menu** 保留 Main 时钟实例并暂停其推进。农场场景尚未载入，或者已在显式返回时卸载。
 
@@ -898,7 +908,7 @@ goto farmhouse_door on_see=d2_spotted
 ### 19.1 时钟规则（Fixed 与 Flow 混合）
 
 - 剧情节拍 **Fixed**：故事任务默认 `time=frozen`，时钟停在节拍的名义时刻（开头 `clock jump`）。
-- 自由时间和观星 **Flow**：流速**恒为 1 游戏分钟 = 1 现实秒**，不加速；现实时长由起止时刻决定（3 小时 = 3 分钟）。
+- D1–2 自由时间 **Flow** 为 1 游戏分钟/秒；R2-P1 的观星窗口为 2。day2.story 交给 D3 时仍为 1，D3-01 目标为 3。
 - **流动窗口 `ClockWindow`**：`free_time` 或 `clock flow <mps> until=<h>` 在当前任务的 runner 上开一个窗口。窗口流动时 Director 不为这个故事任务冻结时钟（`ClockFreezer`），StoryClock 每帧保持 GameClock 以窗口速度流动（跳转的平滑过渡结束后才开始）。进度按游戏小时累计（没有 GameClock 时按现实秒），到 `to` / `until` 时窗口"到点"，时钟停在那里。窗口在暂停时保留（反应插入期间时间照走），任务结束 / 中止（Jump To Task、读档、热重载）时丢弃。
 - **提前结束不追赶**：下一个节拍用 `clock jump <名义时刻> 3` 平滑跳过去；如果已经在那个时刻（到点出口多走了一帧），跳转被跳过（见上表 `clock jump`）。
 - 调试面板的 Clock rule 一行显示 `FLOW window <id> m:ss left (→ HH:MM)`。

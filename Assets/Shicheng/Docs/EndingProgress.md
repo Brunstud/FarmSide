@@ -55,7 +55,7 @@
 | 模式 | 来源 | 说明 |
 | --- | --- | --- |
 | `PostEndingFreeRoam` | Ending A | 菜单页面隐藏（`HideEndingPages`），释放菜单天空并交还 Main 的 SkyController，GameClock 自由推进。玩家在 Courtyard 5×5 内活动，边界为隐形墙；M7 起摊台碰撞体同时启用。栗子仍是菜单里的同一个实例。`ReturnToMenu` 可从这里回到菜单 Home。 |
-| `EndingBFreeRoam` | Ending B | 栗子交还导演，从当前站位恢复 Reaction 与日程。 |
+| `EndingBFreeRoam` | Ending B | 栗子交还导演，从当前站位恢复 Reaction 与日常。D3-07/13 须验证即使收到旧警报或 Control 触顶，也不会重新触发危险茶或逃亡剧情。 |
 
 ## 编辑器工具
 
