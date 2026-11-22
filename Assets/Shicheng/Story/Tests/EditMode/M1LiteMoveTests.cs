@@ -121,38 +121,35 @@ namespace FarmSide.Story.Tests
         }
 
         [Test]
-        public void FinalTurn_StillMoving_SnapsOnlyAtHardCap()
-        {
-            var t = new NpcMoveTuning { maxYawSpeed = 10f };
-            var turn = new FinalTurn();
-            float yaw = 0f;
-            float time = 0f;
-            while (time < t.maxSettleSeconds - 0.1f)
-            {
-                yaw = turn.Step(yaw, 150f, false, Dt, t);
-                time += Dt;
-            }
-            Assert.IsFalse(turn.Snapped, "moving: no snap before the hard cap");
-            Assert.Less(Mathf.Abs(Mathf.DeltaAngle(yaw, 150f)), 150f);
-            for (int i = 0; i < 20; i++) yaw = turn.Step(yaw, 150f, false, Dt, t);
-            Assert.IsTrue(turn.Snapped);
-            Assert.AreEqual(150f, yaw, 0.01f);
-        }
-
-        [Test]
-        public void FinalTurn_TargetMovesWhileTurning_StillOneShortArcPerFrame()
+        public void FinalTurn_WhileBraking_OutputsNoRotation_ThenTurnsOnceStanding()
         {
             var t = new NpcMoveTuning();
             var turn = new FinalTurn();
-            float yaw = 0f;
-            // The target keeps swinging (the player walks round her): every step stays within the speed cap.
-            for (int i = 0; i < 120; i++)
-            {
-                float target = 170f * Mathf.Sign(Mathf.Sin(i * 0.2f));
-                float next = turn.Step(yaw, target, false, Dt, t);
-                Assert.LessOrEqual(Mathf.Abs(Mathf.DeltaAngle(yaw, next)), t.maxYawSpeed * Dt + 1e-3f);
-                yaw = next;
-            }
+            float yaw = 20f;
+            // The stop clip still moves her (standing = false) for 3 s: the yaw must not change at all, and it must not snap.
+            for (int i = 0; i < 180; i++) yaw = turn.Step(yaw, 150f, false, Dt, t);
+            Assert.AreEqual(20f, yaw, 0f);
+            Assert.IsFalse(turn.Snapped);
+            Assert.IsFalse(turn.Done);
+
+            // Once standing she turns gradually along the shortest arc.
+            float next = turn.Step(yaw, 150f, true, Dt, t);
+            Assert.That(next - yaw, Is.InRange(0.1f, t.maxYawSpeed * Dt + 1e-3f));
+        }
+
+        [Test]
+        public void ArrivalLatch_NoPingPongAt2_3m_AndAtMostTwoRestarts()
+        {
+            var t = new NpcMoveTuning();
+            const float brake = 1.76f, restartMargin = 0.3f;
+            // She stopped 2.3 m short: the old rule (brake + margin = 2.06) walks again, the latch (3.06) does not.
+            Assert.IsTrue(NpcMoveMath.NextWalking(false, 2.3f, brake, restartMargin, false, 0.25f), "old rule restarts");
+            Assert.IsFalse(NpcMoveMath.ShouldRestartAfterBrake(2.3f, brake, restartMargin, t.arrivalLatchExtra, 0, t.maxAutoRestarts));
+
+            // Far out (a real detour): restarts are allowed, but only maxAutoRestarts times; then she counts as arrived.
+            Assert.IsTrue(NpcMoveMath.ShouldRestartAfterBrake(5f, brake, restartMargin, t.arrivalLatchExtra, 0, t.maxAutoRestarts));
+            Assert.IsTrue(NpcMoveMath.ShouldRestartAfterBrake(5f, brake, restartMargin, t.arrivalLatchExtra, 1, t.maxAutoRestarts));
+            Assert.IsFalse(NpcMoveMath.ShouldRestartAfterBrake(5f, brake, restartMargin, t.arrivalLatchExtra, 2, t.maxAutoRestarts));
         }
 
         [Test]

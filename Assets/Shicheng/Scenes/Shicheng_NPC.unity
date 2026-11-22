@@ -1678,7 +1678,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6040314349091069862, guid: aa0e4d07263689641ac92ab40a8824e7, type: 3}
       propertyPath: brakeDistance
-      value: 0.5
+      value: 1.8
+      objectReference: {fileID: 0}
+    - target: {fileID: 6040314349091069862, guid: aa0e4d07263689641ac92ab40a8824e7, type: 3}
+      propertyPath: tuning.logArrival
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 6898511723737485530, guid: aa0e4d07263689641ac92ab40a8824e7, type: 3}
       propertyPath: m_DirtyAABB

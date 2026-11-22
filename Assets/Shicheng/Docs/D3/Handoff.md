@@ -38,3 +38,15 @@
    - `d1_morning`：她从卧室门进来，应在门前约 1 m 停住，门开后约 1.2 s 才进，进门后才关门。
    - 带 `seek` 的自由时间块：到玩家 talk 距离停稳，不转圈；再用 `follow on` 的任务走开又停下，3 m 附近晃动不应反复启停。
 6. **已知限制**：①停步剪辑 `brakeDistance`=1.758（prefab 实测），所以她停在 3.0 m 处，但重新起步要在 3.0+1.76+0.75≈5.5 m 外，达不到字面上的 3.75 m；要做到需缩短/重录停步剪辑。②终点转向期间停步剪辑仍在向前走，路径会略微弯曲，位置误差可能略大于 0.25 m，需实机微调 maxYawSpeed。③终点离门不足约 2.5 m 时不做门前等待。④via 点后若没有紧接的移动步骤，她会走到点上才停。⑤旋转时双脚无转身动画（站立转向 >60° 以外的情况仍用剪辑）。
+
+### 补丁：到点乒乓（仅静态检查，未运行 Unity）
+
+- **根因（代码验证，假设 1+2 成立）**：`TryArrivalTurn` 在刹车剪辑还在位移时就逐帧转身，root motion 沿被拐弯的朝向前进，停下的位置偏离原路径；站立时 `NextWalking` 只要 `remaining > brakeDistance + restartMargin`（约 2.06 m）就重新起步，于是偏出去后再走、再刹、再偏。假设 3 不成立：播放速率不改变剪辑位移，root motion 平滑只会让位移略多；若仍停远，用日志确认。
+- **改动**：`Story/Core/NpcMoveMath.cs`（`FinalTurn.Step` 在 standing=false 时原样返回朝向，不转也不吸附；新增 `ShouldRestartAfterBrake`；删除 `maxSettleSeconds`）、`Scripts/NPC/NPCMotor.cs`（到达锁存 `ArrivalLatched`、重启计数、`logArrival` 日志、`AtFinalPoint` 放宽）、`Story/Runtime/NpcActor.cs`（`IsClose` 认锁存）、`M1LiteMoveTests.cs`（替换 2 个用例）。
+- **新增参数**（NPCMotor → `tuning`）：`arrivalLatchExtra` = 1.0 m；`maxAutoRestarts` = 2；`logArrival` = 关。
+- **规则**：为行为点刹过车且站稳后，只有 `remaining > brakeDistance + restartMargin + 1.0`（约 3.06 m）且重启不足 2 次才再走；否则就地视为到达，并执行最终转向。via、追逐、follow/seek 玩家不受影响。Step 层（goto/lead/free_time）只发一次 GoTo、按 MoveStatus 等待，没有重复发 GoTo，无需改；follow 的 `SetRestartMargin` 在 `OnDisable` 已清除，无残留。
+- **取舍**：她刹停后不再自动走过去，也不滑步；正常刹停应离点位 ≲1 m，但锁存带本身是 remaining ≤ 3.06 m，最坏会在这个范围内就地算到达（要收紧就调小 `arrivalLatchExtra`）。
+- **Unity 验证**：NPCMotor 勾选 `tuning.logArrival`；Jump To Task 依次跑 `d1_walk`、`d1_morning`、一个 `seek` 自由时间块，Console 里每个 `[NPCMotor-arrival]` 的 `restarts` 应为 0，最多 2，且没有 RESTART 反复出现；用完关掉日志。
+- **补丁 2（刹车过晚）**：刹车日志现输出 goalMoving/GoalSpeed/viaGoal/arrivalArmed/hardStop。静态行为点强制 `goalMoving=false`；新静态目标 GoTo 后 1 s 内 `GoalSpeed` 清零，destination 抖动 <0.05 m 忽略（累积后才算位移，移动目标 follow/seek 不受影响）。
+- 未发现 Step 每帧重复发同一 GoTo（NpcActor 只对玩家目标按 0.3 s 重发），故未改。
+- 若刹车开始时 `remaining < brakeDistance-0.3`，置 `hardStop`：刹停期间丢弃 root motion 位移，不冲过目标（停步剪辑画面仍会播，动画控制器无法绕过，需改 Animator 才能直接切 Idle）。

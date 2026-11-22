@@ -383,6 +383,8 @@ namespace FarmSide.Story.Runtime
                 float frontalLimit = FrontalStop + Mathf.Max(arriveTolerance, motor.brakeDistance + motor.RestartMargin + 0.05f);
                 return agent.hasPath ? PathRemaining(agent) <= frontalLimit : NearFrontalSpot();
             }
+            // M1-lite patch: she braked for this point, stands still and the motor will not restart (arrival latch).
+            if ((goal == GoalKind.Point || goal == GoalKind.Position) && motor.ArrivalLatched) return true;
             float stop = goal == GoalKind.Point ? 0.1f : goalStop;
             // NPCMotor never starts walking when the goal is within brakeDistance + restartMargin, so anything
             // inside that band must count as arrived or the step would wait forever.

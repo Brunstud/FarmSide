@@ -27,8 +27,13 @@ namespace FarmSide.Story
         public float angleTolerance = 10f;
         [Tooltip("Standing still and still not facing it after this long (s): snap to the final facing.")]
         public float snapAfterSeconds = 0.8f;
-        [Tooltip("Hard cap (s) from the start of the final turn: snap even if she is still moving.")]
-        public float maxSettleSeconds = 3f;
+        [Tooltip("Stood still after braking for a behaviour point and still farther than brakeDistance + restartMargin + this (m) " +
+                 "from it: only then may she walk again. Closer than that she counts as arrived (no ping-pong). She may end up to ~1 m short of the point.")]
+        public float arrivalLatchExtra = 1.0f;
+        [Tooltip("At most this many automatic restarts per behaviour-point goal; after that she counts as arrived where she stands.")]
+        public int maxAutoRestarts = 2;
+        [Tooltip("Debug: log every behaviour-point arrival to the Console ([NPCMotor-arrival]): remaining at brake start / when standing, restarts.")]
+        public bool logArrival = false;
         [Tooltip("A turn-in-place clip that runs longer than this (s) is cut and finished with the controlled turn.")]
         public float maxClipTurnSeconds = 2.5f;
 
@@ -62,6 +67,18 @@ namespace FarmSide.Story
         {
             if (walking) return !(remaining <= overrunGuard || (!goalMoving && remaining <= brakeDistance));
             return remaining > brakeDistance + restartMargin;
+        }
+
+        /// <summary>
+        /// After she braked for a behaviour point and stands still: may she walk again? Only when she is farther than
+        /// brakeDistance + restartMargin + latchExtra from the stop point and has not yet restarted maxRestarts times.
+        /// Otherwise she counts as arrived (the latch), however short of the point she stopped.
+        /// </summary>
+        public static bool ShouldRestartAfterBrake(float remaining, float brakeDistance, float restartMargin, float latchExtra,
+                                                   int restartsSoFar, int maxRestarts)
+        {
+            if (restartsSoFar >= maxRestarts) return false;
+            return remaining > brakeDistance + restartMargin + latchExtra;
         }
 
         /// <summary>One turn step along the shortest arc: never overshoots and never turns more than 180 degrees in total.</summary>
@@ -113,37 +130,40 @@ namespace FarmSide.Story
         public bool Done { get; private set; }
         /// <summary>The turn was cut short by a snap (time-out).</summary>
         public bool Snapped { get; private set; }
-        /// <summary>Seconds since the first Step.</summary>
-        public float Elapsed => sinceStart;
-
-        float sinceStart, sinceStanding;
+        float sinceStanding;
 
         public void Reset()
         {
             Done = Snapped = false;
-            sinceStart = sinceStanding = 0f;
+            sinceStanding = 0f;
         }
 
         /// <summary>Nothing to face: the turn is finished at once.</summary>
         public void Skip() { Done = true; }
 
-        /// <summary>Advance one frame; returns the new yaw (degrees).</summary>
+        /// <summary>
+        /// Advance one frame; returns the new yaw (degrees). While she is not standing (the stop clip still moves her) the
+        /// yaw is returned unchanged: turning then would bend the path of the clip's root motion.
+        /// </summary>
         public float Step(float yaw, float targetYaw, bool standing, float dt, NpcMoveTuning t)
         {
             if (Done) return yaw;
-            sinceStart += dt;
-            sinceStanding = standing ? sinceStanding + dt : 0f;
+            if (!standing)
+            {
+                sinceStanding = 0f;
+                return yaw;
+            }
+            sinceStanding += dt;
 
             float err = Mathf.Abs(Mathf.DeltaAngle(yaw, targetYaw));
-            bool timedOut = (standing && sinceStanding >= t.snapAfterSeconds) || sinceStart >= t.maxSettleSeconds;
-            if (err > t.angleTolerance && timedOut)
+            if (err > t.angleTolerance && sinceStanding >= t.snapAfterSeconds)
             {
                 Snapped = true;
                 yaw = targetYaw;
             }
             else yaw = NpcMoveMath.YawStep(yaw, targetYaw, t.maxYawSpeed, dt);
 
-            if (Mathf.Abs(Mathf.DeltaAngle(yaw, targetYaw)) <= t.angleTolerance && standing) Done = true;
+            if (Mathf.Abs(Mathf.DeltaAngle(yaw, targetYaw)) <= t.angleTolerance) Done = true;
             return yaw;
         }
     }
