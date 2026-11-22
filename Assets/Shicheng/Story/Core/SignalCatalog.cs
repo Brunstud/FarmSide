@@ -378,6 +378,7 @@ namespace FarmSide.Story
             ("chase:", "Shicheng（追逐核心 ChaseTask）"),
             // D3-C: Day 3 main line (MainLineCoordinator). The real sources of the rest are still the panel (see Handoff).
             ("tea:", "Shicheng（危险茶 D3-C；tea:accepted 的真实来源 = 玩家抓杯子）"), ("drank:", "Shicheng（危险茶 D3-C）"), ("d3:", "Shicheng（D3-C 内部）"),
+            ("social:", "Shicheng（找人 / 查看 / 尾随 D3-D 内部）"),
             ("alarm:", "Shicheng（警报占位；音频待补）"), ("chase1:", "Shicheng（A：追逐战 1 被抓后复位）"),
             ("gate_open:", "待定（正门警报，队友未交付；暂用面板）"), ("fuse_installed", "待定（保险丝，队友未交付；暂用面板）"), ("control_max", "Shicheng（A：Control 达到 100）"),
             // R1: clicking her (#005 click entry, not built yet: the debug panel raises it)
@@ -422,6 +423,8 @@ namespace FarmSide.Story
             ["tea:expired"] = "D3-C：递杯 30 s 未接（之后加糖台词、取刀、Tea 追逐）",
             ["alarm:on"] = "D3-C：正门警报（无音频资源，占位信号）",
             ["d3:face_angry"] = "D3-C：凶狠表情（NpcFaceDriver.Override；红光暂缺）",
+            ["social:arrived"] = "D3-D：找人 / 查看走到位（d3_social_find / d3_social_check 发出，SocialCoordinator 接着说话）",
+            ["social:done"] = "D3-D：这次找人 / 查看 / 尾随结束（SocialCoordinator 发出，d3_social_* 任务随之结束）",
             [ChaseTask.SignalStatePrefix + "*"] = "D3-B：追逐状态切换 chase:state:<prepare|chase|lost|search|patrol|guard|caught|exit>",
         };
 

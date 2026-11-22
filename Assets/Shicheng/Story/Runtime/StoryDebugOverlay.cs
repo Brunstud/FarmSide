@@ -359,6 +359,7 @@ namespace FarmSide.Story.Runtime
               .Append(" · holding: ").Append(d.HeldItems.Count == 0 ? "-" : string.Join(", ", d.HeldItems));
             AppendChase(d);
             AppendMainLine(d);
+            AppendSocial(d);
             GUILayout.Label(sb.ToString(), style);
 
             // P1: phase, identity, derived values
@@ -432,6 +433,13 @@ namespace FarmSide.Story.Runtime
                 sb.Append("  ").Append(kv.Key).Append(" = <color=#bfb>").Append(kv.Value.ToLiteral()).Append("</color>\n");
             }
             GUILayout.Label(sb.ToString(), style);
+        }
+
+        /// <summary>D3-D: find / check timers (real s), the task board lines, the current social session (stalk seen timer).</summary>
+        void AppendSocial(NpcDirector d)
+        {
+            if (d.Social == null) return;
+            sb.Append("\nSocial: ").Append(d.Social.Describe());
         }
 
         /// <summary>D3-C: danger tea stage and the 30 s offer countdown, did.alarm / did.chase1_done, pending Chase 1 restart.</summary>

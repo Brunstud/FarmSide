@@ -304,6 +304,9 @@ namespace FarmSide.Story
         [Header("Chase (D3-B, D-08..D-10: shared by the danger tea and Chase 1)")]
         public ChaseSettings chase = new ChaseSettings();
 
+        [Header("Social (D3-D, D-17..D-19: find / check on the player, stalk, task board)")]
+        public SocialSettings social = new SocialSettings();
+
         /// <summary>Start value of a stat for the first identity (trust: <see cref="TrustStart"/>; control: 0).</summary>
         public float Start(NpcStat s)
         {

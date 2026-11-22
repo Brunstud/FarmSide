@@ -7,7 +7,7 @@ using UnityEngine;
 namespace FarmSide.Story.EditorTools
 {
     /// <summary>
-    /// D3-C setup commands. Both are idempotent and only add what is missing (nothing is removed or moved):
+    /// D3-C / D3-D setup commands (d3_social.story is registered together with the C scripts). Both are idempotent and only add what is missing (nothing is removed or moved):
     ///   FarmSide/Tools/Build/Story/Register Day 3 Scripts   - d3_main.story / d3_tea.story into FarmNpcContent (the default
     ///        content of the farm NPC) and into any open-scene NpcDirector that already lists day2.story.
     ///   FarmSide/Tools/Build/Story/Add Day 3 Props          - Prefabs/D3_Knife (placeholder blade) and the ItemCatalog knife prefab.
@@ -19,7 +19,7 @@ namespace FarmSide.Story.EditorTools
         const string ContentAsset = "Assets/Shicheng/Story/Resources/FarmNpcContent.asset";
         const string CatalogAsset = "Assets/Shicheng/Story/Resources/FarmSideItemCatalog.asset";
         const string PrefabFolder = "Assets/Shicheng/Prefabs";
-        static readonly string[] D3Scripts = { "d3_main.story", "d3_tea.story" };
+        static readonly string[] D3Scripts = { "d3_main.story", "d3_tea.story", "d3_social.story" };
 
         // ------------------------------------------------------------------ scripts
 

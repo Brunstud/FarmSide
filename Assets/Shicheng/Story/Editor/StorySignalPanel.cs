@@ -31,7 +31,7 @@ namespace FarmSide.Story.EditorTools
 
         Vector2 scroll;
         string search = "";
-        bool showWaiting = true, showAdvance = true, showHeld = true, showSignals = true, showLog = true, showState = true, showMainLine = true;
+        bool showWaiting = true, showAdvance = true, showHeld = true, showSignals = true, showLog = true, showState = true, showMainLine = true, showSocial = true;
         string setKey = "day", setValue = "3";
         bool prepareJump = true;
         int jumpIndex;
@@ -131,6 +131,8 @@ namespace FarmSide.Story.EditorTools
             if (showState) DrawState(c, live);
             showMainLine = Section(showMainLine, "主线 Main Line (D3-C)");
             if (showMainLine) DrawMainLine(c, live);
+            showSocial = Section(showSocial, "找人 / 委托 Day 3 Social (D3-D)");
+            if (showSocial) DrawSocial(c, live);
             showSignals = Section(showSignals, "全部信号 All signals");
             if (showSignals) DrawSignals(c, live);
             showLog = Section(showLog, "日志 Log (last 50)");
@@ -448,6 +450,42 @@ namespace FarmSide.Story.EditorTools
             using (new EditorGUILayout.HorizontalScope())
                 foreach (var b in buttons)
                     if (GUILayout.Button(new GUIContent(b.Label, b.Signal))) c.Raise(b.Signal);
+        }
+
+        // ------------------------------------------------------------------ D3-D: find / check / stalk and the task board
+
+        int postKind;
+
+        /// <summary>
+        /// D3-D: the switch (Sandbox / Farm Life only; the formal Day 3+ story always runs it), the three triggers, the commission
+        /// dropdown and one completion-signal button per kind. Sources: day_tick is A's real signal; the completion signals come from
+        /// teammates (watered / served / fed ... not found in their code yet), so the buttons are the panel source; fed:sheep is a placeholder name.
+        /// </summary>
+        void DrawSocial(StoryDebugController c, bool live)
+        {
+            if (!live) { EditorGUILayout.HelpBox("Not playing.", MessageType.None); return; }
+            var social = c.director.Social;
+            if (social == null) { EditorGUILayout.HelpBox("No SocialCoordinator (director not started).", MessageType.None); return; }
+            EditorGUILayout.LabelField(social.Describe(), wrap);
+            social.SandboxOn = EditorGUILayout.ToggleLeft("Day3 Social: " + (social.SandboxOn ? "On" : "Off") + "  (Sandbox / Farm Life only; the formal Day 3+ story always runs it)", social.SandboxOn);
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                if (GUILayout.Button("Find now")) { c.BeforeStart(); social.ForceFind(); }
+                if (GUILayout.Button("Check now")) { c.BeforeStart(); social.ForceCheck(); }
+                if (GUILayout.Button("Stalk now")) { c.BeforeStart(); social.ForceStalk(); }
+            }
+            var defs = CommissionCatalog.All;
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                postKind = EditorGUILayout.Popup(postKind, System.Array.ConvertAll(defs, d => d.Label), GUILayout.Width(170));
+                if (GUILayout.Button("Post commission")) { c.BeforeStart(); social.PostCommission(defs[Mathf.Clamp(postKind, 0, defs.Length - 1)].Kind); }
+                if (GUILayout.Button("08:00 clear done")) social.ClearDoneNow();
+                if (GUILayout.Button("Clear board")) social.ClearBoard();
+            }
+            GUILayout.Label("Completion signals (panel source; only count after the posting):", small);
+            using (new EditorGUILayout.HorizontalScope())
+                foreach (var def in defs)
+                    if (GUILayout.Button(new GUIContent(def.PanelSignal, def.Label))) c.Raise(def.PanelSignal);
         }
 
         // ------------------------------------------------------------------ all signals

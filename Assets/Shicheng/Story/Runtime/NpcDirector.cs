@@ -144,6 +144,8 @@ namespace FarmSide.Story.Runtime
         public ChaseWorld Chase { get; private set; }
         /// <summary>D3-C: the Day 3 main line (danger tea, front-gate alarm, Chase 1 loop, basement hand-over); null before Start.</summary>
         public MainLineCoordinator MainLine { get; private set; }
+        /// <summary>D3-D: her active social behaviour (find / check / stalk) and the task board (Day 3+ free mode); null before Start.</summary>
+        public SocialCoordinator Social { get; private set; }
 
         List<StoryError> issues = new List<StoryError>();
         readonly RaycastHit[] hits = new RaycastHit[16];
@@ -396,6 +398,7 @@ namespace FarmSide.Story.Runtime
             }
             if (sleepTransition) SleepController.Attach(this);   // B2
             MainLine = MainLineCoordinator.Attach(this);          // D3-C (acts only in the formal story from Day 3)
+            Social = SocialCoordinator.Attach(this);               // D3-D (Day 3+ free mode; Sandbox only with the panel switch)
             if (wristBand) FarmSide.Finale.WristTag.EnsureAmbient(transform, wristBandConfig);   // R2-P1 (was the B2 watch)
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             StoryDebugController.Attach(this);   // P0 wrap-up: signal panel (Editor window + VR panel)
