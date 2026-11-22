@@ -1,0 +1,277 @@
+﻿id,speaker,text,emotion
+L_r_idle_warm,kuri,发什么呆呢？我这里有刚烤好的饼干，要不要？,joy
+L_r_forbid_gentle,kuri,那边不能去哦……地窖里很危险的，回来吧。,surprised
+L_r_forbid_again,kuri,我说过了，那里不可以去。,sad
+L_r_forbid_cold,kuri,……你在那里做什么。出来。,neutral
+L_r_noise,kuri,刚才是什么声音？,surprised
+L_r_longing,kuri,没什么事……就是想看看你在做什么。,shy
+L_r_gift,kuri,给我的吗？谢谢你！,joy
+L_r_gift_close,kuri,你总是记得我喜欢什么……我会好好收着的。,shy
+L_r_caught,kuri,……你在这里做什么？,angry
+L_r_door,kuri,门怎么开着……是你动过吗？,think
+L_r_exit,kuri,别走太远哦，外面天黑得很快的。,sad
+L_seek_call,kuri,"[calling out from a distance, warm, light] Sunshine~? Over here!",fun
+L_r_morning_after,kuri,"[warm, perfectly calm] Good morning, Sunshine.",joy
+L_r_morning,kuri,"[bright, cheerful] Good morning, Sunshine!",joy
+L_r_goodnight,kuri,"[soft, sleepy, fond] Good night, Sunshine. Don't stay up too late.",shy
+L_r_invite_tea,kuri,"[warm, hopeful] I'm making tea by the fire, Sunshine. Want to sit with me for a bit?",joy
+L_r_invite_stargaze,kuri,"[soft, a little shy] The sky's so clear tonight… Want to look at the stars with me?",shy
+L_r_study_this_way,kuri,"[soft, gently guiding] Come on, this way~",shy
+L_r_study_need,kuri,"[mildly surprised, gentle, not annoyed] Hm? Did you need something?",surprised
+L_r_study_back,kuri,"[soft, mild, a little wistful, not upset] Well… I'll go back to my book.",shy
+L_r_study_rest,kuri,"[soft, a little sleepy, warm] I'll rest a little longer. Make yourself at home.",shy
+L_d3_base_0,kuri,"[tearful, pleading, voice choked] Please… it's dangerous out there. Don't go.",sad
+L_d3_base_1,kuri,"[crying, begging] Please… it's dangerous out there. Don't go. I'm begging you.",sad
+L_d3_base_2,kuri,"[breaking down, sobbing, hoarse] Please… it's dangerous out there. Don't go… don't go… I can't lose you…",sad
+L_d3_shout_0_1,kuri,"[pleading, controlled] Sunshine, come back. Please.",sad
+L_d3_shout_0_2,kuri,"[soft, pleading, trying to stay calm] I only want to talk. Please, don't run.",sad
+L_d3_shout_0_3,kuri,"[gentle, worried, controlled] You'll get hurt out there. Come back to me.",sad
+L_d3_shout_1_1,kuri,"[frantic, shouting] Where are you going?! SUNSHINE!",angry
+L_d3_shout_1_2,kuri,"[frantic, voice breaking] Stop! Why do you keep running from me?!",angry
+L_d3_shout_1_3,kuri,"[desperate, shouting] Don't leave me again! Don't you dare!",sad
+L_d3_shout_2_1,kuri,"[sobbing, voice breaking] Please… please don't go… I can't lose you again…",sad
+L_d3_shout_2_2,kuri,"[sobbing, screaming, hoarse] Sunshine! SUNSHINE! Why won't you listen to me?!",sad
+L_d3_shout_2_3,kuri,"[sobbing, hysterical] I'll do anything! Just stop, stop running!",sad
+L_d3_hm,kuri,"[curious, wary] Hm?",surprised
+L_d3_chat_c_1,kuri,"[warm, soft] I was just thinking about you, Sunshine.",joy
+L_d3_chat_c_2,kuri,"[shy, soft laugh] Is it silly that I walked all this way just to say hi?",shy
+L_d3_chat_c_3,kuri,"[tender, quiet] The house feels warmer when you're around, you know.",joy
+L_d3_chat_c_4,kuri,"[playful, bashful] I made a little list of things I want to do with you. Don't laugh.",fun
+L_d3_chat_c_5,kuri,"[soft, a little needy] Stay close for a bit, okay? Just a little while.",shy
+L_d3_chat_c_6,kuri,"[content, gentle] Good days are the best days. And today is one of them.",joy
+L_d3_chat_f_1,kuri,"[friendly, casual] Oh, hi there. Enjoying the farm?",joy
+L_d3_chat_f_2,kuri,"[easy, chatty] The air smells like rain, doesn't it?",fun
+L_d3_chat_f_3,kuri,"[polite, easy] I was passing by. Need anything, Sunshine?",neutral
+L_d3_chat_f_4,kuri,"[cheerful, light] The sheep are in a good mood today. You could visit them.",joy
+L_d3_chat_f_5,kuri,"[light, teasing] Just checking you're still in one piece!",fun
+L_d3_chat_f_6,kuri,"[warm, easygoing] Work hard, rest well. That's the farm way.",joy
+L_d3_check_req_1,kuri,"[soft, pleading, trying to smile] Could you not...? For me?",shy
+L_d3_check_req_2,kuri,"[gentle, worried] I'd feel better if you stayed away from there. Please?",sad
+L_d3_check_req_3,kuri,"[soft, uneasy] Hey... could you put that down? It makes me nervous.",shy
+L_d3_check_rem_1,kuri,"[calm, firm, an edge underneath] Sunshine. I asked you nicely. Don't make me ask again.",neutral
+L_d3_check_rem_2,kuri,"[low, hurt, tight] Why do you keep doing that? You know it hurts me.",sad
+L_d3_check_rem_3,kuri,"[flat, controlled] That isn't yours to touch. Come away from there.",neutral
+L_d3_check_ok_1,kuri,"[light, easy] Just making sure you're alright. Carry on!",joy
+L_d3_check_ok_2,kuri,"[playful, relaxed] Don't mind me. I'm only looking.",fun
+L_d3_check_ok_3,kuri,"[relaxed, pleased] All good here? Good.",joy
+L_d3_cover_1,kuri,"[bright, covering, a little too quick] Oh! There you are, Sunshine.",joy
+L_d3_cover_2,kuri,"[bright, flustered, covering] Oh! I was just looking for you!",surprised
+L_d3_cover_3,kuri,"[cheerful, overly casual, covering] Ah, Sunshine! There you are. I've been all over.",joy
+L_d3_post_water_1,kuri,"[warm, asking] Could you water the field today? The plants look thirsty.",joy
+L_d3_post_water_2,kuri,"[soft, hopeful] If you have a moment, the crops could use some water.",shy
+L_d3_post_sweep_1,kuri,"[light, asking] The floors could use a sweep, if you feel like it.",joy
+L_d3_post_sweep_2,kuri,"[playful, asking] Dust everywhere! Would you mind sweeping up a little?",fun
+L_d3_post_tea_1,kuri,"[shy, sweet] Would you make me a cup of tea sometime? I'd love that.",shy
+L_d3_post_tea_2,kuri,"[warm, hopeful] I've been craving tea. Maybe you could make me some?",joy
+L_d3_post_dish_1,kuri,"[warm, curious] Maybe you could cook something for us? I'd love to taste it.",joy
+L_d3_post_dish_2,kuri,"[playful, curious] I'm curious what you'd make for dinner. Care to try a dish?",fun
+L_d3_post_harvest_1,kuri,"[warm, asking] The vegetables look ready. Could you bring in the harvest?",joy
+L_d3_post_harvest_2,kuri,"[cheerful, light] The field is full of ripe things. Harvest day, maybe?",fun
+L_d3_post_sheep_1,kuri,"[warm, asking] The sheep might be hungry. Would you feed them for me?",joy
+L_d3_post_sheep_2,kuri,"[soft, fond] The little ones would love some food from you.",shy
+L_d3_post_milk_1,kuri,"[warm, asking] The cow's ready for milking. Would you give it a try?",joy
+L_d3_post_milk_2,kuri,"[playful, hopeful] Fresh milk would be lovely today, if you have a moment~",fun
+L_d3_post_till_1,kuri,"[warm, asking] Could you till a bed in the field? The soil's gone hard again.",joy
+L_d3_post_till_2,kuri,"[playful, light] The hoe misses you. Maybe turn over a bed or two?",fun
+L_d3_post_shear_1,kuri,"[fond, asking] One of the sheep is getting so woolly. Would you shear her?",joy
+L_d3_post_shear_2,kuri,"[soft, no pressure] A little trim would keep them cool. Only if you like~",shy
+L_d3_post_houseplant_1,kuri,"[soft, asking] The plant by the window looks thirsty again. Could you water it?",shy
+L_d3_post_houseplant_2,kuri,"[warm, light] Would you give the house plant a drink? It perks up for you.",joy
+L_d3_done_water,kuri,"[bright, grateful] The field looks so green. Thank you, Sunshine!",joy
+L_d3_done_sweep,kuri,"[warm, pleased] It's so clean in here now. Thank you!",joy
+L_d3_done_tea,kuri,"[shy, touched] Oh, tea for me? You're so sweet.",shy
+L_d3_done_dish,kuri,"[delighted, warm] That smells wonderful. Thank you for cooking!",joy
+L_d3_done_harvest,kuri,"[cheerful, proud] What a haul! You did great.",joy
+L_d3_done_sheep,kuri,"[soft, content] The sheep are happy. So am I.",fun
+L_d3_done_milk,kuri,"[delighted, warm] Fresh milk! You're a natural, Sunshine.",joy
+L_d3_done_till,kuri,"[pleased, grateful] Nice and soft again. Thank you for the hard work!",joy
+L_d3_done_shear,kuri,"[playful, fond] She looks so light now. I think she's smiling.",fun
+L_d3_done_houseplant,kuri,"[soft, touched] Look at it perk up. Thank you for remembering.",shy
+L_d3_tea_offer,kuri,"[sweet, soft] You look tired, Sunshine. I made you some tea.",joy
+L_d3_tea_sugar,kuri,"[playful, sweet] Hmm? Not sweet enough? Let me add some sugar~",fun
+L_d1_lead_wait,kuri,"[cheerful, calling softly] Over here, Sunshine! Take your time~",fun
+L_d1_lead_back,kuri,"[relieved, warm] There you are! Let's go together.",joy
+L_d1_chat_weather,kuri,"[light, chatty] Isn't the weather lovely today?",joy
+L_d1_chat_step,kuri,"[playful, caring] Watch your step! The path gets a little bumpy here.",fun
+L_d1_chat_lambs,kuri,"[fond, a little proud] The lambs were born this spring. You'll love them.",shy
+L_d1_wake_oh,kuri,"[pleasantly surprised, bright] Oh! You're awake!",surprised
+L_d1_wake_morning,kuri,"[warm, cheerful] Good morning, Sunshine!",joy
+L_d1_wake_blank,kuri,"[gentle, reassuring] Don't remember much? That's alright.",think
+L_d1_wake_name,kuri,"[soft, a little shy] I'll call you Sunshine — is that okay?",shy
+L_d1_wake_intro,kuri,"[warm, calm] I'm Kuri. This is my farm. You're safe here.",joy
+L_d1_dress_nudge,kuri,"[patient, light] Your work clothes are in the wardrobe, whenever you're ready~",fun
+L_d1_dress_nudge_wardrobe,kuri,"[encouraging, playful] Your work clothes are waiting in the wardrobe!",fun
+L_d1_dress_light,kuri,"[light, conversational] It's still dim in here… maybe turn on a light?",think
+L_d1_dress_clothes,kuri,"[bright, inviting] And your work clothes are in the wardrobe. Want to change? We've got a fun day ahead!",joy
+L_d1_dress_found,kuri,"[delighted, surprised] Oh, you found them already!",surprised
+L_d1_dress_better,kuri,"[pleased, playful] Much better! Now, the wardrobe~",joy
+L_d1_dress_follow,kuri,"[cheerful, upbeat] Perfect! Follow me~",joy
+L_d1_light_thanks,kuri,"[light, grateful] Thanks!",joy
+L_d1_sweep_nudge,kuri,"[easygoing, warm] Take your time! The broom's leaning by the door, whenever you're ready.",fun
+L_d1_windows_nudge,kuri,"[light, helpful] A spray of cleaner first, then the sponge~",fun
+L_d1_echo_light,kuri,"[cheerful, appreciative] You got the lights on first thing — I love a bright start to the day.",joy
+L_d1_sweep_intro,kuri,"[cheerful, energetic] Let's start with the floor! The broom's leaning by the door. I'll take this side.",joy
+L_d1_sweep_good,kuri,"[impressed, happy] The floor's spotless! Not a speck left.",joy
+L_d1_windows_intro,kuri,"[light, encouraging] The windows next? Give them a spray of cleaner first, then wipe them with the sponge.",fun
+L_d1_windows_good,kuri,"[impressed, delighted] Look how clear they are!",surprised
+L_d1_plants_hint,kuri,"[casual, light, no pressure] Oh, and the plants look a little thirsty… the watering can's by the window, if you feel like it.",shy
+L_d1_plants_good,kuri,"[pleased, warm] Look at them perk up! Thank you.",joy
+L_d1_plants_talk,kuri,"[musing, half-joking] I talk to them sometimes. They never talk back…",think
+L_d1_plants_leave,kuri,"[quiet, slow] …but they never leave either.",neutral
+L_d1_chores_done,kuri,"[bright, quickly cheerful again] Hehe. The field's waiting for us!",joy
+L_d1_list_board,kuri,"[light, a little shy, matter-of-fact] Oh, and I keep a little list of everyday things on the board by the door — tidying up, watering the plants, the field, the sheep.",shy
+L_d1_list_help,kuri,"[warm, gentle, no pressure at all] If you ever have some free time, you could help with one or two. Only if you feel like it~",joy
+L_d1_mirror_found,kuri,"[delighted, breathless] My mirror! I've been looking everywhere for it! Thank you, Sunshine!",surprised
+L_d1_mirror_place,kuri,"[sweet, asking a small favour] Could you put it on the fireplace for now? We'll find it a proper home later.",joy
+L_d1_mirror_later,kuri,"[easygoing, light] I'll do it later.",fun
+L_d1_walk_go,kuri,"[excited, inviting] Come on, I'll show you the way!",joy
+L_d1_sheep,kuri,"[proud, affectionate] And these are my sheep!",joy
+L_d1_sheep_cute,kuri,"[delighted, affectionate, a little giddy] The sheep are so cute!",joy
+L_d1_sheep_oops,kuri,"[sheepish, giggling] …Oh wait, the field's the other way. Hehe.",fun
+L_d1_till_nudge,kuri,"[encouraging, light] The hoe's by the seed table. Just a few swings is plenty!",fun
+L_d1_fert_nudge,kuri,"[helpful, light] The fertilizer's on the other side of the seed table~",fun
+L_d1_fert_untilled,kuri,"[playful, gentle correction] Till it first~",fun
+L_d1_sow_nudge,kuri,"[sweet, hopeful] Carrots and tomatoes, both on the seed table. I'd love to have both!",joy
+L_d1_water_nudge,kuri,"[playful, conspiratorial] Just toss some water onto the soil — that counts!",fun
+L_d1_till,kuri,"[inviting, warm] The hoe's right next to the seed table. Want to try tilling? It makes the soil nice and soft.",joy
+L_d1_till_good,kuri,"[pleased] Look at that, nice and soft!",joy
+L_d1_sow,kuri,"[excited, fond] Seeds are on the seed table — carrots and tomatoes. Let's plant both! I love both.",joy
+L_d1_fert,kuri,"[light, cheerful] The fertilizer's on the other side. A little goes a long way!",fun
+L_d1_water,kuri,"[playful, matter-of-fact] The watering can's by the seed table too. Just toss it onto the soil — that counts!",fun
+L_d1_field_done,kuri,"[proud, beaming] Look! We did it. They'll be ready by tomorrow.",joy
+L_d1_free_intro,kuri,"[light, content, easygoing] That's the main work done! I'm going to look after the sheep for a while. Have a wander — and if you get bored, come find me~",joy
+L_d1_free_list,kuri,"[light, offhand, easygoing] The list on the board has a few small things, if you get bored.",fun
+L_d1_free_found,kuri,"[pleasantly surprised, happy] Oh! You came to find me~",surprised
+L_d1_free_invite,kuri,"[warm, cheerful, inviting] There you are! The sheep are all settled for the evening. Shall we head in for some tea?",joy
+L_d1_tea_nudge_kettle,kuri,"[patient, gentle] The kettle's sitting on the stove~",fun
+L_d1_tea_nudge_fill,kuri,"[patient, gentle] The tap's just by the stove. Hold the kettle under it~",fun
+L_d1_tea_nudge_stove,kuri,"[patient, gentle] The knob's on the front of the stove — turn it to the right~",fun
+L_d1_tea_nudge_pour,kuri,"[patient, gentle] The cups are on the table, right here with me~",fun
+L_d1_tea_nudge_give,kuri,"[soft, hopeful] I'm right here at the table~",shy
+L_d1_echo_found,kuri,"[soft, quietly happy] I'm glad you came looking for me.",shy
+L_d1_tea_home,kuri,"[calm, content] The sun's getting low. Let's head back inside.",think
+L_d1_echo_plants,kuri,"[fond, light] The plants by the window look so perky since you watered them.",joy
+L_d1_tea_ask,kuri,"[hesitant, hopeful, a little shy] Would you… make me some tea? I'd really like that.",shy
+L_d1_tea_kettle,kuri,"[gentle, guiding] The kettle's on the stove.",joy
+L_d1_tea_fill,kuri,"[gentle, guiding] Now let's fill it — the tap's right by the stove.",joy
+L_d1_tea_stove,kuri,"[gentle, guiding] Lovely. Back on the stove, then turn the knob to the right.",joy
+L_d1_tea_boil,kuri,"[cosy, playful] Now we wait for it to boil. It sings when it's ready~",fun
+L_d1_tea_pour,kuri,"[caring, soft] Could you pour it into a cup? Careful, it's hot.",joy
+L_d1_tea_bring,kuri,"[shy, happy] Is that for me?",shy
+L_d1_tea_taste,kuri,"[genuinely moved, soft] …Oh! This is lovely.",surprised
+L_d1_tea_honey,kuri,"[tender, smiling] Honey would make it perfect — but this is perfect too.",shy
+L_d1_tea_somewhere,kuri,"[warm, a little mysterious] There's somewhere I'd like to show you.",joy
+L_d1_graves_friends,kuri,"[quiet, a little evasive] …Friends. Good friends.",sad
+L_d1_graves_sora,kuri,"[warm, quietly grieving] She stayed till the very end. She was the kindest person I ever knew.",sad
+L_d1_graves_family,kuri,"[steady, quietly proud] My family's been on this farm for a long, long time. I'm the only one left to look after it.",think
+L_d1_graves_alone,kuri,"[soft, wistful] I like coming here. It makes me feel less alone.",sad
+L_d1_graves_today,kuri,"[gentle, warm] But I'm not sad. Not today. Today I have you.",shy
+L_d1_graves_glad,kuri,"[sincere, tender] I'm really glad you're here, Sunshine.",joy
+L_d1_stars_come,kuri,"[soft, inviting] There's room right here next to me~",shy
+L_d1_stars_look,kuri,"[soft, inviting, hushed] Look up… the sky's lovely tonight~",shy
+L_d1_stars_follow,kuri,"[hushed, excited] One more place. It's my favourite.",shy
+L_d1_stars_lie,kuri,"[soft, inviting, a little shy] Lie down with me?",shy
+L_d1_stars_names,kuri,"[playful, dreamy] See the bright one, just above the trees? I call it Biscuit. And the tiny one beside it is Crumb.",joy
+L_d1_stars_before,kuri,"[quiet, wondering] Do you ever feel like you've been somewhere before?",think
+L_d1_stars_hum,kuri,"[humming softly, a gentle lullaby] Mm-mm, mm-mm-mm… mm-mm…",shy
+L_d1_stars_glad,kuri,"[sincere, almost a whisper] I'm glad you came.",joy
+L_d1_stars_home,kuri,"[soft, content] Let's go home.",joy
+L_d1_goodnight,kuri,"[warm, a little sleepy] Sleep well, Sunshine. See you in the morning~",joy
+L_d2_chat_morning,kuri,"[light, breathing in the morning air] Smell that? The grass is still wet with dew.",joy
+L_d2_chat_basket,kuri,"[playful, teasing] I'd carry the basket, but I think you'd beat me there anyway~",fun
+L_d2_chat_birds,kuri,"[soft, a little shy] The birds are loud today. I think they're happy you're here too.",shy
+L_d2_wake_oh,kuri,"[pleasantly surprised, bright] Oh! You're up already!",surprised
+L_d2_wake_morning,kuri,"[warm, cheerful, a little sing-song] Good morning, Sunshine! Did you sleep well?",joy
+L_d2_wake_clothes,kuri,"[playful reminder, bright] Clothes!",fun
+L_d2_free_intro_am,kuri,"[bright, easygoing, trusting] Today I'll show you how to look after the sheep! I'll head over first — come find me whenever you like.",joy
+L_d2_free_list,kuri,"[light, gentle, no pressure] There are a few new things on the list today, if you feel like it.",shy
+L_d2_wake_pen,kuri,"[cheerful, trusting] Meet me at the sheep pen — you remember where it is!",joy
+L_d2_free_found_am,kuri,"[happy, warm, a little teasing] Oh, you came! The lambs were wondering where you were~",joy
+L_d2_free_invite_am,kuri,"[soft, gentle, inviting] There you are~ The lambs are so sweet this morning. Come and see them with me?",shy
+L_d2_sheep_call,kuri,"[calling cheerfully across the yard] Over here, Sunshine! By the sheep pen~",fun
+L_d2_sheep_fetch,kuri,"[relieved, warm] There you are! Come on, they're waiting for you.",joy
+L_d2_echo_found,kuri,"[soft, pleased] I hoped you'd come early. The lambs did too~",shy
+L_d2_sheep_fav,kuri,"[fond, beaming] This one's my favorite. She follows me everywhere.",joy
+L_d2_sheep_easy,kuri,"[soft, content, almost dreamy] Sheep are easy to love. They never wander off.",shy
+L_d2_sheep_field,kuri,"[excited, eager] Now — our field! I bet the carrots are ready.",joy
+L_d2_harvest_nudge,kuri,"[encouraging, light] Just grab them by the leaves and give a little tug~ Carrots and tomatoes!",fun
+L_d2_harvest_already,kuri,"[delighted, impressed, a little proud] You've already brought the harvest in? Look at you, Sunshine!",surprised
+L_d2_harvest_first,kuri,"[excited, proud, a little breathless] Our first harvest!",joy
+L_d2_echo_both,kuri,"[excited, specific, eager] Carrots and tomatoes, side by side… I've been dreaming about both since yesterday!",joy
+L_d2_harvest_water,kuri,"[encouraging, hopeful] Give them a little water first, then see if they're ready to come up~",fun
+L_d2_harvest_good,kuri,"[delighted, genuinely impressed] Look at the size of them! You grew these, Sunshine.",surprised
+L_d2_harvest_later,kuri,"[light, reassuring] Hmm, they need another night. Let's cook with what's in the pantry.",fun
+L_d2_harvest_kitchen,kuri,"[bright, eager] Let's take them to the kitchen!",joy
+L_d2_cook_nudge_chop,kuri,"[patient, gentle] The knife's right beside the board~",fun
+L_d2_cook_nudge_pot,kuri,"[patient, gentle] Into the pot on the stove — both of them~",fun
+L_d2_cook_nudge_stir,kuri,"[patient, gentle] Just a few slow circles with the ladle~",fun
+L_d2_cook_nudge_stove,kuri,"[patient, gentle] The knob on the front of the stove — to the right, like yesterday~",fun
+L_d2_cook_nudge_wash,kuri,"[patient, gentle] Two plates, by the sink. A quick rinse is plenty~",fun
+L_d2_cook_nudge_serve,kuri,"[soft, hopeful] One plate for you, one for me~",shy
+L_d2_lunch_come,kuri,"[soft, inviting] Come sit with me? The food's getting cold~",shy
+L_d2_cook_fridge,kuri,"[helpful, light] There's carrot and tomato in the fridge too~",fun
+L_d2_cook_intro,kuri,"[playful, warm] Lunch! I'll tell you each step — you do the cooking, and I'll be your assistant.",joy
+L_d2_cook_chop,kuri,"[gentle, guiding] Let's start by chopping them on the board here. Little pieces, so they cook fast.",joy
+L_d2_cook_chop_good,kuri,"[pleased] Oh, nice and even!",joy
+L_d2_cook_pot,kuri,"[gentle, guiding] Now into the pot — it's on the stove.",joy
+L_d2_cook_stove,kuri,"[warm, remembering] Then the knob to the right, just like the tea yesterday.",joy
+L_d2_cook_stir,kuri,"[light, guiding] Give it a little stir? The ladle's hanging right by the pot.",fun
+L_d2_cook_simmer,kuri,"[cosy, happy] Now we let it bubble. Smells good already~",fun
+L_d2_cook_wash,kuri,"[gentle, asking a small favour] While it cooks — could you rinse two plates for us? They're by the sink.",joy
+L_d2_cook_serve,kuri,"[soft, quietly happy] And now… two plates. One for you, one for me.",shy
+L_d2_cook_done,kuri,"[delighted, proud of them] Look at that! You made a real lunch, Sunshine.",surprised
+L_d2_lunch_taste,kuri,"[happy, mouth half full] Mm! The carrots are so sweet. I think they liked you.",joy
+L_d2_lunch_two,kuri,"[wistful, almost to herself] I haven't cooked for two in a long time.",think
+L_d2_lunch_while,kuri,"[quiet, correcting herself, a small pause] …Well. Not in a while.",neutral
+L_d2_lunch_more,kuri,"[bright again, quickly cheerful] Hehe. Eat up! There's plenty more in the pot.",joy
+L_d2_free_intro_pm,kuri,"[soft, a little sleepy, content] Mm… I'm a little tired. I think I'll rest in my study for a while. Make yourself at home~",shy
+L_d2_free_found_pm,kuri,"[sleepy, pleasantly surprised, warm] Oh — you came to get me? Hehe, I must have dozed off.",shy
+L_d2_free_invite_pm,kuri,"[soft, warm, gently inviting] There you are~ I rested longer than I meant to. Will you sit by the fire with me for a while?",shy
+L_d2_fire_come,kuri,"[soft, inviting] Come sit by the fire with me?",shy
+L_d2_fire_nudge_candle,kuri,"[soft, patient] There's a candle on the mantel, and matches right beside it~",shy
+L_d2_fire_nudge_fire,kuri,"[soft, patient] The fireplace too, if you don't mind? The logs are already in~",shy
+L_d2_fire_nudge_radio,kuri,"[soft, patient] The radio, too? It's just over there on the shelf~",shy
+L_d2_fire_evening,kuri,"[soft, a little wistful] The sun's going down already. Where does the day go?",think
+L_d2_fire_ask,kuri,"[hesitant, hopeful, a little shy] Could you light a candle? And the fireplace, too?",shy
+L_d2_fire_candle,kuri,"[soft, pleased] Mm. Lovely.",joy
+L_d2_fire_cosy,kuri,"[warm, settling in] There. Isn't that cosy?",shy
+L_d2_fire_radio,kuri,"[gentle, asking a small favour] One more thing — could you turn on the radio? I like a little music in the evening.",joy
+L_d2_radio_notthis,kuri,"[quiet, soft, a little tired] Oh, not this one…",neutral
+L_d2_radio_better,kuri,"[soft, content] There. That's better.",shy
+L_d2_talk_nice,kuri,"[soft, a little nervous, sincere] Can I tell you something? These two days have been… really nice.",shy
+L_d2_talk_mirror,kuri,"[fond, gently amused] You found my mirror on your very first morning. I'd given up on it, you know.",fun
+L_d2_talk_mirror_mantel,kuri,"[warm, pleased] And there it is, right on the mantel where you put it.",joy
+L_d2_talk_carrots,kuri,"[delighted, a little wondering] We planted carrots together, and today we ate them. That's never happened so fast before.",joy
+L_d2_talk_planted,kuri,"[dreamy, happy] We planted carrots together. I keep thinking about them growing out there in the dark.",joy
+L_d2_talk_tea,kuri,"[tender, a little shy] And the tea you made me. I still remember the first sip.",shy
+L_d2_talk_stars,kuri,"[playful, fond] And Biscuit and Crumb. You actually looked up to find them.",joy
+L_d2_talk_list,kuri,"[soft, confiding] I keep a little list in my head. Of everything we've done.",shy
+L_d2_talk_teatime,kuri,"[remembering, slow, warm] When I was little, we had tea every afternoon. Right here, by this fire.",think
+L_d2_talk_honey,kuri,[smiling at the memory] Someone always put too much honey in mine. I never said a word. I liked that they remembered.,fun
+L_d2_talk_lamb,kuri,"[tender, storytelling] And the first lamb I ever looked after — she couldn't stand. Her legs kept folding like paper.",joy
+L_d2_talk_lamb_night,kuri,"[soft, quietly moved] I sat with her the whole night. And in the morning she just… stood up. Wobbly, but she stood.",shy
+L_d2_talk_lamb_always,kuri,"[thoughtful, gentle, certain] I think that's when I decided I'd always look after things. So they'd never be alone.",think
+L_d2_talk_winter,kuri,"[quiet, wistful] It gets so quiet here in winter.",sad
+L_d2_talk_snow,kuri,"[soft, a little lonely] The snow covers the field, the sheep stay in, and the radio's the only one who talks.",sad
+L_d2_talk_cups,kuri,"[quiet, a small self-conscious laugh] Some days I'd set out two cups without thinking… and then put one back.",think
+L_d2_talk_used,kuri,"[light on the surface, sad underneath] You get used to it. …Mostly.",neutral
+L_d2_talk_someone,kuri,"[slow, careful, tender] Someone stayed with me once. For a very long time.",think
+L_d2_talk_radio_sleep,kuri,"[fond, a soft laugh] We'd listen to this radio until one of us fell asleep. It was usually her.",shy
+L_d2_talk_stayed,kuri,"[quiet, proud, holding on to it] She could have gone anywhere, you know. But she stayed.",think
+L_d2_talk_hill,kuri,"[very soft, calm, not crying] She's up on the hill now. With the flowers.",sad
+L_d2_talk_then_you,kuri,"[warm, the mood lifting] But then you came.",joy
+L_d2_talk_careful,kuri,"[sincere, admiring] You do the little things I ask, and you do them so carefully. Like they matter.",shy
+L_d2_talk_smiled,kuri,"[shy, sincere, almost whispered] I don't think I've smiled this much in a long time.",shy
+L_d2_talk_strange,kuri,"[embarrassed, a small laugh] …Sorry. That was a strange thing to say, wasn't it?",shy
+L_d2_talk_this,kuri,"[slow, savouring each word] The fire. The radio. You, right here.",think
+L_d2_talk_forever,kuri,"[soft, longing, completely sincere] If only it could stay like this forever.",shy
+L_d2_talk_sentimental,kuri,"[light again, a little embarrassed] …Hehe. Listen to me. The fire's making me sentimental.",joy
+L_d2_talk_thanks,kuri,"[warm, quiet, heartfelt] Thank you for tonight, Sunshine.",shy
+L_d2_leave_graves,kuri,"[sleepy, gentle, matter-of-fact] Mm… I'm going to visit the graves on the hill. You go on to bed, okay?",joy
+L_d2_leave_goodnight,kuri,"[soft, fond] I like to say goodnight to them. Don't wait up~",shy
+L_d2_caught_what,kuri,"[very quiet, flat, completely still] …What are you doing in here?",neutral
+L_d2_caught_late,kuri,"[calm, serious, no smile at all] It's late. You should be asleep.",neutral
+L_d2_return_room,kuri,"[soft, sleepy, teasing] Oh — still up? Into bed with you, sleepyhead~",fun
+L_d2_caught_hall,kuri,"[gentle, a little surprised, soft] Sunshine? It's so late. Off to bed, okay?",surprised
+L_d2_caught_watch,kuri,"[soft but flat, watching closely] Go on. I'll wait.",neutral
+L_d2_goodnight_soft,kuri,"[whispering, tender, careful not to wake them] Goodnight, Sunshine.",shy
