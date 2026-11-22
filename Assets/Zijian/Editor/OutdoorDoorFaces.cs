@@ -45,7 +45,7 @@ public static partial class OutdoorStructureBuilder
         }
         var pedestal=gates.Find("Test Key Pedestal");pedestal.localPosition=new Vector3(1.8f,.45f,52.5f);
         var home=Group("Farm Key Spawn",gates);home.localPosition=new Vector3(1.8f,1.13f,52.5f);
-        var key=gates.Find("Front Door Test Key");key.SetPositionAndRotation(home.position,home.rotation);
+        var key=gates.Find("GateKey_Front");key.SetPositionAndRotation(home.position,home.rotation);
         key.gameObject.AddComponent<FarmKeyRespawn>().Configure(home);
         Physics.SyncTransforms();Validate();ValidateHouseReservation();ValidateExteriorMaze();AuditWallSealing();ValidateTunnelsAndScreens();
         foreach(var gate in gates.GetComponentsInChildren<FarmGateLock>())

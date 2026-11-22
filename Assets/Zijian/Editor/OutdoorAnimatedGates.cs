@@ -62,7 +62,7 @@ public static partial class OutdoorStructureBuilder
     static void ClearKeyFromDoorSwing(Transform farm)
     {
         var group=farm.Find("Locked Tunnel Gates");
-        foreach(string name in new[]{"Test Key Pedestal","Farm Key Spawn","Front Door Test Key"})
+        foreach(string name in new[]{"Test Key Pedestal","Farm Key Spawn","GateKey_Front"})
         {var t=group.Find(name);var p=t.localPosition;p.x=2.8f;t.localPosition=p;}
         var front=group.GetComponentsInChildren<FarmGateLock>().Single(g=>g.Rule==FarmGateLock.GateRule.FrontKey);
         var door=front.Barrier.GetComponent<BoxCollider>();var pedestal=group.Find("Test Key Pedestal").GetComponent<BoxCollider>();

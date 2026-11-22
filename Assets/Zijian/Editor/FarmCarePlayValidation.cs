@@ -1,8 +1,6 @@
 using System;
 using System.Linq;
 using UnityEngine.AI;
-using UnityEngine.InputSystem;
-using UnityEngine.InputSystem.LowLevel;
 using TMPro;
 using Yunfan;
 using UnityEditor;
@@ -189,43 +187,6 @@ public static class FarmCarePlayValidation
         return item;
     }
 
-    static System.Collections.IEnumerator VerifyDesktopClick(FarmCare farm)
-    {
-        // Use a separate frame from the XR selection and inject a real mouse state transition.
-        yield return null;
-        var control = farm.GetComponentInChildren<FarmDayButton>();
-        var button = control.transform.Find("Next day");
-        var original = Camera.main;
-        if (original) original.tag = "Untagged";
-        var camera = new GameObject("Day control validation camera").AddComponent<Camera>();
-        camera.tag = "MainCamera";
-        camera.transform.SetPositionAndRotation(button.position - button.forward, button.rotation);
-        var mouse = InputSystem.AddDevice<Mouse>();
-        var state = new MouseState { position = camera.WorldToScreenPoint(button.position) };
-        InputSystem.QueueStateEvent(mouse, state);
-        InputSystem.Update();
-        control.SendMessage("Update");
-        int day = farm.Day;
-        InputSystem.QueueStateEvent(mouse, state.WithButton(MouseButton.Left));
-        InputSystem.Update();
-        control.SendMessage("Update");
-        control.SendMessage("Update");
-        try
-        {
-            Require(farm.Day == day + 1, "Desktop mouse click advances the farm day once");
-            InputSystem.RemoveDevice(mouse);
-            if (original) original.tag = "MainCamera";
-            UnityEngine.Object.Destroy(camera.gameObject);
-            Debug.Log("FARM_DESKTOP_DAY_PASS: mouse click on the roadside button advanced one day.");
-            EditorApplication.Exit(0);
-        }
-        catch (Exception e)
-        {
-            Debug.LogException(e);
-            EditorApplication.Exit(1);
-        }
-    }
-
     static void VerifyExpandedPen(FarmCare farm)
     {
         var root = farm.transform.root;
@@ -282,10 +243,13 @@ public static class FarmCarePlayValidation
         var approach = entry - root.forward * 1.4f + root.up;
         Require(!Physics.SphereCast(approach, .32f, root.forward, out _, 2.4f, ~0, QueryTriggerInteraction.Ignore),
             "Animal gate admits a person from the road");
-        for (float x = ground.min.x + .5f; x < ground.max.x; x += 1f)
-            for (float z = ground.min.z + .5f; z < ground.max.z; z += 1f)
-                Require(!NavMesh.SamplePosition(new Vector3(x, ground.max.y, z), out _, .18f, NavMesh.AllAreas),
-                    "Animal yard excluded from the outdoor NavMesh");
+        var road = root.TransformPoint(new Vector3(14, 0, 57.4f));
+        var inside = root.TransformPoint(new Vector3(14, 0, 63));
+        var penRoute = new NavMeshPath();
+        Require(NavMesh.SamplePosition(road, out var from, .4f, NavMesh.AllAreas) &&
+            NavMesh.SamplePosition(inside, out var to, .4f, NavMesh.AllAreas) &&
+            NavMesh.CalculatePath(from.position, to.position, NavMesh.AllAreas, penRoute) &&
+            penRoute.status == NavMeshPathStatus.PathComplete, "NPC can enter the animal yard from the road");
     }
 
     static void VerifyAnimalMotion(FarmCare farm)
@@ -551,7 +515,8 @@ public static class FarmCarePlayValidation
             ExpectHint("Already fertilized. Try another bed.");
             HandHarvest(beds[1], direct);
             ExpectHint("Fertilized. Pick tomorrow.");
-            Press(farm, "Next day");
+            Require(!farm.transform.Find("Day control/Next day").gameObject.activeInHierarchy, "Manual day button must be hidden");
+            GameEvents.Raise("day_tick:2");
             Require(SoilColor(bed) == dry && SoilColor(beds[5]) == prepared, "Beds dry at dawn");
             Require(calendar.text.StartsWith("DAY 2"), "Day on road control");
             HandHarvest(bed, direct);
@@ -695,8 +660,8 @@ public static class FarmCarePlayValidation
             VerifyNoteInk(note);
             Debug.Log("FARM_LEARNING_PASS: eight spatial hints, three ordered unlocks and roadside skill counts across days.");
             Debug.Log("FARM_CARE_MODELS_PASS: log harvest, shelf timber, compost, wilt and recovery, day advancement and animated animal bones.");
-            Debug.Log("FARM_CARE_PLAY_PASS: exposed grab targets, roadside day button, direct-hand harvest, portable kitchen ingredients, four gravity drops, settled poses, re-grabs, single-level shelves, west fertilizer, decorative trees, carrot and tomato packets, matching harvests, real physics contacts, one-touch tilling, raised furrows, reusable watering can, exact stock consumption, invalid soil, watered days, harvest, direct mining and shelter repair.");
-            farm.StartCoroutine(VerifyDesktopClick(farm));
+            Debug.Log("FARM_CARE_PLAY_PASS: exposed grab targets, story-driven day change, direct-hand harvest, portable kitchen ingredients, four gravity drops, settled poses, re-grabs, single-level shelves, west fertilizer, decorative trees, carrot and tomato packets, matching harvests, real physics contacts, one-touch tilling, raised furrows, reusable watering can, exact stock consumption, invalid soil, watered days, harvest, direct mining and shelter repair.");
+            EditorApplication.Exit(0);
         }
         catch (Exception e)
         {
@@ -705,4 +670,3 @@ public static class FarmCarePlayValidation
         }
     }
 }
-

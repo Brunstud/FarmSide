@@ -28,7 +28,7 @@ public static partial class OutdoorStructureBuilder
         var lockColor=Mat("Gate Lock Red",new Color(.55f,.1f,.08f));
         // The test key is reachable from Main's current outside spawn.
         Box("Test Key Pedestal",new Vector3(1.8f,.45f,46.8f),new Vector3(.65f,.9f,.65f),wood,group);
-        var key=Group("Front Door Test Key",group);key.localPosition=new Vector3(1.8f,1.13f,46.8f);
+        var key=Group("GateKey_Front",group);key.localPosition=new Vector3(1.8f,1.13f,46.8f);
         Box("Key Stem",new Vector3(0,-.1f,0),new Vector3(.025f,.23f,.025f),brass,key,false);
         for(int i=0;i<12;i++)
         {
