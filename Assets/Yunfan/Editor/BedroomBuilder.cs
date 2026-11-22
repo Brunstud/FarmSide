@@ -250,9 +250,11 @@ namespace Yunfan.EditorTools
             tracker.tasks = new List<TaskEntry>
             {
                 new TaskEntry { id = "read_list", label = "Find this list" },
-                new TaskEntry { id = "bedroom_light", label = "Turn on the light" },
-                new TaskEntry { id = "get_dressed", label = "Put on your work clothes (wardrobe)" },
-                new TaskEntry { id = "kitchen_day1", label = "Kitchen chores (list on the fridge)" },
+                new TaskEntry { id = "get_dressed", label = "Put on your work clothes" },
+                new TaskEntry { id = "sweep_dust", label = "Sweep up 3 dust piles" },
+                new TaskEntry { id = "clean_window", label = "Clean the window" },
+                new TaskEntry { id = "bedroom_light", label = "Light on (optional)", optional = true },
+                new TaskEntry { id = "water_houseplant", label = "Water plant (optional)", optional = true },
             };
             tracker.allDoneEvent = "task_done:indoor_day1";
             tracker.allDoneMessage = "All done! Go and find her outside.";
@@ -294,6 +296,7 @@ namespace Yunfan.EditorTools
             take.taskGroup = DayGroup;
             take.taskId = "get_dressed";
             take.consume = true;
+            take.daily = true;
             take.message = "You put on your work clothes.";
             take.feedback = Feedback(clothes.transform, "DressFeedback", Vector3.zero, "sfx_done");
             Tutorial(clothes, "work_clothes", "Pick up your work clothes to get changed.", new Vector3(0f, 0.25f, 0.25f), true);
@@ -358,7 +361,7 @@ namespace Yunfan.EditorTools
             tracker.tasks = new List<TaskEntry>
             {
                 new TaskEntry { id = "clue_tea_warning", label = "Scratched above the bed: DON'T DRINK THE TEA" },
-                new TaskEntry { id = "clue_mirror_note", label = "Mirror note: third shelf, the red book" },
+                new TaskEntry { id = "clue_mirror_note", label = "Mirror note: third shelf, the red book", signal = "clue:mirror_card" },
                 new TaskEntry { id = "clue_diary", label = "The old diary" },
             };
             tracker.allDoneEvent = "task_done:clues_all";
@@ -423,6 +426,7 @@ namespace Yunfan.EditorTools
             sw.bulb = bulb.GetComponent<Renderer>();
             sw.taskGroup = DayGroup;
             sw.taskId = "bedroom_light";
+            sw.onSignal = "light_on:bedroom";
             Tutorial(button.gameObject, "poke_switch", "Push the switch with your fingertip to turn on the light.", new Vector3(-0.12f, 0.2f, 0f));
 
             // bedside lamp on the nightstand, button on the table top beside it
@@ -438,7 +442,9 @@ namespace Yunfan.EditorTools
             var ls = lampButton.gameObject.AddComponent<LightSwitch>();
             ls.lamp = lampLight;
             ls.bulb = lampBulb.GetComponent<Renderer>();
-            ls.taskId = "";
+            ls.taskGroup = DayGroup;
+            ls.taskId = "bedroom_light";
+            ls.onSignal = "light_on:bedroom";
             Tutorial(lampButton.gameObject, "poke_button", "Push the red button with your fingertip to switch the lamp.", new Vector3(0.1f, 0.25f, -0.1f));
         }
 
@@ -489,6 +495,7 @@ namespace Yunfan.EditorTools
             grab.trackRotation = false;
             grab.throwOnDetach = false;
             grab.useDynamicAttach = true;
+            door.AddComponent<NPCDoorSensor>();
             Tutorial(door, "room_door", "Grab the door and pull or push it open.", new Vector3(-0.2f, 1.45f, width - 0.1f), true);
         }
 

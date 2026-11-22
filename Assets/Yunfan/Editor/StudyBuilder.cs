@@ -190,6 +190,9 @@ namespace Yunfan.EditorTools
             keyLock.taskGroup = "";
             keyLock.taskId = "";
             keyLock.openEvent = "anomaly:study_opened";
+            keyLock.tamperEvent = "door_tamper:study_door";
+            // she lets herself in even while it's locked for the player
+            door.AddComponent<NPCDoorSensor>();
             keyLock.insertFeedback = Feedback(keyhole.transform, "KeyFeedback", Vector3.zero, "sfx_click");
             keyLock.openFeedback = Feedback(keyhole.transform, "UnlockFeedback", Vector3.zero, "sfx_unlock");
             Tutorial(keyhole, "study_lock", "Locked. Touch the keyhole with the key, then push the handle down.", new Vector3(-0.25f, 0.35f, 0f));
@@ -434,7 +437,7 @@ namespace Yunfan.EditorTools
             tracker.title = "Way out";
             tracker.tasks = new List<TaskEntry>
             {
-                new TaskEntry { id = "read_map", label = "Read the small print" },
+                new TaskEntry { id = "read_map", label = "Read the small print", signal = "clue:safe_note" },
                 new TaskEntry { id = "restore_power", label = "Fuse in, lights on" },
                 new TaskEntry { id = "get_gate_key", label = "Take the gate key" },
             };

@@ -3,8 +3,8 @@ using UnityEngine.XR.Interaction.Toolkit.Interactables;
 
 namespace Yunfan
 {
-    // Grip the pillow to sleep. Only works at night after the day's indoor chores;
-    // otherwise it explains why. We only raise the event, Main's TimeRules moves the clock.
+    // Grip the pillow: every time it raises player_in_bed:<day>, the story decides whether you sleep.
+    // The old day 1 event is still raised once, at night after the indoor chores.
     [RequireComponent(typeof(XRSimpleInteractable))]
     public class Bed : MonoBehaviour
     {
@@ -39,22 +39,11 @@ namespace Yunfan
         void TrySleep()
         {
             TutorialPopup.CompleteFor(this);
-            if (slept)
-            {
-                HintPanel.Toast("You can't get back to sleep now.", transform.position);
-                return;
-            }
-            if (!choresDone)
-                HintPanel.Toast("You can't sleep yet. Today's list is in the dresser drawer.", transform.position);
-            else if (!IsNight())
-                HintPanel.Toast("It's still daytime. Go and help her outside first.", transform.position);
-            else
-            {
-                slept = true;
-                if (sleepFeedback != null) sleepFeedback.Play();
-                HintPanel.Toast("Good night...", transform.position, false);
-                GameEvents.Raise(sleepEvent);
-            }
+            if (sleepFeedback != null) sleepFeedback.Play();
+            GameEvents.Raise("player_in_bed:" + TaskTracker.Day);
+            if (slept || !choresDone || !IsNight()) return;
+            slept = true;
+            GameEvents.Raise(sleepEvent);
         }
     }
 }

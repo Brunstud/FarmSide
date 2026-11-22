@@ -15,6 +15,7 @@ namespace Yunfan.EditorTools
         const string PortraitTexture = "Assets/Yunfan/Textures/Portrait.jpg";
         static readonly string[] OtherRooms = { "Assets/Yunfan/Prefabs/Kitchen.prefab", "Assets/Yunfan/Prefabs/Bedroom.prefab" };
         const string DayGroup = "day2";
+        const string ChoreGroup = "day1";   // the list in the bedroom drawer
         const string ClueGroup = "clues";
 
         // Room interior: x -7.3..1.15, z -5.8..-0.1. Front door at x 0 (south), kitchen door at z -3 (east),
@@ -249,8 +250,8 @@ namespace Yunfan.EditorTools
             mb.feedback = Feedback(box.transform, "TakeFeedback", Vector3.zero, "sfx_click");
             Tutorial(box, "matchbox", "Grab the matchbox to pull out a match, then strike the match down the rough side of the box.", new Vector3(0.1f, 0.28f, 0f), true);
 
-            Candle("Candle_A", new Vector3(MantelX, MantelY, FireZ - 0.15f));
-            Candle("Candle_B", new Vector3(MantelX, MantelY, FireZ + 0.5f));
+            Candle("Candle_A", "candle_lit:candle_1", new Vector3(MantelX, MantelY, FireZ - 0.15f));
+            Candle("Candle_B", "candle_lit:candle_2", new Vector3(MantelX, MantelY, FireZ + 0.5f));
 
             // Written backwards, leaning on the chimney breast. Only the hand mirror makes sense of it.
             var note = new GameObject("MirrorNote");
@@ -273,7 +274,7 @@ namespace Yunfan.EditorTools
             noteTarget = note.transform;
         }
 
-        static void Candle(string name, Vector3 pos)
+        static void Candle(string name, string signal, Vector3 pos)
         {
             var c = Root(name, living, pos, 0f);
             Prim(PrimitiveType.Cylinder, "Holder", c.transform, new Vector3(0f, 0.004f, 0f), new Vector3(0.075f, 0.004f, 0.075f), matBrass, 0);
@@ -295,6 +296,7 @@ namespace Yunfan.EditorTools
             f.igniteFeedback = Feedback(wick.transform, "IgniteFeedback", Vector3.zero, "sfx_ignite");
             f.taskGroup = DayGroup;
             f.taskId = "light_candle";
+            f.litSignal = signal;
         }
 
         // ------------------------------------------------------------- portrait
@@ -373,6 +375,19 @@ namespace Yunfan.EditorTools
             hm.foundFeedback = Feedback(mt, "FoundFeedback", Vector3.zero, "sfx_ding");
             Tutorial(mirror, "hand_mirror", "A hand mirror. Hold it so you can see backwards writing in the glass.", new Vector3(0f, 0.3f, 0f));
             mirror.GetComponent<TutorialPopup>().distance = 2.5f;
+
+            // putting the mirror on the mantel
+            var shelf = new GameObject("MirrorSpot");
+            shelf.transform.SetParent(living, false);
+            shelf.transform.position = new Vector3(-6.825f, MantelY + 0.15f, FireZ);
+            var shelfBox = shelf.AddComponent<BoxCollider>();
+            shelfBox.isTrigger = true;
+            shelfBox.size = new Vector3(0.25f, 0.3f, 1.8f);
+            var spot = shelf.AddComponent<PlaceSpot>();
+            spot.item = mirror.GetComponent<Rigidbody>();
+            spot.signal = "item_placed:hand_mirror@fireplace";
+            spot.taskGroup = "";
+            spot.taskId = "";
             mirror.SetActive(false);
 
             Dust("Dust_Clock", new Vector3(-2.0f, 0f, -1.3f), null);
@@ -405,9 +420,11 @@ namespace Yunfan.EditorTools
             var c = root.AddComponent<Cleanable>();
             c.scrubZone = zone;
             c.dirt = mound.GetComponent<Renderer>();
-            c.taskGroup = DayGroup;
+            c.taskGroup = ChoreGroup;
             c.taskId = "sweep_dust";
+            c.daily = true;
             c.reveal = reveal;
+            c.revealSignal = "item_found:hand_mirror";
             c.revealMessage = "Something was lying under the dust...";
         }
 
@@ -455,7 +472,7 @@ namespace Yunfan.EditorTools
             var c = pane.AddComponent<Cleanable>();
             c.scrubZone = zone;
             c.dirt = fog.GetComponent<Renderer>();
-            c.taskGroup = DayGroup;
+            c.taskGroup = ChoreGroup;
             c.taskId = "clean_window";
             c.wetMessage = "The glass is wet. Now wipe it with the cloth.";
 
@@ -531,7 +548,7 @@ namespace Yunfan.EditorTools
             plant.leaves = leaves;
             plant.dropLeaves = Loop(soil.transform, "WiltLoop", Vector3.zero, null, 0f, falling);
             plant.doneFeedback = Feedback(soil.transform, "WateredFeedback", Vector3.zero, "sfx_done");
-            plant.taskGroup = DayGroup;
+            plant.taskGroup = ChoreGroup;
             plant.taskId = "water_houseplant";
         }
 
@@ -558,7 +575,7 @@ namespace Yunfan.EditorTools
             radio.dial = Prim(PrimitiveType.Sphere, "DialLight", g, new Vector3(b.max.x + 0.002f, b.max.y - 0.03f, b.center.z), Vector3.one * 0.018f, matBulb, 0).GetComponent<Renderer>();
             radio.taskGroup = DayGroup;
             radio.taskId = "tune_radio";
-            Tutorial(radio.power.gameObject, "radio", "Push the red button to switch the radio on, then the white one to change the station.", new Vector3(0.15f, 0.3f, 0f));
+            Tutorial(radio.power.gameObject, "radio", "Push the red button to switch the radio on. The white one changes the station.", new Vector3(0.15f, 0.3f, 0f));
         }
 
         // ------------------------------------------------- bookshelf and secret
@@ -721,21 +738,18 @@ namespace Yunfan.EditorTools
             text.color = new Color(0.12f, 0.10f, 0.08f);
             text.alignment = TextAlignmentOptions.TopLeft;
             text.textWrappingMode = TextWrappingModes.Normal;
-            text.text = "<b>Day 2 - Living room</b>";
+            text.text = "<b>Day 2 - Evening</b>";
             var tracker = note.AddComponent<TaskTracker>();
             tracker.groupId = DayGroup;
-            tracker.title = "Day 2 - Living room";
+            tracker.title = "Day 2 - Evening";
             tracker.tasks = new List<TaskEntry>
             {
+                new TaskEntry { id = "light_candle", label = "Light a candle on the mantel" },
                 new TaskEntry { id = "light_fire", label = "Light the fireplace" },
-                new TaskEntry { id = "light_candle", label = "Light a candle" },
-                new TaskEntry { id = "sweep_dust", label = "Sweep up the dust (3 piles)" },
-                new TaskEntry { id = "clean_window", label = "Clean the window" },
-                new TaskEntry { id = "water_houseplant", label = "Water the big plant" },
                 new TaskEntry { id = "tune_radio", label = "Put the radio on" },
             };
             tracker.allDoneEvent = "task_done:indoor_day2";
-            tracker.allDoneMessage = "All done! Go and find her outside.";
+            tracker.allDoneMessage = "All done. Sit with her by the fire.";
             tracker.board = text;
             tracker.tick = Feedback(note.transform, "TickFeedback", Vector3.zero, "sfx_done");
 
