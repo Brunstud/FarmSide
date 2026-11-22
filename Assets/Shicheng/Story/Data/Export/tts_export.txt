@@ -274,3 +274,9 @@ L_d2_return_room|[soft, sleepy, teasing] Oh — still up? Into bed with you, sle
 L_d2_caught_hall|[gentle, a little surprised, soft] Sunshine? It's so late. Off to bed, okay?
 L_d2_caught_watch|[soft but flat, watching closely] Go on. I'll wait.
 L_d2_goodnight_soft|[whispering, tender, careful not to wake them] Goodnight, Sunshine.
+L_d1_talk_graves_farm|[soft, content] The farm's quiet in the evenings. I never get tired of it.
+L_d1_talk_graves_land|[warm, a little shy] This land has been good to my family. I'd like to be good to it too.
+L_d1_talk_stars_night|[hushed, happy] The stars are best on a night like this. Clear and close.
+L_d1_talk_stars_like|[warm, hopeful] I hope you like it here. I like the farm most at night.
+L_d1_talk_home_thanks|[sincere, soft] Thank you for helping today. It meant a lot.
+L_d1_talk_home_tomorrow|[warm, drowsy, hopeful] I hope tomorrow we can do it all again, together.

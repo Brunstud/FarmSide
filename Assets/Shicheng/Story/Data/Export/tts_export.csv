@@ -275,3 +275,9 @@ L_d2_return_room,kuri,"[soft, sleepy, teasing] Oh — still up? Into bed with yo
 L_d2_caught_hall,kuri,"[gentle, a little surprised, soft] Sunshine? It's so late. Off to bed, okay?",surprised
 L_d2_caught_watch,kuri,"[soft but flat, watching closely] Go on. I'll wait.",neutral
 L_d2_goodnight_soft,kuri,"[whispering, tender, careful not to wake them] Goodnight, Sunshine.",shy
+L_d1_talk_graves_farm,kuri,"[soft, content] The farm's quiet in the evenings. I never get tired of it.",think
+L_d1_talk_graves_land,kuri,"[warm, a little shy] This land has been good to my family. I'd like to be good to it too.",shy
+L_d1_talk_stars_night,kuri,"[hushed, happy] The stars are best on a night like this. Clear and close.",shy
+L_d1_talk_stars_like,kuri,"[warm, hopeful] I hope you like it here. I like the farm most at night.",joy
+L_d1_talk_home_thanks,kuri,"[sincere, soft] Thank you for helping today. It meant a lot.",shy
+L_d1_talk_home_tomorrow,kuri,"[warm, drowsy, hopeful] I hope tomorrow we can do it all again, together.",joy
