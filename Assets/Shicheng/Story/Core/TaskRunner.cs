@@ -78,6 +78,9 @@ namespace FarmSide.Story
         /// <summary>Label for logs and the overlay (P2: "story" / "reaction" / "routine").</summary>
         public string Name = "runner";
 
+        /// <summary>D3-B: the director this runner belongs to (null for a standalone runner); the chase step uses it.</summary>
+        public Director Owner { get; internal set; }
+
         /// <summary>P2: a graceful pause was requested and waits for the current step (e.g. a line) to finish.</summary>
         public bool PausePending { get; private set; }
         double pauseDeadline;

@@ -182,7 +182,8 @@ namespace FarmSide.Finale
             deaths.Add(round);
             rounds.Add(round);
             // Every death inside the Finale is a Finale death for the identity system (new name, grave, C robot).
-            SunshineRegistry.RecordDeath(FarmSide.Story.Identity.DeathCause.Finale);
+            // D3-A: through the single death entry (dedupe); the Finale keeps its own checkpoint retry.
+            FarmSide.Story.Identity.DeathCoordinator.Die(FarmSide.Story.Identity.DeathCause.Finale);
             return round;
         }
 

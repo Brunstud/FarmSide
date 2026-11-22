@@ -1,4 +1,5 @@
 using System.Collections;
+using FarmSide.Story;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -22,6 +23,8 @@ using UnityEngine.AI;
 ///   IsRunning (bool)  P0: gait Run and far enough from the goal (Walk &lt;-&gt; Run transitions).
 ///   RunSpeed  (float) P0: Run playback rate (0.8-1.25). With root motion this alone sets the running speed.
 ///   Added by FarmSide/Tools/Build/NPC/Add Run To Locomotion Animator; without them SetGait(Run) walks (warned once).
+///   IsJogging (bool) / JogSpeed (float) D3-B: gait Jog (chase tiers 1-3). Added by Add Jog To Locomotion Animator;
+///                     without them Jog plays the Run state at the jog rate (warned once).
 /// </summary>
 [RequireComponent(typeof(NavMeshAgent))]
 public class NPCMotor : MonoBehaviour
@@ -69,6 +72,10 @@ public class NPCMotor : MonoBehaviour
     [Tooltip("Seconds for the playback rate to follow its target (smooth, no jumps).")]
     public float rateDamping = 0.3f;
 
+    [Header("Movement feel (M1-lite: stop at point, doors, follow)")]
+    [Tooltip("One place for the final turn at a point, the door flow and the follow distance.")]
+    public NpcMoveTuning tuning = new NpcMoveTuning();
+
     [Header("Smoothing")]
     [Tooltip("Time constant (s) smoothing the root-motion speed. Hides speed jumps where the StartWalk / Walk / StopWalk " +
              "clips meet. 0 = off. Larger = smoother but slightly more foot slip during the blend.")]
@@ -81,7 +88,7 @@ public class NPCMotor : MonoBehaviour
     public string speedParam = "Speed";
 
     /// <summary>P0: locomotion gait. Run plays the Run state of the locomotion animator (root motion, no In Place clip).</summary>
-    public enum Gait { Walk, Run }
+    public enum Gait { Walk, Run, Jog }
 
     [Header("Running (P0)")]
     public string isRunningParam = "IsRunning";
@@ -105,10 +112,56 @@ public class NPCMotor : MonoBehaviour
     int isRunningHash, runSpeedHash;
     bool hasIsRunningParam, hasRunSpeedParam, warnedNoRun;
 
-    /// <summary>P0: switch gait. speed &lt;= 0 keeps the current run multiplier; otherwise clamped to 0.8-1.25.</summary>
+    [Header("Jogging (D3-B)")]
+    public string isJoggingParam = "IsJogging";
+    public string jogSpeedParam = "JogSpeed";
+    [Tooltip("Jog playback multiplier (root motion scales with it). Without a Jog state, Jog plays Run at this rate.")]
+    public float jogSpeed = 1f;
+    [Tooltip("Agent speed while jogging (m/s); only moves the body when root motion is off.")]
+    public float jogAgentSpeed = 2.4f;
+
+    /// <summary>D3-B: playback range the chase may use (wider than the story's 0.8-1.25 run range).</summary>
+    public const float MinChaseRate = 0.6f, MaxChaseRate = 1.6f;
+
+    /// <summary>True while the Jog state is requested from the Animator this frame.</summary>
+    public bool IsJogging { get; private set; }
+    /// <summary>True when the Animator has the IsJogging parameter.</summary>
+    public bool CanJog => hasIsJoggingParam;
+
+    int isJoggingHash, jogSpeedHash;
+    bool hasIsJoggingParam, hasJogSpeedParam, warnedNoJog;
+    float turnScale = 1f, fastToWalkOverride = -1f;
+
+    /// <summary>D3-B: current turn speed multiplier (1 = normal).</summary>
+    public float TurnSpeedScale => turnScale;
+
+    /// <summary>
+    /// D3-B chase tuning: turn speed multiplier (1 = normal) and the distance to the goal under which Run / Jog drop to
+    /// Walk (&lt; 0 = <see cref="runToWalkDistance"/>). SetChaseTuning(1, -1) restores the normal values.
+    /// </summary>
+    public void SetChaseTuning(float turnSpeedScale, float fastToWalkDistance)
+    {
+        turnScale = Mathf.Clamp(turnSpeedScale, 0.1f, 2f);
+        fastToWalkOverride = fastToWalkDistance;
+    }
+
+    /// <summary>D3-B: gait with a playback rate in the chase range (0.6-1.6). Walk ignores the rate.</summary>
+    public void SetGaitRate(Gait gait, float rate)
+    {
+        rate = Mathf.Clamp(rate, MinChaseRate, MaxChaseRate);
+        if (gait == Gait.Jog) jogSpeed = rate;
+        else if (gait == Gait.Run) runSpeed = rate;
+        SetGait(gait);
+    }
+
+    /// <summary>P0: switch gait. speed &lt;= 0 keeps the current multiplier; otherwise clamped to 0.8-1.25 (Jog: jogSpeed, else runSpeed).</summary>
     public void SetGait(Gait gait, float speed = -1f)
     {
-        if (speed > 0f) runSpeed = Mathf.Clamp(speed, MinRunSpeed, MaxRunSpeed);
+        if (speed > 0f)
+        {
+            if (gait == Gait.Jog) jogSpeed = Mathf.Clamp(speed, MinRunSpeed, MaxRunSpeed);
+            else runSpeed = Mathf.Clamp(speed, MinRunSpeed, MaxRunSpeed);
+        }
         if (gait == CurrentGait) return;
         CurrentGait = gait;
         if (gait == Gait.Run && animator != null && parametersRead && !hasIsRunningParam && !warnedNoRun)
@@ -116,6 +169,15 @@ public class NPCMotor : MonoBehaviour
             warnedNoRun = true;
             Debug.LogWarning($"[NPCMotor] {name}: Animator has no '{isRunningParam}' bool, so she walks. Run 'FarmSide/Tools/Build/NPC/Add Run To Locomotion Animator'.");
         }
+        if (gait == Gait.Jog) WarnNoJog();
+    }
+
+    void WarnNoJog()
+    {
+        if (animator == null || !parametersRead || hasIsJoggingParam || warnedNoJog) return;
+        warnedNoJog = true;
+        Debug.LogWarning($"[NPCMotor] {name}: Animator has no '{isJoggingParam}' bool, so Jog plays Run at the jog rate. " +
+                         "Import Mixamo 'Jog Forward' (not In Place) into Assets/Shicheng/Animations and run 'FarmSide/Tools/Build/NPC/Add Jog To Locomotion Animator'.");
     }
 
     bool parametersRead;
@@ -134,6 +196,23 @@ public class NPCMotor : MonoBehaviour
 
     Transform faceTarget;
     Vector3 faceDirection;
+    bool hasFaceDirection;
+
+    // M1-lite #009: arrival at a behaviour point (a via point never arms it).
+    readonly FinalTurn finalTurn = new FinalTurn();
+    bool arrivalArmed, viaGoal, forceControlledTurn;
+    // Arrival latch (anti ping-pong): she braked once for the current behaviour point; count automatic restarts.
+    bool brakedOnce, arrivalSettledLogged;
+    int arrivalRestarts;
+    string goalLabel = "";
+    // A static goal (behaviour point): its destination jump on GoTo is not "a moving goal" for this long (s).
+    float goalSettleUntil, lastDestinationTime;
+    // Braked past the brake point (remaining < brakeDistance at brake start): stop dead, no root motion from the stop clip.
+    bool hardStop;
+    public const float GoalSettleSeconds = 1f, DestinationJitter = 0.05f;
+    float clipTurnTime;
+    readonly NpcDoorGate doorGate = new NpcDoorGate();
+    float restartMarginOverride = -1f;
     int speedHash, isMovingHash, walkSpeedHash, turnHash;
     bool hasSpeedParam, hasIsMovingParam, hasWalkSpeedParam, hasTurnParam;
     int currentTurn;   // -1 turning left, +1 turning right, 0 not turning
@@ -182,6 +261,12 @@ public class NPCMotor : MonoBehaviour
     /// <summary>True when the agent can be given commands (enabled and on the NavMesh).</summary>
     bool AgentUsable => IsReady && Agent != null && Agent.isActiveAndEnabled && Agent.isOnNavMesh;
     internal bool CanNavigate => AgentUsable;
+
+    /// <summary>restartMargin, or the override a behaviour set (follow uses tuning.followResumeMargin).</summary>
+    public float RestartMargin => restartMarginOverride >= 0f ? restartMarginOverride : restartMargin;
+
+    /// <summary>Behaviour hook: use this restart margin instead of <see cref="restartMargin"/> (negative = back to the default).</summary>
+    public void SetRestartMargin(float margin) => restartMarginOverride = margin;
     bool resumedFromPerformance;
 
     internal bool ResumeAtCurrentPose()
@@ -210,6 +295,10 @@ public class NPCMotor : MonoBehaviour
         goalVelocity = Vector3.zero;
         GoalSpeed = CurrentSpeed = smoothedRootSpeed = 0f;
         faceDirection = transform.forward;
+        hasFaceDirection = false;
+        arrivalArmed = viaGoal = false;
+        doorGate.Reset();
+        ResetArrival();
         lastPosition = position;
         IsReady = true;
         enabled = true;
@@ -253,6 +342,8 @@ public class NPCMotor : MonoBehaviour
         turnHash = Animator.StringToHash(turnParam);
         isRunningHash = Animator.StringToHash(isRunningParam);
         runSpeedHash = Animator.StringToHash(runSpeedParam);
+        isJoggingHash = Animator.StringToHash(isJoggingParam);
+        jogSpeedHash = Animator.StringToHash(jogSpeedParam);
         lastPosition = transform.position;
     }
 
@@ -267,8 +358,11 @@ public class NPCMotor : MonoBehaviour
                 if (p.nameHash == turnHash && p.type == AnimatorControllerParameterType.Int) hasTurnParam = true;
                 if (p.nameHash == isRunningHash && p.type == AnimatorControllerParameterType.Bool) hasIsRunningParam = true;
                 if (p.nameHash == runSpeedHash && p.type == AnimatorControllerParameterType.Float) hasRunSpeedParam = true;
+                if (p.nameHash == isJoggingHash && p.type == AnimatorControllerParameterType.Bool) hasIsJoggingParam = true;
+                if (p.nameHash == jogSpeedHash && p.type == AnimatorControllerParameterType.Float) hasJogSpeedParam = true;
             }
         parametersRead = true;
+        if (CurrentGait == Gait.Jog) WarnNoJog();
         if (CurrentGait == Gait.Run && animator != null && !hasIsRunningParam && !warnedNoRun)
         {
             warnedNoRun = true;
@@ -301,8 +395,21 @@ public class NPCMotor : MonoBehaviour
         Debug.Log($"[NPCMotor] {name}: on NavMesh at {hit.position} (root motion {(useRootMotion ? "on" : "off")}).");
     }
 
-    /// <summary>Walk to a world position. Returns false if the point is not reachable.</summary>
-    public bool GoTo(Vector3 worldPos, float stopDistance = 0.1f)
+    /// <summary>Walk to a world position (a moving goal such as the player). Returns false if the point is not reachable.</summary>
+    public bool GoTo(Vector3 worldPos, float stopDistance = 0.1f) => GoTo(worldPos, stopDistance, false);
+
+    /// <summary>
+    /// Walk to a world position. <paramref name="behaviourPoint"/> = she stops there for good (final turn, StopAtPoint);
+    /// false = a moving goal or a pass-through, no final turn.
+    /// </summary>
+    public bool GoTo(Vector3 worldPos, float stopDistance, bool behaviourPoint)
+    {
+        if (behaviourPoint) hasFaceDirection = false;   // no point arrow: face only an explicit Face target
+        goalLabel = worldPos.ToString("F1");
+        return GoToCore(worldPos, stopDistance, behaviourPoint, false);
+    }
+
+    bool GoToCore(Vector3 worldPos, float stopDistance, bool behaviourPoint, bool via)
     {
         if (!IsReady || !Agent.isActiveAndEnabled) return false;
         if (!NavMesh.SamplePosition(worldPos, out var hit, 2.5f, NavMesh.AllAreas)) return false;
@@ -313,15 +420,26 @@ public class NPCMotor : MonoBehaviour
                 return false;
             Agent.updatePosition = !useRootMotion;
         }
+        // Repeating GoTo for the same goal (re-issue, follow re-path) must not restart the arrival turn.
+        bool same = hasRequestedGoal && arrivalArmed == behaviourPoint && viaGoal == via && !finalTurn.Done &&
+                    HorizontalDistance(requestedGoal, worldPos) < 0.3f;
         requestedGoal = worldPos;
         hasRequestedGoal = true;
+        if (!same)
+        {
+            BeginGoal(behaviourPoint, via);
+            goalSettleUntil = behaviourPoint || via ? Time.time + GoalSettleSeconds : 0f;   // never for moving goals (follow / seek)
+        }
         Agent.stoppingDistance = stopDistance;
         Agent.isStopped = false;
         return Agent.SetDestination(hit.position);
     }
 
-    /// <summary>Walk to an NPCPoint by id and face its blue arrow on arrival.</summary>
-    public bool GoTo(string pointId)
+    /// <summary>
+    /// Walk to an NPCPoint by id and, on arrival, stop and turn to its blue arrow (StopAtPoint). <paramref name="via"/> = a
+    /// waypoint she passes through: no braking, no stop, no final turn (the next goal replaces it while she walks).
+    /// </summary>
+    public bool GoTo(string pointId, bool via = false)
     {
         if (!NPCPoint.All.TryGetValue(pointId, out var point))
         {
@@ -330,7 +448,35 @@ public class NPCMotor : MonoBehaviour
         }
         faceTarget = null;
         faceDirection = point.transform.forward;
-        return GoTo(point.transform.position);
+        hasFaceDirection = true;
+        goalLabel = pointId;
+        return GoToCore(point.transform.position, 0.1f, !via, via);
+    }
+
+    static float HorizontalDistance(Vector3 a, Vector3 b)
+    {
+        a.y = 0f;
+        b.y = 0f;
+        return Vector3.Distance(a, b);
+    }
+
+    void BeginGoal(bool behaviourPoint, bool via)
+    {
+        arrivalArmed = behaviourPoint;
+        viaGoal = via;
+        ResetArrival();
+    }
+
+    /// <summary>True once she braked for the current behaviour point, stands still and counts as arrived (even if she stopped short).</summary>
+    public bool ArrivalLatched { get; private set; }
+
+    void ResetArrival()
+    {
+        brakedOnce = arrivalSettledLogged = ArrivalLatched = hardStop = false;
+        arrivalRestarts = 0;
+        finalTurn.Reset();
+        forceControlledTurn = false;
+        clipTurnTime = 0f;
     }
 
     /// <summary>Drop the current goal. With root motion the stop clip still finishes its natural last step.</summary>
@@ -338,6 +484,9 @@ public class NPCMotor : MonoBehaviour
     {
         AnimMoving = false;
         hasRequestedGoal = false;
+        arrivalArmed = viaGoal = false;
+        ResetArrival();
+        doorGate.Reset();
         IsBlockedByPlayer = false;
         blockedTime = 0f;
         if (!AgentUsable) return;   // e.g. called from OnDisable while the scene is unloading
@@ -362,6 +511,7 @@ public class NPCMotor : MonoBehaviour
         if (locked)
         {
             Stop();
+            ResetArrival();
             currentTurn = 0;
             turningInPlace = false;
             IsRunning = false;
@@ -415,11 +565,12 @@ public class NPCMotor : MonoBehaviour
             Vector3 dir = linkEnd - transform.position;
             dir.y = 0f;
             if (dir.sqrMagnitude > 0.0001f)
-                transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(dir), turnSpeed * dt);
+                transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(dir), turnSpeed * turnScale * dt);
             UpdateAnimator();
             return;
         }
 
+        TrackArrivalLog();
         UpdatePlayerObstacle();
         // C: chase mode — pause in front of a door that is not open yet (NPCDoorSensor waits 0.8 s before opening).
         WaitingAtDoor = hasRequestedGoal && NPCDoorSensor.ChaseMode && NPCDoorSensor.ShouldWait(transform.position, SteerDirection(), out _);
@@ -430,6 +581,12 @@ public class NPCMotor : MonoBehaviour
             UpdateAnimator();
             return;
         }
+        // M1-lite #003: normal mode - stand in front of a closed door until it is open.
+        if (UpdateDoorGate())
+        {
+            UpdateAnimator();
+            return;
+        }
         UpdateMoveState(dt);
         UpdateRotation(dt);
         UpdateAnimator();
@@ -437,6 +594,33 @@ public class NPCMotor : MonoBehaviour
 
     /// <summary>C: true while she pauses at a door in chase mode (NPCDoorSensor.ShouldWait).</summary>
     public bool WaitingAtDoor { get; private set; }
+
+    /// <summary>M1-lite #003: true while she stands in front of a closed door (normal mode) until it is open.</summary>
+    public bool HoldingAtDoor => doorGate.Holding;
+
+    /// <summary>M1-lite #009: the arrival turn at a behaviour point is finished (or there is none).</summary>
+    public bool FinalFacingSettled => !arrivalArmed || finalTurn.Done;
+
+    /// <summary>M1-lite #009: horizontal distance (m) left to the goal beyond its stopping distance; 0 without a goal.</summary>
+    public float FinalPositionError =>
+        hasRequestedGoal ? Mathf.Max(0f, HorizontalDistance(transform.position, requestedGoal) - Agent.stoppingDistance) : 0f;
+
+    /// <summary>M1-lite #009: standing at the point within tuning.positionTolerance and facing within tuning.angleTolerance.</summary>
+    public bool AtFinalPoint => FinalFacingSettled && (FinalPositionError <= tuning.positionTolerance || ArrivalLatched);
+
+    bool UpdateDoorGate()
+    {
+        if (!hasRequestedGoal) { doorGate.Reset(); return false; }
+        if (Agent.pathPending) return doorGate.Holding;   // re-planning: keep waiting
+        if (!Agent.hasPath) { doorGate.Reset(); return false; }
+        bool standing = !AnimMoving && CurrentSpeed < FinalTurn.StandingSpeed;
+        if (!doorGate.Evaluate(Agent, transform.position, RemainingToStop(), standing, brakeDistance, RestartMargin, tuning, Time.time))
+            return false;
+        AnimMoving = false;   // the stop clip carries her to the hold distance
+        turningInPlace = false;
+        currentTurn = 0;
+        return true;
+    }
 
     // ---------------------------------------------------------------- personal space
 
@@ -558,11 +742,30 @@ public class NPCMotor : MonoBehaviour
             return;
         }
         Vector3 dest = Agent.destination;
-        if (!hasLastDestination) { lastDestination = dest; hasLastDestination = true; }
-        Vector3 v = (dest - lastDestination) / dt;
-        v.y = 0f;
-        goalVelocity = Vector3.Lerp(goalVelocity, v, 1f - Mathf.Exp(-4f * dt));
-        lastDestination = dest;
+        if (!hasLastDestination || Time.time < goalSettleUntil)
+        {
+            // New static goal: the destination jump is not movement.
+            lastDestination = dest;
+            lastDestinationTime = Time.time;
+            hasLastDestination = true;
+            goalVelocity = Vector3.zero;
+            GoalSpeed = 0f;
+            return;
+        }
+        Vector3 delta = dest - lastDestination;
+        delta.y = 0f;
+        if (delta.magnitude < DestinationJitter)
+        {
+            // Jitter / slow drift: wait until it adds up; a destination that stays put for 0.5 s is not moving.
+            if (Time.time - lastDestinationTime > 0.5f) goalVelocity = Vector3.Lerp(goalVelocity, Vector3.zero, 1f - Mathf.Exp(-4f * dt));
+        }
+        else
+        {
+            Vector3 v = delta / Mathf.Max(Time.time - lastDestinationTime, dt);
+            goalVelocity = Vector3.Lerp(goalVelocity, v, 1f - Mathf.Exp(-4f * dt));
+            lastDestination = dest;
+            lastDestinationTime = Time.time;
+        }
         GoalSpeed = goalVelocity.magnitude;
     }
 
@@ -619,20 +822,59 @@ public class NPCMotor : MonoBehaviour
         }
 
         float remaining = RemainingToStop();
-        bool goalMoving = GoalSpeed > movingGoalSpeed;
+        // A via point (waypoint) is passed, not stopped at: treat it like a moving goal (no early brake).
+        // A static behaviour point is never a moving goal (its destination may jitter); follow / seek keep the speed test.
+        bool staticPoint = arrivalArmed && !viaGoal;
+        bool goalMoving = !staticPoint && (GoalSpeed > movingGoalSpeed || viaGoal);
+        bool latchGoal = arrivalArmed && !viaGoal && brakedOnce;   // moving goals / via points / chase keep the plain rule
+        bool walkNext;
+        if (latchGoal && !AnimMoving)
+        {
+            // Braked for a behaviour point: never restart while the stop clip still moves her; once standing, restart only when
+            // far from it and not yet restarted too often. Closer = arrived, however short she stopped.
+            bool standing = CurrentSpeed < FinalTurn.StandingSpeed;
+            walkNext = standing && NpcMoveMath.ShouldRestartAfterBrake(remaining, brakeDistance, RestartMargin,
+                                                                       tuning.arrivalLatchExtra, arrivalRestarts, tuning.maxAutoRestarts);
+            ArrivalLatched = standing && !walkNext;
+        }
+        else
+        {
+            walkNext = NpcMoveMath.NextWalking(AnimMoving, remaining, brakeDistance, RestartMargin, goalMoving, overrunGuard);
+            ArrivalLatched = false;
+        }
 
         if (AnimMoving)
         {
             // Brake early for a fixed goal so the stop clip ends on it; for a moving goal keep walking
             // unless we are about to run into it.
-            if (remaining <= overrunGuard || (!goalMoving && remaining <= brakeDistance))
+            if (!walkNext)
+            {
                 AnimMoving = false;
+                if (arrivalArmed && !viaGoal)
+                {
+                    brakedOnce = true;
+                    arrivalSettledLogged = false;
+                    // Already past the brake point: the stop clip would carry her over the goal, so stand dead (see ApplyRootMotion).
+                    hardStop = remaining < brakeDistance - 0.3f;
+                    LogArrival($"brake start remaining={remaining:0.00} restarts={arrivalRestarts} goalMoving={goalMoving} " +
+                               $"GoalSpeed={GoalSpeed:0.000} viaGoal={viaGoal} arrivalArmed={arrivalArmed} hardStop={hardStop}");
+                }
+            }
         }
-        else if (remaining > brakeDistance + restartMargin)
+        else if (walkNext)
         {
             // Face the path first if it starts behind us, then walk.
             turningInPlace = SteerAngle() > turnInPlaceAngle;
-            if (!turningInPlace) AnimMoving = true;
+            if (!turningInPlace)
+            {
+                AnimMoving = true;
+                hardStop = false;
+                if (latchGoal)
+                {
+                    arrivalRestarts++;
+                    LogArrival($"RESTART remaining={remaining:0.00} restarts={arrivalRestarts}");
+                }
+            }
         }
         else
         {
@@ -647,18 +889,37 @@ public class NPCMotor : MonoBehaviour
         {
             // Walking: steer along the path (small turns while walking look natural).
             currentTurn = 0;
+            forceControlledTurn = false;
+            clipTurnTime = 0f;
             dir = SteerDirection();
             if (dir.sqrMagnitude < 0.0001f) return;
-            transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(dir), turnSpeed * dt);
+            transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(dir), turnSpeed * turnScale * dt);
             return;
         }
+
+        // M1-lite #009: arriving at a behaviour point: controlled turn to the final facing (never a clip spin).
+        if (TryArrivalTurn(dt)) return;
 
         // Standing: face the path (before setting off) or the face target / point direction.
         dir = turningInPlace ? SteerDirection()
             : IsBlockedByPlayer && playerHead != null ? playerHead.position - transform.position   // waiting for them to step aside
-            : faceTarget != null ? faceTarget.position - transform.position : faceDirection;
+            : faceTarget != null ? faceTarget.position - transform.position
+            : hasFaceDirection && tuning.finalFacing == FinalFacing.PointForward ? faceDirection : Vector3.zero;
         dir.y = 0f;
         if (dir.sqrMagnitude < 0.0001f) { currentTurn = 0; return; }
+
+        if (forceControlledTurn)
+        {
+            // A turn clip ran too long: finish with the controlled turn (shortest arc, capped speed).
+            float left = Mathf.Abs(Vector3.SignedAngle(transform.forward, dir, Vector3.up));
+            if (left <= tuning.angleTolerance) forceControlledTurn = false;
+            else
+            {
+                currentTurn = 0;
+                transform.rotation = Quaternion.Euler(0f, NpcMoveMath.YawStep(transform.eulerAngles.y, YawOf(dir), tuning.maxYawSpeed, dt), 0f);
+                return;
+            }
+        }
 
         if (hasTurnParam && useRootMotion)
         {
@@ -667,11 +928,17 @@ public class NPCMotor : MonoBehaviour
             float angle = Vector3.SignedAngle(transform.forward, dir, Vector3.up);
             if (currentTurn == 0)
             {
+                clipTurnTime = 0f;
                 if (Mathf.Abs(angle) > turnStartAngle) currentTurn = angle > 0f ? 1 : -1;
             }
             else if (Mathf.Abs(angle) < turnStopAngle || Mathf.Sign(angle) != currentTurn)
             {
                 currentTurn = 0;   // facing it now (or overshot): blend back to Idle
+            }
+            else
+            {
+                clipTurnTime += dt;
+                if (clipTurnTime > tuning.maxClipTurnSeconds) { currentTurn = 0; forceControlledTurn = true; }   // anti-spin guard
             }
             return;
         }
@@ -681,6 +948,56 @@ public class NPCMotor : MonoBehaviour
         transform.rotation = turningInPlace
             ? Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(dir), speed * dt)
             : Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), speed * dt);
+    }
+
+    static float YawOf(Vector3 direction) => Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg;
+
+    /// <summary>The direction she should face when she has stopped at a behaviour point (an explicit Face target wins).</summary>
+    Vector3 FinalDirection()
+    {
+        Vector3 d = Vector3.zero;
+        if (faceTarget != null) d = faceTarget.position - transform.position;
+        else if (tuning.finalFacing == FinalFacing.PointForward) { if (hasFaceDirection) d = faceDirection; }
+        else if (tuning.finalFacing == FinalFacing.Player && TryGetPlayerPoint(out var p)) d = p - transform.position;
+        d.y = 0f;
+        return d;
+    }
+
+    /// <summary>
+    /// #009 StopAtPoint: from the moment she brakes for a behaviour point (inside the brake radius) turn gradually to the
+    /// final facing: shortest arc, capped speed, snap after tuning.snapAfterSeconds standing. Via points never get here.
+    /// </summary>
+    bool TryArrivalTurn(float dt)
+    {
+        if (!arrivalArmed || finalTurn.Done || !hasRequestedGoal || turningInPlace || IsBlockedByPlayer) return false;
+        // The stop clip starts at brakeDistance, and she never walks again inside brakeDistance + restartMargin: that whole band counts.
+        float radius = Mathf.Max(tuning.brakeRadius, brakeDistance + restartMargin + 0.3f);
+        float left = Agent.hasPath ? RemainingToStop() : FinalPositionError;
+        if (left > radius && !ArrivalLatched) return false;
+
+        Vector3 dir = FinalDirection();
+        if (dir.sqrMagnitude < 1e-4f) { finalTurn.Skip(); return false; }
+        currentTurn = 0;
+        bool standing = !AnimMoving && CurrentSpeed < FinalTurn.StandingSpeed;
+        // Not standing = the stop clip still moves her: FinalTurn returns the yaw unchanged, so the path is never bent.
+        float yaw = finalTurn.Step(transform.eulerAngles.y, YawOf(dir), standing, dt, tuning);
+        if (standing) transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+        return true;
+    }
+
+    void LogArrival(string message)
+    {
+        if (tuning.logArrival) Debug.Log($"[NPCMotor-arrival] {name} goal={goalLabel} {message}", this);
+    }
+
+    // Debug only (tuning.logArrival): one line when she has stood still after braking for a behaviour point.
+    void TrackArrivalLog()
+    {
+        if (!tuning.logArrival || !arrivalArmed || !brakedOnce || arrivalSettledLogged) return;
+        if (AnimMoving || CurrentSpeed >= FinalTurn.StandingSpeed) return;
+        arrivalSettledLogged = true;
+        float remaining = Agent.hasPath ? RemainingToStop() : FinalPositionError;
+        LogArrival($"standing remaining={remaining:0.00} restarts={arrivalRestarts} latched={ArrivalLatched}");
     }
 
     Vector3 SteerDirection()
@@ -721,14 +1038,23 @@ public class NPCMotor : MonoBehaviour
     void UpdateAnimator()
     {
         // P0: run while the gait asks for it and the goal is not close (the walk stop lands on the goal).
-        bool wantRun = CurrentGait == Gait.Run && AnimMoving && !traversingLink &&
-                       (!Agent.hasPath || Agent.pathPending || RemainingToStop() > runToWalkDistance);
-        IsRunning = wantRun && (hasIsRunningParam || !useRootMotion);
-        if (!useRootMotion) Agent.speed = IsRunning ? runAgentSpeed * runSpeed : walkSpeed;
+        // D3-B: Jog the same way; the chase may keep running / jogging closer to the goal (fastToWalkOverride).
+        float fastToWalk = fastToWalkOverride >= 0f ? fastToWalkOverride : runToWalkDistance;
+        bool fast = AnimMoving && !traversingLink &&
+                    (!Agent.hasPath || Agent.pathPending || RemainingToStop() > fastToWalk);
+        bool wantRun = CurrentGait == Gait.Run && fast;
+        bool wantJog = CurrentGait == Gait.Jog && fast;
+        bool jogAsRun = wantJog && !hasIsJoggingParam;   // no Jog state yet: Run at the jog rate
+        IsRunning = (wantRun || jogAsRun) && (hasIsRunningParam || !useRootMotion);
+        IsJogging = wantJog && !jogAsRun;
+        float fastRate = jogAsRun ? jogSpeed : runSpeed;
+        if (!useRootMotion) Agent.speed = IsRunning ? runAgentSpeed * fastRate : IsJogging ? jogAgentSpeed * jogSpeed : walkSpeed;
 
         if (animator == null) return;
         if (hasIsRunningParam) animator.SetBool(isRunningHash, IsRunning);
-        if (hasRunSpeedParam) animator.SetFloat(runSpeedHash, runSpeed);
+        if (hasRunSpeedParam) animator.SetFloat(runSpeedHash, fastRate);
+        if (hasIsJoggingParam) animator.SetBool(isJoggingHash, IsJogging);
+        if (hasJogSpeedParam) animator.SetFloat(jogSpeedHash, jogSpeed);
 
         // Only update the target rate while walking toward the goal; while braking / standing keep the last
         // value, so the stop clip plays at the same rate the walk had (no slow-down-then-speed-up).
@@ -737,7 +1063,7 @@ public class NPCMotor : MonoBehaviour
             if (useRootMotion)
             {
                 float remaining = Agent.hasPath && !Agent.pathPending ? RemainingToStop() : farDistance;
-                float t = Mathf.InverseLerp(brakeDistance + restartMargin, farDistance, remaining);
+                float t = Mathf.InverseLerp(brakeDistance + RestartMargin, farDistance, remaining);
                 targetRate = Mathf.Lerp(minWalkRate, maxWalkRate, t);
             }
             else if (walkClipSpeed > 0.01f)
@@ -768,6 +1094,7 @@ public class NPCMotor : MonoBehaviour
         }
 
         deltaPosition.y = 0f;
+        if (hardStop && !AnimMoving) { deltaPosition = Vector3.zero; smoothedRootSpeed = 0f; }   // stop dead: do not let the stop clip push her past the goal
 
         // Smooth the speed (not the direction) so clip-to-clip speed jumps become a short ramp.
         float dt = Time.deltaTime;

@@ -21,8 +21,8 @@ namespace FarmSide.Story
 
         /// <summary>Block id (free_time) or task id (clock flow until=).</summary>
         public string Id;
-        /// <summary>Game minutes per real second while open (Pacing_Plan: always 1).</summary>
-        public float MinutesPerSecond = 1f;
+        /// <summary>Game minutes per real second while open (D3-A: StoryClock.FlowMinutesPerSecond, default 3).</summary>
+        public float MinutesPerSecond = StoryClock.FlowMinutesPerSecond;
         /// <summary>End hour (0-24).</summary>
         public float UntilHour;
         /// <summary>Game hours to flow from the moment the window opened (after its start jump).</summary>
@@ -311,7 +311,7 @@ namespace FarmSide.Story.Steps
     /// [on_timeout=&lt;task&gt;] [contact=2.5] [seen=1] [no_contact_in=&lt;zoneId&gt;] [blend=3]
     ///
     /// A free-time block inside a story task (Pacing_Plan 1 / 6.2). Entering: the clock jumps to from (smooth blend, only
-    /// when it is not there yet) and flows at 1 game minute per second (<see cref="ClockWindow"/>); she walks to at and
+    /// when it is not there yet) and flows at the game's one flow speed (D3-A: StoryClock.FlowMinutesPerSecond, 3 game min/s) (<see cref="ClockWindow"/>); she walks to at and
     /// does act there (overhead label, optional pose) while the player roams. The story layer keeps her: reactions may
     /// still cut in (interrupt=story), the routine never takes over, no d1.* / d2.* key is touched and every signal is
     /// still recorded (seen.* / held.*). Two exits, both continue with the next step:
@@ -394,7 +394,7 @@ namespace FarmSide.Story.Steps
 
         ClockWindow Open(StepContext c, StoryClock clock)
         {
-            var w = new ClockWindow { Id = Id, MinutesPerSecond = 1f, UntilHour = To };
+            var w = new ClockWindow { Id = Id, MinutesPerSecond = StoryClock.FlowMinutesPerSecond, UntilHour = To };
             if (clock != null && clock.Available)
             {
                 float h = clock.Hour;
@@ -416,7 +416,7 @@ namespace FarmSide.Story.Steps
             {
                 if (clock == null) StoryClock.WarnNoClockOnce(Source);
                 else clock.CheckAvailable(Source);
-                w.Total = StoryClock.Forward(From, To);   // real seconds at 1 min/s
+                w.Total = StoryClock.Forward(From, To);   // real seconds at the flow speed
             }
             w.Advance(c.Now, clock);
             return w;

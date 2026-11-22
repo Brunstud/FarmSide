@@ -14,6 +14,7 @@ static class StoryPointsSetup
     const string SetupCommand = "FarmSide/Tools/Build/NPC/Setup Story Points";
     const string ValidateCommand = "FarmSide/Tools/Validation/Story/Validate Story Points";
     const string ConfigureCommand = "FarmSide/Tools/Build/NPC/Confirm Selected Story Points";
+    const string ChaseCommand = "FarmSide/Tools/Build/NPC/Add Chase Story Points (fill missing)";
     const string Navigation = "NPCNavigation";
 
     // Mirrors StoryPoints.md and StoryMasterOutline section 13 (29 points). Change the docs first.
@@ -54,6 +55,17 @@ static class StoryPointsSetup
         ("EndingAnchors", "ending_b_kuri_wait"),
     };
 
+    /// <summary>
+    /// D3-B (D-09 / D-10): chase-only points, kept out of <see cref="Points"/> (that list mirrors the outline's 29 points).
+    /// "Add Chase Story Points (fill missing)" creates the missing ones at (0,0,0) under StoryPoints/&lt;group&gt;; it never
+    /// moves, renames or deletes anything (unlike Setup Story Points, which also deletes retired IDs). Placed by hand.
+    /// </summary>
+    internal static readonly (string Group, string Id, string Purpose)[] ChasePoints =
+    {
+        (Navigation, "guard_maze_exit", "chase guard: outside the maze exit, with room for the player to run"),
+        (Navigation, "barn", "chase patrol: the barn (cow shed)"),
+    };
+
     /// <summary>R2-P1: new points whose (0,0,0) position only warns "place it" (no NavMesh check until placed).</summary>
     internal static readonly string[] Unplaced = { "stargaze_return" };
 
@@ -83,7 +95,7 @@ static class StoryPointsSetup
 
     internal static PointStatus Classify(string id)
     {
-        if (Points.Any(point => point.Id == id)) return PointStatus.Listed;
+        if (Points.Any(point => point.Id == id) || ChasePoints.Any(point => point.Id == id)) return PointStatus.Listed;
         if (MergedSpawnIds.Contains(id)) return PointStatus.Merged;
         if (DeprecatedPoints.Any(item => item.Id == id)) return PointStatus.Deprecated;
         return PointStatus.Unknown;
@@ -93,7 +105,70 @@ static class StoryPointsSetup
 
     [MenuItem(SetupCommand, true)]
     [MenuItem(ValidateCommand, true)]
+    [MenuItem(ChaseCommand, true)]
     static bool CanEdit() => !EditorApplication.isPlayingOrWillChangePlaymode;
+
+    /// <summary>D3-B: create only the missing chase points (empty markers at the origin). Undo-able; existing objects are never touched.</summary>
+    [MenuItem(ChaseCommand, false, 1020)]
+    static void AddChasePoints()
+    {
+        var previousActive = SceneManager.GetActiveScene();
+        int undoGroup = -1;
+        try
+        {
+            var scene = SceneManager.GetSceneByPath(MenuFarmSpawn.NpcScenePath);
+            if (!scene.isLoaded) scene = EditorSceneManager.OpenScene(MenuFarmSpawn.NpcScenePath, OpenSceneMode.Additive);
+            var all = AllTransforms(scene);
+            foreach (var (_, id, _) in ChasePoints)
+                if (FindCandidates(all, id).Length > 1) throw new InvalidOperationException($"'{id}' matches more than one scene object; keep one.");
+            if (!SceneManager.SetActiveScene(scene)) throw new InvalidOperationException("Could not activate Shicheng_NPC.");
+
+            Undo.IncrementCurrentGroup();
+            undoGroup = Undo.GetCurrentGroup();
+            Undo.SetCurrentGroupName("Add Chase Story Points");
+            var created = new List<string>();
+            var story = scene.GetRootGameObjects().Select(root => root.transform).SingleOrDefault(root => root.name == "StoryPoints");
+            foreach (var (group, id, purpose) in ChasePoints)
+            {
+                if (FindCandidates(all, id).Length == 1) continue;   // already there: left exactly as it is
+                story ??= NewObject("StoryPoints", null);
+                var node = story.Cast<Transform>().SingleOrDefault(child => child.name == group) ?? NewObject(group, story);
+                var point = NewObject(id, node);
+                point.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                if (group == Navigation) Undo.AddComponent<NPCPoint>(point.gameObject).id = id;
+                var state = new SerializedObject(Undo.AddComponent<StoryPointPlacement>(point.gameObject));
+                state.FindProperty("pointId").stringValue = id;
+                state.FindProperty("configured").boolValue = false;
+                state.ApplyModifiedPropertiesWithoutUndo();
+                created.Add($"{id} ({purpose})");
+            }
+            if (created.Count > 0) EditorSceneManager.MarkSceneDirty(scene);
+            Undo.CollapseUndoOperations(undoGroup);
+            undoGroup = -1;
+            Debug.Log(created.Count > 0
+                ? $"[Story Points] Added {created.Count} chase point(s) at (0,0,0): {string.Join("; ", created)}. Place them (StoryPoints.md), Confirm Selected Story Points, then save Shicheng_NPC."
+                : "[Story Points] Chase points already exist; nothing changed.");
+            Validate(scene);
+
+            Transform NewObject(string name, Transform parent)
+            {
+                var item = new GameObject(name);
+                Undo.RegisterCreatedObjectUndo(item, "Create Story Point");
+                item.transform.SetParent(parent, false);
+                return item.transform;
+            }
+        }
+        catch (Exception error)
+        {
+            if (undoGroup >= 0) Undo.RevertAllDownToGroup(undoGroup);
+            Debug.LogWarning($"[Story Points] Add Chase Story Points stopped: {error.Message}");
+        }
+        finally
+        {
+            if (previousActive.isLoaded && previousActive != SceneManager.GetActiveScene())
+                SceneManager.SetActiveScene(previousActive);
+        }
+    }
 
     [MenuItem(ConfigureCommand, true)]
     static bool CanConfirm() => CanEdit() && Selection.gameObjects.Any(IsStoryMarker);
@@ -405,6 +480,31 @@ static class StoryPointsSetup
             if (!hasStart || !NavMesh.SamplePosition(item.position, out var destination, 0.25f, filter) ||
                 !NavMesh.CalculatePath(start.position, destination.position, filter, path) || path.status != NavMeshPathStatus.PathComplete)
                 Debug.LogWarning($"[Story Points] '{id}' has no complete path from the NPC on the loaded farm NavMesh.", item);
+        }
+
+        // D3-B: chase points (missing / unplaced / unconfirmed / off the NavMesh are warnings; the chase skips them).
+        foreach (var (group, id, purpose) in ChasePoints)
+        {
+            var found = FindCandidates(all, id);
+            if (found.Length != 1)
+            {
+                Debug.LogWarning($"[Story Points] chase point '{id}' ({purpose}): expected one marker, found {found.Length}. Run {ChaseCommand}.");
+                continue;
+            }
+            var item = found[0];
+            if (item.parent == null || item.parent.name != group || item.parent.parent == null || item.parent.parent.name != "StoryPoints")
+                Debug.LogWarning($"[Story Points] '{id}' belongs under StoryPoints/{group}.", item);
+            if (item.position == Vector3.zero)
+            {
+                Debug.LogWarning($"[Story Points] chase point '{id}' is still at (0,0,0): place it ({purpose}), then Confirm Selected Story Points.", item);
+                continue;
+            }
+            var state = item.GetComponent<StoryPointPlacement>();
+            if (state == null || state.PointId != id || !state.Configured)
+                Debug.LogWarning($"[Story Points] chase point '{id}' placement is not confirmed (Confirm Selected Story Points).", item);
+            if (!hasStart || !NavMesh.SamplePosition(item.position, out var destination, 0.5f, filter) ||
+                !NavMesh.CalculatePath(start.position, destination.position, filter, path) || path.status != NavMeshPathStatus.PathComplete)
+                Debug.LogWarning($"[Story Points] chase point '{id}' has no complete path from the NPC on the loaded farm NavMesh.", item);
         }
     }
 }

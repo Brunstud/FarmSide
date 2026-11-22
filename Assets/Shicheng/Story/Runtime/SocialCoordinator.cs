@@ -1,0 +1,550 @@
+using System;
+using System.Collections.Generic;
+using System.Text;
+using UnityEngine;
+using UnityEngine.AI;
+
+namespace FarmSide.Story.Runtime
+{
+    /// <summary>
+    /// D3-D (D-17 / D-18 / D-19): her active social behaviour in the Day 3+ free mode. The rules and numbers are in
+    /// Core/SocialLogic.cs (NpcStatsConfig &gt; settings &gt; social); the three body tasks and the lines are in d3_social.story.
+    ///   find timer  (90-240 s by affection)  -> she walks to the player (d3_social_find), a chat line, maybe a commission
+    ///   check timer (30-150 s by pressure P) -> she walks to ~5 m (d3_social_check), looks, a request / reminder line if the player
+    ///                                           is doing something suspicious (forbidden zone / suspicious item / detection)
+    ///   Control 60-79 / 80-99 -> a find becomes a stalk: she follows 3-5 m behind, outside the player's view cone; seen for 1 s in a
+    ///                            row = she covers ("Oh! There you are, Sunshine.") and it becomes a normal find; 25 s = gives up
+    ///   task board: commissions handed out during a find; completion signals only count after the posting
+    /// Both timers count REAL seconds and stand still while the Story layer, a reaction, a chase, the tea, her sleep, the player's
+    /// sleep or SleepBlocked is active. Only the formal story from Day 3 (StatPhase.Free) runs it; Sandbox / Farm Life (Settled)
+    /// only when the panel switch "Day3 Social" is On (default Off). The body is held by a Story-layer task so no reaction or routine
+    /// takes it; any chase / tea / other story task simply takes the layer over and ends the session.
+    /// Signal sources: real = day_tick (A) and the commission completion signals once teammates deliver them; panel otherwise.
+    /// </summary>
+    [DefaultExecutionOrder(115)]
+    public sealed class SocialCoordinator : MonoBehaviour
+    {
+        public const string FindTask = "d3_social_find";
+        public const string CheckTask = "d3_social_check";
+        public const string HoldTask = "d3_social_hold";
+        public const string SignalArrived = "social:arrived";
+        public const string SignalDone = "social:done";
+        const string DayTickPrefix = DayService.SignalPrefix;
+
+        public enum Mode { None, Find, Check, Stalk }
+        enum Phase { Going, Following, Looking, Talking }
+
+        public NpcDirector director;
+        /// <summary>The task board (rules + lines). Read by the panel / F1.</summary>
+        public readonly CommissionBoard Board = new CommissionBoard();
+        public readonly SocialTimers Timers = new SocialTimers();
+
+        /// <summary>Panel switch "Day3 Social": lets Sandbox / Farm Life (Settled) sessions run it. Formal Day 3+ ignores it.</summary>
+        public bool SandboxOn { get; set; }
+        public Mode Current { get; private set; }
+        public StalkWatch Stalk { get; private set; }
+        public TaskBoardView View { get; private set; }
+
+        readonly System.Random rng = new System.Random(Environment.TickCount ^ 0x5bd1);
+        readonly Queue<(string Line, Action OnStart)> queue = new Queue<(string, Action)>();
+        readonly List<CommissionKind> pendingReplies = new List<CommissionKind>();
+        readonly Dictionary<string, int> lastPick = new Dictionary<string, int>();
+        Phase phase;
+        string taskId;
+        double started, phaseStart, nextViewScan;
+        bool arrived, coverPending, warnedMissing;
+        int handle;
+        float stalkDistance, nextRetarget;
+        string lastBusy = "-";
+
+        SocialSettings S => director.Settings != null ? director.Settings.social : null;
+        NpcActor Actor => director.actor;
+        static double RealNow => Time.realtimeSinceStartupAsDouble;
+
+        public static SocialCoordinator Attach(NpcDirector director)
+        {
+            if (director == null) return null;
+            if (!director.TryGetComponent<SocialCoordinator>(out var c)) c = director.gameObject.AddComponent<SocialCoordinator>();
+            c.director = director;
+            return c;
+        }
+
+        void OnEnable()
+        {
+            StoryBus.Ensure();
+            StoryBus.Signal += OnSignal;
+        }
+
+        void OnDisable()
+        {
+            StoryBus.Signal -= OnSignal;
+            if (Current != Mode.None && director != null) EndSession(true, "disabled");
+        }
+
+        // ------------------------------------------------------------------ gates
+
+        bool Ready => director != null && director.isActiveAndEnabled && director.Core != null && director.State != null &&
+                      director.Board != null && director.actor != null && director.Settings != null && director.Library != null;
+
+        /// <summary>The formal story from Day 3 (Free), or a Sandbox / Farm Life session with the panel switch On. Not after ending B / the Finale.</summary>
+        public bool Active
+        {
+            get
+            {
+                if (!Ready) return false;
+                if (director.MainLine != null && director.MainLine.Logic.Blocked) return false;
+                var phase = director.Phase;
+                return phase == StatPhase.Free || (phase == StatPhase.Settled && SandboxOn);
+            }
+        }
+
+        bool HerAsleep() => Actor.CurrentActivity == "sleep" || Actor.Pose == NpcPose.Lie;
+
+        bool PlayerAsleep()
+        {
+            var sleep = director.GetComponent<SleepController>();
+            return sleep != null && sleep.IsSleeping;
+        }
+
+        /// <summary>Why the timers stand still (null = they run). Order: the cheap, common reasons first.</summary>
+        public string BusyReason()
+        {
+            if (!Ready) return "not ready";
+            if (!Active) return "off (not Day 3+ free mode / switch Off)";
+            var core = director.Core;
+            if (core.Suspended) return "follow mode";
+            if (core.Story.IsActive) return "story";
+            if (core.Reaction.IsActive) return "reaction";
+            if (core.Chase.IsActive) return "chase";
+            if (director.MainLine != null && director.MainLine.Logic.Tea.Active) return "tea";
+            if (director.SleepBlocked) return "sleep blocked";
+            if (!Actor.IsReady) return "body not ready";
+            if (Actor.IsOffstage) return "offstage";
+            if (HerAsleep()) return "she sleeps";
+            if (PlayerAsleep()) return "player sleeps";
+            if (director.PlayerHead == null) return "no player";
+            return null;
+        }
+
+        // ------------------------------------------------------------------ tick
+
+        void Update()
+        {
+            if (!Ready) return;
+            var s = S;
+            Board.Capacity = Mathf.Clamp(s.boardCapacity, 1, 5);
+            Board.MaxActive = Mathf.Max(1, s.maxActive);
+            EnsureView();
+            if (!Timers.Armed) ArmTimers();
+
+            if (Current != Mode.None)
+            {
+                lastBusy = "session";
+                TickSession();
+                return;
+            }
+
+            string busy = BusyReason();
+            lastBusy = busy ?? "-";
+            Timers.Tick(Time.unscaledDeltaTime, busy != null);
+            if (busy != null) return;
+
+            FlushReply();
+            if (Timers.FindDue) BeginFind(false);
+            else if (Timers.CheckDue) BeginCheck();
+        }
+
+        void ArmTimers()
+        {
+            Timers.ScheduleFind(S, director.State.Get(NpcStat.Affection), Rand());
+            Timers.ScheduleCheck(S, director.State.CheckP, Rand());
+        }
+
+        float Rand() => (float)rng.NextDouble();
+
+        // ------------------------------------------------------------------ starting
+
+        void BeginFind(bool forceStalk)
+        {
+            Timers.ScheduleFind(S, director.State.Get(NpcStat.Affection), Rand());
+            float control = director.State.Get(NpcStat.Control);
+            bool stalk = forceStalk || StalkRules.ShouldStalk(S, control, rng.NextDouble());
+            Start(stalk ? Mode.Stalk : Mode.Find);
+        }
+
+        void BeginCheck()
+        {
+            Timers.ScheduleCheck(S, director.State.CheckP, Rand());
+            Start(Mode.Check);
+        }
+
+        bool Start(Mode mode)
+        {
+            string id = mode == Mode.Find ? FindTask : mode == Mode.Check ? CheckTask : HoldTask;
+            if (director.Library.Find(id) == null)
+            {
+                if (!warnedMissing) Debug.LogError($"[Social] task '{id}' is missing: register d3_social.story (FarmSide/Tools/Build/Story/Register Day 3 Scripts).", this);
+                warnedMissing = true;
+                return false;
+            }
+            director.Core.InterruptRoutine();   // Debug-lite entry: stops the routine activity and cleans the body
+            director.HoldRoutine(86400f);       // no routine task starts under the session; released in EndSession
+            if (!director.Core.StartTaskById(id)) return false;
+            Current = mode;
+            taskId = id;
+            started = phaseStart = RealNow;
+            arrived = false;
+            handle = 0;
+            queue.Clear();
+            Stalk = null;
+            if (mode == Mode.Stalk)
+            {
+                phase = Phase.Following;
+                Stalk = new StalkWatch(S.stalkSeenSeconds, S.stalkMaxSeconds);
+                stalkDistance = Mathf.Lerp(S.stalkMinDistance, S.stalkMaxDistance, Rand());
+                nextRetarget = 0f;
+                Actor.SetGait(NpcGait.Walk, -1f);
+                Actor.Look("player");
+            }
+            else phase = Phase.Going;
+            Debug.Log($"[Social] {mode} started (affection {director.State.Get(NpcStat.Affection):0}, control {director.State.Get(NpcStat.Control):0}).", this);
+            return true;
+        }
+
+        // ------------------------------------------------------------------ session
+
+        bool MyTaskRuns()
+        {
+            var story = director.Core.Story;
+            return story.IsActive && story.Task != null && story.Task.Id == taskId;
+        }
+
+        void TickSession()
+        {
+            // someone else took the body (a chase, the tea, a story task, a debug interrupt): the session is over
+            if (director.Core.Chase.IsActive || (director.MainLine != null && director.MainLine.Logic.Tea.Active) || !MyTaskRuns())
+            {
+                EndSession(false, "taken over");
+                return;
+            }
+            // an interrupting reaction (react_caught) has the body for a moment: no commands from here until the layer is back
+            if (director.Core.ActiveLayer != Layer.Story || director.Core.SwitchingTo != Layer.None) return;
+            switch (Current)
+            {
+                case Mode.Stalk: TickStalk(); break;
+                case Mode.Find: TickFind(); break;
+                case Mode.Check: TickCheck(); break;
+            }
+        }
+
+        void TickFind()
+        {
+            if (phase == Phase.Going)
+            {
+                if (arrived) EnterTalk(BuildFindTalk());
+                else if (RealNow - started > S.findGiveUpSeconds) { Debug.Log("[Social] find: could not reach the player in time, giving up.", this); EndSession(true, "give up"); }
+                return;
+            }
+            TickTalk();
+        }
+
+        void TickCheck()
+        {
+            if (phase == Phase.Going)
+            {
+                if (arrived) { phase = Phase.Looking; phaseStart = RealNow; }
+                else if (RealNow - started > S.findGiveUpSeconds) { Debug.Log("[Social] check: could not get in sight in time, giving up.", this); EndSession(true, "give up"); }
+                return;
+            }
+            if (phase == Phase.Looking)
+            {
+                double looked = RealNow - phaseStart;
+                if (looked < 1.0) return;                                   // she looks at what the player is doing
+                if (!director.SeesPlayerRaw && looked < 3.0) return;        // no line of sight yet: give it a moment
+                EnterTalk(BuildCheckTalk());
+                return;
+            }
+            TickTalk();
+        }
+
+        void EnterTalk(List<(string, Action)> lines)
+        {
+            phase = Phase.Talking;
+            phaseStart = RealNow;
+            foreach (var l in lines) queue.Enqueue(l);
+        }
+
+        void TickTalk()
+        {
+            if (handle != 0 && Actor.IsSpeaking(handle) && RealNow - phaseStart < 40.0) return;
+            handle = 0;
+            while (queue.Count > 0)
+            {
+                var (line, onStart) = queue.Dequeue();
+                onStart?.Invoke();
+                if (!string.IsNullOrEmpty(line) && director.Library.Lines.Contains(line) && Actor.Say(line, out int h))
+                {
+                    handle = h;
+                    return;
+                }
+            }
+            Finish("done");
+        }
+
+        void Finish(string why)
+        {
+            StorySignalLog.RaiseSystem(SignalDone);   // ends the d3_social_* wait_signal; the task finishes by itself
+            EndSession(false, why);
+        }
+
+        void EndSession(bool abortStory, string why)
+        {
+            if (Current == Mode.None) return;
+            var mode = Current;
+            if (abortStory && MyTaskRuns()) director.Core.Story.Abort();
+            if (abortStory && handle != 0 && Actor.IsSpeaking(handle)) Actor.StopSpeaking();
+            if (mode == Mode.Stalk) { Actor.StopMoving(); Actor.Look("none"); }
+            director.HoldRoutine(0f);
+            Current = Mode.None;
+            Stalk = null;
+            queue.Clear();
+            handle = 0;
+            coverPending = false;
+            Debug.Log($"[Social] {mode} ended ({why}).", this);
+        }
+
+        // ------------------------------------------------------------------ talk content
+
+        string Pick(string prefix, int count)
+        {
+            lastPick.TryGetValue(prefix, out int last);
+            if (!lastPick.ContainsKey(prefix)) last = -1;
+            int n = LinePick.Next(count, last, rng.NextDouble());
+            lastPick[prefix] = n;
+            return prefix + (n + 1);
+        }
+
+        List<(string, Action)> BuildFindTalk()
+        {
+            var list = new List<(string, Action)>();
+            foreach (var kind in pendingReplies) list.Add((DoneLine(kind), null));
+            pendingReplies.Clear();
+            if (coverPending) { list.Add((Pick("L_d3_cover_", 3), null)); coverPending = false; }
+            bool close = director.State.Get(NpcStat.Affection) >= S.closeAffection;
+            list.Add((Pick(close ? "L_d3_chat_c_" : "L_d3_chat_f_", 6), null));
+
+            // a commission when there is room (never at Control 100 / during the tea / a chase)
+            var st = director.State;
+            bool may = CommissionGate.MayPost(st.Get(NpcStat.Control), director.MainLine != null && director.MainLine.Logic.Tea.Active, director.Core.Chase.IsActive);
+            var postable = Board.Postable();
+            if (may && postable.Count > 0 && rng.NextDouble() < S.postChance)
+            {
+                var kind = postable[rng.Next(postable.Count)];
+                var def = CommissionCatalog.Of(kind);
+                list.Add((Pick("L_d3_post_" + def.Id + "_", 2), () => PostCommission(kind)));
+            }
+            return list;
+        }
+
+        List<(string, Action)> BuildCheckTalk()
+        {
+            var list = new List<(string, Action)>();
+            var st = director.State;
+            bool sees = director.SeesPlayerRaw;
+            bool suspicious = sees && IsSuspicious();
+            if (suspicious)
+            {
+                // Control 40+ = a reminder (heavier), below = a request
+                bool remind = st.Get(NpcStat.Control) >= 40f;
+                list.Add((Pick(remind ? "L_d3_check_rem_" : "L_d3_check_req_", 3), null));
+            }
+            else if (rng.NextDouble() < S.checkRemarkChance) list.Add((Pick("L_d3_check_ok_", 3), null));
+            Debug.Log($"[Social] check: sees {sees}, suspicious {suspicious}, Control {st.Get(NpcStat.Control):0} -> {(list.Count == 0 ? "silent" : list[0].Item1)}.", this);
+            return list;
+        }
+
+        /// <summary>Existing judgement only: forbidden zone, suspicious item, a suspicious act just now, detection above 0.</summary>
+        bool IsSuspicious()
+        {
+            var st = director.State;
+            return st.GetFlag(NpcFlag.InForbiddenZone) || st.GetFlag(NpcFlag.HoldingSuspiciousItem) ||
+                   st.SuspiciousActNow(Time.timeAsDouble) > 0f || st.Get(NpcStat.Detection) > 0f;
+        }
+
+        // ------------------------------------------------------------------ stalk
+
+        /// <summary>Seen = inside the player's view cone, within notice range and with a clear line (the player really can see her).</summary>
+        bool SeenByPlayer()
+        {
+            var head = director.PlayerHead;
+            if (head == null) return false;
+            Vector3 to = Actor.transform.position - head.position;
+            Vector3 flat = new Vector3(to.x, 0f, to.z);
+            if (flat.magnitude > S.stalkNoticeRange) return false;
+            if (!StalkRules.InViewCone(head.forward, flat, director.Settings.playerViewAngle)) return false;
+            return director.LineToPlayerClear();
+        }
+
+        void TickStalk()
+        {
+            float dt = Time.unscaledDeltaTime;
+            switch (Stalk.Tick(dt, SeenByPlayer()))
+            {
+                case StalkEvent.Busted: Cover(); return;
+                case StalkEvent.GaveUp: Debug.Log("[Social] stalk: gave up after the time limit.", this); Finish("gave up"); return;
+            }
+            nextRetarget -= dt;
+            if (nextRetarget > 0f) return;
+            nextRetarget = S.stalkRetargetSeconds;
+            Retarget();
+        }
+
+        /// <summary>A reachable point 3-5 m from the player, off to the side-back, outside the view cone (either side, her own side first).</summary>
+        void Retarget()
+        {
+            var head = director.PlayerHead;
+            if (head == null) return;
+            Vector3 origin = head.position;
+            Vector3 fwd = head.forward;
+            fwd.y = 0f;
+            Vector3 toNpc = Actor.transform.position - origin;
+            toNpc.y = 0f;
+            float side = Vector3.Cross(fwd.sqrMagnitude < 1e-6f ? Vector3.forward : fwd.normalized, toNpc).y >= 0f ? 1f : -1f;
+            float fov = director.Settings.playerViewAngle;
+            for (int i = 0; i < 2; i++)
+            {
+                Vector3 dir = StalkRules.BehindDirection(fwd, fov, S.stalkAngleMargin, i == 0 ? side : -side);
+                Vector3 want = new Vector3(origin.x, Actor.transform.position.y, origin.z) + dir * stalkDistance;
+                if (!NavMesh.SamplePosition(want, out var hit, 2f, NavMesh.AllAreas)) continue;
+                if (StalkRules.InViewCone(fwd, hit.position - origin, fov)) continue;   // still in view: try the other side
+                Actor.GoToPosition(hit.position, 0.5f);
+                return;
+            }
+            // nowhere out of view to go: she keeps still (the watch decides what happens)
+            Actor.StopMoving();
+        }
+
+        /// <summary>The player saw her: she walks up as if she had been looking for them (cover line on arrival), then a normal find.</summary>
+        void Cover()
+        {
+            Debug.Log("[Social] stalk: seen by the player — cover story, turning into a normal find.", this);
+            Actor.StopMoving();
+            if (!director.Core.StartTaskById(FindTask)) { EndSession(true, "no find task"); return; }
+            Current = Mode.Find;
+            taskId = FindTask;
+            started = phaseStart = RealNow;
+            arrived = false;
+            coverPending = true;
+            Stalk = null;
+            phase = Phase.Going;
+        }
+
+        // ------------------------------------------------------------------ signals / board
+
+        void OnSignal(string signal)
+        {
+            if (!Ready || string.IsNullOrEmpty(signal)) return;
+            if (signal == SignalArrived) { if (Current == Mode.Find || Current == Mode.Check) arrived = true; return; }
+            if (signal.StartsWith(DayTickPrefix, StringComparison.Ordinal)) { ClearDoneNow(); return; }
+            var entry = Board.OnSignal(signal, RealNow);
+            if (entry != null) OnCompleted(entry);
+        }
+
+        public bool PostCommission(CommissionKind kind)
+        {
+            var entry = Board.Post(kind, RealNow);
+            if (entry == null) return false;
+            RefreshView();
+            Debug.Log($"[Social] commission posted: {entry.Def.Label} ({Board.ActiveCount} open, {Board.Entries.Count}/{Board.Capacity} on the board).", this);
+            return true;
+        }
+
+        void OnCompleted(CommissionEntry entry)
+        {
+            var reward = CommissionReward.Compute(S, entry.DoneAt - entry.PostedAt, rng.NextDouble());
+            var st = director.State;
+            if (reward.Affection != 0) st.Add(NpcStat.Affection, reward.Affection);
+            if (reward.Trust != 0) st.Add(NpcStat.Trust, reward.Trust);
+            if (reward.ControlDelta < 0f) st.Set(NpcStat.Control, Mathf.Max(0f, st.Get(NpcStat.Control) + reward.ControlDelta), true);
+            st.WriteTo(director.Board);
+            RefreshView();
+            if (pendingReplies.Count < 3) pendingReplies.Add(entry.Kind);
+            Debug.Log($"[Social] commission done: {entry.Def.Label} in {entry.DoneAt - entry.PostedAt:0} s -> affection +{reward.Affection}, trust +{reward.Trust}, " +
+                      $"control {(reward.ControlDelta < 0f ? reward.ControlDelta.ToString("0.#") : "unchanged (D-19)")}.", this);
+        }
+
+        static string DoneLine(CommissionKind kind) => "L_d3_done_" + CommissionCatalog.Of(kind).Id;
+
+        /// <summary>A completed commission is answered at once when she is free and the player is near, else at the next find.</summary>
+        void FlushReply()
+        {
+            if (pendingReplies.Count == 0 || Actor.IsSpeakingNow || Actor.PlayerDistance > 15f) return;
+            var kind = pendingReplies[0];
+            pendingReplies.RemoveAt(0);
+            if (director.Library.Lines.Contains(DoneLine(kind))) Actor.Say(DoneLine(kind), out _);
+        }
+
+        /// <summary>08:00 (day_tick) or the panel: completed lines leave the board, open ones stay.</summary>
+        public void ClearDoneNow()
+        {
+            int n = Board.ClearDone();
+            if (n > 0) { RefreshView(); Debug.Log($"[Social] board: {n} completed line(s) cleared.", this); }
+        }
+
+        public void ClearBoard()
+        {
+            Board.Clear();
+            pendingReplies.Clear();
+            RefreshView();
+        }
+
+        void EnsureView()
+        {
+            if (View != null) return;
+            if (Time.unscaledTime < nextViewScan) return;
+            nextViewScan = Time.unscaledTime + 3f;
+            View = FindFirstObjectByType<TaskBoardView>(FindObjectsInactive.Include);
+            if (View != null) RefreshView();
+        }
+
+        void RefreshView()
+        {
+            if (View != null) View.Show(Board.Entries, Board.Capacity);
+        }
+
+        // ------------------------------------------------------------------ debug entries (panel)
+
+        bool CanForce(out string why)
+        {
+            why = null;
+            if (!Ready) why = "not ready";
+            else if (Current != Mode.None) why = "a session is running";
+            else if (director.Core.Story.IsActive) why = "a story task is active";
+            else if (director.Core.Chase.IsActive) why = "a chase is running";
+            else if (director.MainLine != null && director.MainLine.Logic.Tea.Active) why = "the tea is running";
+            else if (!Actor.IsReady) why = "body not ready";
+            return why == null;
+        }
+
+        public void ForceFind() { if (CanForce(out var why)) { Timers.ScheduleFind(S, director.State.Get(NpcStat.Affection), Rand()); Start(Mode.Find); } else Debug.Log($"[Social] force find ignored: {why}.", this); }
+        public void ForceCheck() { if (CanForce(out var why)) { Timers.ScheduleCheck(S, director.State.CheckP, Rand()); Start(Mode.Check); } else Debug.Log($"[Social] force check ignored: {why}.", this); }
+        public void ForceStalk() { if (CanForce(out var why)) { Timers.ScheduleFind(S, director.State.Get(NpcStat.Affection), Rand()); Start(Mode.Stalk); } else Debug.Log($"[Social] force stalk ignored: {why}.", this); }
+
+        // ------------------------------------------------------------------ debug text (F1 overlay / panel)
+
+        public string Describe()
+        {
+            var sb = new StringBuilder();
+            sb.Append("find ").Append(Left(Timers.FindLeft)).Append(" · check ").Append(Left(Timers.CheckLeft));
+            sb.Append(" · ").Append(Current == Mode.None ? "idle (" + lastBusy + ")" : "<b>" + Current + "</b> " + phase);
+            if (Current == Mode.Stalk && Stalk != null)
+                sb.Append(" · seen ").Append(Stalk.SeenFor.ToString("0.0")).Append('/').Append(S.stalkSeenSeconds.ToString("0.0")).Append(" s · ")
+                  .Append(Stalk.Elapsed.ToString("0")).Append('/').Append(S.stalkMaxSeconds.ToString("0")).Append(" s");
+            sb.Append("\nboard ").Append(Board.Entries.Count).Append('/').Append(Board.Capacity).Append(" (").Append(Board.ActiveCount).Append(" open)");
+            foreach (var e in Board.Entries) sb.Append(" · ").Append(e.Done ? "<color=#8f8>" + CommissionBoardText.Check + "</color> " : "").Append(e.Def.Label);
+            return sb.ToString();
+        }
+
+        static string Left(double seconds) => double.IsInfinity(seconds) ? "-" : Math.Max(0.0, seconds).ToString("0") + " s";
+    }
+}

@@ -350,6 +350,9 @@ namespace FarmSide.Story
                 if (signal.StartsWith("day_start:", StringComparison.Ordinal)) return "Yunfan（订阅；由 Yunfan 决定重置范围）";
                 return "Shicheng";
             }
+            // F2b: the names Yunfan's code already raises (SignalAliases.Renames; the old names we used are translated at the entry)
+            string renamedOwner = SignalAliases.OwnerOf(SignalAliases.Canonical(signal));
+            if (renamedOwner != null) return renamedOwner;
             if (signal.StartsWith("task_done:", StringComparison.Ordinal))
             {
                 string id = signal.Substring("task_done:".Length);
@@ -357,6 +360,8 @@ namespace FarmSide.Story
                 if (id.StartsWith("indoor_", StringComparison.Ordinal)) return "Yunfan";
                 if (id.StartsWith("outdoor_", StringComparison.Ordinal) || id.StartsWith("field_", StringComparison.Ordinal)) return "Zijian";
                 if (id == "harvest") return "Zijian";   // R1: harvest summary of the field
+                // F1: Yunfan's TaskTracker ids the Day 3 main line listens to (real sources of the fuse / gate key)
+                if (id == "restore_power" || id == "get_gate_key") return "Yunfan（TaskTracker escape 组）";
             }
             // P1-a patch: StoryZones raise their own enter:/exit: (D2-07 enter:study no longer comes from Yunfan).
             foreach (var zonePrefix in new[] { "enter:", "exit:" })
@@ -374,10 +379,19 @@ namespace FarmSide.Story
             ("player:look_up", "Shicheng"), ("player_awake", "Shicheng"), ("sleep:", "Shicheng"), ("vision:", "Shicheng"),
             ("bed_refused", "Shicheng"), ("bed_too_early", "Shicheng"), ("gift:", "Shicheng（receive 接物）"), ("lesson_done:", "Shicheng"), ("story:", "Shicheng"),
             ("wrist_tag:", "Shicheng"), ("finale:", "Shicheng"), ("bedtime:", "Shicheng（剧情内部，BedtimeCurfew）"),
+            // D3-B: the chase core (Director.Chase) sends these itself
+            ("chase:", "Shicheng（追逐核心 ChaseTask）"),
+            // D3-C: Day 3 main line (MainLineCoordinator). The real sources of the rest are still the panel (see Handoff).
+            ("tea:", "Shicheng（危险茶 D3-C；tea:accepted 的真实来源 = 玩家抓杯子）"), ("drank:", "Shicheng（危险茶 D3-C）"), ("d3:", "Shicheng（D3-C 内部）"),
+            ("social:", "Shicheng（找人 / 查看 / 尾随 D3-D 内部）"),
+            // F1: registered so the flow lint finds an owner (NpcState emits kuri:hm; NpcDirector.ObserveDay emits day_tick:<n>)
+            ("kuri:", "Shicheng（NpcState：detection 到 50）"), ("day_tick:", "Shicheng（A：每天经过 08:00 一次）"),
+            ("alarm:", "Shicheng（警报占位；音频待补）"), ("chase1:", "Shicheng（A：追逐战 1 被抓后复位）"),
+            ("gate_open:", "待定（正门警报，队友未交付；暂用面板）"), ("fuse_installed", "待定（保险丝，队友未交付；暂用面板）"), ("control_max", "Shicheng（A：Control 达到 100）"),
             // R1: clicking her (#005 click entry, not built yet: the debug panel raises it)
             ("npc:click", "Shicheng（#005 点击入口，待实现）"),
             // indoor interactions (Yunfan)
-            ("light_on:", "Yunfan"), ("light_off:", "Yunfan"), ("outfit:", "Yunfan"), ("item_found:", "Yunfan"),
+            ("light_on:", "Yunfan"), ("light_off:", "Yunfan"), ("outfit:", "Yunfan（旧名，已改认 task_done:get_dressed）"), ("item_found:", "Yunfan"),
             ("item_placed:", "Yunfan"),
             // P1-a patch: the NPC director reads the XR selection itself (ItemCatalog); a teammate's signal is de-duplicated.
             ("item_pickup:", "Shicheng（XR 选中物自动识别）"), ("item_drop:", "Shicheng（XR 选中物自动识别）"), ("kettle_", "Yunfan"),
@@ -403,10 +417,24 @@ namespace FarmSide.Story
             ["sfx:front_door"] = "P1-b：D2-08 远处的开门声（占位音效；总脉络只写了「一个音效」，没有信号名）",
             ["day_start:2"] = "R1 #008：Day 2 早上剧情发出；由 Yunfan 决定重置哪些环境物品（剧情自己不重置任何物品）",
             ["task_done:harvest"] = "R1：D2-03 收获的汇总信号（Zijian 的农田，收完即发；可以在自由时间里提前发）",
-            ["cooked:dish"] = "R1：D2-04 菜做好了的汇总信号（Yunfan 的厨房；替代 pot_added / stove_on / stirred）",
+            ["task_done:cook_soup"] = "R1 / F2b：D2-04 菜做好了（Yunfan 的 SoupPot 搅拌完成时 TaskTracker 自己发；旧名 cooked:dish 仍被接受）",
             ["served:dish"] = "R1：D2-04 菜盛好上桌的汇总信号（Yunfan 的厨房；替代 served:plate_1 / plate_2）",
             [FreeTime.ClickSignal] = "R1：玩家点击栗子（#005 点击入口待实现；现在用调试面板发），自由时间里算「找到她」",
             [BedtimeCurfew.SignalStart] = "R2-P1：Day 1–2 晚安后开始睡前计时（剧情内部，Director 的 BedtimeCurfew 订阅；不需要队友）",
+            [ChaseTask.SignalStart] = "D3-B：追逐开始（chase start；危险茶 / 追逐战 1 共用）",
+            [ChaseTask.SignalLost] = "D3-B：连续 6 s 看不见玩家，转入局部搜索",
+            [ChaseTask.SignalCaught] = "D3-B：抓到玩家（1 m 内连续 0.4 s 且无遮挡），之后调 DeathCoordinator.Die(cause)",
+            [ChaseTask.SignalEnd] = "D3-B：追逐结束（抓到、chase stop 或导演中止）",
+            ["tea:offer"] = "D3-C：她把杯子递出（30 s 计时开始，杯子可抓）",
+            ["tea:accepted"] = "D3-C：玩家抓住杯子 = 喝下（面板也可发）；之后 drank:tea 与 DeathCoordinator.Die(Tea)",
+            ["tea:expired"] = "D3-C：递杯 30 s 未接（之后加糖台词、取刀、Tea 追逐）",
+            ["alarm:on"] = "D3-C：正门警报（无音频资源，占位信号）",
+            ["d3:face_angry"] = "D3-C：凶狠表情（NpcFaceDriver.Override；红光暂缺）",
+            ["social:arrived"] = "D3-D：找人 / 查看走到位（d3_social_find / d3_social_check 发出，SocialCoordinator 接着说话）",
+            ["kuri:hm"] = "D3-D：detection 到 50，她「Hm?」（d3_hm 反应；只在 Day 3+ 正式自由模式由 NpcState 发出）",
+            ["day_tick:*"] = "D3-A：每天经过 08:00 一次（睡眠跳时 / 自然流逝 / 死亡后 08:30 共用；同时写黑板 day）",
+            ["social:done"] = "D3-D：这次找人 / 查看 / 尾随结束（SocialCoordinator 发出，d3_social_* 任务随之结束）",
+            [ChaseTask.SignalStatePrefix + "*"] = "D3-B：追逐状态切换 chase:state:<prepare|chase|lost|search|patrol|guard|caught|exit>",
         };
 
         /// <summary>Parameter shape of a signal for the catalog ("tilled:plot_&lt;n&gt;", "sowed:plot_&lt;n&gt;:&lt;crop&gt;").</summary>
@@ -415,6 +443,8 @@ namespace FarmSide.Story
             if (string.IsNullOrEmpty(signal)) return "";
             if (signal.StartsWith("sowed:", StringComparison.Ordinal)) return "sowed:plot_<n>:<crop>（crop = carrot / tomato）";
             if (signal.StartsWith("item_placed:", StringComparison.Ordinal)) return "item_placed:<itemId>@<placeId>";
+            // F2b: the bed appends the current story day; the plain form is accepted as well (SignalAliases.TryStripDay)
+            if (signal == SignalMemory.SignalInBed || signal == SignalMemory.SignalOutOfBed) return signal + ":<n>（n = 当天剧情天数；无天数的写法也认）";
             var parts = signal.Split(':');
             if (parts.Length == 1) return "（无参数）";
             var sb = new StringBuilder(parts[0]);

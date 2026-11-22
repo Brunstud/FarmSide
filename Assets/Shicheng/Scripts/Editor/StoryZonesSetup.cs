@@ -26,6 +26,13 @@ static class StoryZonesSetup
     const string AddBoxCommand = "FarmSide/Tools/Build/NPC/Add Box To Selected Story Zone";
     const string ConfirmCommand = "FarmSide/Tools/Build/NPC/Confirm Selected Story Zones";
     const string ValidateCommand = "FarmSide/Tools/Validation/Story/Validate Story Zones";
+    const string EstateCommand = "FarmSide/Tools/Build/NPC/Add Estate Zone (Chase)";
+    /// <summary>
+    /// D3-B (D-09): the chase only asks "is the player inside the estate". Kept out of StoryZoneCatalog.Defaults (that list
+    /// mirrors the outline's ZONES table); it overlaps every room on purpose, so overlap / "not in the list" checks skip it.
+    /// </summary>
+    internal const string EstateZoneId = "estate";
+    static readonly Vector3 EstatePlaceholderSize = new Vector3(200f, 30f, 200f);
     internal const string RootName = "StoryZones";
     const string BoxName = "Box";
     const int IgnoreRaycastLayer = 2;
@@ -34,7 +41,75 @@ static class StoryZonesSetup
 
     [MenuItem(SetupCommand, true)]
     [MenuItem(ValidateCommand, true)]
+    [MenuItem(EstateCommand, true)]
     static bool CanEdit() => !EditorApplication.isPlayingOrWillChangePlaymode;
+
+    /// <summary>
+    /// D3-B: create the 'estate' zone only when it is missing: one 200 x 30 x 200 m placeholder box at the origin (not
+    /// confirmed, no enter / exit signals). Size it over the whole estate, leave the maze outside, then confirm.
+    /// Undo-able; an existing estate zone is never touched.
+    /// </summary>
+    [MenuItem(EstateCommand, false, 1021)]
+    static void AddEstateZone()
+    {
+        var previousActive = SceneManager.GetActiveScene();
+        int undoGroup = -1;
+        try
+        {
+            var scene = SceneManager.GetSceneByPath(MenuFarmSpawn.NpcScenePath);
+            if (!scene.isLoaded) scene = EditorSceneManager.OpenScene(MenuFarmSpawn.NpcScenePath, OpenSceneMode.Additive);
+            if (AllZones(scene).Any(z => z.ZoneId == EstateZoneId))
+            {
+                Debug.Log($"[Story Zones] '{EstateZoneId}' already exists; nothing changed.");
+                Validate(scene);
+                return;
+            }
+            if (!SceneManager.SetActiveScene(scene)) throw new InvalidOperationException("Could not activate Shicheng_NPC.");
+
+            Undo.IncrementCurrentGroup();
+            undoGroup = Undo.GetCurrentGroup();
+            Undo.SetCurrentGroupName("Add Estate Zone");
+            var root = scene.GetRootGameObjects().Select(r => r.transform).SingleOrDefault(r => r.name == RootName);
+            if (root == null)
+            {
+                var rootObject = new GameObject(RootName);
+                Undo.RegisterCreatedObjectUndo(rootObject, "Create Story Zones Root");
+                root = rootObject.transform;
+            }
+            var go = new GameObject(EstateZoneId);
+            Undo.RegisterCreatedObjectUndo(go, "Create Estate Zone");
+            go.transform.SetParent(root, false);
+            go.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+            var zone = Undo.AddComponent<StoryZone>(go);
+            var data = new SerializedObject(zone);
+            data.FindProperty("zoneId").stringValue = EstateZoneId;
+            data.FindProperty("severity").floatValue = 0f;
+            data.FindProperty("forbidden").boolValue = false;
+            data.FindProperty("raiseEnterSignal").boolValue = false;
+            data.FindProperty("raiseExitSignal").boolValue = false;
+            data.FindProperty("configured").boolValue = false;
+            data.ApplyModifiedPropertiesWithoutUndo();
+            var box = AddBox(go.transform, null);
+            box.size = EstatePlaceholderSize;
+            box.center = new Vector3(0f, EstatePlaceholderSize.y * 0.5f - 5f, 0f);
+            EditorSceneManager.MarkSceneDirty(scene);
+            Undo.CollapseUndoOperations(undoGroup);
+            undoGroup = -1;
+            Debug.Log($"[Story Zones] Created '{EstateZoneId}' (200 x 30 x 200 m placeholder at the origin). Size / move its box(es) over the " +
+                      "whole estate, keep the maze outside, Confirm Selected Story Zones, then save Shicheng_NPC.", go);
+            Validate(scene);
+        }
+        catch (Exception error)
+        {
+            if (undoGroup >= 0) Undo.RevertAllDownToGroup(undoGroup);
+            Debug.LogWarning($"[Story Zones] Add Estate Zone stopped: {error.Message}");
+        }
+        finally
+        {
+            if (previousActive.isLoaded && previousActive != SceneManager.GetActiveScene())
+                SceneManager.SetActiveScene(previousActive);
+        }
+    }
 
     [MenuItem(ConfirmCommand, true)]
     static bool CanConfirm() => CanEdit() && SelectedZones().Any();
@@ -113,7 +188,7 @@ static class StoryZonesSetup
                     changed |= FixBox(box);
             }
 
-            foreach (var zone in zones.Where(z => StoryZoneCatalog.DefaultOf(z.ZoneId) == null))
+            foreach (var zone in zones.Where(z => StoryZoneCatalog.DefaultOf(z.ZoneId) == null && z.ZoneId != EstateZoneId))
                 Debug.LogWarning($"[Story Zones] '{zone.ZoneId}' is not in the zone list (StoryPoints.md \"StoryZones\"). " +
                                  "Add it to StoryMasterOutline section 13 + StoryPoints.md + StoryZoneCatalog.Defaults, or delete it.", zone);
 
@@ -252,7 +327,7 @@ static class StoryZonesSetup
         foreach (var zone in zones)
         {
             if (string.IsNullOrWhiteSpace(zone.ZoneId)) { Warn($"'{zone.name}' has no zone id.", zone); continue; }
-            if (StoryZoneCatalog.DefaultOf(zone.ZoneId) == null)
+            if (StoryZoneCatalog.DefaultOf(zone.ZoneId) == null && zone.ZoneId != EstateZoneId)
                 Warn($"'{zone.ZoneId}' is not in the zone list (StoryPoints.md \"StoryZones\" / StoryZoneCatalog.Defaults).", zone);
             var boxes = zone.GetComponentsInChildren<BoxCollider>(true);
             if (boxes.Length == 0) Warn($"'{zone.ZoneId}' has no box. Run {SetupCommand} or {AddBoxCommand}.", zone);
@@ -271,8 +346,20 @@ static class StoryZonesSetup
             }
         }
 
+        // D3-B: the chase's estate zone (missing / unconfirmed / still the placeholder box).
+        var estate = zones.FirstOrDefault(z => z.ZoneId == EstateZoneId);
+        if (estate == null) Warn($"'{EstateZoneId}' (chase: player inside / outside the estate) is missing. Run {EstateCommand}.", null);
+        else
+        {
+            if (!estate.Configured) Warn($"'{EstateZoneId}' is not confirmed. Size it over the estate (maze outside), then Confirm Selected Story Zones.", estate);
+            foreach (var box in estate.GetComponentsInChildren<BoxCollider>(true))
+                if (box.transform.position.sqrMagnitude < 1e-4f && Vector3.Scale(box.size, box.transform.lossyScale) == EstatePlaceholderSize)
+                    Warn($"'{EstateZoneId}/{box.name}' is still the 200 x 30 x 200 m placeholder at the origin.", box);
+        }
+
         // Overlapping zones: the head can be in both at once (allowed, but usually a box that went too far).
-        var bounds = zones.Where(z => !string.IsNullOrWhiteSpace(z.ZoneId))
+        // D3-B: the estate covers the rooms on purpose and is left out.
+        var bounds = zones.Where(z => !string.IsNullOrWhiteSpace(z.ZoneId) && z.ZoneId != EstateZoneId)
             .Select(z => (z, b: z.GetComponentsInChildren<BoxCollider>(true).Select(WorldBounds).ToArray())).ToArray();
         for (int i = 0; i < bounds.Length; i++)
             for (int j = i + 1; j < bounds.Length; j++)

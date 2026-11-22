@@ -13,11 +13,12 @@
 # Signals from teammates are listed in Docs/Day1_BeatSheet.md ("需要队友的信号").
 # R1 pacing (Docs/Pacing_Plan.md, Progress_R1.md): the light and the indoor plants are optional; the walk goes
 # sheep_fence (action point) -> farm_junction (waypoint, "lead ... via") -> farm_field; sowing one crop is enough; an
-# afternoon free-time block 14:30 -> 17:30 (free_time, 1 game minute per real second) follows the field lesson. Optional
-# tasks get a one-line echo later (if seen.* / did.*).
-# R2-P1 (Playtest_R2): the stargazing clock flows at 2 game minutes per real second (the only exception to 1 min/s)
-# from the moment the talk starts until she has finished (clock flow 2 until=1: it stops at 01:00 at the latest, the
-# talk goes on); no jump afterwards and no jump back at the good night. The walk home goes stargazing_kuri ->
+# afternoon free-time block 14:30 -> 17:30 (free_time; D3-A: the one flow speed, NpcStatsConfig freeClockMinPerSec =
+# 3 game minutes per real second, about 1 real minute) follows the field lesson. Optional tasks get a one-line echo later
+# (if seen.* / did.*).
+# D3-A: the stargazing clock flows at the same speed (clock flow until=3, no speed of its own) from the moment the
+# talk starts until she has finished; it stops at 03:00 at the latest (past midnight is fine; later it gets light), the talk goes on. At the
+# good night the clock jumps to 23:30 only when it is still earlier. The walk home goes stargazing_kuri ->
 # stargaze_return (waypoint) -> farmhouse_door (waypoint) -> bed_side. D1-03 ends with her mentioning the list of small
 # daily things on the board by the door (task_board_kuri; the Day 3 task board, not built yet).
 
@@ -82,18 +83,18 @@ task d1_dress once when d1.wake and !d1.dressed
   face player
   say L_d1_dress_light "[think]It's still dim in here… maybe turn on a light?" tone="light, conversational"   # 这里还有点暗……要不要开个灯？
   say L_d1_dress_clothes "[joy]And your work clothes are in the wardrobe. Want to change? We've got a fun day ahead!" tone="bright, inviting"   # 你的工作服在衣柜里。要换上吗？今天会很好玩的！
-  wait_signal light_on:bedroom|outfit:work timeout=45 else=L_d1_dress_nudge nudges=2
+  wait_signal light_on:bedroom|task_done:get_dressed timeout=45 else=L_d1_dress_nudge nudges=2
   if wait.matched == "light_on:bedroom"
     set d1.light_first true
     say L_d1_dress_better "[joy]Much better! Now, the wardrobe~" tone="pleased, playful"   # 好多了！接下来是衣柜~
   else
-    if wait.matched == "outfit:work"
+    if wait.matched == "task_done:get_dressed"
       say L_d1_dress_found "[surprised]Oh, you found them already!" tone="delighted, surprised"   # 噢，你已经找到啦！
     end
   end
   # 换衣服是必须的：提醒两次以后继续安静地等
-  wait_until seen.outfit.work timeout=45 else=L_d1_dress_nudge_wardrobe nudges=2
-  wait_until seen.outfit.work
+  wait_until seen.task_done.get_dressed timeout=45 else=L_d1_dress_nudge_wardrobe nudges=2
+  wait_until seen.task_done.get_dressed
   set d1.dressed true
   say L_d1_dress_follow "[joy]Perfect! Follow me~" tone="cheerful, upbeat"   # 完美！跟我来~
   lead living_room else=L_d1_lead_wait catchup=L_d1_lead_back
@@ -123,17 +124,17 @@ task d1_chores once when d1.dressed and !d1.chores_done
   say L_d1_sweep_intro "[joy]Let's start with the floor! The broom's leaning by the door. I'll take this side." tone="cheerful, energetic"   # 我们先扫地吧！扫帚靠在门边。我来扫这一边。
   # 她自己扫一会儿（头顶标签），然后等玩家；边扫边等需要非阻塞 act（P1）
   act sweep 8
-  wait_until seen.task_done.indoor_sweep timeout=45 else=L_d1_sweep_nudge nudges=2
-  wait_until seen.task_done.indoor_sweep
+  wait_until seen.task_done.sweep_dust timeout=45 else=L_d1_sweep_nudge nudges=2
+  wait_until seen.task_done.sweep_dust
   say L_d1_sweep_good "[joy]The floor's spotless! Not a speck left." tone="impressed, happy"   # 地板一尘不染！一点灰都没有了。
   say L_d1_windows_intro "[fun]The windows next? Give them a spray of cleaner first, then wipe them with the sponge." tone="light, encouraging"   # 接下来擦窗户？先喷清洁喷雾，再用海绵擦。
-  wait_until seen.task_done.indoor_windows timeout=45 else=L_d1_windows_nudge nudges=2
-  wait_until seen.task_done.indoor_windows
+  wait_until seen.task_done.clean_window timeout=45 else=L_d1_windows_nudge nudges=2
+  wait_until seen.task_done.clean_window
   say L_d1_windows_good "[surprised]Look how clear they are!" tone="impressed, delighted"   # 看，多透亮！
   # R1：浇植物可选。她顺口提一句，等 20 秒；浇了就夸，没浇也直接收尾（不提醒、不卡关）
   say L_d1_plants_hint "[shy]Oh, and the plants look a little thirsty… the watering can's by the window, if you feel like it." tone="casual, light, no pressure"   # 噢，植物好像有点渴了……水壶在窗边，你想浇的话。
-  wait_until seen.task_done.indoor_plants timeout=20
-  if seen.task_done.indoor_plants
+  wait_until seen.task_done.water_houseplant timeout=20
+  if seen.task_done.water_houseplant
     say L_d1_plants_good "[joy]Look at them perk up! Thank you." tone="pleased, warm"   # 你看它们精神起来了！谢谢你。
   end
   say L_d1_plants_talk "[think]I talk to them sometimes. They never talk back…" tone="musing, half-joking"   # 我有时候会跟它们说话。它们从来不回答……
@@ -271,7 +272,7 @@ task d1_tea once when d1.afternoon_done and !d1.tea_done
   say L_d1_tea_home "[think]The sun's getting low. Let's head back inside." tone="calm, content"   # 太阳快下山了。我们回屋吧。
   lead kitchen_stove chat=L_d1_chat_ else=L_d1_lead_wait catchup=L_d1_lead_back
   # R1 可选任务回响：浇过室内植物
-  if seen.task_done.indoor_plants
+  if seen.task_done.water_houseplant
     say L_d1_echo_plants "[joy]The plants by the window look so perky since you watered them." tone="fond, light"   # 你浇过水以后，窗边的植物都精神多了。
   end
   # 走到她的椅子，按 dining_table 的蓝轴对齐后坐下
@@ -293,8 +294,8 @@ task d1_tea once when d1.afternoon_done and !d1.tea_done
   say L_d1_tea_boil "[fun]Now we wait for it to boil. It sings when it's ready~" tone="cosy, playful"   # 现在等水烧开。好了它会唱歌哦~
   wait_until seen.kettle_boiled
   say L_d1_tea_pour "[joy]Could you pour it into a cup? Careful, it's hot." tone="caring, soft"   # 能把水倒进茶杯吗？小心，很烫。
-  wait_until seen.tea_poured timeout=40 else=L_d1_tea_nudge_pour nudges=2
-  wait_until seen.tea_poured
+  wait_until seen.task_done.make_tea timeout=40 else=L_d1_tea_nudge_pour nudges=2
+  wait_until seen.task_done.make_tea
   say L_d1_tea_bring "[shy]Is that for me?" tone="shy, happy"   # 是给我的吗？
   # 她伸手接茶：玩家把茶杯递到她手边时自动松手、杯子挂到她手上，发出 gift:tea_cup；提醒两次后继续等（must）
   receive tea_cup timeout=40 else=L_d1_tea_nudge_give nudges=2 must
@@ -358,11 +359,11 @@ task d1_stars once when d1.graves_done and !d1.stars_done
   # 玩家抬头（俯仰角 ≥ 45° 持续 3 秒）时 PlayerGazeProbe 发出 player:look_up；45 秒没抬头就轻轻提醒（最多 2 次），之后照常继续
   wait_signal player:look_up timeout=45 else=L_d1_stars_look nudges=2
   emit bgm:stargazing
-  # R2-P1：对话开始时（玩家抬头之后）时钟以 2 游戏分钟/秒流动（只有观星这一处例外），星空随时钟旋转（Main 的 StarField）。
-  # 以她把话说完为准（最后是玩家心声 "…I'm getting sleepy."）；上限 01:00（她最晚入睡的时间），到了就停住，对话照常说完。
-  # 台词 + 停顿估算约 90 秒 → 21:00 起约 3 游戏小时，结束在 00:00 前后（校验器按每词 0.4 s + wait 估算，超过 01:00 给警告）。
-  # 停顿比 R1 长（原 5/6/6/5/6/3 秒）：躺着看星星转动的安静时刻，台词一句不改。
-  clock flow 2 until=1
+  # D3-A：对话开始时（玩家抬头之后）时钟以全游戏统一流速流动（NpcStatsConfig freeClockMinPerSec，默认 3 游戏分钟/秒），
+  # 星空随时钟旋转（Main 的 StarField）。以她把话说完为准（最后是玩家心声 "…I'm getting sleepy."）；硬上限 03:00（会跨午夜，再晚天就亮了），
+  # 到了就停住，对话照常说完。3 分钟/秒下 21:00→03:00 约 120 秒；校验器按每词 0.4 s + wait 估算，超过 110 秒给警告（该缩短台词 / 停顿了）。
+  # 现状：台词 + 停顿估算约 90 秒（R2-P1 的长停顿）；R1 的停顿 5/6/6/5/6/3 秒约 47 秒。
+  clock flow until=3
   wait 8
   say L_d1_stars_names "[joy]See the bright one, just above the trees? I call it Biscuit. And the tiny one beside it is Crumb." tone="playful, dreamy"   # 看到树梢上那颗最亮的吗？我叫它饼干。旁边那颗小小的叫饼干屑。
   wait 14
@@ -387,7 +388,10 @@ end
 # ---------------------------------------------------------------- D1-09 晚安
 
 task d1_goodnight once when d1.stars_done and !d1.goodnight
-  # R2-P1：不跳时间——晚安发生在观星结束的时刻（约 00:00，最晚 01:00）。原来的 clock jump 22 会落后两小时以上而绕一整天，已删除。
+  # 观星最晚停在 03:00（可能已过午夜）。晚安时只有在 12:00–23:30 之间才跳到 23:30；过了午夜（0–3 点）不跳，否则会向前跳一整天。
+  if hour >= 12 and hour < 23.5
+    clock jump 23.5
+  end
   # 返回路线：stargazing_kuri → stargaze_return（途经点，不停；避免沿屋角贴墙走）→ farmhouse_door（农舍入口，途经点）→ bed_side
   lead stargaze_return via else=L_d1_lead_wait catchup=L_d1_lead_back
   lead farmhouse_door via else=L_d1_lead_wait catchup=L_d1_lead_back

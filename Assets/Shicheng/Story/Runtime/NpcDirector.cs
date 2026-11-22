@@ -74,7 +74,7 @@ namespace FarmSide.Story.Runtime
         [Header("Clock (P3a, via the shared GameClock)")]
         [Tooltip("true: the story stops / starts / jumps the GameClock (idle mode, time=frozen, clock commands). false: read only.")]
         public bool controlClock = true;
-        [Tooltip("Idle mode at start: Fixed = time only moves by script (clock jump); Flow = idleMinutesPerSecond from NpcStatsConfig.")]
+        [Tooltip("Idle mode at start: Fixed = time only moves by script (clock jump); Flow = freeClockMinPerSec from NpcStatsConfig.")]
         public IdleClockMode idleMode = IdleClockMode.Fixed;
 
         [Header("Clock (legacy P2: only used when controlClock is off)")]
@@ -133,6 +133,19 @@ namespace FarmSide.Story.Runtime
         public IReadOnlyCollection<string> HeldItems => heldTracker.Held;
         /// <summary>P1-a patch: StoryZones the head camera is in (debounced).</summary>
         public IEnumerable<string> ZonesInside => zoneTracker.Inside;
+        /// <summary>D3-A: logical days (08:00 crossings -&gt; blackboard day + day_tick:&lt;n&gt;).</summary>
+        public DayService Days { get; } = new DayService();
+        /// <summary>
+        /// D3-A (D-03): input for the danger tea pending / running / chase (later batches). While true the bed only plays
+        /// the inner voice (Day 3+). Debug panel: Sleep Blocked toggle.
+        /// </summary>
+        public bool SleepBlocked { get; set; }
+        /// <summary>D3-B: scene side of the chase (vision, estate, speeds); null before Start.</summary>
+        public ChaseWorld Chase { get; private set; }
+        /// <summary>D3-C: the Day 3 main line (danger tea, front-gate alarm, Chase 1 loop, basement hand-over); null before Start.</summary>
+        public MainLineCoordinator MainLine { get; private set; }
+        /// <summary>D3-D: her active social behaviour (find / check / stalk) and the task board (Day 3+ free mode); null before Start.</summary>
+        public SocialCoordinator Social { get; private set; }
 
         List<StoryError> issues = new List<StoryError>();
         readonly RaycastHit[] hits = new RaycastHit[16];
@@ -181,8 +194,16 @@ namespace FarmSide.Story.Runtime
             {
                 startClockFlow = false;
                 autoSave = false;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                routineEnabled = false;   // Debug-lite: a sandbox starts without the daily routine (panel toggle "Routine")
+#endif
             }
         }
+
+        float routineHoldUntil;
+
+        /// <summary>Debug: no routine task is chosen for this many seconds (after "Interrupt Routine").</summary>
+        public void HoldRoutine(float seconds) => routineHoldUntil = Time.time + seconds;
 
         internal StoryTask Day1Intro => Library?.Find("intro_wake");
 
@@ -288,6 +309,8 @@ namespace FarmSide.Story.Runtime
 
             Settings = config != null ? config.settings : new NpcStatsSettings();
             if (config == null) Debug.LogWarning("[Story] NpcDirector: no NpcStatsConfig assigned, using defaults.", this);
+            // D3-A (D-02): the one flow speed (free_time, stargazing, clock flow, Day 3+ free mode).
+            if (Settings.freeClockMinPerSec > 0f) StoryClock.FlowMinutesPerSecond = Settings.freeClockMinPerSec;
 
             // Scripts, lines, routine tables, rewards
             var content = BuildContent(false);
@@ -324,7 +347,7 @@ namespace FarmSide.Story.Runtime
             Clock = new StoryClock(new GameClockDevice())
             {
                 ControlClock = controlClock,
-                IdleMinutesPerSecond = Settings.idleMinutesPerSecond,
+                IdleMinutesPerSecond = StoryClock.FlowMinutesPerSecond,
             };
 
             Core = new Director(Library, Board, actor)
@@ -339,6 +362,8 @@ namespace FarmSide.Story.Runtime
                 Rewards = Rewards,
             };
             Core.UnreachableTimeout = unreachableTimeout;
+            Chase = new ChaseWorld(this);   // D3-B
+            Core.Chase.World = Chase;
             // P0 wrap-up: emits go out through StorySignalLog so the debug panel can tell them from scene signals.
             Core.Emitted += StorySignalLog.RaiseSystem;
             Core.Emitted += OnDirectorEmitted;   // after the raise: rewards of the finished task are in before the save
@@ -349,6 +374,7 @@ namespace FarmSide.Story.Runtime
             StoryBus.Signal += OnSignal;
             GameClock.OnHourPassed += OnHourPassed;
             SunshineRegistry.OnIdentityChanged += OnIdentityChanged;   // P1: KuriStateSystem 6
+            DeathCoordinator.Died += OnDied;                             // D3-A: position / time after a death
 
             // Clock (P3a): the idle mode owns 'flowing'; the legacy startClockFlow only applies without clock control.
             if (controlClock)
@@ -371,6 +397,8 @@ namespace FarmSide.Story.Runtime
                 ApplyDebugStart();
             }
             if (sleepTransition) SleepController.Attach(this);   // B2
+            MainLine = MainLineCoordinator.Attach(this);          // D3-C (acts only in the formal story from Day 3)
+            Social = SocialCoordinator.Attach(this);               // D3-D (Day 3+ free mode; Sandbox only with the panel switch)
             if (wristBand) FarmSide.Finale.WristTag.EnsureAmbient(transform, wristBandConfig);   // R2-P1 (was the B2 watch)
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             StoryDebugController.Attach(this);   // P0 wrap-up: signal panel (Editor window + VR panel)
@@ -407,6 +435,7 @@ namespace FarmSide.Story.Runtime
             StoryBus.Signal -= OnSignal;
             GameClock.OnHourPassed -= OnHourPassed;
             SunshineRegistry.OnIdentityChanged -= OnIdentityChanged;
+            DeathCoordinator.Died -= OnDied;
             if (Core != null)
             {
                 Core.Emitted -= StorySignalLog.RaiseSystem;
@@ -455,15 +484,91 @@ namespace FarmSide.Story.Runtime
         void OnIdentityChanged(SunshineIdentity run)
         {
             if (State == null) return;
-            State.ResetForIdentity(run.CurrentIndex, run.TeaDeaths);
+            State.ResetForIdentity(run.CurrentIndex, run.TeaDeaths);   // D3-A: death protection (caps), no floor
             State.WriteTo(Board);
-            Debug.Log($"[Story] identity #{run.CurrentIndex} {run.CurrentName}: affection {State.Get(NpcStat.Affection):0}, trust {State.Get(NpcStat.Trust):0}, control floor {State.ControlFloor:0}.", this);
+            Debug.Log($"[Story] identity #{run.CurrentIndex} {run.CurrentName}: affection {State.Get(NpcStat.Affection):0}, trust {State.Get(NpcStat.Trust):0}, " +
+                      $"control {State.Get(NpcStat.Control):0}, anxiety {State.Get(NpcStat.Anxiety):0}.", this);
         }
+
+        // ------------------------------------------------------------------ D3-A: deaths, days, free-mode clock
+
+        /// <summary>
+        /// D3-A (D-05/06/07): after <see cref="DeathCoordinator"/> changed the identity (wrist tag, grave and death
+        /// protection already done): Tea = a sleep to the next 08:30 (eyes close, WakeSpawn, she is at bed_side);
+        /// Chase1 = respawn at Chase1_Checkpoint, she goes back to the kitchen (chase1:reset), clock and world unchanged;
+        /// Finale = nothing here (FinaleController retries at its checkpoint). No scene reload, nothing else is reset.
+        /// </summary>
+        void OnDied(DeathCause cause, IdentityRecord record)
+        {
+            if (!isActiveAndEnabled || State == null || Board == null) return;
+            switch (cause)
+            {
+                case DeathCause.Tea:
+                {
+                    Board.Set("wake.after_death", true);   // react_good_morning: she already stands by the bed
+                    var sleep = GetComponent<SleepController>();
+                    if (sleep == null || !sleep.SleepAfterDeath())
+                        Debug.LogWarning("[Story] Tea death: no sleep transition could start (SleepController missing or busy).", this);
+                    break;
+                }
+                case DeathCause.Chase1:
+                    if (!SleepController.TeleportPlayerToPoint(Chase1CheckpointId))
+                        Debug.LogWarning($"[Story] Chase1 death: StoryPoint '{Chase1CheckpointId}' not found; the player stays.", this);
+                    actor.WarpToPoint(Settings.cookPoint, false);   // B/C: she waits there a moment before going out again
+                    StorySignalLog.RaiseSystem(SignalChase1Reset);
+                    break;
+            }
+            // D-07 "normal recovery": ordinary lights off is skipped (no shared light interface yet, see Handoff).
+        }
+
+        public const string Chase1CheckpointId = "Chase1_Checkpoint";
+        public const string SignalChase1Reset = "chase1:reset";
+
+        bool wasFreePhase;
+
+        /// <summary>
+        /// D3-A: observe the clock for the day service. Day 1-2 only a running sleep transition counts (story / debug
+        /// jumps never add a day there); Day 3+ every 08:00 crossing counts. Called every frame and by the sleep
+        /// transition right after its jump (the second call in a frame finds nothing).
+        /// </summary>
+        public void ObserveDay()
+        {
+            if (Board == null || GameClock.I == null) return;
+            var sleep = GetComponent<SleepController>();
+            bool count = Phase == StatPhase.Free || (sleep != null && sleep.IsSleeping);
+            int day = Days.Observe(GameClock.I.hour, Board.GetInt(SleepRules.DayKey, 1), count);
+            if (day <= 0) return;
+            Board.Set(SleepRules.DayKey, day);
+            Debug.Log($"[Story] day {day} begins ({StoryClock.Format(GameClock.I.hour)}).", this);
+            StorySignalLog.RaiseSystem(DayService.SignalPrefix + day);
+        }
+
+        /// <summary>D3-A (D-02): entering the Day 3+ free mode starts the shared flow (freeClockMinPerSec).</summary>
+        void UpdateFreeClock()
+        {
+            bool free = Phase == StatPhase.Free;
+            if (free == wasFreePhase) return;
+            wasFreePhase = free;
+            if (free && controlClock && Clock != null)
+                Clock.SetIdleMode(IdleClockMode.Flow, StoryClock.FlowMinutesPerSecond);
+        }
+
+        /// <summary>D3-A debug: set the clock to an hour at once (no blend, no 2-hour guard). Day 3+ a crossed 08:00 counts.</summary>
+        public void DebugSetHour(float hour)
+        {
+            if (GameClock.I == null) { Debug.LogWarning("[Story] debug: no GameClock.", this); return; }
+            GameClock.I.JumpTo(hour, 0f);
+            Debug.Log($"[Story] debug: clock set to {StoryClock.Format(hour)}.", this);
+            ObserveDay();
+        }
+
+        /// <summary>D3-A debug panel: real clock speed now (game min / s, 0 = stopped).</summary>
+        public float ClockSpeedNow => GameClock.I != null && GameClock.I.flowing ? GameClock.I.gameMinutesPerSecond : 0f;
 
         DailyPlanner NewDailyPlanner() => new DailyPlanner(Routine, Settings, managedFarmSession ? CanNavigateRoutine : null)
         {
             MinutesPerSecond = () => GameClock.I != null && GameClock.I.flowing && GameClock.I.gameMinutesPerSecond > 0f
-                ? GameClock.I.gameMinutesPerSecond : Settings.idleMinutesPerSecond,
+                ? GameClock.I.gameMinutesPerSecond : StoryClock.FlowMinutesPerSecond,
             ClearSky = () => Board == null || string.IsNullOrEmpty(Settings.clearSkyKey) || !Board.TryGet(Settings.clearSkyKey, out var v) || v.AsBool,
             FindTask = id => Library?.Find(id),
         };
@@ -597,6 +702,7 @@ namespace FarmSide.Story.Runtime
         StoryTask ChooseRoutine()
         {
             if (!routineEnabled) { RoutineMode = "off"; return null; }
+            if (Time.time < routineHoldUntil) return null;
             if (postEndingControl || StoryMode.Compute(freeSession, Board))
             {
                 RoutineMode = "daily";
@@ -622,6 +728,7 @@ namespace FarmSide.Story.Runtime
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             var o = debugStart;
             if (o == null || !o.enabled) return;
+            routineEnabled = false;   // Debug-lite: a debug session starts without the daily routine (panel toggle "Routine")
             var summary = new List<string>();
 
             if (o.startHour >= 0f)
@@ -711,6 +818,7 @@ namespace FarmSide.Story.Runtime
                 input.ActivityResetsHunger = def.HungerReset;
             }
             ReadClock(dt, ref input);
+            Chase?.Tick(dt);   // D3-B: speed meters (F1)
             if (FindPlayer())
             {
                 input.HasPlayer = true;
@@ -729,6 +837,9 @@ namespace FarmSide.Story.Runtime
             }
 
             State.Phase = ComputePhase();
+            ObserveDay();        // D3-A: 08:00 crossings -> day + day_tick
+            State.Phase = ComputePhase();
+            UpdateFreeClock();   // D3-A: Day 3+ flows at freeClockMinPerSec
             State.Day = Board.GetInt("day", 0);
             TrackZones();       // P1-a patch: StoryZones -> enter:/exit:, player.in.*
             TrackHeldItems();   // P1-a patch: XR selection -> held.*, item_pickup / item_drop
@@ -901,18 +1012,36 @@ namespace FarmSide.Story.Runtime
         /// Vision cone: within visionRange, inside visionAngle around her body forward (head / eyes cover the rest),
         /// and nothing (non-trigger) between her eyes and the player's head except her own and the player's colliders.
         /// </summary>
-        bool CanSeePlayer()
+        bool CanSeePlayer() => CanSeePlayer(Settings.visionRange, Settings.visionAngle);
+
+        /// <summary>D3-B: the same cone + ray with another range / full angle (the chase uses 25 m / 130 deg).</summary>
+        internal bool CanSeePlayer(float range, float angle)
         {
+            if (!FindPlayer()) return false;
             Vector3 eye = EyePosition();
             Vector3 to = playerHead.position - eye;
             float dist = to.magnitude;
-            if (dist > Settings.visionRange || dist < 1e-3f) return dist < 1e-3f;
+            if (dist > range || dist < 1e-3f) return dist < 1e-3f;
 
             Vector3 flat = new Vector3(to.x, 0f, to.z);
             Vector3 fwd = actor.transform.forward;
             fwd.y = 0f;
-            if (flat.sqrMagnitude > 1e-4f && Vector3.Angle(fwd, flat) > Settings.visionAngle * 0.5f) return false;
+            if (flat.sqrMagnitude > 1e-4f && Vector3.Angle(fwd, flat) > angle * 0.5f) return false;
+            return RayClear(eye, to, dist);
+        }
 
+        /// <summary>D3-B (catch): nothing between her eyes and the player's head (no cone).</summary>
+        internal bool LineToPlayerClear()
+        {
+            if (!FindPlayer()) return false;
+            Vector3 eye = EyePosition();
+            Vector3 to = playerHead.position - eye;
+            float dist = to.magnitude;
+            return dist < 1e-3f || RayClear(eye, to, dist);
+        }
+
+        bool RayClear(Vector3 eye, Vector3 to, float dist)
+        {
             Transform playerRoot = playerRig != null ? playerRig.transform : playerHead.root;
             int n = Physics.RaycastNonAlloc(eye, to / dist, hits, dist, ~0, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < n; i++)
@@ -923,6 +1052,12 @@ namespace FarmSide.Story.Runtime
             }
             return true;
         }
+
+        /// <summary>D3-B: the player's head camera (null until found).</summary>
+        internal Transform PlayerHead => FindPlayer() ? playerHead : null;
+        internal CharacterController PlayerRig => FindPlayer() ? playerRig : null;
+        /// <summary>D3-B: debounced "player inside zone id" (the same tracker as player.in.*).</summary>
+        internal bool ZoneInside(string id) => zoneTracker.IsInside(id);
 
         /// <summary>P1: her head is within the player's view cone (playerViewAngle). The line of sight is CanSeePlayer's.</summary>
         bool PlayerLooksAtNpc()
@@ -1100,12 +1235,52 @@ namespace FarmSide.Story.Runtime
             State.WriteTo(Board);
         }
 
-        /// <summary>P1 debug: record a death in SunshineRegistry (name changes, grave, state reset via OnIdentityChanged).</summary>
+        /// <summary>
+        /// D3-A debug: a death through the single entry <see cref="DeathCoordinator.Die"/> (dedupe, identity / grave /
+        /// wrist tag, death protection, then Tea sleep / Chase1 respawn). A second click within 1 s is ignored.
+        /// </summary>
         public void SimulateDeath(DeathCause cause)
         {
-            var record = SunshineRegistry.RecordDeath(cause);
-            Debug.Log($"[Story] debug: simulated death {record} -> #{SunshineRegistry.CurrentIndex} {SunshineRegistry.CurrentName}", this);
+            var record = DeathCoordinator.Die(cause);
+            Debug.Log(record != null
+                ? $"[Story] debug: simulated death {record.Value} -> #{SunshineRegistry.CurrentIndex} {SunshineRegistry.CurrentName}"
+                : $"[Story] debug: simulated {cause} death ignored (same death within the dedupe window)", this);
         }
+
+        /// <summary>D3-B debug (Story Signal Panel): start the chase core now (from the player's current position).</summary>
+        public void StartChase(DeathCause cause)
+        {
+            if (!CheckPlaying()) return;
+            if (Core.Chase.Start(cause, ChaseTask.FromSeen)) Debug.Log($"[Story] debug: chase started (cause {cause}).", this);
+        }
+
+        /// <summary>D3-B debug: stop the chase now (chase:end).</summary>
+        public void StopChase()
+        {
+            if (!CheckPlaying()) return;
+            if (!Core.Chase.IsActive) { Debug.Log("[Story] debug: no chase running.", this); return; }
+            Core.Chase.Stop("debug panel");
+        }
+
+#if UNITY_EDITOR
+        /// <summary>D3-B: last-seen position (red), current target (cyan), her path (green).</summary>
+        void OnDrawGizmos()
+        {
+            if (!Application.isPlaying || Core == null || !Core.Chase.IsActive) return;
+            var chase = Core.Chase;
+            Gizmos.color = Color.red;
+            if (chase.HasLastSeen) Gizmos.DrawWireSphere(chase.LastSeenPos + Vector3.up * 0.1f, 0.35f);
+            if (actor == null) return;
+            Gizmos.color = Color.cyan;
+            Gizmos.DrawLine(actor.transform.position + Vector3.up * 0.2f, chase.TargetPosition + Vector3.up * 0.2f);
+            var agent = actor.motor != null ? actor.motor.Agent : null;
+            if (agent == null || !agent.hasPath) return;
+            Gizmos.color = Color.green;
+            var corners = agent.path.corners;
+            Vector3 prev = actor.transform.position;
+            foreach (var c in corners) { Gizmos.DrawLine(prev + Vector3.up * 0.15f, c + Vector3.up * 0.15f); prev = c; }
+        }
+#endif
 
         /// <summary>Debug: flag override cycle none -> forced true -> forced false -> none.</summary>
         public void CycleFlagOverride(NpcFlag flag)

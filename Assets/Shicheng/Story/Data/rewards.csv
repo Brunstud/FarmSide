@@ -1,6 +1,6 @@
 signal,affection,trust,suspicion,once,note
 watered:*,1,0,0,false,玩家主动浇水（D3-01：玩家自己做的家务 affection +1）
-task_done:indoor_*,1,0,0,false,玩家主动做室内家务（Yunfan 发）
+task_done:sweep_dust|task_done:clean_window|task_done:water_houseplant|task_done:indoor_*,1,0,0,false,玩家主动做室内家务（Yunfan 已在发的 TaskTracker 名；indoor_* 为旧名，仍接受）
 task_done:outdoor_*,1,0,0,false,玩家主动做室外农活（Zijian 发）
 fed:*,1,0,0,false,喂动物
 gift:carrot,4,0,0,false,她喜欢的东西（3.3：+3 到 +6）

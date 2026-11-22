@@ -687,7 +687,8 @@ namespace FarmSide.Story.Steps
             var w = new ClockWindow
             {
                 Id = c.Runner.Task != null ? c.Runner.Task.Id : "clock",
-                MinutesPerSecond = MinutesPerSecond > 0 ? MinutesPerSecond : 1f,
+                // D3-A: no speed given = the game's one flow speed (NpcStatsConfig freeClockMinPerSec).
+                MinutesPerSecond = MinutesPerSecond > 0 ? MinutesPerSecond : StoryClock.FlowMinutesPerSecond,
                 UntilHour = Until.Value,
             };
             if (clock != null && clock.Available)

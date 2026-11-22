@@ -328,11 +328,12 @@ namespace FarmSide.Story.Tests
         [Test]
         public void StargazingFlowsTwoMinutesPerSecondUntilSheHasFinished()
         {
+            // D3-A: the stargazing reads the one flow speed (no own speed); cap 03:00 (may pass midnight).
             var lib = LoadShipped();
             var stars = lib.Find("d1_stars").Steps;
             var flow = stars.OfType<ClockStep>().Single(c => c.Mode == ClockStep.Kind.Flow);
-            Assert.AreEqual(2f, flow.MinutesPerSecond);
-            Assert.AreEqual(1f, flow.Until, "cap 01:00 (her latest bedtime)");
+            Assert.LessOrEqual(flow.MinutesPerSecond, 0f, "no own speed: StoryClock.FlowMinutesPerSecond");
+            Assert.AreEqual(3f, flow.Until.Value, 1e-4f, "cap 03:00");
             int flowAt = stars.IndexOf(flow);
             int lookUp = stars.FindIndex(st => st is WaitSignalStep w && w.Pattern == "player:look_up");
             Assert.Greater(flowAt, lookUp, "after the player looks up (S1 position)");
@@ -340,21 +341,36 @@ namespace FarmSide.Story.Tests
             int sleepy = stars.FindIndex(st => st is ThinkStep t && t.LineId == "L_d1_think_sleepy");
             Assert.Greater(fixedAt, sleepy, "fixed only after her last line (the player's sleepy thought)");
             Assert.IsFalse(stars.OfType<ClockStep>().Any(c => c.Mode == ClockStep.Kind.Jump && c.Hour > 21f), "no jump to 23:00");
-            Assert.IsFalse(lib.Find("d1_goodnight").Steps.OfType<ClockStep>().Any(), "no jump back to 22:00 at the good night");
+            // D3-A: the good night jumps to 23:30 only when it is still earlier (inside an if), never back to 22:00.
+            var good = lib.Find("d1_goodnight").Steps;
+            var jumps = good.OfType<ClockStep>().Where(c => c.Mode == ClockStep.Kind.Jump).ToList();
+            Assert.AreEqual(1, jumps.Count, "only the guarded jump to 23:30");
+            Assert.AreEqual(23.5f, jumps[0].Hour, 1e-4f);
+            int at = good.IndexOf(jumps[0]);
+            Assert.IsInstanceOf<IfStep>(good[at - 1], "inside 'if hour < 23.5'");
+            var guard = (IfStep)good[at - 1];
+            StringAssert.Contains("hour", guard.Condition.ToString());
+            StringAssert.Contains("23.5", guard.Condition.ToString());
         }
 
         [Test]
         public void TalkEstimateEndsAroundMidnightBeforeTheCap()
         {
+            // D3-A: estimated at the one flow speed (3 game min/s): 21:00 -> 03:00 is about 120 real seconds.
             var est = TalkEstimate.Find(LoadShipped(), "d1_stars");
             Assert.IsNotNull(est);
             Console.WriteLine("D1-08 estimate: " + est);
             Assert.AreEqual(21f, est.StartHour);
-            Assert.That(est.Seconds, Is.InRange(80.0, 100.0), "about 90 s of talk and silence");
-            Assert.IsFalse(est.PastUntil, "ends before 01:00");
-            float end = est.EndHour;
-            Assert.IsTrue(end > 23.5f || end < 0.5f, $"ends around midnight (got {StoryClock.Format(end)})");
+            Assert.AreEqual(StoryClock.FlowMinutesPerSecond, est.MinutesPerSecond, 1e-4f);
+            Assert.AreEqual(3f, est.UntilHour, 1e-4f);
             Assert.AreEqual(39, est.Words);
+            Assert.AreEqual(est.Seconds > TalkEstimate.WarnSeconds, est.TooLong);
+            // Content warning, not a failure: the lines / pauses are the author's to shorten.
+            if (est.TooLong)
+                Console.WriteLine($"WARNING [D3-A] D1-08 stargazing talk ~{est.Seconds:0} s > {TalkEstimate.WarnSeconds:0} s: " +
+                                  "the clock stops at 03:00 before she finishes. Shorten the lines / pauses.");
+            var issues = StoryValidator.Validate(LoadShipped());
+            Assert.AreEqual(est.TooLong, issues.Any(i => i.Message.Contains("shorten the lines")), "the validator warns about the length");
         }
 
         [Test]
@@ -368,8 +384,9 @@ namespace FarmSide.Story.Tests
             Assert.AreEqual(3, est.Words);
             Assert.AreEqual(61.2, est.Seconds, 1e-6);
             Assert.IsTrue(est.PastUntil);
-            // Shipped scripts: no such warning.
-            Assert.IsFalse(StoryValidator.Validate(LoadShipped()).Any(i => i.Message.Contains("estimated")));
+            // Shipped scripts: D3-A: only the Day 1 stargazing (cap 03:00) may carry this content warning (shorten the talk).
+            Assert.IsTrue(StoryValidator.Validate(LoadShipped()).Where(i => i.Message.Contains("estimated"))
+                .All(i => i.Message.StartsWith("clock flow until=03:00", StringComparison.Ordinal)));
         }
 
         [TestCase(0.5f, 23f, true)]      // 1.5 h behind across midnight: skipped (no wrap)

@@ -31,6 +31,15 @@ namespace FarmSide.Story
     {
         bool IsPointPlaced(string pointId);
     }
+
+    /// <summary>
+    /// M1-lite (#009): optional body hook for "lead ... via". Set NextGoalIsVia just before GoToPoint: the body then passes
+    /// that waypoint without braking or stopping (and without the final turn). The body clears it when it takes the goal.
+    /// </summary>
+    public interface IViaGoalActor
+    {
+        bool NextGoalIsVia { get; set; }
+    }
 }
 
 namespace FarmSide.Story.Steps
@@ -309,6 +318,7 @@ namespace FarmSide.Story.Steps
             r.PhaseStart = c.Now;
             r.UnreachableSince = -1;
             c.Actor.Face(TargetNames.None);
+            if (c.Actor is IViaGoalActor viaBody) viaBody.NextGoalIsVia = Via;   // a via point is passed, not stopped at
             c.Actor.GoToPoint(PointId);
             if (c.Now >= r.NextChat) ScheduleChat(c, r);
         }

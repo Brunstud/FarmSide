@@ -17,7 +17,7 @@ namespace FarmSide.Story.Runtime
     [DisallowMultipleComponent]
     [RequireComponent(typeof(NPCMotor))]
     public partial class NpcActor : MonoBehaviour, INpcActor, IGaitActor, ILeadActor, IInnerVoice, IWarpActor, IWaypointActor,
-        ITalkDistanceActor, IPointQuery
+        ITalkDistanceActor, IPointQuery, IViaGoalActor, IDebugBodyActor
     {
         [Header("Wiring (auto-filled from this GameObject when empty)")]
         public NPCMotor motor;
@@ -109,6 +109,7 @@ namespace FarmSide.Story.Runtime
 
         GoalKind goal;
         string goalPoint;
+        bool goalVia;
         Vector3 goalPosition;
         float goalStop;
         bool issued;
@@ -224,8 +225,13 @@ namespace FarmSide.Story.Runtime
             Issue();
         }
 
+        /// <summary>M1-lite (IViaGoalActor): the next GoToPoint is a waypoint she passes without stopping (lead via).</summary>
+        public bool NextGoalIsVia { get; set; }
+
         public void GoToPoint(string pointId)
         {
+            goalVia = NextGoalIsVia;
+            NextGoalIsVia = false;
             goalPoint = pointId;
             if (!NPCPoint.All.ContainsKey(pointId ?? ""))
             {
@@ -242,6 +248,21 @@ namespace FarmSide.Story.Runtime
         {
             goalPosition = position;
             goalStop = Mathf.Max(0f, stopDistance);
+            goalMoving = false;
+            SetGoal(GoalKind.Position);
+        }
+
+        bool goalMoving;
+
+        /// <summary>
+        /// D3-B (chase): walk toward a moving goal (the player's last-seen position, re-issued every 0.2 s). Not a
+        /// behaviour point: no settle, no final turn; the motor treats it like a follow goal.
+        /// </summary>
+        public void GoToMovingPosition(Vector3 position, float stopDistance)
+        {
+            goalPosition = position;
+            goalStop = Mathf.Max(0f, stopDistance);
+            goalMoving = true;
             SetGoal(GoalKind.Position);
         }
 
@@ -270,8 +291,8 @@ namespace FarmSide.Story.Runtime
             bool ok;
             switch (goal)
             {
-                case GoalKind.Point: ok = motor.GoTo(goalPoint); break;
-                case GoalKind.Position: ok = motor.GoTo(goalPosition, goalStop); break;
+                case GoalKind.Point: ok = motor.GoTo(goalPoint, goalVia); break;
+                case GoalKind.Position: ok = motor.GoTo(goalPosition, goalStop, !goalMoving); break;
                 case GoalKind.Player:
                     if (!FindPlayer()) { status = MoveStatus.Unreachable; return; }
                     frontalIssued = approachFrontal > 0.01f && FrontalSpot(out frontalSpot);
@@ -312,7 +333,7 @@ namespace FarmSide.Story.Runtime
             // Progress / stuck detection.
             Vector3 moved = transform.position - lastPos;
             moved.y = 0f;
-            if (moved.sqrMagnitude > 0.05f * 0.05f || motor.IsMoving)
+            if (moved.sqrMagnitude > 0.05f * 0.05f || motor.IsMoving || motor.HoldingAtDoor)   // waiting at a door is not stuck
             {
                 lastProgress = Time.time;
                 lastPos = transform.position;
@@ -374,13 +395,15 @@ namespace FarmSide.Story.Runtime
             if (goal == GoalKind.Player && frontalIssued)
             {
                 // Frontal approach: arrived when standing on the spot in front of the player.
-                float frontalLimit = FrontalStop + Mathf.Max(arriveTolerance, motor.brakeDistance + motor.restartMargin + 0.05f);
+                float frontalLimit = FrontalStop + Mathf.Max(arriveTolerance, motor.brakeDistance + motor.RestartMargin + 0.05f);
                 return agent.hasPath ? PathRemaining(agent) <= frontalLimit : NearFrontalSpot();
             }
+            // M1-lite patch: she braked for this point, stands still and the motor will not restart (arrival latch).
+            if ((goal == GoalKind.Point || goal == GoalKind.Position) && motor.ArrivalLatched) return true;
             float stop = goal == GoalKind.Point ? 0.1f : goalStop;
             // NPCMotor never starts walking when the goal is within brakeDistance + restartMargin, so anything
             // inside that band must count as arrived or the step would wait forever.
-            float limit = stop + Mathf.Max(arriveTolerance, motor.brakeDistance + motor.restartMargin + 0.05f);
+            float limit = stop + Mathf.Max(arriveTolerance, motor.brakeDistance + motor.RestartMargin + 0.05f);
             if (agent.hasPath) return PathRemaining(agent) <= limit;
 
             Vector3 target;
@@ -405,8 +428,8 @@ namespace FarmSide.Story.Runtime
             Vector3 f = p.transform.forward;
             f.y = 0f;
             if (f.sqrMagnitude < 1e-4f) return true;
-            // NPCMotor only turns its body beyond turnStartAngle (smaller offsets are head / eyes), so that is "facing".
-            return Vector3.Angle(transform.forward, f) <= motor.turnStartAngle + 2f;
+            // M1-lite #009: the motor turns her to the final facing itself (capped speed, snap after 0.8 s standing).
+            return motor.FinalFacingSettled;
         }
 
         float PathRemaining(NavMeshAgent agent)
@@ -780,17 +803,24 @@ namespace FarmSide.Story.Runtime
 
         // ------------------------------------------------------------------ P0: gait
 
-        public NpcGait Gait => motor != null && motor.CurrentGait == NPCMotor.Gait.Run ? NpcGait.Run : NpcGait.Walk;
+        public NpcGait Gait => motor == null ? NpcGait.Walk
+            : motor.CurrentGait == NPCMotor.Gait.Run ? NpcGait.Run
+            : motor.CurrentGait == NPCMotor.Gait.Jog ? NpcGait.Jog : NpcGait.Walk;
 
-        public float GaitSpeed => motor != null ? motor.runSpeed : GaitLimits.DefaultRunSpeed;
+        public float GaitSpeed => motor == null ? GaitLimits.DefaultRunSpeed
+            : motor.CurrentGait == NPCMotor.Gait.Jog ? motor.jogSpeed : motor.runSpeed;
 
         public void SetGait(NpcGait gait, float speed)
         {
             if (motor == null) return;
             var before = motor.CurrentGait;
-            motor.SetGait(gait == NpcGait.Run ? NPCMotor.Gait.Run : NPCMotor.Gait.Walk, speed > 0f ? GaitLimits.Clamp(speed) : -1f);
+            motor.SetGait(ToMotorGait(gait), speed > 0f ? GaitLimits.Clamp(speed) : -1f);
             if (motor.CurrentGait != before) StoryLog.Info($"[Story] {name}: gait {gait.ToString().ToLowerInvariant()} (run x{motor.runSpeed:0.##})");
         }
+
+        /// <summary>D3-B: story gait -&gt; motor gait (Jog added).</summary>
+        public static NPCMotor.Gait ToMotorGait(NpcGait gait) =>
+            gait == NpcGait.Run ? NPCMotor.Gait.Run : gait == NpcGait.Jog ? NPCMotor.Gait.Jog : NPCMotor.Gait.Walk;
 
         sealed class BodySnapshot
         {
@@ -822,6 +852,17 @@ namespace FarmSide.Story.Runtime
             ReleaseFollow("restore");
             Face(b.Face ?? "none");
             Look(b.Look ?? "none");
+        }
+
+        /// <summary>Debug (panel interrupt): stop walking, stand up, clear label / held props / follow / face / look.</summary>
+        public void ForceClearBody()
+        {
+            StopMoving();
+            ResetBody();
+            if (pose != NpcPose.Stand) SetPose(NpcPose.Stand, null);
+            else if (poseChanging) ForceStand();   // cut a sit / lie that is still sliding in (unlocks the motor)
+            Release(NpcHand.Right);
+            Release(NpcHand.Left);
         }
 
         public void ResetBody()

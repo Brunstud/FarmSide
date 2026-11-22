@@ -357,6 +357,9 @@ namespace FarmSide.Story.Runtime
               .Append(" · humming ").Append(d.State.Humming ? "yes" : "no")
               .Append("\nZones: ").Append(d.State.PlayerZones.Count == 0 ? "-" : string.Join(", ", d.State.PlayerZones))
               .Append(" · holding: ").Append(d.HeldItems.Count == 0 ? "-" : string.Join(", ", d.HeldItems));
+            AppendChase(d);
+            AppendMainLine(d);
+            AppendSocial(d);
             GUILayout.Label(sb.ToString(), style);
 
             // P1: phase, identity, derived values
@@ -370,7 +373,7 @@ namespace FarmSide.Story.Runtime
               .Append("mood <b>").Append(st.Mood.ToString("0.0")).Append("</b> (").Append(st.MoodExpression).Append(")")
               .Append(" · P <b>").Append(st.CheckP.ToString("0.00")).Append("</b>")
               .Append(" · control tier <b>").Append((int)st.Tier).Append(' ').Append(NpcKeys.TierName(st.Tier)).Append("</b>")
-              .Append(" <color=#aaa>(floor ").Append(st.ControlFloor.ToString("0")).Append(")</color>")
+              .Append(" <color=#aaa>(death caps ").Append(d.Settings.controlCapOnDeath.ToString("0")).Append(" / ").Append(d.Settings.anxietyCapOnDeath.ToString("0")).Append(")</color>")
               .Append(" · sleep ").Append(st.WantsSleep ? "<color=#8cf>wanted</color>" : "no")
               .Append(" · caught ").Append(st.CaughtCount);
             GUILayout.Label(sb.ToString(), style);
@@ -430,6 +433,52 @@ namespace FarmSide.Story.Runtime
                 sb.Append("  ").Append(kv.Key).Append(" = <color=#bfb>").Append(kv.Value.ToLiteral()).Append("</color>\n");
             }
             GUILayout.Label(sb.ToString(), style);
+        }
+
+        /// <summary>D3-D: find / check timers (real s), the task board lines, the current social session (stalk seen timer).</summary>
+        void AppendSocial(NpcDirector d)
+        {
+            if (d.Social == null) return;
+            sb.Append("\nSocial: ").Append(d.Social.Describe());
+        }
+
+        /// <summary>D3-C: danger tea stage and the 30 s offer countdown, did.alarm / did.chase1_done, pending Chase 1 restart.</summary>
+        void AppendMainLine(NpcDirector d)
+        {
+            if (d.MainLine == null) return;
+            sb.Append("\nMain line: ").Append(d.MainLine.Describe());
+        }
+
+        /// <summary>D3-B: chase state, last seen, Anxiety tier / gait, real speeds, catch timer, estate.</summary>
+        void AppendChase(NpcDirector d)
+        {
+            var world = d.Chase;
+            if (world == null) return;
+            var chase = d.Core.Chase;
+            var s = world.Settings;
+            sb.Append("\nSpeed: her <b>").Append(world.MeasuredSpeed.ToString("0.00")).Append("</b> m/s · player <b>")
+              .Append(world.PlayerSpeed.ToString("0.00")).Append("</b> m/s <color=#aaa>(playerRefSpeed ")
+              .Append(s.playerRefSpeed.ToString("0.0#")).Append(")</color>");
+            if (!chase.IsActive)
+            {
+                sb.Append("\nChase: <color=#888>off</color>");
+                return;
+            }
+            float anxiety = world.Anxiety;
+            sb.Append("\nChase: <color=#f88><b>").Append(chase.State).Append("</b></color> ").Append(chase.StateSeconds.ToString("0.0"))
+              .Append(" s · cause ").Append(chase.Cause).Append(" · to ").Append(chase.TargetLabel)
+              .Append(chase.Looking ? " <color=#fc6>(looking around)</color>" : "")
+              .Append("\n  sees ").Append(chase.SeesPlayer ? "<color=#8f8>yes</color>" : "no")
+              .Append(" · unseen ").Append(chase.Unseen.ToString("0.0")).Append('/').Append(s.loseSightSeconds.ToString("0.#"))
+              .Append(" s · catch <b>").Append(chase.CatchHeld.ToString("0.00")).Append('/').Append(s.catchHoldSeconds.ToString("0.00"))
+              .Append("</b> s · in estate ").Append(world.PlayerInEstate ? "yes" : "<color=#fc6>no</color>")
+              .Append("\n  last seen ").Append(chase.HasLastSeen ? chase.LastSeenPos.ToString("F1") : "-")
+              .Append("\n  anxiety ").Append(anxiety.ToString("0")).Append(" -> tier ").Append(ChaseGaitTable.Describe(chase.Tier))
+              .Append(" · gait <b>").Append(chase.Gait).Append("</b>")
+              .Append(chase.TargetSpeed > 0f ? " target " + chase.TargetSpeed.ToString("0.00") + " m/s · rate x" + world.Rate.ToString("0.00") : "")
+              .Append(" <color=#aaa>(clip est jog ").Append(world.JogClipEstimate.ToString("0.0")).Append(" / run ")
+              .Append(world.RunClipEstimate.ToString("0.0")).Append(d.actor.motor != null && !d.actor.motor.CanJog ? ", no Jog state: Run" : "")
+              .Append(")</color>");
         }
 
         static Color BarColor(NpcStat stat, float v)

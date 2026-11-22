@@ -9,6 +9,7 @@ namespace FarmSide.Story.Runtime
     /// Every GameEvents.Raise(id) is forwarded to <see cref="Signal"/> (StoryRunner -> TaskRunner.PostSignal),
     /// and story emits go out through <see cref="Raise"/> (= GameEvents.Raise, so teammates see them too).
     /// Keeps the last <see cref="RecentCapacity"/> signals for the debug overlay.
+    /// F2b: every signal is translated by <see cref="SignalAliases.Canonical"/> before the listeners see it.
     /// </summary>
     public static class StoryBus
     {
@@ -57,6 +58,7 @@ namespace FarmSide.Story.Runtime
 
         static void OnGameEvent(string id)
         {
+            id = SignalAliases.Canonical(id);   // F2b: the single entry translation (old names, "player_in_bed:<day>")
             recent.Add(new Entry { Time = UnityEngine.Time.time, Id = id });
             if (recent.Count > RecentCapacity) recent.RemoveAt(0);
             Signal?.Invoke(id);

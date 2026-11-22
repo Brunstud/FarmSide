@@ -94,13 +94,10 @@ namespace FarmSide.Story.Tests
         [Test]
         public void IdentityResetFollowsSectionSix()
         {
+            // D3-A (D-04/06): trust no longer drops per identity; no control floor; death caps control / anxiety at 80.
             var s = new NpcStatsSettings();
             Assert.AreEqual(70f, s.TrustStart(5));
-            Assert.AreEqual(60f, s.TrustStart(6));
-            Assert.AreEqual(30f, s.TrustStart(9));
-            Assert.AreEqual(30f, s.TrustStart(12), "never below 30");
-            Assert.AreEqual(40f, s.ControlFloor(2));
-            Assert.AreEqual(100f, s.ControlFloor(9));
+            Assert.AreEqual(70f, s.TrustStart(6), "D3-A: no -10 per identity");
 
             var m = Free();
             m.Set(NpcStat.Affection, 80f);
@@ -114,15 +111,13 @@ namespace FarmSide.Story.Tests
 
             m.ResetForIdentity(6, 1);
             Assert.AreEqual(80f, m.Get(NpcStat.Affection), "P1-a patch: affection stays across identities");
-            Assert.AreEqual(60f, m.Get(NpcStat.Trust));
-            Assert.AreEqual(0f, m.Get(NpcStat.Suspicion));
+            Assert.AreEqual(90f, m.Get(NpcStat.Trust), "D3-A: trust stays");
+            Assert.AreEqual(50f, m.Get(NpcStat.Suspicion), "D3-A: suspicion keeps its history");
             Assert.AreEqual(0f, m.Get(NpcStat.Detection));
-            Assert.AreEqual(0f, m.Get(NpcStat.Anxiety));
-            Assert.AreEqual(20f, m.ControlFloor);
-            Assert.AreEqual(20f, m.Get(NpcStat.Control), "control -> floor (20 per Tea death)");
+            Assert.AreEqual(60f, m.Get(NpcStat.Anxiety), "D3-A: min(60, 80)");
+            Assert.AreEqual(70f, m.Get(NpcStat.Control), "D3-A: min(70, 80), no floor");
             Assert.AreEqual(33f, m.Get(NpcStat.Energy), "energy stays");
             Assert.AreEqual(44f, m.Get(NpcStat.Hunger), "hunger stays");
-            Assert.IsFalse(m.Set(NpcStat.Control, 5f), "never below the floor");
         }
 
         [Test]
@@ -511,17 +506,18 @@ namespace FarmSide.Story.Tests
             var m = new NpcStateModel(new NpcStatsSettings()) { Phase = StatPhase.Free };
             id.IdentityChanged += run => m.ResetForIdentity(run.CurrentIndex, run.TeaDeaths);
 
+            // D3-A (D-06): every death caps control / anxiety at 80; trust and suspicion stay; no floor.
             m.Set(NpcStat.Suspicion, 80f);
             m.Set(NpcStat.Control, 100f);
             id.RecordDeath(DeathCause.Tea);
-            Assert.AreEqual(60f, m.Get(NpcStat.Trust), "#6");
-            Assert.AreEqual(20f, m.Get(NpcStat.Control), "one Tea death: floor 20");
+            Assert.AreEqual(70f, m.Get(NpcStat.Trust), "#6: trust stays");
+            Assert.AreEqual(80f, m.Get(NpcStat.Control), "min(100, 80)");
             id.RecordDeath(DeathCause.Chase1);
-            Assert.AreEqual(50f, m.Get(NpcStat.Trust), "#7");
-            Assert.AreEqual(20f, m.Get(NpcStat.Control), "a chase death does not raise the floor");
+            Assert.AreEqual(70f, m.Get(NpcStat.Trust), "#7: trust stays");
+            Assert.AreEqual(80f, m.Get(NpcStat.Control), "already at the cap");
             id.RecordDeath(DeathCause.Tea);
-            Assert.AreEqual(40f, m.Get(NpcStat.Control));
-            Assert.AreEqual(0f, m.Get(NpcStat.Suspicion));
+            Assert.AreEqual(80f, m.Get(NpcStat.Control));
+            Assert.AreEqual(80f, m.Get(NpcStat.Suspicion), "suspicion keeps its history");
         }
     }
 
@@ -563,7 +559,7 @@ namespace FarmSide.Story.Tests
         }
 
         [Test]
-        public void VersionTwoKeepsTheIdentityAndTheControlFloor()
+        public void VersionTwoKeepsTheIdentityAndTheStats()
         {
             Assert.AreEqual(2, StorySave.CurrentVersion);
             var names = new[] { "A", "B", "C", "D", "E", "F", "G" };
@@ -578,7 +574,7 @@ namespace FarmSide.Story.Tests
             Assert.IsTrue(data.hasIdentity);
             Assert.AreEqual(8, data.stats.Count, "mood is not saved");
             Assert.IsFalse(data.stats.Any(s => s.name == "mood"));
-            Assert.AreEqual(20f, data.controlFloor);
+            Assert.AreEqual(0f, data.controlFloor, "D3-A: no control floor any more (field kept, ignored)");
             Assert.AreEqual(1, data.identity.history.Count);
 
             var w2 = World();
@@ -588,10 +584,9 @@ namespace FarmSide.Story.Tests
             Assert.AreEqual(run.CurrentName, restored.CurrentName);
             Assert.AreEqual(6, restored.CurrentIndex);
             Assert.AreEqual(1, restored.TeaDeaths);
-            Assert.AreEqual(20f, w2.state.ControlFloor);
             Assert.AreEqual(35f, w2.state.Get(NpcStat.Control));
             Assert.AreEqual(50f, w2.state.Get(NpcStat.Affection));
-            Assert.AreEqual(60f, w2.state.Get(NpcStat.Trust), "#6");
+            Assert.AreEqual(70f, w2.state.Get(NpcStat.Trust), "D3-A: #6 keeps the trust (no -10)");
         }
 
         [Test]

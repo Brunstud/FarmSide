@@ -88,8 +88,8 @@ namespace FarmSide.Story
             sb.Append("- 参数里的 `<n>` 是地块编号（`plot_1`、`plot_2`…），`<crop>` 是 `carrot` / `tomato`，`<itemId>` 用小写加下划线（`tea_cup`、`hand_mirror`）。\n");
             sb.Append("- `item_pickup:<itemId>` / `item_drop:<itemId>`：拿起 / 放下时各发一次（剧情据此维护 `held.<itemId>`）。\n");
             sb.Append("- `gift:<itemId>` 由栗子的接物（`receive`）自动发出，队友不需要发。\n");
-            sb.Append("- 床：玩家躺上床发 `player_in_bed`，起身发 `player_out_of_bed`（睡眠转场、早晚安都读它）；`bed_refused` / `bed_too_early` 由 Shicheng 的 SleepController 发出。\n");
-            sb.Append("- `task_done:<剧情任务 id>`、`lesson_done:*` 由剧情系统自己发出；`task_done:indoor_*` 是室内家务完成，由 Yunfan 发出。\n");
+            sb.Append("- 床：玩家**每次**点击 / 躺上床发 `player_in_bed:<n>`，起身发 `player_out_of_bed:<n>`（n = 当天剧情天数；不带天数的写法也认；能不能睡由 Shicheng 判断；睡眠转场、早晚安都读它）；`bed_refused` / `bed_too_early` 由 Shicheng 的 SleepController 发出。\n");
+            sb.Append("- `task_done:<剧情任务 id>`、`lesson_done:*` 由剧情系统自己发出；室内家务完成用 Yunfan 已在发的名字（`task_done:sweep_dust` 等，见 SignalAliases；我们旧用的 `task_done:indoor_*` 等仍被接受）。\n");
             // P1-b: signals the outline does not define yet.
             var added = new List<string>();
             foreach (var kv in SignalCatalog.AddedSignals)

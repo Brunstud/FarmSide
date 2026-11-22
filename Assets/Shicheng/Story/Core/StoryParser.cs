@@ -797,6 +797,28 @@ namespace FarmSide.Story
                     return new AddStep { Key = key, Amount = amount };
                 }
 
+                case "chase":
+                {
+                    // D3-B: chase start cause=Tea|Chase1 [from=seen|<pointId>]  /  chase stop
+                    const string usage = "chase start cause=Tea|Chase1 [from=seen|<pointId>]  or  chase stop";
+                    if (!Args(1, 1, usage)) return null;
+                    if (args[0].Text == "stop") return NoAttrs() ? new ChaseStep { Begin = false } : null;
+                    if (args[0].Text != "start") { error($"chase start|stop (got '{args[0].Text}') — usage: {usage}"); return null; }
+                    var chase = new ChaseStep { Begin = true };
+                    if (!attrs.TryGetValue("cause", out string cause)) { error("chase start needs cause=Tea|Chase1 — usage: " + usage); return null; }
+                    attrs.Remove("cause");
+                    if (string.Equals(cause, "tea", StringComparison.OrdinalIgnoreCase)) chase.Cause = FarmSide.Story.Identity.DeathCause.Tea;
+                    else if (string.Equals(cause, "chase1", StringComparison.OrdinalIgnoreCase)) chase.Cause = FarmSide.Story.Identity.DeathCause.Chase1;
+                    else { error($"bad cause '{cause}' (Tea or Chase1) — usage: {usage}"); return null; }
+                    if (attrs.TryGetValue("from", out string from))
+                    {
+                        attrs.Remove("from");
+                        if (string.IsNullOrWhiteSpace(from)) { error("from= needs 'seen' or a point id — usage: " + usage); return null; }
+                        chase.From = from;
+                    }
+                    return NoAttrs() ? chase : null;
+                }
+
                 case "emit":
                     if (!Args(1, 1, "emit <signal>") || !NoAttrs()) return null;
                     return new EmitStep { Signal = args[0].Text };
