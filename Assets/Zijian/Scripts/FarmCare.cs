@@ -113,6 +113,16 @@ public sealed class FarmCare : MonoBehaviour
         body.rotation = rotation;
     }
 
+    void OnEnable() => GameEvents.OnEvent += OnStoryEvent;
+    void OnDisable() => GameEvents.OnEvent -= OnStoryEvent;
+
+    void OnStoryEvent(string id)
+    {
+        const string prefix = "day_tick:";
+        if (id != null && id.StartsWith(prefix, System.StringComparison.Ordinal) &&
+            int.TryParse(id.Substring(prefix.Length), out int day)) BeginDay(day);
+    }
+
     public void NextDay() => BeginDay(Day + 1);
 
     public void BeginDay(int day)

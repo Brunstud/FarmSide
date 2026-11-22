@@ -57,9 +57,9 @@ public static class AnimatedGatesPlayValidation
                     Require(front.Barrier.activeInHierarchy&&PassageBlocked(front),"Opening front must stay visible and blocked until clear");next=Time.timeAsDouble+1.3;break;
                 case 2:Require(front.Motion.IsFullyOpen&&!PassageBlocked(front)&&front.Barrier.activeInHierarchy,"Front swing must reveal passage without disappearing");MoveHead(0,50);break;
                 case 3:MoveHead(0,46);next=Time.timeAsDouble+.25;break;
-                case 4:Require(front.HasExited&&!front.IsOpen&&front.Motion.IsMoving,"Front must animate closed after exit");next=Time.timeAsDouble+1.3;break;
+                case 4:Require(front.HasExited&&front.IsOpen&&front.Motion.IsFullyOpen,"Front must remain open after exit");next=Time.timeAsDouble+1.3;break;
                 case 5:
-                    Require(PassageBlocked(front)&&!front.Motion.IsMoving&&!front.TryUseKey(front.RequiredKey),"Front must remain sealed after exit");MoveHead(25,72);break;
+                    Require(!PassageBlocked(front)&&front.Motion.IsFullyOpen&&front.TryUseKey(front.RequiredKey),"Front must allow checkpoint retry");MoveHead(25,72);break;
                 case 6:MoveHead(27,72);hand.transform.position=latch.SlidingBar.position+side.transform.right*.1f-side.transform.forward*.22f;break;
                 case 7:
                     Require(!latch.IsSelectableBy((IXRSelectInteractor)hand)&&!side.TryReleaseLatch(head.transform.position),"Farm-side player must not reach through and unlatch");
@@ -77,7 +77,7 @@ public static class AnimatedGatesPlayValidation
                     Require(!side.IsOpen&&!side.Motion.IsMoving&&PassageBlocked(side)&&latch.Offset<.01f,"Returning into farm must close and relatch side");
                     Require(!latch.IsSelectableBy((IXRSelectInteractor)hand)&&side.RequiredKey==null,"Side must remain outside-only and keyless");
                     Require(front.Barrier.activeInHierarchy&&side.Barrier.activeInHierarchy,"Both door panels must remain visible");
-                    Debug.Log("ANIMATED_GATES_PLAYMODE_OK: physical front key, visible opening/closing, passage collision, front return lockout; real XRI latch selection/drag, inside rejection, no key/automatic opening, partial-slide reset, outside retreat and inside return relatching.");
+                    Debug.Log("ANIMATED_GATES_PLAYMODE_OK: physical front key, visible opening/closing, passage collision, front checkpoint retry; real XRI latch selection/drag, inside rejection, no key/automatic opening, partial-slide reset, outside retreat and inside return relatching.");
                     EditorApplication.update-=Tick;EditorApplication.ExitPlaymode();break;
             }
         }

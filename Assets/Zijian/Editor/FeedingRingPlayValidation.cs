@@ -68,6 +68,8 @@ public static class FeedingRingPlayValidation
                 Require(Vector3.Distance(cow.transform.position,goal)<=.03f, "Cow failed to reach feeding spot");
             }
 
+            var signals = new System.Collections.Generic.List<string>();
+            GameEvents.OnEvent += signals.Add;
             var herd = UnityEngine.Object.FindObjectsByType<FarmFeedingWalk>();
             Require(herd.Length == 4, "Expected two cows and two sheep");
             Require(UnityEngine.Object.FindObjectsByType<FarmFeedingRing>().Length == 1, "Expected one feeding bell");
@@ -76,6 +78,7 @@ public static class FeedingRingPlayValidation
             int moos = Replies("Moo"), baas = Replies("Baa");
             var starts = herd.Select(a => a.transform.position).ToArray();
             Ring();
+            Require(signals.Count==0,"Ringing alone must not credit feeding");
             Require(herd.All(a => a.CalledToGate), "Bell should raise every flag");
             Require(Replies("Moo") == moos + 2 && Replies("Baa") == baas + 2, "Expected both cows and both sheep to answer");
             for (int tick = 0; tick < 25; tick++)
@@ -95,6 +98,8 @@ public static class FeedingRingPlayValidation
                 }
             Require(herd.All(a => !a.CalledToGate), "Herd call did not finish: " +
                 string.Join(", ", herd.Where(a => a.CalledToGate).Select(a => a.name + " at " + a.transform.localPosition)));
+            Require(signals.Count(s=>s=="fed:cow")==2 && signals.Count(s=>s=="fed:sheep")==2, "Expected one feeding completion per animal");
+            GameEvents.OnEvent -= signals.Add;
             Debug.Log("HERD_FLAGS_PASS: one bell called both cows and both sheep; every animal reached its gate spot and cleared its flag.");
             // Isolate the original cow for the repeatable moving-obstacle trial below.
             foreach (var other in herd.Where(a => a != cow)) other.gameObject.SetActive(false);

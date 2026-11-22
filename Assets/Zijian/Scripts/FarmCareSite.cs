@@ -6,6 +6,7 @@ public sealed class FarmCareSite : MonoBehaviour
 {
     public enum Kind { Bed = 0, Wood = 1, Rock = 2, Shelter = 3 }
     [SerializeField] Kind kind;
+    [SerializeField] string plotId;
     [SerializeField] GameObject modelPrefab;
     [SerializeField] GameObject tomatoPlant;
     [SerializeField] Transform modelAnchor;
@@ -248,6 +249,7 @@ public sealed class FarmCareSite : MonoBehaviour
                 farm.Unlock(3, "Repair unlocked. Restore all three roof sections.", modelAnchor.position);
                 FarmActionAudio.Play(FarmActionAudio.Cue.Harvest, this, modelAnchor.position);
                 state = default;
+                GameEvents.Raise("task_done:harvest");
                 break;
             case Kind.Rock:
                 if (state.remaining <= 0) return;
@@ -307,6 +309,7 @@ public sealed class FarmCareSite : MonoBehaviour
                     buriedNotePaper = null;
                 }
                 farm.Unlock(1, "Planting unlocked. Grab a seed packet.", toolPosition);
+                GameEvents.Raise($"tilled:{plotId}");
                 cue = FarmActionAudio.Cue.Till;
                 break;
             case FarmShelfItem.Use.WateringCan:
@@ -316,6 +319,7 @@ public sealed class FarmCareSite : MonoBehaviour
                 if (state.watered) return Reject("Already wet. Try a dry bed.");
                 state.watered = true;
                 state.wilted = false;
+                GameEvents.Raise($"watered:{plotId}");
                 cue = FarmActionAudio.Cue.Water;
                 break;
             case FarmShelfItem.Use.CarrotSeeds:
@@ -327,6 +331,7 @@ public sealed class FarmCareSite : MonoBehaviour
                 state.planted = true;
                 state.tomato = tomato;
                 farm.Unlock(2, "Watering unlocked. Grab the can.", toolPosition);
+                GameEvents.Raise($"sowed:{plotId}:{(tomato ? "tomato" : "carrot")}");
                 cue = FarmActionAudio.Cue.Plant;
                 break;
             case FarmShelfItem.Use.Fertilizer:
@@ -334,6 +339,7 @@ public sealed class FarmCareSite : MonoBehaviour
                 if (state.fertilized) return Reject("Already fertilized. Try another bed.");
                 if (!farm.UseFertilizer()) return false;
                 state.fertilized = true;
+                GameEvents.Raise($"fertilized:{plotId}");
                 cue = FarmActionAudio.Cue.Fertilize;
                 break;
             default:
