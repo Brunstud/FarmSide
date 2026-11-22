@@ -68,6 +68,12 @@ namespace Yunfan
             if (moved > 0.0005f) Step(moved / rubDistance, lastTip, Time.time - lastStep > 0.2f);
         }
 
+        public void ResetProgress()
+        {
+            progress = 0f;
+            Progressed?.Invoke(0f);
+        }
+
         void Step(float amount, Vector3 at, bool feedback)
         {
             progress = Mathf.Min(1f, progress + amount);

@@ -29,6 +29,17 @@ namespace Yunfan
             GetComponent<PourReceiver>().Received += OnWater;
         }
 
+        void OnEnable() { TaskTracker.NewDay += DryOut; }
+        void OnDisable() { TaskTracker.NewDay -= DryOut; }
+
+        // needs watering again every new day
+        void DryOut()
+        {
+            watered = false;
+            water = 0f;
+            TaskTracker.ResetTask(taskId);
+        }
+
         void OnWater(PourSource source, float seconds)
         {
             if (watered) return;

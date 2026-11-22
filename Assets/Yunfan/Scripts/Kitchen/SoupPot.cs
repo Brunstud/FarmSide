@@ -15,6 +15,7 @@ namespace Yunfan
         public FeedbackPlayer splashFeedback;
         public FeedbackPlayer saltFeedback;
         public FeedbackPlayer steam;
+        public GameObject bowl;         // served soup, appears beside the stove when it's cooked
         public string taskGroup;
         public string taskId;
 
@@ -28,6 +29,11 @@ namespace Yunfan
             stirZone.Completed += () =>
             {
                 steam.SetLoop(true);
+                if (bowl != null)
+                {
+                    bowl.SetActive(true);
+                    HintPanel.Toast("The soup is ready. Carry the bowl to the table.", bowl.transform.position, false);
+                }
                 TaskTracker.Report(taskGroup, taskId);
             };
             SetColor(rawColor);

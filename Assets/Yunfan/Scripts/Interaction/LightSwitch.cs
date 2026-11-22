@@ -11,12 +11,17 @@ namespace Yunfan
         public bool startOn;
         public string taskGroup;
         public string taskId;
+        public string onSignal;     // raised every time it's switched on
 
         bool on;
 
         void Awake()
         {
-            GetComponent<PressButton>().Pressed += () => Set(!on);
+            GetComponent<PressButton>().Pressed += () =>
+            {
+                Set(!on);
+                if (on && !string.IsNullOrEmpty(onSignal)) GameEvents.Raise(onSignal);
+            };
             Set(startOn);
         }
 

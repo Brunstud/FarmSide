@@ -44,6 +44,7 @@ namespace Yunfan
             pour.hasContent = true;
             if (water < 1f) return;
             fullFeedback.Play();
+            GameEvents.Raise("kettle_filled");
             HintPanel.Toast("The kettle is full.", transform.position, false);
         }
 
@@ -60,6 +61,7 @@ namespace Yunfan
             if (heat < 1f) return;
             pour.contentId = HotWater;
             whistle.SetLoop(true);
+            GameEvents.Raise("kettle_boiled");
         }
     }
 }

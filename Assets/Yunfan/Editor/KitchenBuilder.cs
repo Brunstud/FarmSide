@@ -17,6 +17,7 @@ namespace Yunfan.EditorTools
         const string ScenePath = "Assets/Yunfan/Sandbox/Yunfan_Kitchen.unity";
         const string PrefabPath = "Assets/Yunfan/Prefabs/Kitchen.prefab";
         const string TaskGroup = "day1_kitchen";
+        static SoupPot soupPot;
 
         static readonly Vector3 PlayerStart = new Vector3(2.9f, 0f, -2.0f); // facing the counters (+Z)
 
@@ -60,6 +61,7 @@ namespace Yunfan.EditorTools
             BuildFridge();
             BuildPrepArea();
             BuildSeasoningAndTea();
+            BuildServing();
             BuildDishes();
             BuildLight();
             BuildUpperUnits();
@@ -124,16 +126,16 @@ namespace Yunfan.EditorTools
             note.transform.position = new Vector3(XFridge + 0.344f, 1.6f, WallZ - 0.62f - 0.03f);
             var tracker = note.AddComponent<TaskTracker>();
             tracker.groupId = TaskGroup;
-            tracker.title = "Day 1 - Kitchen";
+            tracker.title = "Kitchen";
             tracker.tasks = new List<TaskEntry>
             {
-                new TaskEntry { id = "kitchen_light", label = "Turn on the light" },
-                new TaskEntry { id = "make_tea", label = "Boil water, pour the tea" },
-                new TaskEntry { id = "cook_soup", label = "Cook the soup" },
-                new TaskEntry { id = "wash_dishes", label = "Wash the dirty plates" },
+                new TaskEntry { id = "make_tea", label = "Day 1: boil water, pour her tea" },
+                new TaskEntry { id = "cook_soup", label = "Day 2: cook the soup" },
+                new TaskEntry { id = "wash_dishes", label = "Day 2: wash both plates" },
+                new TaskEntry { id = "serve_dish", label = "Day 2: soup on the table" },
             };
             tracker.allDoneEvent = "task_done:kitchen_day1";
-            tracker.allDoneMessage = "Kitchen done! Check the list from your bedroom drawer.";
+            tracker.allDoneMessage = "Kitchen done!";
 
             // stuck on the freezer door (the upper one, it does not move)
             Prim(PrimitiveType.Quad, "Paper", note.transform, Vector3.zero, new Vector3(0.34f, 0.34f, 1f), matPaper, 0);
@@ -146,7 +148,7 @@ namespace Yunfan.EditorTools
             text.color = new Color(0.12f, 0.10f, 0.08f);
             text.alignment = TextAlignmentOptions.TopLeft;
             text.textWrappingMode = TextWrappingModes.Normal;
-            text.text = "<b>Day 1 - Kitchen</b>";
+            text.text = "<b>Kitchen</b>";
             tracker.board = text;
             tracker.tick = Feedback(note.transform, "TickFeedback", Vector3.zero, "sfx_done");
         }
@@ -337,6 +339,34 @@ namespace Yunfan.EditorTools
             pot.steam = Loop(t, "SteamLoop", new Vector3(0f, 0.13f, 0f), null, 0f, vapour);
             pot.taskGroup = TaskGroup;
             pot.taskId = "cook_soup";
+            soupPot = pot;
+        }
+
+        // The cooked soup shows up in a bowl on the counter; putting it on the table mat serves it.
+        static void BuildServing()
+        {
+            float bx = XC + 0.12f, bz = CounterZ + 0.5f;
+            var bowl = Root("SoupBowl", kitchen, new Vector3(bx, SurfaceY("soup bowl", bx, bz) + 0.004f, bz), 0f);
+            Visual(bowl, Food, "bowl-soup", 0.3f, Vector3.zero, Vector3.zero, 2);
+            var rb = Grabbable(bowl, 0.3f);
+            soupPot.bowl = bowl;
+
+            float mx = 4.6f, mz = -4.0f;
+            var mat = Root("PlaceMat", kitchen, new Vector3(mx, SurfaceY("place mat", mx, mz), mz), 0f);
+            Prim(PrimitiveType.Cube, "Cloth", mat.transform, new Vector3(0f, 0.002f, 0f), new Vector3(0.36f, 0.004f, 0.28f), matPaper, 0);
+            var zone = mat.AddComponent<BoxCollider>();
+            zone.isTrigger = true;
+            zone.center = new Vector3(0f, 0.08f, 0f);
+            zone.size = new Vector3(0.36f, 0.16f, 0.28f);
+            var spot = mat.AddComponent<PlaceSpot>();
+            spot.item = rb;
+            spot.signal = "served:dish";
+            spot.taskGroup = TaskGroup;
+            spot.taskId = "serve_dish";
+            spot.message = "Lunch is served.";
+            spot.feedback = Feedback(mat.transform, "ServedFeedback", Vector3.zero, "sfx_done");
+            spot.daily = true;
+            bowl.SetActive(false);
         }
 
         // --------------------------------------------------------------- fridge
@@ -556,8 +586,8 @@ namespace Yunfan.EditorTools
         {
             float z = CounterZ + 0.3f;
             float y = SurfaceY("cabinet A", XA + 0.3f, z);
-            BuildPlate("DirtyPlate_Counter", new Vector3(XA + 0.2f, y + 0.004f, z));
-            BuildPlate("DirtyPlate_Table", new Vector3(4.05f, SurfaceY("table", 4.05f, -4.0f) + 0.004f, -4.0f));
+            BuildPlate("DirtyPlate_Counter", "washed:plate_2", new Vector3(XA + 0.2f, y + 0.004f, z));
+            BuildPlate("DirtyPlate_Table", "washed:plate_1", new Vector3(4.05f, SurfaceY("table", 4.05f, -4.0f) + 0.004f, -4.0f));
 
             var sponge = Root("Sponge", kitchen, new Vector3(XA + 0.46f, y + 0.004f, z - 0.08f), 20f);
             Prim(PrimitiveType.Cube, "Foam", sponge.transform, new Vector3(0f, 0.015f, 0f), new Vector3(0.10f, 0.03f, 0.065f), matSponge, 1);
@@ -568,7 +598,7 @@ namespace Yunfan.EditorTools
             Tutorial(sponge, "sponge", "Hold the sponge and rub it over the dirty plates until they shine.", new Vector3(0f, 0.26f, 0f));
         }
 
-        static void BuildPlate(string name, Vector3 pos)
+        static void BuildPlate(string name, string signal, Vector3 pos)
         {
             var root = Root(name, kitchen, pos, 0f);
             var visual = Visual(root, Food, "plate", 0.3f, Vector3.zero, Vector3.zero, 2);
@@ -602,6 +632,7 @@ namespace Yunfan.EditorTools
             plate.dirt = dirt.GetComponent<Renderer>();
             plate.taskGroup = TaskGroup;
             plate.taskId = "wash_dishes";
+            plate.doneSignal = signal;
         }
 
         // ---------------------------------------------------------------- light
@@ -628,8 +659,7 @@ namespace Yunfan.EditorTools
             sw.lamp = light;
             sw.bulb = bulb.GetComponent<Renderer>();
             sw.startOn = false;
-            sw.taskGroup = TaskGroup;
-            sw.taskId = "kitchen_light";
+            sw.taskId = "";
             Tutorial(button.gameObject, "poke_switch", "Push the switch with your fingertip to turn on the light.", new Vector3(0.12f, 0.2f, 0f));
         }
 

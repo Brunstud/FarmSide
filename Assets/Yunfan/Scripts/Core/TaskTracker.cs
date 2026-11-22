@@ -11,6 +11,8 @@ namespace Yunfan
     {
         public string id;       // raises task_done:<id>
         public string label;
+        public bool optional;   // not needed for the all-done event
+        public string signal;   // extra event raised with task_done
         [NonSerialized] public bool done;
     }
 
@@ -31,8 +33,14 @@ namespace Yunfan
         static readonly Dictionary<string, TaskTracker> groups = new Dictionary<string, TaskTracker>();
         Color ink;
 
+        // story day, from the day_tick:<n> event; NewDay fires once per new day
+        public static int Day { get; private set; } = 1;
+        public static event Action NewDay;
+        static int awakeFrame = -1;
+
         void Awake()
         {
+            if (awakeFrame != Time.frameCount) { awakeFrame = Time.frameCount; Day = 1; }
             groups[groupId] = this;
             if (board != null) ink = board.color;
             Refresh();
@@ -49,8 +57,28 @@ namespace Yunfan
         // a line can stand for work finished elsewhere, e.g. the whole kitchen list on the day list
         void OnGameEvent(string id)
         {
+            if (id.StartsWith("day_tick:"))
+            {
+                if (!int.TryParse(id.Substring(9), out int n) || n <= Day) return;
+                Day = n;
+                NewDay?.Invoke();
+                return;
+            }
             var task = tasks.Find(t => "task_done:" + t.id == id);
             if (task != null && !task.done) MarkDone(task, false);
+        }
+
+        // lets a daily chore be done (and reported) again
+        public static void ResetTask(string taskId)
+        {
+            foreach (var tracker in groups.Values)
+            {
+                if (tracker == null) continue;
+                var task = tracker.tasks.Find(t => t.id == taskId);
+                if (task == null || !task.done) continue;
+                task.done = false;
+                tracker.Refresh();
+            }
         }
 
         void Complete(string taskId)
@@ -63,8 +91,9 @@ namespace Yunfan
         {
             task.done = true;
             if (raise) GameEvents.Raise("task_done:" + task.id);
+            if (raise && !string.IsNullOrEmpty(task.signal)) GameEvents.Raise(task.signal);
             if (tick != null) tick.Play();
-            if (tasks.TrueForAll(t => t.done) && allDoneEvent != "") GameEvents.Raise(allDoneEvent);
+            if (tasks.TrueForAll(t => t.done || t.optional) && allDoneEvent != "") GameEvents.Raise(allDoneEvent);
             Refresh();
         }
 
@@ -90,7 +119,7 @@ namespace Yunfan
                 else sb.Append(t.done ? green + "<s>" + t.label + "</s>  done</color>\n" : "- " + t.label + "\n");
             }
             sb.Append("\n<b>" + count + " / " + tasks.Count + (hideUndone ? " found" : " done") + "</b>");
-            if (count == tasks.Count) sb.Append("\n" + green + allDoneMessage + "</color>");
+            if (tasks.TrueForAll(t => t.done || t.optional)) sb.Append("\n" + green + allDoneMessage + "</color>");
             board.text = sb.ToString();
         }
     }

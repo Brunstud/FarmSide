@@ -28,7 +28,9 @@ namespace Yunfan
             if (value == lit) return;
             lit = value;
             flame.SetLoop(lit);
-            if (lit) igniteFeedback.Play();
+            if (!lit) return;
+            igniteFeedback.Play();
+            GameEvents.Raise("stove_on");
         }
 
         void Update()
