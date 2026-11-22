@@ -13,10 +13,12 @@ namespace Yunfan
         public string burnDownHint;
         public string taskGroup;
         public string taskId;
+        public string litSignal;        // raised the first time it's lit
 
         public bool IsLit { get; private set; }
 
         float litAt;
+        bool signalled;
 
         public void Ignite()
         {
@@ -27,6 +29,9 @@ namespace Yunfan
             igniteFeedback.Play();
             TutorialPopup.CompleteFor(this);
             TaskTracker.Report(taskGroup, taskId);
+            if (signalled || string.IsNullOrEmpty(litSignal)) return;
+            signalled = true;
+            GameEvents.Raise(litSignal);
         }
 
         void Update()

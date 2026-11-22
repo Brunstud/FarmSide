@@ -14,11 +14,35 @@ namespace Yunfan
         public GameObject reveal;       // hidden under the dirt, shows up when it's gone
         public string revealMessage;
         public string wetMessage;
+        public string doneSignal;       // this one is clean
+        public string revealSignal;
+        public bool daily;              // dirty again every new day
 
         static readonly List<Cleanable> left = new List<Cleanable>();
 
-        void OnEnable() { left.Add(this); }
-        void OnDisable() { left.Remove(this); }
+        bool clean, revealed;
+
+        void OnEnable()
+        {
+            if (!clean) left.Add(this);
+            if (daily) TaskTracker.NewDay += Dirty;
+        }
+
+        void OnDisable()
+        {
+            left.Remove(this);
+            TaskTracker.NewDay -= Dirty;
+        }
+
+        void Dirty()
+        {
+            if (!clean) return;
+            clean = false;
+            left.Add(this);
+            dirt.enabled = true;
+            scrubZone.ResetProgress();
+            TaskTracker.ResetTask(taskId);
+        }
 
         void Awake()
         {
@@ -46,12 +70,16 @@ namespace Yunfan
         void Done()
         {
             dirt.enabled = false;
+            clean = true;
             left.Remove(this);
-            if (reveal != null)
+            if (reveal != null && !revealed)
             {
+                revealed = true;
                 reveal.SetActive(true);
                 HintPanel.Toast(revealMessage, reveal.transform.position, false);
+                if (!string.IsNullOrEmpty(revealSignal)) GameEvents.Raise(revealSignal);
             }
+            if (!string.IsNullOrEmpty(doneSignal)) GameEvents.Raise(doneSignal);
             if (!left.Exists(c => c.taskId == taskId)) TaskTracker.Report(taskGroup, taskId);
         }
     }

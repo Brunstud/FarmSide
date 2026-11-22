@@ -28,6 +28,7 @@ namespace Yunfan
                 piece.transform.SetParent(transform.parent, true);
                 piece.SetActive(true);
             }
+            GameEvents.Raise("chopped:" + ingredientId);
             Destroy(gameObject);
         }
     }

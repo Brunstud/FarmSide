@@ -233,6 +233,7 @@ namespace Yunfan.EditorTools
 
             HingedDoor(door, Vector3.zero, Vector3.up, -100f, 100f, 12f, false, leaf.GetComponent<Collider>());
             NavIgnore(door, true);
+            door.AddComponent<NPCDoorSensor>();
             Tutorial(door, "room_door", "Grab the door and pull or push it open.", new Vector3(width - 0.1f, 1.45f, 0.2f), true);
         }
 

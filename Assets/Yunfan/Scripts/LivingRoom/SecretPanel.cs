@@ -13,6 +13,7 @@ namespace Yunfan
         public string lockedHint;
         public string openMessage;
         public string openEvent = "anomaly:secret_opened";
+        public string clueEvent = "clue:red_book";
         public FeedbackPlayer openFeedback;
 
         Vector3 closed;
@@ -45,6 +46,7 @@ namespace Yunfan
             openFeedback.Play();
             HintPanel.Toast(openMessage, transform.position, false);
             GameEvents.Raise(openEvent);
+            if (clueEvent != "") GameEvents.Raise(clueEvent);
         }
 
         void Update()

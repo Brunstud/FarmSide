@@ -21,6 +21,7 @@ namespace Yunfan
         public string taskGroup;
         public string taskId;
         public string openEvent;
+        public string tamperEvent;      // raised when the handle is tried without the key
         public FeedbackPlayer insertFeedback;
         public FeedbackPlayer openFeedback;
 
@@ -59,6 +60,7 @@ namespace Yunfan
             if (!inserted)
             {
                 HintPanel.Toast(missingHint, handle.transform.position);
+                if (!string.IsNullOrEmpty(tamperEvent)) GameEvents.Raise(tamperEvent);
                 return;
             }
             open = true;
