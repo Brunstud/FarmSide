@@ -376,6 +376,10 @@ namespace FarmSide.Story
             ("wrist_tag:", "Shicheng"), ("finale:", "Shicheng"), ("bedtime:", "Shicheng（剧情内部，BedtimeCurfew）"),
             // D3-B: the chase core (Director.Chase) sends these itself
             ("chase:", "Shicheng（追逐核心 ChaseTask）"),
+            // D3-C: Day 3 main line (MainLineCoordinator). The real sources of the rest are still the panel (see Handoff).
+            ("tea:", "Shicheng（危险茶 D3-C；tea:accepted 的真实来源 = 玩家抓杯子）"), ("drank:", "Shicheng（危险茶 D3-C）"), ("d3:", "Shicheng（D3-C 内部）"),
+            ("alarm:", "Shicheng（警报占位；音频待补）"), ("chase1:", "Shicheng（A：追逐战 1 被抓后复位）"),
+            ("gate_open:", "待定（正门警报，队友未交付；暂用面板）"), ("fuse_installed", "待定（保险丝，队友未交付；暂用面板）"), ("control_max", "Shicheng（A：Control 达到 100）"),
             // R1: clicking her (#005 click entry, not built yet: the debug panel raises it)
             ("npc:click", "Shicheng（#005 点击入口，待实现）"),
             // indoor interactions (Yunfan)
@@ -413,6 +417,11 @@ namespace FarmSide.Story
             [ChaseTask.SignalLost] = "D3-B：连续 6 s 看不见玩家，转入局部搜索",
             [ChaseTask.SignalCaught] = "D3-B：抓到玩家（1 m 内连续 0.4 s 且无遮挡），之后调 DeathCoordinator.Die(cause)",
             [ChaseTask.SignalEnd] = "D3-B：追逐结束（抓到、chase stop 或导演中止）",
+            ["tea:offer"] = "D3-C：她把杯子递出（30 s 计时开始，杯子可抓）",
+            ["tea:accepted"] = "D3-C：玩家抓住杯子 = 喝下（面板也可发）；之后 drank:tea 与 DeathCoordinator.Die(Tea)",
+            ["tea:expired"] = "D3-C：递杯 30 s 未接（之后加糖台词、取刀、Tea 追逐）",
+            ["alarm:on"] = "D3-C：正门警报（无音频资源，占位信号）",
+            ["d3:face_angry"] = "D3-C：凶狠表情（NpcFaceDriver.Override；红光暂缺）",
             [ChaseTask.SignalStatePrefix + "*"] = "D3-B：追逐状态切换 chase:state:<prepare|chase|lost|search|patrol|guard|caught|exit>",
         };
 

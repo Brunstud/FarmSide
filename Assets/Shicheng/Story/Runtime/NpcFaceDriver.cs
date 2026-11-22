@@ -14,6 +14,9 @@ namespace FarmSide.Story.Runtime
         readonly NpcStatsSettings settings;
         string applied;
 
+        /// <summary>D3-C: a story beat holds the face ("angry" while she hunts, "sad" in the basement); null = the mood decides.</summary>
+        public string Override { get; set; }
+
         /// <summary>What is on the face now ("joy", "sad", "neutral", or "line" while speaking).</summary>
         public string Current { get; private set; } = "-";
 
@@ -33,7 +36,7 @@ namespace FarmSide.Story.Runtime
                 return;
             }
 
-            string tag = state.MoodExpression;
+            string tag = string.IsNullOrEmpty(Override) ? state.MoodExpression : Override;
             if (applied == tag) return;
             expressions.SetExpression(tag, 1f, 0.6f);
             applied = tag;

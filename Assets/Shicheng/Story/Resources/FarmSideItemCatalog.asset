@@ -80,7 +80,7 @@ MonoBehaviour:
     tags: []
     holdPosition: {x: 0, y: 0, z: 0}
     holdEuler: {x: 0, y: 0, z: 0}
-    prefab: {fileID: 0}
+    prefab: {fileID: 4718526984417674673, guid: f2069684b343e634894daa6fc64beea2, type: 3}
   - id: fuse
     displayName: Fuse
     nameContains:
@@ -121,3 +121,12 @@ MonoBehaviour:
     holdPosition: {x: 0, y: 0, z: 0}
     holdEuler: {x: 0, y: 0, z: 0}
     prefab: {fileID: 0}
+  - id: tea_dangerous
+    displayName: Dangerous tea
+    nameContains:
+    - dangeroustea
+    excludeContains: []
+    tags: []
+    holdPosition: {x: 0, y: 0, z: 0}
+    holdEuler: {x: 0, y: 0, z: 0}
+    prefab: {fileID: 4814381008294403299, guid: f0000deedc53c894dae0801acfa0aaef, type: 3}

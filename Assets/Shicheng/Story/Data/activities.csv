@@ -19,4 +19,5 @@ stargaze,Stargazing…,,0.3,,21-01 clear,2,40,-2,stargazing_kuri
 sleep,Zzz…,sleep,1,,need,need,,11,study_room
 harvest,Harvesting…,harvest,-0.3,,,,,,
 rest,Resting…,rest,0.5,,,,,,
+make_tea,Making tea...,cook,0,,,,,,
 return_home,Heading home…,,0,,,,,,

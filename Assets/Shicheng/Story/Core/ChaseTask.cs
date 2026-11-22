@@ -66,6 +66,8 @@ namespace FarmSide.Story
         public const string SignalCaught = "chase:caught";
         public const string SignalEnd = "chase:end";
         public const string FromSeen = "seen";
+        /// <summary>D3-C: from=marked = the position stored with <see cref="MarkLastSeen"/> (the danger tea's time-out moment).</summary>
+        public const string FromMarked = "marked";
 
         enum Leg { None, Moving, Point, Position }
         enum LegStatus { Moving, Done, Failed }
@@ -103,7 +105,8 @@ namespace FarmSide.Story
 
         double stateSince, nextSight, legStart, unreachableSince = double.NaN, caughtAt, lookStart, retryAt;
         float lookSeconds, lookBaseYaw, lookTurns = 1f;
-        bool looking, suspended;
+        bool looking, suspended, hasMark;
+        Vector3 mark;
         Leg leg;
         string legPoint;
         Vector3 legPosition;
@@ -128,7 +131,13 @@ namespace FarmSide.Story
             catchTimer.Hold = s.catchHoldSeconds;
             catchTimer.Reset();
             picker.Forget();
-            if (!string.IsNullOrEmpty(from) && from != FromSeen)
+            if (from == FromMarked)
+            {
+                if (hasMark) { LastSeenPos = mark; HasLastSeen = true; }
+                else StoryLog.Warn("[Chase] from=marked: no marked position; starting from the player's position.");
+                hasMark = false;
+            }
+            else if (!string.IsNullOrEmpty(from) && from != FromSeen)
             {
                 if (World.TryReachablePoint(from, out var p)) { LastSeenPos = p; HasLastSeen = true; }
                 else StoryLog.Warn($"[Chase] from={from}: point missing / unplaced / unreachable; starting from the player's position.");
@@ -141,6 +150,21 @@ namespace FarmSide.Story
             StoryLog.Info($"[Chase] start cause={cause} from={(string.IsNullOrEmpty(from) ? FromSeen : from)}");
             director.EmitSystem(SignalStart);
             Enter(ChaseState.Prepare);
+            return true;
+        }
+
+        /// <summary>D3-C: remember where the player is now; a later "chase start ... from=marked" treats it as the last-seen position.</summary>
+        public void MarkLastSeen(Vector3 position) { mark = position; hasMark = true; }
+
+        /// <summary>
+        /// D3-C: change the cause of the running chase in place (the Tea chase becomes Chase 1 when the front gate opens):
+        /// no new Prepare, no restart, the same state. False when no chase runs.
+        /// </summary>
+        public bool SetCause(DeathCause cause)
+        {
+            if (!IsActive) return false;
+            if (Cause != cause) StoryLog.Info($"[Chase] cause {Cause} -> {cause} (running chase, no new Prepare)");
+            Cause = cause;
             return true;
         }
 
@@ -525,7 +549,7 @@ namespace FarmSide.Story.Steps
 
         public override void CollectRefs(StoryRefs refs)
         {
-            if (Begin && !string.IsNullOrEmpty(From) && From != ChaseTask.FromSeen) refs.Point(From, this);
+            if (Begin && !string.IsNullOrEmpty(From) && From != ChaseTask.FromSeen && From != ChaseTask.FromMarked) refs.Point(From, this);
         }
     }
 }

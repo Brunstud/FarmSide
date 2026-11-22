@@ -142,6 +142,8 @@ namespace FarmSide.Story.Runtime
         public bool SleepBlocked { get; set; }
         /// <summary>D3-B: scene side of the chase (vision, estate, speeds); null before Start.</summary>
         public ChaseWorld Chase { get; private set; }
+        /// <summary>D3-C: the Day 3 main line (danger tea, front-gate alarm, Chase 1 loop, basement hand-over); null before Start.</summary>
+        public MainLineCoordinator MainLine { get; private set; }
 
         List<StoryError> issues = new List<StoryError>();
         readonly RaycastHit[] hits = new RaycastHit[16];
@@ -393,6 +395,7 @@ namespace FarmSide.Story.Runtime
                 ApplyDebugStart();
             }
             if (sleepTransition) SleepController.Attach(this);   // B2
+            MainLine = MainLineCoordinator.Attach(this);          // D3-C (acts only in the formal story from Day 3)
             if (wristBand) FarmSide.Finale.WristTag.EnsureAmbient(transform, wristBandConfig);   // R2-P1 (was the B2 watch)
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             StoryDebugController.Attach(this);   // P0 wrap-up: signal panel (Editor window + VR panel)

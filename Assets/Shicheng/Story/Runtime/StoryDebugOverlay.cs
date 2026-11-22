@@ -358,6 +358,7 @@ namespace FarmSide.Story.Runtime
               .Append("\nZones: ").Append(d.State.PlayerZones.Count == 0 ? "-" : string.Join(", ", d.State.PlayerZones))
               .Append(" · holding: ").Append(d.HeldItems.Count == 0 ? "-" : string.Join(", ", d.HeldItems));
             AppendChase(d);
+            AppendMainLine(d);
             GUILayout.Label(sb.ToString(), style);
 
             // P1: phase, identity, derived values
@@ -431,6 +432,13 @@ namespace FarmSide.Story.Runtime
                 sb.Append("  ").Append(kv.Key).Append(" = <color=#bfb>").Append(kv.Value.ToLiteral()).Append("</color>\n");
             }
             GUILayout.Label(sb.ToString(), style);
+        }
+
+        /// <summary>D3-C: danger tea stage and the 30 s offer countdown, did.alarm / did.chase1_done, pending Chase 1 restart.</summary>
+        void AppendMainLine(NpcDirector d)
+        {
+            if (d.MainLine == null) return;
+            sb.Append("\nMain line: ").Append(d.MainLine.Describe());
         }
 
         /// <summary>D3-B: chase state, last seen, Anxiety tier / gait, real speeds, catch timer, estate.</summary>

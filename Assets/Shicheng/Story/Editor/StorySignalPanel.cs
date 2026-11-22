@@ -31,7 +31,7 @@ namespace FarmSide.Story.EditorTools
 
         Vector2 scroll;
         string search = "";
-        bool showWaiting = true, showAdvance = true, showHeld = true, showSignals = true, showLog = true, showState = true;
+        bool showWaiting = true, showAdvance = true, showHeld = true, showSignals = true, showLog = true, showState = true, showMainLine = true;
         string setKey = "day", setValue = "3";
         bool prepareJump = true;
         int jumpIndex;
@@ -64,6 +64,41 @@ namespace FarmSide.Story.EditorTools
             scannedAt = EditorApplication.timeSinceStartup;
         }
 
+        NpcDirector probedDirector;
+        double nextProbe;
+
+        /// <summary>
+        /// The controller to drive. StoryDebugController.Instance is a static set in OnEnable and cleared in OnDisable, so it is
+        /// null whenever the controller was disabled / re-enabled or another one took over. Fall back to the NpcDirector in the
+        /// scene (probed every 0.5 s, inactive ones included) and attach a controller if it has none (Editor / Development Build only).
+        /// </summary>
+        StoryDebugController Resolve(out string why)
+        {
+            why = "";
+            if (!Application.isPlaying) return null;
+            var c = StoryDebugController.Instance;
+            if (c != null && c.Ready) return c;
+            if (probedDirector == null || EditorApplication.timeSinceStartup >= nextProbe)
+            {
+                probedDirector = UnityEngine.Object.FindFirstObjectByType<NpcDirector>(FindObjectsInactive.Include);
+                nextProbe = EditorApplication.timeSinceStartup + 0.5;
+            }
+            var d = probedDirector;
+            if (d == null)
+            {
+                bool npc = UnityEngine.Object.FindFirstObjectByType<NPCMotor>(FindObjectsInactive.Include) != null;
+                why = npc ? "NPC found but no NpcDirector yet (waiting for the menu / sandbox start; SandboxAutoDirector binds one after 3 frames when there is no menu flow)"
+                          : "No NPC in scene (open Shicheng_NPC, or use Open All Scenes)";
+                return null;
+            }
+            if (!d.gameObject.activeInHierarchy) { why = $"NpcDirector '{d.name}' found but its GameObject is inactive"; return null; }
+            if (d.Core == null) { why = $"Director '{d.name}' found but Core is null (the director has not started: enabled = {d.enabled})"; return null; }
+            var found = d.GetComponent<StoryDebugController>();
+            if (found == null) found = StoryDebugController.Attach(d);
+            if (found == null || !found.isActiveAndEnabled) { why = $"Director '{d.name}' found but its StoryDebugController is disabled"; return null; }
+            return found;
+        }
+
         void Styles()
         {
             if (wrap != null) return;
@@ -74,12 +109,12 @@ namespace FarmSide.Story.EditorTools
         void OnGUI()
         {
             Styles();
-            var c = StoryDebugController.Instance;
+            var c = Resolve(out string why);
             bool live = Application.isPlaying && c != null && c.Ready;
 
             using (new EditorGUILayout.HorizontalScope(EditorStyles.toolbar))
             {
-                GUILayout.Label(live ? $"Director: {c.director.name} · layer {c.Core.ActiveLayer}" : Application.isPlaying ? "Play mode: waiting for an NpcDirector…" : "Enter Play mode (Story or Sandbox) to send signals.", EditorStyles.miniLabel);
+                GUILayout.Label(live ? $"Director: {c.director.name} · layer {c.Core.ActiveLayer}" : Application.isPlaying ? "Play mode: " + why : "Enter Play mode (Story or Sandbox) to send signals.", EditorStyles.miniLabel);
                 GUILayout.FlexibleSpace();
                 if (GUILayout.Button("Rescan .story", EditorStyles.toolbarButton)) Rescan();
             }
@@ -94,6 +129,8 @@ namespace FarmSide.Story.EditorTools
             if (showHeld) DrawHeld(c, live);
             showState = Section(showState, "状态 State");
             if (showState) DrawState(c, live);
+            showMainLine = Section(showMainLine, "主线 Main Line (D3-C)");
+            if (showMainLine) DrawMainLine(c, live);
             showSignals = Section(showSignals, "全部信号 All signals");
             if (showSignals) DrawSignals(c, live);
             showLog = Section(showLog, "日志 Log (last 50)");
@@ -385,6 +422,32 @@ namespace FarmSide.Story.EditorTools
                     $"state <b>{chase.State}</b> · to {chase.TargetLabel} · sees {(chase.SeesPlayer ? "yes" : "no")} · unseen {chase.Unseen:0.0} s · " +
                     $"catch {chase.CatchHeld:0.00} s · tier {ChaseGaitTable.Describe(chase.Tier)} {chase.Gait} · her {d.Chase.MeasuredSpeed:0.00} m/s · " +
                     $"player {d.Chase.PlayerSpeed:0.00} m/s · in estate {(d.Chase.PlayerInEstate ? "yes" : "no")}", small);
+        }
+
+        // ------------------------------------------------------------------ D3-C: main line
+
+        /// <summary>
+        /// D3-C: the Day 3 chain in order, one button per signal. Sources until teammates deliver: Control=100 (A's control_max),
+        /// Accept Tea (the cup grab is the real source), fuse_installed, gate key, gate_open:front, old door key,
+        /// finale:gate_unlocked (Finale KeyLock) and story:finale_enter (Finale controller) are all panel-only for now.
+        /// </summary>
+        void DrawMainLine(StoryDebugController c, bool live)
+        {
+            if (!live) { EditorGUILayout.HelpBox("Not playing.", MessageType.None); return; }
+            var line = c.director.MainLine;
+            if (line != null) EditorGUILayout.LabelField(line.Describe(), wrap);
+            EditorGUILayout.LabelField("Only the formal story from Day 3 reacts (State: phase Free; set key day = 3). Sources: panel unless noted.", small);
+            DrawMainLineRow(c, ("Control=100", "control_max"), ("Accept Tea", MainLineCoordinator.SignalAccepted));
+            DrawMainLineRow(c, ("fuse_installed", "fuse_installed"), ("gate_key", "item_pickup:gate_key"));
+            DrawMainLineRow(c, ("gate_open:front", MainLineCoordinator.SignalGateOpenFront), ("old_door_key", "item_pickup:old_door_key"));
+            DrawMainLineRow(c, ("finale:gate_unlocked", MainLineCoordinator.SignalGateUnlocked), ("story:finale_enter", MainLineCoordinator.SignalFinaleEnter));
+        }
+
+        void DrawMainLineRow(StoryDebugController c, params (string Label, string Signal)[] buttons)
+        {
+            using (new EditorGUILayout.HorizontalScope())
+                foreach (var b in buttons)
+                    if (GUILayout.Button(new GUIContent(b.Label, b.Signal))) c.Raise(b.Signal);
         }
 
         // ------------------------------------------------------------------ all signals

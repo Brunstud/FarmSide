@@ -18,6 +18,7 @@ namespace FarmSide.Story.Tests
         {
             var lib = Load(Script);
             var d = new Director(lib, new Blackboard(), actor);
+            d.AutoRunStory = false;   // the test story task has no trigger: without this the first Tick would start it
             if (withRoutine)
             {
                 var r = lib.Find("r");

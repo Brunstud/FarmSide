@@ -452,6 +452,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 185294922}
+  - component: {fileID: 185294924}
   - component: {fileID: 185294923}
   m_Layer: 0
   m_Name: ending_b_kuri_wait
@@ -489,6 +490,19 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::FarmSide.Story.Runtime.StoryPointPlacement
   pointId: ending_b_kuri_wait
   configured: 1
+--- !u!114 &185294924
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 185294921}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 203e00d1e079bf5468fced5e08f1c8fb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::NPCPoint
+  id: ending_b_kuri_wait
 --- !u!1 &230371992
 GameObject:
   m_ObjectHideFlags: 0
@@ -2132,7 +2146,7 @@ Transform:
   m_GameObject: {fileID: 1137142884}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 2.95, y: 0, z: -1.44}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -2151,7 +2165,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FarmSide.Story.Runtime.StoryPointPlacement
   pointId: knife_rack
-  configured: 0
+  configured: 1
 --- !u!114 &1137142887
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2276,6 +2290,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1322480553}
+  - component: {fileID: 1322480555}
   - component: {fileID: 1322480554}
   m_Layer: 0
   m_Name: Chase1_Checkpoint
@@ -2313,6 +2328,19 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::FarmSide.Story.Runtime.StoryPointPlacement
   pointId: Chase1_Checkpoint
   configured: 1
+--- !u!114 &1322480555
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1322480552}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 203e00d1e079bf5468fced5e08f1c8fb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::NPCPoint
+  id: Chase1_Checkpoint
 --- !u!1 &1330859527
 GameObject:
   m_ObjectHideFlags: 0

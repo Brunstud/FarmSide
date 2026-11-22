@@ -98,6 +98,23 @@ namespace FarmSide.Story.EditorTools
                     problems++;
                 }
             }
+            // D3-C: the danger tea shares the one scene cup (tea_cup); keys and knife need rules / props from the scene
+            var cup = catalog.Find("tea_cup");
+            if (cup == null) { Debug.LogWarning("[Story] Item catalog: no 'tea_cup' entry (Day 1 tea and the Day 3 danger tea both hold it).", catalog); problems++; }
+            else if (cup.prefab == null)
+                Debug.Log("[Story] Item catalog: 'tea_cup' has no prefab: she holds the scene object named like TeaCup (nameContains). Set a prefab if the scene has none.", catalog);
+            var knife = catalog.Find("knife");
+            if (knife != null && knife.prefab == null)
+                Debug.Log("[Story] Item catalog: 'knife' has no prefab: she takes a scene object named like 'knife' if there is one, otherwise run FarmSide/Tools/Build/Story/Add Day 3 Props.", catalog);
+            foreach (var keyId in new[] { "gate_key", "old_door_key" })
+            {
+                var key = catalog.Find(keyId);
+                if (key == null || ItemCatalog.HasNoRule(key))
+                {
+                    Debug.LogWarning($"[Story] Item catalog: '{keyId}' has no name rule: the teammate's key object name must contain '{keyId}' (or add nameContains / a tag), otherwise item_pickup:{keyId} is never raised.", catalog);
+                    problems++;
+                }
+            }
             foreach (var guid in AssetDatabase.FindAssets("t:NpcStatsConfig", new[] { "Assets/Shicheng" }))
             {
                 var config = AssetDatabase.LoadAssetAtPath<NpcStatsConfig>(AssetDatabase.GUIDToAssetPath(guid));
