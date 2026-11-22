@@ -133,8 +133,8 @@ namespace FarmSide.Finale.EditorTools
         public static bool ValidPlacements(FinaleConfig cfg)
         {
             return cfg.uvNotes.Count == FinaleConfig.UVNoteCount && cfg.uvNotes.All(n => !string.IsNullOrWhiteSpace(n.text)
-                   && n.width > 0f && n.signerIndex >= 0 && n.signerIndex < cfg.InitialRobotCount)
-                && cfg.uvNotes.Select(n => n.signerIndex).Distinct().Count() == cfg.InitialRobotCount
+                   && n.width > 0f && n.signerIndex >= 0 && n.signerIndex < FinaleConfig.UVSignerCount)
+                && cfg.uvNotes.Select(n => n.signerIndex).Distinct().Count() == FinaleConfig.UVSignerCount
                 && !string.IsNullOrWhiteSpace(cfg.floorWritingText)
                 && cfg.floorWritingViewDirection.sqrMagnitude > 0f;
         }

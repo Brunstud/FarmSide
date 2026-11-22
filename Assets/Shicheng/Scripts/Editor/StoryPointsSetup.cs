@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using FarmSide.Menu;
 using FarmSide.Story.Runtime;
@@ -15,31 +16,80 @@ static class StoryPointsSetup
     const string ConfigureCommand = "FarmSide/Tools/Build/NPC/Confirm Selected Story Points";
     const string Navigation = "NPCNavigation";
 
-    static readonly (string Group, string Id)[] Points =
+    // Mirrors StoryPoints.md and StoryMasterOutline section 13 (29 points). Change the docs first.
+    // R2-P1 (Playtest_R2 #3): stargaze_return (waypoint on the way home from the stargazing spot, so she does not hug the
+    // house corner) was added; created at (0,0,0) like every new point, placed by hand; existing points are never moved.
+    // R1 (Playtest #006): sheep_fence (action point: she stops at the fence) and farm_junction (waypoint, passed without
+    // stopping) were added; farmhouse_door is no longer on the Day 1 route but stays for D2-06 / D2-08 and the routes.
+    internal static readonly (string Group, string Id)[] Points =
     {
-        ("PlayerSpawns", MenuFarmSpawn.Day1SpawnId),
-        ("PlayerSpawns", "FarmLife_PlayerSpawn"),
-        ("PlayerSpawns", "Day2_WakeSpawn"),
+        ("PlayerSpawns", MenuFarmSpawn.WakeSpawnId),
         ("PlayerSpawns", "Chase1_Checkpoint"),
         ("PlayerSpawns", "ending_return_spawn"),
+        (Navigation, "bedroom_door"),
         (Navigation, MenuFarmSpawn.BedSideId),
-        (Navigation, "farmhouse_door"),
-        (Navigation, "kitchen_stove"),
-        (Navigation, "dining_table"),
+        (Navigation, "living_room"),
         (Navigation, "fireplace"),
-        (Navigation, "farm_field"),
+        (Navigation, "farmhouse_door"),
         (Navigation, "sheep_pen"),
+        (Navigation, "sheep_fence"),
+        (Navigation, "farm_junction"),
+        (Navigation, "farm_field"),
+        (Navigation, "kitchen_stove"),
+        (Navigation, "kitchen_counter"),
+        (Navigation, "dining_table"),
+        (Navigation, "house_back"),
+        (Navigation, "stargazing_kuri"),
+        (Navigation, "stargaze_return"),
         (Navigation, "cemetery"),
         (Navigation, "study_room"),
+        (Navigation, "knife_rack"),
+        (Navigation, "task_board_kuri"),
         (Navigation, "basement_entrance"),
-        (Navigation, "front_gate"),
-        ("StoryAnchors", "mirror_search"),
-        ("StoryAnchors", "tea_table"),
+        (Navigation, "maze_entrance"),
+        (Navigation, "maze_return_gate"),
         ("StoryAnchors", "grave_memory"),
-        ("StoryAnchors", "stargazing"),
-        ("StoryAnchors", "front_gate_alarm"),
+        ("StoryAnchors", "stargazing_player"),
+        ("StoryAnchors", "task_board"),
         ("EndingAnchors", "ending_b_kuri_wait"),
     };
+
+    /// <summary>R2-P1: new points whose (0,0,0) position only warns "place it" (no NavMesh check until placed).</summary>
+    internal static readonly string[] Unplaced = { "stargaze_return" };
+
+    /// <summary>Player spawns merged into WakeSpawn (StoryPoints.md, "相对 M4.8 的变化").</summary>
+    internal static readonly string[] MergedSpawnIds =
+        { MenuFarmSpawn.LegacyDay1SpawnId, MenuFarmSpawn.LegacyDay2WakeSpawnId, MenuFarmSpawn.LegacyFarmLifeSpawnId };
+
+    /// <summary>
+    /// Retired IDs (StoryPoints.md "已废弃 ID"): removed from the outline, no code or script uses them.
+    /// Setup Story Points DELETES leftovers of these under the StoryPoints root (Undo-able); Validate warns about them.
+    /// Add an ID here when it is deleted from the docs. Never list an ID that is in <see cref="Points"/>.
+    /// </summary>
+    internal static readonly (string Id, string Reason)[] DeprecatedPoints =
+    {
+        ("mirror_search", "the hand mirror is found by sweeping (item_found:hand_mirror), no point needed"),
+        ("tea_table", "merged into dining_table"),
+        ("stargazing", "split into stargazing_kuri + stargazing_player"),
+        ("front_gate", "the front gate reuses Zijian_Outdoor/Front Key Gate; the chase uses maze_entrance"),
+        ("front_gate_alarm", "the alarm is a signal, not a point; the chase respawns at Chase1_Checkpoint"),
+        ("midnight_cemetery", "merged into cemetery"),
+    };
+
+    internal static IEnumerable<string> DeprecatedIds => DeprecatedPoints.Select(item => item.Id);
+
+    /// <summary>How an ID found under StoryPoints is treated.</summary>
+    internal enum PointStatus { Listed, Merged, Deprecated, Unknown }
+
+    internal static PointStatus Classify(string id)
+    {
+        if (Points.Any(point => point.Id == id)) return PointStatus.Listed;
+        if (MergedSpawnIds.Contains(id)) return PointStatus.Merged;
+        if (DeprecatedPoints.Any(item => item.Id == id)) return PointStatus.Deprecated;
+        return PointStatus.Unknown;
+    }
+
+    const float SamePositionTolerance = 0.01f;
 
     [MenuItem(SetupCommand, true)]
     [MenuItem(ValidateCommand, true)]
@@ -82,8 +132,20 @@ static class StoryPointsSetup
             var story = roots.SingleOrDefault(root => root.name == "StoryPoints");
             var groups = Points.Select(point => point.Group).Distinct().ToDictionary(group => group,
                 group => story != null ? story.Cast<Transform>().SingleOrDefault(child => child.name == group) : null);
+
+            // WakeSpawn migration: reuse the single legacy Day1_PlayerSpawn (pose and configured state) when WakeSpawn is absent.
+            Transform migrateWake = null;
+            if (FindCandidates(all, MenuFarmSpawn.WakeSpawnId).Length == 0)
+            {
+                var legacy = FindCandidates(all, MenuFarmSpawn.LegacyDay1SpawnId);
+                if (legacy.Length > 1)
+                    throw new InvalidOperationException($"'{MenuFarmSpawn.LegacyDay1SpawnId}' matches {legacy.Length} scene objects; keep one before migrating to {MenuFarmSpawn.WakeSpawnId}.");
+                if (legacy.Length == 1) migrateWake = legacy[0];
+            }
+
             var matches = Points.ToDictionary(point => point.Id, point =>
             {
+                if (point.Id == MenuFarmSpawn.WakeSpawnId && migrateWake != null) return migrateWake;
                 var candidates = FindCandidates(all, point.Id);
                 if (candidates.Length > 1) throw new InvalidOperationException($"'{point.Id}' matches {candidates.Length} scene objects.");
                 return candidates.SingleOrDefault();
@@ -97,8 +159,9 @@ static class StoryPointsSetup
                     throw new InvalidOperationException($"'{id}' is outside StoryPoints/{group}. Move it there in the Editor while preserving its world pose.");
                 var navigation = existing.GetComponent<NPCPoint>();
                 var state = existing.GetComponent<StoryPointPlacement>();
+                string expected = existing == migrateWake ? MenuFarmSpawn.LegacyDay1SpawnId : id;
                 if ((navigation != null && (group != Navigation || (!string.IsNullOrWhiteSpace(navigation.id) && navigation.id != id))) ||
-                    (state != null && state.PointId != id))
+                    (state != null && state.PointId != expected))
                     throw new InvalidOperationException($"'{id}' has a conflicting marker type or ID.");
             }
 
@@ -109,6 +172,20 @@ static class StoryPointsSetup
             bool changed = false;
             story ??= Create("StoryPoints", null);
             foreach (var group in groups.Keys.ToArray()) groups[group] ??= Create(group, story);
+
+            if (migrateWake != null)
+            {
+                Undo.RecordObject(migrateWake.gameObject, "Rename Day1_PlayerSpawn To WakeSpawn");
+                migrateWake.gameObject.name = MenuFarmSpawn.WakeSpawnId;
+                if (migrateWake.TryGetComponent<StoryPointPlacement>(out var legacyState))
+                {
+                    var legacyData = new SerializedObject(legacyState);
+                    legacyData.FindProperty("pointId").stringValue = MenuFarmSpawn.WakeSpawnId;
+                    legacyData.ApplyModifiedProperties();   // keeps "configured" as it was
+                }
+                changed = true;
+                Debug.Log($"[Story Points] Migrated {MenuFarmSpawn.LegacyDay1SpawnId} to {MenuFarmSpawn.WakeSpawnId}; world pose and placement state kept.", migrateWake);
+            }
 
             foreach (var (group, id) in Points)
             {
@@ -134,13 +211,50 @@ static class StoryPointsSetup
                 var placement = Undo.AddComponent<StoryPointPlacement>(point.gameObject);
                 var state = new SerializedObject(placement);
                 state.FindProperty("pointId").stringValue = id;
-                // Preserve the two already live spawn positions when migrating the saved NPC scene.
+                // Preserve the already live wake spawn position when migrating the saved NPC scene.
                 state.FindProperty("configured").boolValue = existing != null && !MenuFarmSpawn.IsAtOrigin(existing) &&
-                    (id == MenuFarmSpawn.Day1SpawnId || id == "FarmLife_PlayerSpawn");
+                    id == MenuFarmSpawn.WakeSpawnId;
                 state.ApplyModifiedProperties();
                 changed = true;
             }
+
+            // Leftover merged spawns: delete only exact duplicates of WakeSpawn's position; report the rest.
+            var wake = matches[MenuFarmSpawn.WakeSpawnId];
+            foreach (var legacyId in MergedSpawnIds)
+                foreach (var leftover in FindCandidates(AllTransforms(scene), legacyId))
+                {
+                    if (leftover == wake) continue;
+                    bool duplicate = legacyId != MenuFarmSpawn.LegacyDay1SpawnId && wake != null && !MenuFarmSpawn.IsAtOrigin(wake) &&
+                        Vector3.Distance(leftover.position, wake.position) < SamePositionTolerance;
+                    if (duplicate)
+                    {
+                        Debug.Log($"[Story Points] Deleted '{legacyId}': it sits on {MenuFarmSpawn.WakeSpawnId}.");
+                        Undo.DestroyObjectImmediate(leftover.gameObject);
+                        changed = true;
+                    }
+                    else
+                        Debug.LogWarning($"[Story Points] '{legacyId}' was merged into {MenuFarmSpawn.WakeSpawnId}. It differs from {MenuFarmSpawn.WakeSpawnId}; check it and delete it by hand.", leftover);
+                }
+
+            // Retired IDs: delete them (only objects under the StoryPoints root, so a same-named object elsewhere is safe).
+            var deleted = new List<string>();
+            foreach (var (retiredId, reason) in DeprecatedPoints)
+                foreach (var leftover in MarkersUnder(story, retiredId))
+                {
+                    if (leftover.childCount > 0)
+                    {
+                        Debug.LogWarning($"[Story Points] '{retiredId}' is retired ({reason}) but has {leftover.childCount} child object(s); not deleted. Check it by hand.", leftover);
+                        continue;
+                    }
+                    deleted.Add($"{retiredId} ({reason})");
+                    Undo.DestroyObjectImmediate(leftover.gameObject);
+                    changed = true;
+                }
+            if (deleted.Count > 0)
+                Debug.Log($"[Story Points] Deleted {deleted.Count} retired point(s) (Ctrl+Z undoes Setup): {string.Join("; ", deleted)}.");
+
             if (changed) EditorSceneManager.MarkSceneDirty(scene);
+            FillNpcStatsPoints();
             Undo.CollapseUndoOperations(undoGroup);
             undoGroup = -1;
             Validate(scene);
@@ -168,8 +282,42 @@ static class StoryPointsSetup
         }
     }
 
+    /// <summary>Fills empty NpcStatsConfig routine points (cook / eat / sleep). Never overwrites a value.</summary>
+    static void FillNpcStatsPoints()
+    {
+        foreach (var guid in AssetDatabase.FindAssets("t:NpcStatsConfig", new[] { "Assets/Shicheng" }))
+        {
+            var config = AssetDatabase.LoadAssetAtPath<NpcStatsConfig>(AssetDatabase.GUIDToAssetPath(guid));
+            if (config == null || config.settings == null) continue;
+            var s = config.settings;
+            if (!string.IsNullOrWhiteSpace(s.cookPoint) && !string.IsNullOrWhiteSpace(s.eatPoint) &&
+                !string.IsNullOrWhiteSpace(s.sleepPoint)) continue;
+            Undo.RecordObject(config, "Fill NPC Routine Points");
+            if (string.IsNullOrWhiteSpace(s.cookPoint)) s.cookPoint = "kitchen_stove";
+            if (string.IsNullOrWhiteSpace(s.eatPoint)) s.eatPoint = "dining_table";
+            if (string.IsNullOrWhiteSpace(s.sleepPoint)) s.sleepPoint = "study_room";
+            EditorUtility.SetDirty(config);
+            Debug.Log($"[Story Points] Filled empty routine points in {AssetDatabase.GetAssetPath(config)} (cook {s.cookPoint}, eat {s.eatPoint}, sleep {s.sleepPoint}).", config);
+        }
+    }
+
     static Transform[] AllTransforms(Scene scene) => scene.GetRootGameObjects()
         .SelectMany(root => root.GetComponentsInChildren<Transform>(true)).ToArray();
+
+    /// <summary>The point markers of an ID below the StoryPoints root (never the root or a group node).</summary>
+    static Transform[] MarkersUnder(Transform story, string id) => story == null ? new Transform[0] :
+        story.GetComponentsInChildren<Transform>(true)
+            .Where(item => item != story && item.parent != story && MarkerId(item) == id).ToArray();
+
+    /// <summary>The ID a marker carries: StoryPointPlacement.PointId, else NPCPoint.id, else null (plain objects are not markers).</summary>
+    static string MarkerId(Transform item)
+    {
+        string id = item.GetComponent<StoryPointPlacement>()?.PointId;
+        if (string.IsNullOrWhiteSpace(id)) id = item.GetComponent<NPCPoint>()?.id;
+        if (string.IsNullOrWhiteSpace(id) && (item.GetComponent<StoryPointPlacement>() != null || item.GetComponent<NPCPoint>() != null))
+            id = item.name;
+        return string.IsNullOrWhiteSpace(id) ? null : id;
+    }
 
     static Transform[] FindCandidates(Transform[] objects, string id) => objects.Where(item =>
         item.GetComponent<StoryPointPlacement>()?.PointId == id ||
@@ -194,6 +342,20 @@ static class StoryPointsSetup
         foreach (var duplicate in all.Select(item => item.GetComponent<StoryPointPlacement>()).Where(item => item != null)
             .GroupBy(item => item.PointId).Where(group => group.Count() > 1))
             Debug.LogWarning($"[Story Points] Duplicate marker ID '{duplicate.Key}' in Shicheng_NPC.");
+        foreach (var legacyId in MergedSpawnIds)
+            foreach (var leftover in FindCandidates(all, legacyId))
+                Debug.LogWarning($"[Story Points] '{legacyId}' was merged into {MenuFarmSpawn.WakeSpawnId}. Run Setup Story Points to migrate, or delete it by hand.", leftover);
+        var storyRoot = scene.GetRootGameObjects().Select(root => root.transform).SingleOrDefault(root => root.name == "StoryPoints");
+        foreach (var (retiredId, reason) in DeprecatedPoints)
+            foreach (var leftover in MarkersUnder(storyRoot, retiredId))
+                Debug.LogWarning($"[Story Points] '{retiredId}' is retired ({reason}). Run Setup Story Points to delete it.", leftover);
+        if (storyRoot != null)
+            foreach (var item in storyRoot.GetComponentsInChildren<Transform>(true))
+            {
+                string markerId = item == storyRoot ? null : MarkerId(item);
+                if (markerId != null && Classify(markerId) == PointStatus.Unknown)
+                    Debug.LogWarning($"[Story Points] '{markerId}' is not in the point list (StoryPoints.md) and not in the retired list. Add it to StoryMasterOutline section 13 + StoryPoints.md + StoryPointsSetup.Points, or delete it.", item);
+            }
 
         var motor = all.Select(item => item.GetComponent<NPCMotor>()).FirstOrDefault(item => item != null);
         var agent = motor != null ? motor.GetComponent<NavMeshAgent>() : null;
@@ -218,6 +380,12 @@ static class StoryPointsSetup
                 item.parent.parent.name != "StoryPoints" || item.parent.parent.parent != null)
                 Debug.LogWarning($"[Story Points] '{id}' belongs under StoryPoints/{group}.", item);
             var state = item.GetComponent<StoryPointPlacement>();
+            if (Unplaced.Contains(id) && item.position == Vector3.zero)
+            {
+                // R2-P1: a new point still at the origin is a reminder, not an error.
+                Debug.LogWarning($"[Story Points] '{id}' is still at (0,0,0): place it (see StoryPoints.md), then Confirm Selected Story Points.", item);
+                continue;
+            }
             if (state == null || state.PointId != id || !state.Configured || !item.gameObject.activeInHierarchy)
             {
                 Debug.LogWarning($"[Story Points] '{id}' is missing its stable ID, inactive, or placement is not confirmed.", item);

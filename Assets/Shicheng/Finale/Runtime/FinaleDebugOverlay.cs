@@ -129,7 +129,11 @@ namespace FarmSide.Finale
             sb.Append('\n');
             if (r != null)
             {
-                sb.Append("You are: <b>").Append(r.CurrentName).Append("</b>  (copy #").Append(r.CopyNumber).Append(")  deaths ").Append(r.Deaths).Append('\n');
+                sb.Append("You are: <b>").Append(r.CurrentName).Append("</b>  (copy #").Append(r.CopyNumber).Append(")  Finale deaths ").Append(r.Deaths).Append('\n');
+                // Finale.md M7.3 roster: layer and name of every robot.
+                sb.Append("Robots:");
+                foreach (var slot in r.Roster) sb.Append(' ').Append(slot.Layer).Append(':').Append(slot.Name);
+                sb.Append('\n');
                 sb.Append(controller.config.debugUVNotesLabel).Append(": ").Append(r.UVNotesRead).Append(" / ").Append(controller.uvNotes.Length)
                     .Append("   ").Append(controller.config.debugLastWordsLabel).Append(": ").Append(controller.nameWall != null ? controller.nameWall.LastWordsWritten : 0)
                     .Append('\n').Append(controller.config.debugNamePoolLabel).Append(": ").Append(r.PoolPosition).Append(" / ").Append(r.PoolCount).Append('\n');

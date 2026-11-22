@@ -16,7 +16,8 @@ namespace FarmSide.Story.Runtime
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(NPCMotor))]
-    public class NpcActor : MonoBehaviour, INpcActor
+    public partial class NpcActor : MonoBehaviour, INpcActor, IGaitActor, ILeadActor, IInnerVoice, IWarpActor, IWaypointActor,
+        ITalkDistanceActor, IPointQuery
     {
         [Header("Wiring (auto-filled from this GameObject when empty)")]
         public NPCMotor motor;
@@ -77,8 +78,11 @@ namespace FarmSide.Story.Runtime
         // ---- P2 ----
 
         [Header("P2")]
-        [Tooltip("Stop distance for 'approach player' without a distance. NpcDirector drives it from mask_crack.")]
+        [Tooltip("Stop distance for 'approach player' without a distance. NpcDirector drives it from affection and control (P1-a patch).")]
         public float defaultApproachDistance = 1.5f;
+        [Tooltip("P1-a patch: 0 = stop wherever she reaches the talk distance; 1 = come round to stand right in front of the " +
+                 "player's face. NpcDirector drives it from control above 40.")]
+        [Range(0f, 1f)] public float approachFrontal;
 
         /// <summary>activities.csv (labels and animator tags), set by NpcDirector. Falls back to activityNames.</summary>
         public ActivityTable Activities { get; set; }
@@ -108,6 +112,10 @@ namespace FarmSide.Story.Runtime
         Vector3 goalPosition;
         float goalStop;
         bool issued;
+        // P1-a patch: approach target in front of the player (frontal approach), valid while frontalIssued.
+        bool frontalIssued;
+        Vector3 frontalSpot;
+        const float FrontalStop = 0.15f;
         MoveStatus status = MoveStatus.Idle;
         float nextRepath, lastProgress, reachedAt = -1f;
         Vector3 lastPos;
@@ -197,6 +205,7 @@ namespace FarmSide.Story.Runtime
 
         void SetGoal(GoalKind kind)
         {
+            EnsureOnstage("story movement");   // P1-b
             ReleaseFollow("story movement");
             if (postEndingControl && !motor.CanNavigate)
             {
@@ -236,6 +245,9 @@ namespace FarmSide.Story.Runtime
             SetGoal(GoalKind.Position);
         }
 
+        /// <summary>R2-P1 (seek): the talk distance NpcDirector writes every frame (defaultApproachDistance).</summary>
+        public float TalkDistance => defaultApproachDistance;
+
         public void Approach(string target, float distance)
         {
             if (target != "player") Debug.LogWarning($"[Story] {name}: approach '{target}' not supported, approaching the player.", this);
@@ -254,6 +266,7 @@ namespace FarmSide.Story.Runtime
         void Issue()
         {
             if (!motor.IsReady) return;
+            if (!ReadyToWalk()) return;   // B2: sitting / lying -> stand up first, issue afterwards
             bool ok;
             switch (goal)
             {
@@ -261,7 +274,8 @@ namespace FarmSide.Story.Runtime
                 case GoalKind.Position: ok = motor.GoTo(goalPosition, goalStop); break;
                 case GoalKind.Player:
                     if (!FindPlayer()) { status = MoveStatus.Unreachable; return; }
-                    ok = motor.GoTo(PlayerFeet(), goalStop);
+                    frontalIssued = approachFrontal > 0.01f && FrontalSpot(out frontalSpot);
+                    ok = frontalIssued ? motor.GoTo(frontalSpot, FrontalStop) : motor.GoTo(PlayerFeet(), goalStop);
                     nextRepath = Time.time + approachRepath;
                     break;
                 default: return;
@@ -286,8 +300,8 @@ namespace FarmSide.Story.Runtime
 
             if (goal == GoalKind.Player && Time.time >= nextRepath)
             {
-                // Player already close enough: done without walking.
-                if (PlayerDistance <= goalStop + 0.05f && !motor.IsMoving) { Arrive(); return; }
+                // Player already close enough: done without walking (frontal approach: once in front of the player).
+                if (PlayerDistance <= goalStop + 0.05f && !motor.IsMoving && (!frontalIssued || NearFrontalSpot())) { Arrive(); return; }
                 Issue();
             }
 
@@ -327,8 +341,42 @@ namespace FarmSide.Story.Runtime
             status = MoveStatus.Arrived;
         }
 
+        /// <summary>
+        /// P1-a patch: where to stand when approaching with approachFrontal &gt; 0: goalStop from the player's feet, in a
+        /// direction between "from the player towards her" (0) and "straight ahead of the player's face" (1); on the NavMesh.
+        /// </summary>
+        bool FrontalSpot(out Vector3 spot)
+        {
+            spot = default;
+            Vector3 feet = PlayerFeet();
+            Vector3 toHer = transform.position - feet;
+            toHer.y = 0f;
+            Vector3 ahead = playerHead.forward;
+            ahead.y = 0f;
+            if (ahead.sqrMagnitude < 1e-4f) return false;
+            ahead.Normalize();
+            Vector3 dir = toHer.sqrMagnitude > 1e-4f
+                ? Vector3.Slerp(toHer.normalized, ahead, Mathf.Clamp01(approachFrontal)) : ahead;
+            if (!NavMesh.SamplePosition(feet + dir.normalized * goalStop, out var hit, 0.6f, NavMesh.AllAreas)) return false;
+            spot = hit.position;
+            return true;
+        }
+
+        bool NearFrontalSpot()
+        {
+            Vector3 d = frontalSpot - transform.position;
+            d.y = 0f;
+            return d.magnitude <= Mathf.Max(arriveTolerance, FrontalStop + 0.35f);
+        }
+
         bool IsClose(NavMeshAgent agent)
         {
+            if (goal == GoalKind.Player && frontalIssued)
+            {
+                // Frontal approach: arrived when standing on the spot in front of the player.
+                float frontalLimit = FrontalStop + Mathf.Max(arriveTolerance, motor.brakeDistance + motor.restartMargin + 0.05f);
+                return agent.hasPath ? PathRemaining(agent) <= frontalLimit : NearFrontalSpot();
+            }
             float stop = goal == GoalKind.Point ? 0.1f : goalStop;
             // NPCMotor never starts walking when the goal is within brakeDistance + restartMargin, so anything
             // inside that band must count as arrived or the step would wait forever.
@@ -455,6 +503,7 @@ namespace FarmSide.Story.Runtime
         public void PlayAction(string tag)
         {
             StoryLog.Info($"[Story]   anim {tag}");
+            if (RouteLegacyPoseTag(tag)) return;   // B2: anim sit / lie / stand = pose (backward compatible)
             if (linePlayer != null) linePlayer.onAction.Invoke(tag);
             TryPlayAnimation(tag);
         }
@@ -471,7 +520,7 @@ namespace FarmSide.Story.Runtime
                 go.transform.localPosition = new Vector3(0f, labelHeight, 0f);
                 activityLabel = go.AddComponent<ActivityLabel>();
             }
-            labelText = "[" + ActivityText(activity) + "]";
+            labelText = ActivityText(activity);   // P1: plain English label in the subtitle font, e.g. "Cooking…"
             activityLabel.Show(LabelWithHumming(), seconds);
             if (Activities != null && Activities.TryGet(activity, out var def)) TryPlayAnimation(def.AnimTag);
         }
@@ -500,6 +549,7 @@ namespace FarmSide.Story.Runtime
             }
             if (on)
             {
+                EnsureOnstage("follow on");   // P1-b
                 // Hand the body over: clear what the story owns, then let the behaviour take it.
                 goal = GoalKind.None;
                 status = MoveStatus.Idle;
@@ -558,6 +608,7 @@ namespace FarmSide.Story.Runtime
         public bool WarpTo(Vector3 position, float yawDegrees)
         {
             if (motor == null || motor.Agent == null) return false;
+            ForceStand();   // B2: a teleport ends any pose at once
             if (!NavMesh.SamplePosition(position, out var hit, 2.5f, NavMesh.AllAreas))
             {
                 Debug.LogWarning($"[Story] {name}: no NavMesh near {position}, warp skipped.", this);
@@ -595,18 +646,174 @@ namespace FarmSide.Story.Runtime
 
         // ------------------------------------------------------------------ P2: body snapshot / animation
 
+        // ------------------------------------------------------------------ P0: player's inner voice (think)
+
+        bool innerVoiceConfigured;
+
+        public bool Think(string lineId, out int handle)
+        {
+            handle = 0;
+            if (Lines == null || !Lines.TryGet(lineId, out var line))
+            {
+                Debug.LogWarning($"[Story] {name}: unknown inner-voice line id '{lineId}'.", this);
+                return false;
+            }
+            var caption = KuriSubtitle.PlayerVoiceSubtitle.Instance;
+            if (!innerVoiceConfigured)
+            {
+                // Same English style and fonts as her own subtitles; the colour stays the inner-voice blue.
+                innerVoiceConfigured = true;
+                var own = linePlayer != null ? linePlayer.subtitles : null;
+                if (own != null) caption.Configure(own.StyleFor(KuriSubtitle.SubtitleLanguage.En), own.FontSet);
+            }
+            string text = TagRegex.Replace(line.Text ?? "", "").Trim();
+            handle = caption.Speak(text);
+            StoryLog.Info($"[Story]   think {lineId}: {text}");
+            return handle != 0;
+        }
+
+        public bool IsThinking(int handle) => KuriSubtitle.PlayerVoiceSubtitle.Exists && KuriSubtitle.PlayerVoiceSubtitle.Instance.IsShowing(handle);
+
+        // ------------------------------------------------------------------ B1 patch: warp
+
+        readonly RaycastHit[] viewHits = new RaycastHit[16];
+
+        /// <summary>True when the world point is in the player's view cone (55 degrees) and no collider blocks the line of sight.</summary>
+        bool InPlayerView(Vector3 world)
+        {
+            var head = playerHead.position;
+            if (!ViewCone.Contains(head, playerHead.forward, world)) return false;
+            Vector3 to = world - head;
+            float distance = to.magnitude;
+            if (distance < 0.05f) return true;
+            int n = Physics.RaycastNonAlloc(head, to / distance, viewHits, distance, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++)
+            {
+                var other = viewHits[i].collider.transform;
+                if (other.IsChildOf(transform)) continue;                                  // her own body
+                if (playerRig != null && other.IsChildOf(playerRig.transform)) continue;   // the player's own rig
+                return false;                                                              // something is in the way
+            }
+            return true;
+        }
+
+        /// <summary>R2-P1 (goto ... optional): the NPCPoint exists, is active, is not at the origin and (when it has a
+        /// StoryPointPlacement) its placement is confirmed.</summary>
+        public bool IsPointPlaced(string pointId)
+        {
+            if (!NPCPoint.All.TryGetValue(pointId ?? "", out var point) || point == null || !point.isActiveAndEnabled) return false;
+            if (point.transform.position.sqrMagnitude < 1e-4f) return false;
+            var placement = point.GetComponent<StoryPointPlacement>();
+            return placement == null || placement.Configured;
+        }
+
+        public bool IsOutOfPlayerView(string pointId)
+        {
+            if (!FindPlayer()) return true;
+            const float chest = 1.0f;   // aim at the torso, not the feet
+            // P1-b: while offstage she is invisible, so only the target point matters.
+            if (!offstage && InPlayerView(transform.position + Vector3.up * chest)) return false;
+            if (NPCPoint.All.TryGetValue(pointId ?? "", out var point) && point != null &&
+                InPlayerView(point.transform.position + Vector3.up * chest)) return false;
+            return true;
+        }
+
+        public bool WarpToPoint(string pointId, bool facePlayer)
+        {
+            if (!NPCPoint.All.TryGetValue(pointId ?? "", out var point) || point == null)
+            {
+                Debug.LogWarning($"[Story] {name}: NPCPoint '{pointId}' not found, warp skipped.", this);
+                return false;
+            }
+            if (!WarpTo(point.transform.position, point.transform.eulerAngles.y)) return false;
+            ReleaseFollow("warp");
+            if (facePlayer) Face("player");
+            else Face("none");   // the point's forward is already applied; do not keep turning toward an old target
+            StoryLog.Info($"[Story] {name}: warped to '{pointId}'{(facePlayer ? " facing the player" : "")}.");
+            return true;
+        }
+
+        // ------------------------------------------------------------------ P0: lead query
+
+        NavMeshPath leadPath;
+        string leadPoint;
+        float leadDistance = float.PositiveInfinity, leadDistanceAt = -10f;
+
+        /// <summary>R1 ("lead ... via"): horizontal distance from her to an NPCPoint; +Infinity when the point is unknown.</summary>
+        public float DistanceToPoint(string pointId)
+        {
+            if (string.IsNullOrEmpty(pointId) || !NPCPoint.All.TryGetValue(pointId, out var point) || point == null)
+                return float.PositiveInfinity;
+            Vector3 d = point.transform.position - transform.position;
+            d.y = 0f;
+            return d.magnitude;
+        }
+
+        /// <summary>Walking distance from the player's feet to an NPCPoint (refreshed every 0.25 s); +Infinity when unknown.</summary>
+        public float PlayerPathDistanceTo(string pointId)
+        {
+            if (string.IsNullOrEmpty(pointId) || !FindPlayer() || !NPCPoint.All.TryGetValue(pointId, out var point) || point == null)
+                return float.PositiveInfinity;
+            if (pointId == leadPoint && Time.time - leadDistanceAt < 0.25f) return leadDistance;
+            leadPoint = pointId;
+            leadDistanceAt = Time.time;
+            leadDistance = float.PositiveInfinity;
+
+            var agent = motor != null ? motor.Agent : null;
+            var filter = new NavMeshQueryFilter
+            {
+                agentTypeID = agent != null ? agent.agentTypeID : 0,
+                areaMask = agent != null ? agent.areaMask : NavMesh.AllAreas,
+            };
+            if (!NavMesh.SamplePosition(PlayerFeet(), out var from, 2f, filter) ||
+                !NavMesh.SamplePosition(point.transform.position, out var to, 2f, filter)) return leadDistance;
+            if (leadPath == null) leadPath = new NavMeshPath();
+            if (!NavMesh.CalculatePath(from.position, to.position, filter, leadPath) || leadPath.status != NavMeshPathStatus.PathComplete)
+                return leadDistance;
+            int n = leadPath.GetCornersNonAlloc(corners);
+            if (n < 2 || n >= corners.Length) return leadDistance;
+            float sum = 0f;
+            for (int i = 1; i < n; i++) sum += Vector3.Distance(corners[i - 1], corners[i]);
+            leadDistance = sum;
+            return leadDistance;
+        }
+
+        // ------------------------------------------------------------------ P0: gait
+
+        public NpcGait Gait => motor != null && motor.CurrentGait == NPCMotor.Gait.Run ? NpcGait.Run : NpcGait.Walk;
+
+        public float GaitSpeed => motor != null ? motor.runSpeed : GaitLimits.DefaultRunSpeed;
+
+        public void SetGait(NpcGait gait, float speed)
+        {
+            if (motor == null) return;
+            var before = motor.CurrentGait;
+            motor.SetGait(gait == NpcGait.Run ? NPCMotor.Gait.Run : NPCMotor.Gait.Walk, speed > 0f ? GaitLimits.Clamp(speed) : -1f);
+            if (motor.CurrentGait != before) StoryLog.Info($"[Story] {name}: gait {gait.ToString().ToLowerInvariant()} (run x{motor.runSpeed:0.##})");
+        }
+
         sealed class BodySnapshot
         {
             public bool Follow;
             public string Face;
             public string Look;
+            public NpcGait Gait;
+            public float RunSpeed;
+            public NpcPose Pose;
+            public string PosePoint;
         }
 
-        public object CaptureBody() => new BodySnapshot { Follow = IsFollowing, Face = faceTargetName, Look = lookTargetName };
+        public object CaptureBody() => new BodySnapshot
+        {
+            Follow = IsFollowing, Face = faceTargetName, Look = lookTargetName, Gait = Gait, RunSpeed = GaitSpeed,
+            Pose = pose, PosePoint = posePoint,
+        };
 
         public void RestoreBody(object snapshot)
         {
             if (!(snapshot is BodySnapshot b)) { ResetBody(); return; }
+            SetGait(b.Gait, b.RunSpeed);
+            RestorePose(b.Pose, b.PosePoint);
             if (b.Follow)
             {
                 SetFollow(true);
@@ -619,6 +826,7 @@ namespace FarmSide.Story.Runtime
 
         public void ResetBody()
         {
+            SetGait(NpcGait.Walk, -1f);
             ReleaseFollow("layer change");
             if (motor != null) motor.SetFaceTarget(null);
             if (gaze != null) gaze.Clear();
@@ -648,6 +856,13 @@ namespace FarmSide.Story.Runtime
                 if (p.nameHash == hash && p.type == AnimatorControllerParameterType.Trigger)
                 {
                     anim.SetTrigger(hash);
+                    return true;
+                }
+            // B2: "anim stab" / "anim cry" -> triggers Stab / Cry (case-insensitive fallback).
+            foreach (var p in anim.parameters)
+                if (p.type == AnimatorControllerParameterType.Trigger && string.Equals(p.name, tag, StringComparison.OrdinalIgnoreCase))
+                {
+                    anim.SetTrigger(p.nameHash);
                     return true;
                 }
             for (int layer = 0; layer < anim.layerCount; layer++)

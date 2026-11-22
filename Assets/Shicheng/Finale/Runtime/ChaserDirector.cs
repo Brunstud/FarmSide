@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using FarmSide.Story.Identity;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -7,8 +8,9 @@ namespace FarmSide.Finale
 {
     /// <summary>
     /// Spawns and drives the chasers.
-    ///   - Rounds: the original robots plus the first DeathRobotCapacity death records. Death robots keep their
-    ///     recorded location and facing. Other robots stand in niches or at free NavMesh positions.
+    ///   - Rounds: the layered roster of CopyRegistry (Finale.md M7.3): A (#1, #2 + Tea deaths, fastest), B (#3 + Chase 1
+    ///     deaths), C (Finale deaths, slowest). C robots stand where that death happened (when it happened in this
+    ///     scene); A / B robots stand in niches or at free NavMesh positions. Speed = FinaleConfig.LayerSpeed(layer).
     ///   - Excluded areas (spawns and the death-spot push): entranceClearRadius around the entrance, exitClearRadius
     ///     around the exit, and the safe zone.
     ///   - Every frame (while running): light test for each robot (head and chest against every switched-on
@@ -96,43 +98,55 @@ namespace FarmSide.Finale
             roundIndex++;
             rng = new System.Random(unchecked(Environment.TickCount * 31 + roundIndex * 7919));
 
-            int deathRobots = Mathf.Min(registry != null ? registry.Deaths : 0, config.DeathRobotCapacity);
-            for (int i = deathRobots - 1; i >= 0; i--)
+            var roster = registry != null ? new List<RobotSlot>(registry.Roster) : new List<RobotSlot>();
+            var entry = new List<RobotSlot>();
+            foreach (var slot in roster)
             {
-                var death = registry.DeathRecords[i];
-                Vector3 spot = DeathSpot(death.DeathFeet);
-                var c = Spawn(spot, death.Name, RandomSpeed(), Chaser.ChaserState.Dormant, death.DeathForward, null,
-                    death.DeathNumber == newDeathNumber);
-                if (c != null && i == deathRobots - 1 && registry.Deaths == deathRobots)
-                    Debug.Log($"[Finale] {c.name} stands {FinalePlayer.Flat(spot, death.DeathFeet):0.0} m from their death spot.", this);
+                if (slot.Layer != RobotLayer.C) { entry.Add(slot); continue; }
+                // C layer: where that Finale death happened (if it happened in this scene), else a free spot.
+                bool known = registry.TryGetDeath(slot.FinaleDeathNumber, out var death);
+                Vector3? spot = known ? DeathSpot(death.DeathFeet) : FirstSpot();
+                if (!spot.HasValue) continue;
+                var c = Spawn(spot.Value, slot.Name, LayerSpeed(slot.Layer), Chaser.ChaserState.Dormant,
+                    known ? death.DeathForward : (Vector3?)null, null, newDeathNumber > 0 && slot.FinaleDeathNumber == newDeathNumber, slot.Layer);
+                if (c != null && known && slot.FinaleDeathNumber == newDeathNumber)
+                    Debug.Log($"[Finale] {c.name} stands {FinalePlayer.Flat(spot.Value, death.DeathFeet):0.0} m from their death spot.", this);
             }
 
-            var names = registry != null ? new List<string>(registry.InitialNames) : new List<string>();
-            while (names.Count < config.InitialRobotCount) names.Add("?");
-            // Niches first, with the same four names distributed across the room.
-            Shuffle(names);
+            // A / B: niches first, the layers mixed across the room.
+            Shuffle(entry);
             var anchors = FreeAnchors();
-            int onAnchors = Mathf.Min(anchors.Count, Mathf.RoundToInt(names.Count * config.anchorSpawnFraction));
+            int onAnchors = Mathf.Min(anchors.Count, Mathf.RoundToInt(entry.Count * config.anchorSpawnFraction));
             for (int i = 0; i < onAnchors; i++)
             {
                 var a = anchors[i];
-                Spawn(NearestOnMesh(a.position), names[i], RandomSpeed(), Chaser.ChaserState.Dormant, a.forward, a.position);
+                Spawn(NearestOnMesh(a.position), entry[i].Name, LayerSpeed(entry[i].Layer), Chaser.ChaserState.Dormant, a.forward, a.position,
+                    false, entry[i].Layer);
             }
 
             // The rest at random spots.
-            int rest = names.Count - onAnchors;
+            int rest = entry.Count - onAnchors;
             var spots = PickSpots(rest);
             if (spots.Count < rest)
                 Debug.LogWarning($"[Finale] only {spots.Count} of {rest} spawn spots found after {config.spawnAttempts} attempts (room too crowded / NavMesh not baked?).", this);
             for (int i = 0; i < spots.Count; i++)
-                Spawn(spots[i], names[onAnchors + i], RandomSpeed(), Chaser.ChaserState.Dormant, null, null);
+                Spawn(spots[i], entry[onAnchors + i].Name, LayerSpeed(entry[onAnchors + i].Layer), Chaser.ChaserState.Dormant, null, null,
+                    false, entry[onAnchors + i].Layer);
 
             ScheduleRespawn();
-            Debug.Log($"[Finale] round {roundIndex}: {Chasers.Count} chaser(s) for {registry?.Deaths ?? 0} death(s) ({onAnchors} in niches).", this);
+            Debug.Log($"[Finale] round {roundIndex}: {Chasers.Count} chaser(s) (A {FinaleRoster.Count(roster, RobotLayer.A)}, " +
+                      $"B {FinaleRoster.Count(roster, RobotLayer.B)}, C {FinaleRoster.Count(roster, RobotLayer.C)}) for " +
+                      $"{registry?.Deaths ?? 0} Finale death(s) ({onAnchors} in niches).", this);
             return Chasers.Count;
         }
 
-        float RandomSpeed() => Mathf.Lerp(config.speedMin, config.speedMax, (float)rng.NextDouble());
+        float LayerSpeed(RobotLayer layer) => config.LayerSpeed(layer, (float)rng.NextDouble());
+
+        Vector3? FirstSpot()
+        {
+            var spots = PickSpots(1);
+            return spots.Count > 0 ? spots[0] : (Vector3?)null;
+        }
 
         void Shuffle<T>(List<T> list)
         {
@@ -183,7 +197,7 @@ namespace FarmSide.Finale
         /// offMeshPosition = stand there with the agent off (a niche) until it wakes.
         /// </summary>
         Chaser Spawn(Vector3 position, string displayName, float speed, Chaser.ChaserState state,
-            Vector3? forward, Vector3? offMeshPosition, bool landing = false)
+            Vector3? forward, Vector3? offMeshPosition, bool landing = false, RobotLayer layer = RobotLayer.C)
         {
             if (Chasers.Count >= config.RobotCapacity) return null;
             if (chaserPrefab == null)
@@ -196,6 +210,7 @@ namespace FarmSide.Finale
             if (agent != null && agent.isActiveAndEnabled) agent.Warp(position);
             Vector3 face = entrancePoint != null ? entrancePoint.position : position + Vector3.back;
             chaser.Init(config, displayName, speed, state, rng, face);
+            chaser.Layer = layer;
             if (offMeshPosition.HasValue) chaser.PlaceOffMesh(offMeshPosition.Value, forward ?? chaser.transform.forward);
             else if (forward.HasValue) chaser.SetFacing(forward.Value);
             chaser.AttachNameTag();
@@ -408,15 +423,14 @@ namespace FarmSide.Finale
                 if (NearOccluder(p)) continue;
                 if (AnyBeamLights(p)) continue;
 
-                int initialCount = registry?.InitialNames.Count ?? 0;
-                int deathCount = Mathf.Min(registry?.Deaths ?? 0, config.DeathRobotCapacity);
-                int rosterIndex = rng.Next(initialCount + deathCount);
-                string displayName = initialCount + deathCount == 0 ? "?" :
-                    rosterIndex < initialCount ? registry.InitialNames[rosterIndex] : registry.DeathRecords[rosterIndex - initialCount].Name;
+                // A copy of a random robot of the roster, with its layer's speed (appearance = cause = speed).
+                var roster = registry != null ? registry.Roster : null;
+                RobotSlot slot = roster != null && roster.Count > 0 ? roster[rng.Next(roster.Count)]
+                    : new RobotSlot { Layer = RobotLayer.C, Name = "?" };
                 Vector3 look = feet - p;
                 look.y = 0f;
-                var c = Spawn(p, displayName, config.speedMin, Chaser.ChaserState.Chasing,
-                    look.sqrMagnitude > 1e-4f ? look : (Vector3?)null, null, true);
+                var c = Spawn(p, slot.Name, LayerSpeed(slot.Layer), Chaser.ChaserState.Chasing,
+                    look.sqrMagnitude > 1e-4f ? look : (Vector3?)null, null, true, slot.Layer);
                 if (c != null) Debug.Log($"[Finale] spawned {c.name} behind the player ({FinalePlayer.Flat(p, feet):0.0} m).", this);
                 return;
             }

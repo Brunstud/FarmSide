@@ -55,6 +55,13 @@ namespace FarmSide.Story
         public void Set(string key, StoryValue value)
         {
             if (string.IsNullOrEmpty(key)) throw new ArgumentException("Blackboard key is empty.", nameof(key));
+            // P0: seen.* / held.* are written by the system (SignalMemory) only.
+            if (SignalMemory.IsSystemKey(key))
+            {
+                if (warnedKeys.Add("readonly:" + key))
+                    StoryLog.Warn($"[Story] '{key}' is read-only (recorded from signals by the system); write ignored.");
+                return;
+            }
             if (WriteInterceptor != null && WriteInterceptor(key, value)) return;
             SetSystem(key, value);
         }
@@ -120,7 +127,11 @@ namespace FarmSide.Story
         {
             if (clear) Clear();
             if (data == null) return;
-            foreach (var kv in data) Set(kv.Key, StoryValue.FromObject(kv.Value));
+            foreach (var kv in data)
+            {
+                if (SignalMemory.IsSystemKey(kv.Key)) SetSystem(kv.Key, StoryValue.FromObject(kv.Value));
+                else Set(kv.Key, StoryValue.FromObject(kv.Value));
+            }
         }
 
         /// <summary>Naming rule: [a-z_][a-z0-9_.]*</summary>

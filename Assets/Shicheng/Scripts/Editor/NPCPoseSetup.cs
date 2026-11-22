@@ -1,0 +1,155 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.Animations;
+using UnityEngine;
+
+/// <summary>
+/// B2: adds the pose states to NPC_Locomotion.controller (same import pipeline as Walk / Run: Humanoid, rotation and height
+/// baked, root XZ baked so a pose never slides).
+///   Clips (found by name under Assets/Shicheng/Animations): "Sitting Idle" -> Sit (loop), "Laying Idle" -> Lie (loop),
+///   "Stabbing" -> Stab (once), "Crying" -> Crying (loop).
+///   Triggers: Sit, Lie, Stab, Cry, Stand.
+///   Any State --Sit--> Sit, --Lie--> Lie, --Stab--> Stab, --Cry--> Crying (no transition to self);
+///   Sit / Lie / Crying --Stand--> Idle; Stab --exit time--> Idle.
+/// NpcActor drives Sit / Lie / Stand through "pose"; "anim stab" / "anim cry" fire Stab / Cry (P3 uses them).
+/// Idempotent (the pose transitions are rebuilt each time) and undoable in one step (clip reimports are not undone).
+/// Build Locomotion Animator calls <see cref="Apply"/> too.
+/// </summary>
+public static class NPCPoseSetup
+{
+    const string MenuPath = "FarmSide/Tools/Build/NPC/Add Poses To Locomotion Animator";
+    const string AnimFolder = "Assets/Shicheng/Animations";
+
+    internal sealed class PoseDef
+    {
+        public string State, ClipName, Trigger;
+        public bool Loop, ExitByStand;
+        public float EnterDuration;
+    }
+
+    internal static readonly PoseDef[] Poses =
+    {
+        new PoseDef { State = "Sit", ClipName = "Sitting Idle", Trigger = "Sit", Loop = true, ExitByStand = true, EnterDuration = 0.4f },
+        new PoseDef { State = "Lie", ClipName = "Laying Idle", Trigger = "Lie", Loop = true, ExitByStand = true, EnterDuration = 0.5f },
+        new PoseDef { State = "Stab", ClipName = "Stabbing", Trigger = "Stab", Loop = false, ExitByStand = false, EnterDuration = 0.1f },
+        new PoseDef { State = "Crying", ClipName = "Crying", Trigger = "Cry", Loop = true, ExitByStand = true, EnterDuration = 0.3f },
+    };
+
+    internal const string StandTrigger = "Stand";
+
+    [MenuItem(MenuPath, true)]
+    static bool CanRun() => !EditorApplication.isPlayingOrWillChangePlaymode;
+
+    [MenuItem(MenuPath, false, 1022)]
+    static void AddPosesMenu()
+    {
+        var controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(NPCSetup.ControllerPath);
+        if (controller == null)
+        {
+            EditorUtility.DisplayDialog("NPC", $"{NPCSetup.ControllerPath} not found. Run Build Locomotion Animator first.", "OK");
+            return;
+        }
+        Undo.IncrementCurrentGroup();
+        int group = Undo.GetCurrentGroup();
+        Undo.SetCurrentGroupName("Add Poses To Locomotion Animator");
+        string report = Apply(controller, true);
+        Undo.CollapseUndoOperations(group);
+        EditorUtility.SetDirty(controller);
+        AssetDatabase.SaveAssets();
+        Debug.Log("[NPCSetup] " + report, controller);
+        EditorUtility.DisplayDialog("Add Poses To Locomotion Animator", report, "OK");
+    }
+
+    /// <summary>Model file whose name contains the clip name ("X Bot@Sitting Idle.fbx").</summary>
+    internal static string FindModel(string clipName) => AssetDatabase.FindAssets("t:Model", new[] { AnimFolder })
+        .Select(AssetDatabase.GUIDToAssetPath)
+        .Where(p => Path.GetFileNameWithoutExtension(p).IndexOf(clipName, StringComparison.OrdinalIgnoreCase) >= 0)
+        .Where(p => AssetImporter.GetAtPath(p) is ModelImporter)
+        .OrderBy(p => p, StringComparer.Ordinal)
+        .FirstOrDefault();
+
+    internal static string Apply(AnimatorController controller, bool undo)
+    {
+        if (controller == null || controller.layers.Length == 0) return "Poses: no controller / base layer.";
+        var report = new List<string>();
+        if (undo) Undo.RegisterCompleteObjectUndo(controller, "Add Pose Parameters");
+        foreach (var name in Poses.Select(p => p.Trigger).Append(StandTrigger))
+            if (AddTrigger(controller, name)) report.Add("trigger " + name);
+
+        var sm = controller.layers[0].stateMachine;
+        if (undo) Undo.RegisterCompleteObjectUndo(sm, "Add Pose States");
+        AnimatorState State(string n) => sm.states.Select(s => s.state).FirstOrDefault(s => s.name == n);
+        var idle = State("Idle");
+        if (idle == null) return "Poses: no Idle state (run Build Locomotion Animator first).";
+
+        int added = 0, missing = 0;
+        float y = 260f;
+        foreach (var def in Poses)
+        {
+            string path = FindModel(def.ClipName);
+            AnimationClip clip = null;
+            if (path != null && NPCSetup.ConfigureClip(path, def.Loop, true))
+            {
+                clip = NPCSetup.LoadClip(path);
+                if (clip != null && !clip.isHumanMotion) { report.Add($"{Path.GetFileName(path)} is not Humanoid"); clip = null; }
+            }
+            if (clip == null)
+            {
+                missing++;
+                report.Add($"no clip \"{def.ClipName}\" (state {def.State} skipped)");
+                continue;
+            }
+
+            var state = State(def.State);
+            if (state == null)
+            {
+                state = sm.AddState(def.State, new Vector3(1050f, y));
+                added++;
+            }
+            y += 70f;
+            if (undo) Undo.RegisterCompleteObjectUndo(state, "Configure Pose State");
+            state.motion = clip;
+            state.writeDefaultValues = idle.writeDefaultValues;
+
+            // Idempotent: drop Any State transitions into this state and the state's own transitions, then rebuild.
+            foreach (var t in sm.anyStateTransitions.Where(t => t.destinationState == state).ToArray()) sm.RemoveAnyStateTransition(t);
+            foreach (var t in state.transitions.ToArray()) state.RemoveTransition(t);
+
+            var enter = sm.AddAnyStateTransition(state);
+            enter.hasExitTime = false;
+            enter.hasFixedDuration = true;
+            enter.duration = def.EnterDuration;
+            enter.canTransitionToSelf = false;
+            enter.interruptionSource = TransitionInterruptionSource.None;
+            enter.AddCondition(AnimatorConditionMode.If, 0f, def.Trigger);
+
+            if (def.ExitByStand)
+            {
+                var exit = NPCSetup.Link(state, idle, 0.45f, null, null);
+                exit.AddCondition(AnimatorConditionMode.If, 0f, StandTrigger);
+            }
+            else
+            {
+                NPCSetup.Link(state, idle, 0.2f, 0.92f, null);
+            }
+            report.Add($"{def.State} = {Path.GetFileName(path)}");
+        }
+        return $"Poses: {string.Join("; ", report)}" + (added > 0 ? $" ({added} new state(s))" : "") + (missing > 0 ? $"; {missing} clip(s) missing" : "") + ".";
+    }
+
+    static bool AddTrigger(AnimatorController controller, string name)
+    {
+        var existing = controller.parameters.FirstOrDefault(p => p.name == name);
+        if (existing != null)
+        {
+            if (existing.type != AnimatorControllerParameterType.Trigger)
+                Debug.LogWarning($"[NPCSetup] Parameter '{name}' exists with type {existing.type}; expected Trigger. Left unchanged.");
+            return false;
+        }
+        controller.AddParameter(name, AnimatorControllerParameterType.Trigger);
+        return true;
+    }
+}

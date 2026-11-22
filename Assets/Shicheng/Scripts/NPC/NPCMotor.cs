@@ -19,6 +19,9 @@ using UnityEngine.AI;
 ///                     has stopped moving, or when overrunning a moving goal.
 ///   WalkSpeed (float) Walk playback rate (slower when close, faster when far behind).
 ///   Speed     (float) measured horizontal speed in m/s (debug / blend trees).
+///   IsRunning (bool)  P0: gait Run and far enough from the goal (Walk &lt;-&gt; Run transitions).
+///   RunSpeed  (float) P0: Run playback rate (0.8-1.25). With root motion this alone sets the running speed.
+///   Added by FarmSide/Tools/Build/NPC/Add Run To Locomotion Animator; without them SetGait(Run) walks (warned once).
 /// </summary>
 [RequireComponent(typeof(NavMeshAgent))]
 public class NPCMotor : MonoBehaviour
@@ -76,6 +79,46 @@ public class NPCMotor : MonoBehaviour
     public string isMovingParam = "IsMoving";
     public string walkSpeedParam = "WalkSpeed";
     public string speedParam = "Speed";
+
+    /// <summary>P0: locomotion gait. Run plays the Run state of the locomotion animator (root motion, no In Place clip).</summary>
+    public enum Gait { Walk, Run }
+
+    [Header("Running (P0)")]
+    public string isRunningParam = "IsRunning";
+    public string runSpeedParam = "RunSpeed";
+    [Tooltip("Run playback multiplier. Root motion scales with it, so it is the running speed relative to the clip.")]
+    [Range(0.8f, 1.25f)] public float runSpeed = 1f;
+    [Tooltip("Closer to the goal than this (path metres), she drops from Run to Walk so the normal walk stop still lands on the goal.")]
+    public float runToWalkDistance = 1.6f;
+    [Tooltip("Agent speed while running (m/s). With root motion it only affects path planning; used to move the body when root motion is off.")]
+    public float runAgentSpeed = 3.2f;
+
+    public const float MinRunSpeed = 0.8f, MaxRunSpeed = 1.25f;
+
+    /// <summary>Requested gait (Run may still show Walk near the goal, or when the animator has no Run).</summary>
+    public Gait CurrentGait { get; private set; } = Gait.Walk;
+    /// <summary>True while the Run state is requested from the Animator this frame.</summary>
+    public bool IsRunning { get; private set; }
+    /// <summary>True when the Animator has the IsRunning / RunSpeed parameters.</summary>
+    public bool CanRun => hasIsRunningParam;
+
+    int isRunningHash, runSpeedHash;
+    bool hasIsRunningParam, hasRunSpeedParam, warnedNoRun;
+
+    /// <summary>P0: switch gait. speed &lt;= 0 keeps the current run multiplier; otherwise clamped to 0.8-1.25.</summary>
+    public void SetGait(Gait gait, float speed = -1f)
+    {
+        if (speed > 0f) runSpeed = Mathf.Clamp(speed, MinRunSpeed, MaxRunSpeed);
+        if (gait == CurrentGait) return;
+        CurrentGait = gait;
+        if (gait == Gait.Run && animator != null && parametersRead && !hasIsRunningParam && !warnedNoRun)
+        {
+            warnedNoRun = true;
+            Debug.LogWarning($"[NPCMotor] {name}: Animator has no '{isRunningParam}' bool, so she walks. Run 'FarmSide/Tools/Build/NPC/Add Run To Locomotion Animator'.");
+        }
+    }
+
+    bool parametersRead;
 
     public NavMeshAgent Agent { get; private set; }
     /// <summary>True once the NPC has been placed on a NavMesh.</summary>
@@ -208,6 +251,8 @@ public class NPCMotor : MonoBehaviour
         isMovingHash = Animator.StringToHash(isMovingParam);
         walkSpeedHash = Animator.StringToHash(walkSpeedParam);
         turnHash = Animator.StringToHash(turnParam);
+        isRunningHash = Animator.StringToHash(isRunningParam);
+        runSpeedHash = Animator.StringToHash(runSpeedParam);
         lastPosition = transform.position;
     }
 
@@ -220,7 +265,15 @@ public class NPCMotor : MonoBehaviour
                 if (p.nameHash == isMovingHash && p.type == AnimatorControllerParameterType.Bool) hasIsMovingParam = true;
                 if (p.nameHash == walkSpeedHash && p.type == AnimatorControllerParameterType.Float) hasWalkSpeedParam = true;
                 if (p.nameHash == turnHash && p.type == AnimatorControllerParameterType.Int) hasTurnParam = true;
+                if (p.nameHash == isRunningHash && p.type == AnimatorControllerParameterType.Bool) hasIsRunningParam = true;
+                if (p.nameHash == runSpeedHash && p.type == AnimatorControllerParameterType.Float) hasRunSpeedParam = true;
             }
+        parametersRead = true;
+        if (CurrentGait == Gait.Run && animator != null && !hasIsRunningParam && !warnedNoRun)
+        {
+            warnedNoRun = true;
+            Debug.LogWarning($"[NPCMotor] {name}: Animator has no '{isRunningParam}' bool, so she walks. Run 'FarmSide/Tools/Build/NPC/Add Run To Locomotion Animator'.");
+        }
         if (animator != null && !hasIsMovingParam)
             Debug.LogWarning($"[NPCMotor] {name}: Animator has no '{isMovingParam}' bool. Run 'FarmSide/Tools/Build/NPC/Build NPC Prefab'.");
 
@@ -295,9 +348,55 @@ public class NPCMotor : MonoBehaviour
     /// <summary>Keep facing this transform whenever the NPC is standing still. Pass null to clear.</summary>
     public void SetFaceTarget(Transform target) => faceTarget = target;
 
+    /// <summary>
+    /// B2: true while she sits / lies (NpcActor poses). The motor then neither walks, turns nor applies root motion, so the
+    /// pose owner can place the body exactly (e.g. on a chair off the NavMesh).
+    /// </summary>
+    public bool PoseLocked { get; private set; }
+
+    /// <summary>B2: lock / unlock for a pose. Unlocking re-binds the agent to the NavMesh under the body.</summary>
+    public void SetPoseLock(bool locked)
+    {
+        if (locked == PoseLocked) return;
+        PoseLocked = locked;
+        if (locked)
+        {
+            Stop();
+            currentTurn = 0;
+            turningInPlace = false;
+            IsRunning = false;
+            UpdatePosedAnimator();
+            return;
+        }
+        if (Agent != null && Agent.isActiveAndEnabled)
+        {
+            var filter = new NavMeshQueryFilter { agentTypeID = Agent.agentTypeID, areaMask = Agent.areaMask };
+            if (NavMesh.SamplePosition(transform.position, out var hit, 1.5f, filter))
+            {
+                Agent.Warp(hit.position);
+                transform.position = hit.position;
+            }
+            Agent.nextPosition = transform.position;
+        }
+        lastPosition = transform.position;
+        faceDirection = transform.forward;
+        smoothedRootSpeed = 0f;
+    }
+
+    void UpdatePosedAnimator()
+    {
+        AnimMoving = false;
+        if (animator == null) return;
+        if (hasIsMovingParam) animator.SetBool(isMovingHash, false);
+        if (hasIsRunningParam) animator.SetBool(isRunningHash, false);
+        if (hasTurnParam) animator.SetInteger(turnHash, 0);
+        if (hasSpeedParam) animator.SetFloat(speedHash, 0f);
+    }
+
     void Update()
     {
         if (!IsReady || !Agent.isActiveAndEnabled) return;
+        if (PoseLocked) { UpdatePosedAnimator(); return; }
         float dt = Mathf.Max(Time.deltaTime, 1e-4f);
         if (!resumedFromPerformance || hasRequestedGoal) ResolveOverlapWithPlayer();
 
@@ -322,10 +421,22 @@ public class NPCMotor : MonoBehaviour
         }
 
         UpdatePlayerObstacle();
+        // C: chase mode — pause in front of a door that is not open yet (NPCDoorSensor waits 0.8 s before opening).
+        WaitingAtDoor = hasRequestedGoal && NPCDoorSensor.ChaseMode && NPCDoorSensor.ShouldWait(transform.position, SteerDirection(), out _);
+        if (WaitingAtDoor)
+        {
+            AnimMoving = false;
+            UpdateRotation(dt);
+            UpdateAnimator();
+            return;
+        }
         UpdateMoveState(dt);
         UpdateRotation(dt);
         UpdateAnimator();
     }
+
+    /// <summary>C: true while she pauses at a door in chase mode (NPCDoorSensor.ShouldWait).</summary>
+    public bool WaitingAtDoor { get; private set; }
 
     // ---------------------------------------------------------------- personal space
 
@@ -609,7 +720,15 @@ public class NPCMotor : MonoBehaviour
 
     void UpdateAnimator()
     {
+        // P0: run while the gait asks for it and the goal is not close (the walk stop lands on the goal).
+        bool wantRun = CurrentGait == Gait.Run && AnimMoving && !traversingLink &&
+                       (!Agent.hasPath || Agent.pathPending || RemainingToStop() > runToWalkDistance);
+        IsRunning = wantRun && (hasIsRunningParam || !useRootMotion);
+        if (!useRootMotion) Agent.speed = IsRunning ? runAgentSpeed * runSpeed : walkSpeed;
+
         if (animator == null) return;
+        if (hasIsRunningParam) animator.SetBool(isRunningHash, IsRunning);
+        if (hasRunSpeedParam) animator.SetFloat(runSpeedHash, runSpeed);
 
         // Only update the target rate while walking toward the goal; while braking / standing keep the last
         // value, so the stop clip plays at the same rate the walk had (no slow-down-then-speed-up).
@@ -640,6 +759,7 @@ public class NPCMotor : MonoBehaviour
     public void ApplyRootMotion(Vector3 deltaPosition, Quaternion deltaRotation)
     {
         if (!IsReady || !useRootMotion || !Agent.isActiveAndEnabled) return;
+        if (PoseLocked) return;   // B2: sitting / lying clips must not slide the body
 
         if (!traversingLink)
         {

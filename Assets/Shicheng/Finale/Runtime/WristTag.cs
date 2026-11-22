@@ -1,6 +1,9 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.Text;
+using FarmSide.Story;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.XR.Interaction.Toolkit.Interactors;
 
 namespace FarmSide.Finale
@@ -13,6 +16,14 @@ namespace FarmSide.Finale
     ///   - SetName(name, animated): after a death the text scrambles for tagGlitchSeconds, then shows the new name (click).
     ///   - RemoveAnimated(): slides off the hand and fades out; also on GameEvents "wrist_tag:remove" (the return ending
     ///     story: she unties your ribbon). Raised by the story system, never by the finale itself.
+    /// R2-P1: this is the only wrist UI. The old hour-hand watch (PlayerWristWatch) is merged in: the plate shows the dial
+    /// (<see cref="WristDial"/>: GameClock.I.hour, hour hand only, 12 ticks) above the name, read with the wrist turned
+    /// across the body and the plate facing up; dial and name fade together with the scramble and the removal. The name
+    /// follows PlayerIdentity (SunshineRegistry -&gt; CopyRegistry -&gt; blackboard -&gt; "Sunshine"); a change plays the
+    /// scramble. The band keeps its size in metres on a scaled rig (1 / the controller's lossy scale, logged once).
+    /// Story / Farm Life / Sandbox: NpcDirector calls <see cref="EnsureAmbient"/>. That "ambient" band only shows when the
+    /// Finale scene (with its own configured WristTag) is not part of the session (WristBandRules.ShowAmbient), so there
+    /// is never a second wrist UI, and nothing comes back after the story untied the ribbon.
     /// </summary>
     public class WristTag : MonoBehaviour
     {
@@ -24,6 +35,8 @@ namespace FarmSide.Finale
         [Tooltip("Placeholder click when the name changes (clip: FinaleConfig.tagClickClip).")]
         public AudioSource audioSource;
         internal FinaleAudio audioHub;
+        [Tooltip("R2-P1: created by NpcDirector (story / Farm Life / Sandbox). Yields to the Finale scene's band.")]
+        public bool ambient;
 
         public bool IsAttached => holder != null && !removing;
         public bool IsRemoved { get; private set; }
@@ -31,11 +44,75 @@ namespace FarmSide.Finale
 
         Transform holder;
         NameTag visual;
+        WristDial dial;
         Coroutine attachRoutine, glitchRoutine;
         bool removing;
         LineRenderer restartRing;
+        float nextNameCheck;
 
-        void OnEnable() => GameEvents.OnEvent += OnGameEvent;
+        // R2-P1: one wrist UI per session.
+        static readonly List<WristTag> Live = new List<WristTag>();
+        static bool sceneBandSeen, removedByStory, loggedScale;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            Live.Clear();
+            sceneBandSeen = removedByStory = loggedScale = false;
+        }
+
+        /// <summary>Number of bands on the wrist right now (debug: never more than 1).</summary>
+        public static int AttachedCount
+        {
+            get
+            {
+                int n = 0;
+                foreach (var t in Live) if (t != null && t.holder != null) n++;
+                return n;
+            }
+        }
+
+        /// <summary>Where the dial reads its time (debug panel / overlay).</summary>
+        public static string TimeSource => GameClock.I != null
+            ? $"GameClock.I ({GameClock.I.gameObject.scene.name}) {StoryClock.Format(GameClock.I.hour)}" +
+              (GameClock.I.flowing ? $", flowing {GameClock.I.gameMinutesPerSecond:0.##} min/s" : ", fixed")
+            : "no GameClock (hand hidden)";
+
+        /// <summary>The band on the wrist now (or null).</summary>
+        public static WristTag Shown
+        {
+            get
+            {
+                foreach (var t in Live) if (t != null && t.holder != null && !t.removing) return t;
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// R2-P1 (replaces PlayerWristWatch.Ensure): make sure the player wears the band in story, Farm Life and Sandbox
+        /// sessions. Returns the Finale scene's band when one exists, otherwise the single ambient band (created under owner).
+        /// </summary>
+        public static WristTag EnsureAmbient(Transform owner, FinaleConfig cfg)
+        {
+            foreach (var t in Live) if (t != null && !t.ambient) return t;
+            foreach (var t in Live) if (t != null && t.ambient) return t;
+            var go = new GameObject("Player Wrist Band");
+            if (owner != null) go.transform.SetParent(owner, false);
+            go.SetActive(false);
+            var tag = go.AddComponent<WristTag>();
+            tag.ambient = true;
+            tag.config = cfg;
+            go.SetActive(true);
+            return tag;
+        }
+
+        void OnEnable()
+        {
+            GameEvents.OnEvent += OnGameEvent;
+            if (!Live.Contains(this)) Live.Add(this);
+            if (!ambient) sceneBandSeen = true;
+        }
+
         void OnDisable()
         {
             GameEvents.OnEvent -= OnGameEvent;
@@ -44,19 +121,71 @@ namespace FarmSide.Finale
 
         void OnDestroy()
         {
+            Live.Remove(this);
+            dial?.Destroy();
+            dial = null;
             if (restartRing != null) Destroy(restartRing.gameObject);
             if (holder != null) Destroy(holder.gameObject);
         }
 
         void Start()
         {
-            if (config != null && config.wristTagShowFromStart) Attach();
+            if (!ambient && config != null && config.wristTagShowFromStart) Attach();
+        }
+
+        void Update()
+        {
+            if (ambient) UpdateAmbient();
+            if (holder == null || removing) return;
+
+            if (dial != null)
+            {
+                bool clock = GameClock.I != null;   // the only time source: no own timer
+                dial.SetHandVisible(clock);
+                if (clock) dial.SetHour(GameClock.I.hour);
+            }
+
+            if (Time.unscaledTime >= nextNameCheck && glitchRoutine == null)
+            {
+                nextNameCheck = Time.unscaledTime + 1f;
+                string n = FarmSide.Story.Runtime.PlayerIdentity.Current;
+                if (!string.IsNullOrEmpty(n) && n != ShownName) SetName(n, ShownName.Length > 0);
+            }
+        }
+
+        void UpdateAmbient()
+        {
+            bool show = WristBandRules.ShowAmbient(sceneBandSeen, FinaleLoading(), removedByStory);
+            if (!show && holder != null && !removing)
+            {
+                // The Finale's band is the wrist UI (or the story untied the ribbon): never a second one.
+                Destroy(holder.gameObject);
+                holder = null;
+                visual = null;
+                dial?.Destroy();
+                dial = null;
+                Debug.Log("[Finale] ambient wrist band hidden: the Finale scene's band is the wrist UI.", this);
+            }
+            else if (show && holder == null && attachRoutine == null && !removing) Attach();
+        }
+
+        /// <summary>True while a FinaleSceneLoader is still bringing the Finale scene in (first 15 s after loading).</summary>
+        static bool FinaleLoading()
+        {
+            if (Time.timeSinceLevelLoad > 15f) return false;
+            var loader = FindAnyObjectByType<FinaleSceneLoader>();
+            if (loader == null || string.IsNullOrEmpty(loader.sceneName)) return false;
+            return !SceneManager.GetSceneByName(loader.sceneName).isLoaded && Application.CanStreamedLevelBeLoaded(loader.sceneName);
         }
 
         void OnGameEvent(string id)
         {
             if (id == SignalRemove) RemoveAnimated();
-            else if (id == SignalAttach) Attach();
+            else if (id == SignalAttach)
+            {
+                removedByStory = false;
+                if (!ambient || WristBandRules.ShowAmbient(sceneBandSeen, false, false)) Attach();
+            }
         }
 
         /// <summary>Tie the tag on the left wrist (waits until the XR rig and its left controller exist).</summary>
@@ -90,15 +219,30 @@ namespace FarmSide.Finale
 
         void Build(Transform controller)
         {
-            var go = new GameObject("WristTag");
+            var go = new GameObject(ambient ? "WristBand (ambient)" : "WristTag");
             holder = go.transform;
             holder.SetParent(controller, false);
-            holder.localPosition = config != null ? config.wristTagLocalPosition : new Vector3(0f, -0.03f, -0.11f);
+            // R2-P1: keep the band's size (and its offset from the controller) in metres on a scaled rig.
+            Vector3 lossy = controller.lossyScale;
+            bool compensate = config == null || config.wristCompensateRigScale;
+            Vector3 k = compensate ? WristBandRules.ScaleCompensation(lossy) : Vector3.one;
+            Vector3 position = config != null ? config.wristTagLocalPosition : new Vector3(0f, -0.03f, -0.11f);
+            holder.localPosition = Vector3.Scale(position, k);
             holder.localRotation = Quaternion.Euler(config != null ? config.wristTagLocalEuler : Vector3.zero);
-            ShownName = registry != null ? registry.CurrentName : "";
-            visual = NameTag.Build(holder, config, ShownName, true);
+            holder.localScale = k;
+            if (!loggedScale)
+            {
+                loggedScale = true;
+                Debug.Log($"[Finale] wrist band: left controller lossy scale ({lossy.x:0.###}, {lossy.y:0.###}, {lossy.z:0.###})" +
+                          (compensate && !WristBandRules.IsUnitScale(lossy) ? $", compensated by ({k.x:0.###}, {k.y:0.###}, {k.z:0.###})" : ", no compensation needed"), this);
+            }
+            ShownName = registry != null && !string.IsNullOrEmpty(registry.CurrentName) ? registry.CurrentName : FarmSide.Story.Runtime.PlayerIdentity.Current;
+            dial?.Destroy();
+            visual = WristDial.BuildPlayerBand(holder, config, ShownName, out dial);
+            if (dial != null && GameClock.I != null) dial.SetHour(GameClock.I.hour);
             removing = false;
-            Debug.Log($"[Finale] wrist tag tied on the left hand: {ShownName}", this);
+            nextNameCheck = Time.unscaledTime + 1f;
+            Debug.Log($"[Finale] wrist {(ambient ? "band (ambient)" : "tag")} tied on the left hand: {ShownName}; time from {TimeSource}", this);
         }
 
         /// <summary>Show a name; animated = scramble first (after a death).</summary>
@@ -111,6 +255,7 @@ namespace FarmSide.Finale
             if (!animated)
             {
                 visual.Text.text = ShownName;
+                dial?.SetAlpha(1f);
                 return;
             }
             glitchRoutine = StartCoroutine(Glitch(ShownName));
@@ -131,9 +276,11 @@ namespace FarmSide.Finale
                 for (int i = 0; i < length; i++)
                     sb.Append(i < settled && i < target.Length ? target[i] : chars[Random.Range(0, chars.Length)]);
                 if (visual != null && visual.Text != null) visual.Text.text = sb.ToString();
+                dial?.SetAlpha(WristBandRules.GlitchDialAlpha(t / Mathf.Max(0.01f, seconds)));   // R2-P1: out and back in
                 yield return new WaitForSeconds(0.06f);
             }
             if (visual != null && visual.Text != null) visual.Text.text = target;
+            dial?.SetAlpha(1f);
             PlayClick();
             glitchRoutine = null;
         }
@@ -141,6 +288,7 @@ namespace FarmSide.Finale
         /// <summary>The ribbon slides off the hand and fades out (then the tag is gone).</summary>
         public void RemoveAnimated()
         {
+            removedByStory = true;   // R2-P1: no band (not even the ambient one) comes back after she unties it
             if (holder == null || removing) return;
             removing = true;
             StartCoroutine(RemoveRoutine());
@@ -164,9 +312,12 @@ namespace FarmSide.Finale
                 float fade = 1f - Mathf.Clamp01((k - 0.4f) / 0.6f);
                 t.localScale = scale * Mathf.Lerp(0.2f, 1f, fade);
                 if (visual != null && visual.Text != null) visual.Text.alpha = fade;
+                dial?.SetAlpha(fade);
                 yield return null;
             }
             Destroy(t.gameObject);
+            dial?.Destroy();
+            dial = null;
             holder = null;
             visual = null;
             removing = false;

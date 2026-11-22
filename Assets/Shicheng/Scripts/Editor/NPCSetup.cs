@@ -15,7 +15,7 @@ using UnityEngine.SceneManagement;
 public static class NPCSetup
 {
     const string ModelPath = "Assets/Shicheng/Characters/NPC_Farm.vrm";
-    const string ControllerPath = "Assets/Shicheng/Animations/NPC_Locomotion.controller";
+    internal const string ControllerPath = "Assets/Shicheng/Animations/NPC_Locomotion.controller";
     const string PrefabPath = "Assets/Shicheng/Prefabs/NPC.prefab";
     const string SandboxFolder = "Assets/Shicheng/Sandbox";
     const string SandboxScenePath = SandboxFolder + "/NPC_Test.unity";
@@ -314,8 +314,14 @@ public static class NPCSetup
             turnInfo = $"turn clips: left {leftYaw:0}°, right {rightYaw:0}°";
         }
 
+        // P0: the rebuild clears the base layer, so put the Run state back (no-op without a Run clip).
+        string runInfo = NPCRunSetup.Apply(controller, false);
+        // B2: and the pose states (Sit / Lie / Stab / Crying).
+        runInfo += " " + NPCPoseSetup.Apply(controller, false);
+
         EditorUtility.SetDirty(controller);
         AssetDatabase.SaveAssets();
+        Debug.Log($"[NPCSetup] {runInfo}");
         Debug.Log($"[NPCSetup] Locomotion animator rebuilt: {ControllerPath}. " +
                   (phased ? $"Phase-matched: walk offset {walkOffset:0.00}, stop at {stopExit:0.00} / mirrored stop at {stopMirrorExit:0.00}."
                           : "Not phase-matched.") + $" {turnInfo}.");
@@ -381,7 +387,7 @@ public static class NPCSetup
         state.speedParameter = "WalkSpeed";
     }
 
-    static AnimatorStateTransition Link(AnimatorState from, AnimatorState to, float duration, float? exitTime, bool? isMoving)
+    internal static AnimatorStateTransition Link(AnimatorState from, AnimatorState to, float duration, float? exitTime, bool? isMoving)
     {
         var t = from.AddTransition(to);
         t.hasFixedDuration = true;
@@ -395,7 +401,7 @@ public static class NPCSetup
         return t;
     }
 
-    static AnimationClip LoadClip(string fbxPath) =>
+    internal static AnimationClip LoadClip(string fbxPath) =>
         AssetDatabase.LoadAllAssetsAtPath(fbxPath).OfType<AnimationClip>()
             .FirstOrDefault(c => !c.name.StartsWith("__preview__"));
 
@@ -419,7 +425,7 @@ public static class NPCSetup
         return Mathf.DeltaAngle(Yaw(0f), Yaw(clip.length));
     }
 
-    static float HorizontalSpeed(AnimationClip clip)
+    internal static float HorizontalSpeed(AnimationClip clip)
     {
         if (clip == null) return 0f;
         Vector3 v = clip.averageSpeed;
@@ -430,7 +436,7 @@ public static class NPCSetup
     // Locomotion clips keep XZ as root motion, which NPCMotor uses to move the body (feet never slide).
     // Idle bakes XZ into the pose too, so standing never drifts.
     // Turn clips: bakeRotation = false, so their root rotation becomes root motion that NPCMotor applies.
-    static bool ConfigureClip(string fbxPath, bool loop, bool bakeXZ, bool bakeRotation = true)
+    internal static bool ConfigureClip(string fbxPath, bool loop, bool bakeXZ, bool bakeRotation = true)
     {
         var importer = AssetImporter.GetAtPath(fbxPath) as ModelImporter;
         if (importer == null)

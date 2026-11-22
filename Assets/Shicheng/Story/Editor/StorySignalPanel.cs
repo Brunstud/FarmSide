@@ -1,0 +1,405 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using FarmSide.Story.Identity;
+using FarmSide.Story.Runtime;
+using UnityEditor;
+using UnityEngine;
+
+namespace FarmSide.Story.EditorTools
+{
+    /// <summary>
+    /// P0 wrap-up: FarmSide/Debug/Story Signal Panel. Walk Day 1 / Day 2 by hand before the teammates' signals exist.
+    /// Works in Play mode (StoryGameplay and SandboxGameplay) through <see cref="StoryDebugController"/>:
+    ///   Waiting   - what each director layer waits for (wait_signal / lesson expect / receive patterns incl. a|b,
+    ///               wait_until conditions, lead require, wait_player, wait_hour) with one button per way to satisfy it;
+    ///               wildcard parameters are editable; seen.* / held.* keys become the signals that record them.
+    ///   Advance   - Skip Current Step (satisfy and continue), Auto Advance after N s, Jump To Task.
+    ///   Held      - held.* check boxes (item_pickup / item_drop).
+    ///   Signals   - every signal of every .story (file -> task), searchable, one click to send.
+    ///   Log       - last 50 signals with their source (panel / scene / system).
+    ///   State     - P1: one slider per stat (direct, forced write), mood / P / control tier, the identity run and
+    ///               "simulate death" buttons (Tea / Chase1 / Finale -&gt; SunshineRegistry.RecordDeath).
+    /// </summary>
+    public sealed class StorySignalPanel : EditorWindow
+    {
+        const string StoryRoot = "Assets/Shicheng";
+
+        [MenuItem("FarmSide/Debug/Story Signal Panel", false, 2000)]
+        static void Open() => GetWindow<StorySignalPanel>("Story Signals").Show();
+
+        Vector2 scroll;
+        string search = "";
+        bool showWaiting = true, showAdvance = true, showHeld = true, showSignals = true, showLog = true, showState = true;
+        string setKey = "day", setValue = "3";
+        bool prepareJump = true;
+        int jumpIndex;
+        string customSignal = "";
+        SignalCatalog diskCatalog;
+        double scannedAt;
+        readonly Dictionary<string, string> edits = new Dictionary<string, string>();
+        readonly HashSet<string> collapsedFiles = new HashSet<string>();
+        GUIStyle wrap, small;
+
+        void OnEnable() => Rescan();
+
+        void OnInspectorUpdate()
+        {
+            if (Application.isPlaying) Repaint();
+        }
+
+        void Rescan()
+        {
+            var files = new List<KeyValuePair<string, string>>();
+            if (Directory.Exists(StoryRoot))
+                foreach (var f in Directory.GetFiles(StoryRoot, "*.story", SearchOption.AllDirectories).OrderBy(x => x, StringComparer.Ordinal))
+                {
+                    string path = f.Replace('\\', '/');
+                    if (path.StartsWith(StoryRoot + "/Story/Tests/", StringComparison.Ordinal)) continue;
+                    files.Add(new KeyValuePair<string, string>(Path.GetFileName(path), File.ReadAllText(path)));
+                }
+            diskCatalog = SignalCatalog.Scan(files);
+            scannedAt = EditorApplication.timeSinceStartup;
+        }
+
+        void Styles()
+        {
+            if (wrap != null) return;
+            wrap = new GUIStyle(EditorStyles.label) { wordWrap = true, richText = true };
+            small = new GUIStyle(EditorStyles.miniLabel) { wordWrap = true, richText = true };
+        }
+
+        void OnGUI()
+        {
+            Styles();
+            var c = StoryDebugController.Instance;
+            bool live = Application.isPlaying && c != null && c.Ready;
+
+            using (new EditorGUILayout.HorizontalScope(EditorStyles.toolbar))
+            {
+                GUILayout.Label(live ? $"Director: {c.director.name} · layer {c.Core.ActiveLayer}" : Application.isPlaying ? "Play mode: waiting for an NpcDirector…" : "Enter Play mode (Story or Sandbox) to send signals.", EditorStyles.miniLabel);
+                GUILayout.FlexibleSpace();
+                if (GUILayout.Button("Rescan .story", EditorStyles.toolbarButton)) Rescan();
+            }
+            if (live && !string.IsNullOrEmpty(c.LastNotice)) EditorGUILayout.LabelField(c.LastNotice, small);
+
+            scroll = EditorGUILayout.BeginScrollView(scroll);
+            showWaiting = Section(showWaiting, "正在等待 Waiting");
+            if (showWaiting) DrawWaiting(c, live);
+            showAdvance = Section(showAdvance, "推进 Advance");
+            if (showAdvance) DrawAdvance(c, live);
+            showHeld = Section(showHeld, "手持物 Held");
+            if (showHeld) DrawHeld(c, live);
+            showState = Section(showState, "状态 State");
+            if (showState) DrawState(c, live);
+            showSignals = Section(showSignals, "全部信号 All signals");
+            if (showSignals) DrawSignals(c, live);
+            showLog = Section(showLog, "日志 Log (last 50)");
+            if (showLog) DrawLog();
+            EditorGUILayout.EndScrollView();
+        }
+
+        static bool Section(bool open, string title)
+        {
+            EditorGUILayout.Space(4);
+            return EditorGUILayout.BeginFoldoutHeaderGroup(open, title) & EndHeader();
+        }
+
+        static bool EndHeader()
+        {
+            EditorGUILayout.EndFoldoutHeaderGroup();
+            return true;
+        }
+
+        // ------------------------------------------------------------------ waiting
+
+        void DrawWaiting(StoryDebugController c, bool live)
+        {
+            if (!live) { EditorGUILayout.HelpBox("Not playing.", MessageType.None); return; }
+            var needs = c.Needs();
+            if (needs.Count == 0) EditorGUILayout.LabelField("No active task.", small);
+            foreach (var n in needs)
+            {
+                using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+                {
+                    string head = $"<b>[{n.Layer.ToString().ToLowerInvariant()}{(n.Paused ? ", paused" : "")}] {n.TaskId}</b>  <color=#888888>{n.Location}</color>";
+                    EditorGUILayout.LabelField(head, wrap);
+                    EditorGUILayout.LabelField($"<i>{Escape(n.Source)}</i>", small);
+                    if (n.IsWaiting) EditorGUILayout.LabelField($"waits for: <b>{Escape(n.What)}</b>", wrap);
+                    if (!string.IsNullOrEmpty(n.Reason)) EditorGUILayout.LabelField(Escape(n.Reason), small);
+
+                    for (int i = 0; i < n.Actions.Count; i++) DrawAction(c, n.Actions[i], n.Satisfy.Contains(n.Actions[i]));
+
+                    using (new EditorGUILayout.HorizontalScope())
+                    {
+                        GUI.enabled = n.CanSatisfy;
+                        if (GUILayout.Button(n.CanSatisfy ? "Satisfy all (" + n.Satisfy.Count + ")" : "Satisfy all (n/a)", GUILayout.Width(150)))
+                            foreach (var a in n.Satisfy) c.Perform(a, Edited(a));
+                        GUI.enabled = true;
+                        if (!n.IsWaiting) EditorGUILayout.LabelField("not a wait (walking / talking / timer): use Skip", small);
+                    }
+                }
+            }
+        }
+
+        void DrawAction(StoryDebugController c, WaitAction a, bool needed)
+        {
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                string mark = needed ? "★ " : "   ";
+                if (a.Kind == WaitActionKind.Signal && a.FromPattern)
+                {
+                    string key = a.Signal;
+                    if (!edits.TryGetValue(key, out var text)) text = a.Signal;
+                    GUILayout.Label(mark, GUILayout.Width(18));
+                    edits[key] = EditorGUILayout.TextField(text);
+                    if (GUILayout.Button("Send", GUILayout.Width(60))) c.Perform(a, edits[key]);
+                }
+                else
+                {
+                    GUILayout.Label(mark, GUILayout.Width(18));
+                    if (GUILayout.Button(a.Label, EditorStyles.miniButtonLeft)) c.Perform(a);
+                    GUILayout.Label(Kind(a), small, GUILayout.Width(70));
+                }
+            }
+        }
+
+        string Edited(WaitAction a) => a.Kind == WaitActionKind.Signal && a.FromPattern && edits.TryGetValue(a.Signal, out var s) ? s : null;
+
+        static string Kind(WaitAction a)
+        {
+            switch (a.Kind)
+            {
+                case WaitActionKind.Signal: return a.Key != null ? "← " + a.Key : "signal";
+                case WaitActionKind.SetKey: return a.SystemWrite ? "debug write" : "set key";
+                case WaitActionKind.TeleportPlayer: return "teleport";
+                default: return "clock";
+            }
+        }
+
+        // ------------------------------------------------------------------ advance
+
+        void DrawAdvance(StoryDebugController c, bool live)
+        {
+            GUI.enabled = live;
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                if (GUILayout.Button("Skip Current Step (satisfy & continue)")) c.SkipCurrent();
+            }
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                bool auto = EditorGUILayout.ToggleLeft("Auto Advance after", live && c.autoAdvance, GUILayout.Width(130));
+                float delay = EditorGUILayout.FloatField(live ? c.autoDelay : 2f, GUILayout.Width(40));
+                GUILayout.Label("s", GUILayout.Width(12));
+                if (live)
+                {
+                    c.autoAdvance = auto;
+                    c.autoDelay = Mathf.Max(0f, delay);
+                    if (auto) GUILayout.Label($"current wait: {c.AutoWaited:0.0} s", small);
+                }
+            }
+
+            // R1: free-time block controls (also offered as buttons under "Waiting").
+            string free = live ? c.FreeTimeId : "";
+            if (!string.IsNullOrEmpty(free))
+            {
+                var w = c.FreeTimeWindow;
+                EditorGUILayout.LabelField($"<b>Free time</b> {Escape(free)}: {(w != null ? Escape(w.DescribeLeft()) : "-")}", wrap);
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    if (GUILayout.Button("End free time early (found)")) c.EndFreeTime(false);
+                    if (GUILayout.Button("Jump to its end (time-out)")) c.EndFreeTime(true);
+                }
+            }
+
+            // R2-P1: the Day 1-2 bedtime count and the wrist band's time source.
+            if (live)
+            {
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    EditorGUILayout.LabelField($"<b>Bedtime</b> {Escape(c.BedtimeStatus)}", wrap);
+                    GUI.enabled = c.BedtimeRunning;
+                    if (GUILayout.Button("Next stage", GUILayout.Width(90))) c.SkipBedtimeStage();
+                    GUI.enabled = true;
+                }
+                EditorGUILayout.LabelField($"<b>Wrist</b> {Escape(c.WristStatus)}", wrap);
+            }
+
+            var tasks = live ? c.StoryTasks() : new List<StoryTask>();
+            var names = tasks.Select(t => $"{t.File} / {t.Id}").ToArray();
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                jumpIndex = Mathf.Clamp(EditorGUILayout.Popup("Jump To Task", jumpIndex, names.Length > 0 ? names : new[] { "-" }), 0, Math.Max(0, names.Length - 1));
+                if (GUILayout.Button("Jump", GUILayout.Width(60)) && tasks.Count > 0) c.JumpTo(tasks[jumpIndex].Id, prepareJump);
+            }
+            prepareJump = EditorGUILayout.ToggleLeft("prepare: earlier tasks of the file count as done, later ones reset, its 'when' made true", prepareJump);
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                customSignal = EditorGUILayout.TextField("Send any signal", customSignal);
+                if (GUILayout.Button("Send", GUILayout.Width(60))) c.Raise(customSignal);
+            }
+            GUI.enabled = true;
+        }
+
+        // ------------------------------------------------------------------ held
+
+        void DrawHeld(StoryDebugController c, bool live)
+        {
+            var items = new SortedSet<string>(StringComparer.Ordinal);
+            if (diskCatalog != null)
+                foreach (var u in diskCatalog.Uses)
+                {
+                    if (u.Key != null && u.Key.StartsWith(SignalMemory.HeldPrefix, StringComparison.Ordinal)) items.Add(u.Key.Substring(SignalMemory.HeldPrefix.Length));
+                    foreach (var prefix in new[] { SignalMemory.PickupPrefix, SignalMemory.DropPrefix })
+                        if (u.Signal.StartsWith(prefix, StringComparison.Ordinal) && !SignalPattern.HasWildcard(u.Signal))
+                            items.Add(SignalMemory.ToKeyPart(u.Signal.Substring(prefix.Length)));
+                }
+            foreach (var id in ItemCatalogIds()) items.Add(id);
+            if (live)
+                foreach (var kv in c.Core.Board.Snapshot())
+                    if (kv.Key.StartsWith(SignalMemory.HeldPrefix, StringComparison.Ordinal)) items.Add(kv.Key.Substring(SignalMemory.HeldPrefix.Length));
+            items.Remove(null);
+            if (items.Count == 0) { EditorGUILayout.LabelField("No held.* keys or items yet.", small); return; }
+
+            GUI.enabled = live;
+            int col = 0;
+            EditorGUILayout.BeginHorizontal();
+            foreach (var id in items)
+            {
+                bool now = live && c.Core.Board.GetBool(SignalMemory.HeldPrefix + id);
+                bool next = EditorGUILayout.ToggleLeft(id, now, GUILayout.Width(160));
+                if (live && next != now) c.SetHeld(id, next);
+                if (++col % 3 == 0) { EditorGUILayout.EndHorizontal(); EditorGUILayout.BeginHorizontal(); }
+            }
+            EditorGUILayout.EndHorizontal();
+            GUI.enabled = true;
+        }
+
+        /// <summary>B2: item ids of the ItemCatalog asset(s) (receive / hold), so the held list covers them too.</summary>
+        static IEnumerable<string> ItemCatalogIds()
+        {
+            foreach (var guid in AssetDatabase.FindAssets("t:ItemCatalog", new[] { StoryRoot }))
+            {
+                var cat = AssetDatabase.LoadAssetAtPath<ItemCatalog>(AssetDatabase.GUIDToAssetPath(guid));
+                if (cat == null) continue;
+                foreach (var e in cat.items)
+                    if (e != null && !string.IsNullOrEmpty(e.id)) yield return e.id;
+            }
+        }
+
+        // ------------------------------------------------------------------ P1: state
+
+        void DrawState(StoryDebugController c, bool live)
+        {
+            if (!live || c.director.State == null) { EditorGUILayout.HelpBox("Not playing.", MessageType.None); return; }
+            var d = c.director;
+            var st = d.State;
+            EditorGUILayout.LabelField(
+                $"phase <b>{st.Phase}</b> · mood <b>{st.Mood:0.0}</b> ({st.MoodExpression}) · P <b>{st.CheckP:0.00}</b> · control tier <b>{(int)st.Tier} {NpcKeys.TierName(st.Tier)}</b> (floor {st.ControlFloor:0}) · sleep {(st.WantsSleep ? "wanted" : "no")} · routine [{d.RoutineMode}]",
+                wrap);
+            for (int i = 0; i < NpcStateModel.StatCount; i++)
+            {
+                var stat = (NpcStat)i;
+                float v = st.Get(stat);
+                float next = EditorGUILayout.Slider(NpcKeys.Stats[i] + (NpcKeys.OnlyGrows(stat) ? " ↑" : ""), v, 0f, 100f);
+                if (Mathf.Abs(next - v) > 0.001f) d.SetStat(stat, next);
+            }
+            EditorGUILayout.LabelField("↑ = only grows within one identity (the slider forces it anyway). Day 1-2: only the story writes them.", small);
+
+            EditorGUILayout.Space(2);
+            var run = SunshineRegistry.Instance;
+            var pred = string.Join(", ", run.Predecessors.Select(r => $"#{r.Index} {r.Name} ({r.Cause})"));
+            var hist = run.History.Count == 0 ? "-" : string.Join(", ", run.History.Select(r => $"#{r.Index} {r.Name} ({r.Cause})"));
+            EditorGUILayout.LabelField($"You are <b>#{run.CurrentIndex} {run.CurrentName}</b> · seed {run.Seed}", wrap);
+            EditorGUILayout.LabelField($"Before you: {pred}, #4 {SunshineIdentity.FixedName}\nDied this run: {hist}", small);
+            EditorGUILayout.LabelField(IdentityBindings.GraveyardConnected
+                ? $"Graveyard connected: {IdentityBindings.GravesPlaced} grave(s), {IdentityBindings.MemorialNames} on the memorial."
+                : "No graveyard registered (graves are added when one registers).", small);
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                GUILayout.Label("Set key", GUILayout.Width(60));
+                setKey = EditorGUILayout.TextField(setKey, GUILayout.Width(120));
+                GUILayout.Label("=", GUILayout.Width(12));
+                setValue = EditorGUILayout.TextField(setValue, GUILayout.Width(80));
+                if (GUILayout.Button("Set", GUILayout.Width(50)) && !string.IsNullOrWhiteSpace(setKey))
+                {
+                    var v = StoryValue.TryParseLiteral(setValue.Trim(), out var parsed) ? parsed : StoryValue.From(setValue);
+                    d.Board.Set(setKey.Trim(), v);
+                }
+                GUILayout.Label("e.g. day = 3 (free mode)", small);
+            }
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                GUILayout.Label("模拟死亡 Simulate death:", GUILayout.Width(150));
+                if (GUILayout.Button("Tea")) d.SimulateDeath(DeathCause.Tea);
+                if (GUILayout.Button("Chase1")) d.SimulateDeath(DeathCause.Chase1);
+                if (GUILayout.Button("Finale")) d.SimulateDeath(DeathCause.Finale);
+            }
+        }
+
+        // ------------------------------------------------------------------ all signals
+
+        void DrawSignals(StoryDebugController c, bool live)
+        {
+            if (diskCatalog == null) Rescan();
+            search = EditorGUILayout.TextField("Search", search);
+            EditorGUILayout.LabelField($"{diskCatalog.Uses.Count} use(s) in {diskCatalog.Files.Count} file(s), scanned {EditorApplication.timeSinceStartup - scannedAt:0}s ago", small);
+            string q = (search ?? "").Trim();
+            foreach (var file in diskCatalog.Files)
+            {
+                var uses = diskCatalog.Uses.Where(u => u.File == file && Matches(u, q)).ToList();
+                if (uses.Count == 0) continue;
+                bool open = !collapsedFiles.Contains(file);
+                bool next = EditorGUILayout.Foldout(open, $"{file}  ({uses.Count})", true);
+                if (next != open) { if (next) collapsedFiles.Remove(file); else collapsedFiles.Add(file); }
+                if (!next) continue;
+                EditorGUI.indentLevel++;
+                foreach (var group in uses.GroupBy(u => u.TaskId))
+                {
+                    var first = group.First();
+                    EditorGUILayout.LabelField($"<b>{group.Key}</b> <color=#888888>{first.Beat}</color>", wrap);
+                    foreach (var u in group.GroupBy(x => x.Example + "|" + x.Kind).Select(g => g.First()))
+                    {
+                        using (new EditorGUILayout.HorizontalScope())
+                        {
+                            GUILayout.Space(EditorGUI.indentLevel * 15);
+                            GUI.enabled = live;
+                            if (GUILayout.Button("Send", GUILayout.Width(50))) c.Raise(u.Example);
+                            GUI.enabled = true;
+                            string sig = u.Signal == u.Example ? u.Signal : $"{u.Signal} → {u.Example}";
+                            GUILayout.Label($"{Escape(sig)}  <color=#888888>{SignalCatalog.Describe(u.Kind)} · L{u.Line}</color>", wrap);
+                        }
+                    }
+                }
+                EditorGUI.indentLevel--;
+            }
+        }
+
+        static bool Matches(SignalUse u, string q) => q.Length == 0 ||
+            u.Signal.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0 || u.TaskId.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0 ||
+            (u.Beat ?? "").IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0 || (u.Key ?? "").IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0;
+
+        // ------------------------------------------------------------------ log
+
+        void DrawLog()
+        {
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                GUILayout.FlexibleSpace();
+                if (GUILayout.Button("Clear", GUILayout.Width(60))) StorySignalLog.Clear();
+            }
+            var entries = StorySignalLog.Entries;
+            if (entries.Count == 0) EditorGUILayout.LabelField("(empty)", small);
+            for (int i = entries.Count - 1; i >= 0; i--)
+            {
+                var e = entries[i];
+                string color = e.From == StorySignalLog.Source.Panel ? "#7FD4FF" : e.From == StorySignalLog.Source.System ? "#C8A2FF" : "#B4E197";
+                string hour = e.GameHour >= 0 ? StoryClock.Format(e.GameHour) : "--:--";
+                EditorGUILayout.LabelField($"<color=#888888>{e.Time,7:0.0}s {hour}</color>  <color={color}>{e.From.ToString().ToLowerInvariant(),-6}</color>  {Escape(e.Id)}", wrap);
+            }
+        }
+
+        static string Escape(string s) => string.IsNullOrEmpty(s) ? "" : s.Replace("<", "‹").Replace(">", "›");
+    }
+}

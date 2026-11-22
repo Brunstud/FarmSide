@@ -25,10 +25,15 @@ namespace FarmSide.Story
     {
         public string Id;
         public string Speaker;
-        /// <summary>Text sent to TTS: emotion prefix (if any) + text without tags.</summary>
+        /// <summary>
+        /// Text sent to TTS (Fish Audio S2): "[tone] " + text without tags when the line has a tone (P0);
+        /// otherwise the emotion prefix (if any) + text without tags.
+        /// </summary>
         public string Text;
         public string CleanText;
         public string Emotion;
+        /// <summary>P0: the line's tone ("" = none).</summary>
+        public string Tone = "";
         public string Hash;
         /// <summary>"no voice", "changed" or "all".</summary>
         public string Reason;
@@ -88,6 +93,8 @@ namespace FarmSide.Story
     /// P3a: TTS export for batch voice generation (Fish Audio etc.). Text loses every [tag] and extra spaces;
     /// emotion = the first emotion tag of the line (neutral when none). Lines are exported when they have no voice yet
     /// or their text changed since the last export (manifest hash), or always with "all". Drafts are never exported.
+    /// P0: a line with a tone is exported in the Fish Audio S2 format "[tone] text" (internal [joy][wave] tags removed
+    /// first, so the bracket prompt never collides with them); the S1 "(emotion)" prefix is then not added.
     /// </summary>
     public static class TtsScript
     {
@@ -114,10 +121,23 @@ namespace FarmSide.Story
             return DefaultEmotion;
         }
 
+        /// <summary>P0: Fish Audio S2 text: "[tone] clean text", or the clean text when there is no tone.</summary>
+        public static string S2Text(string tagged, string tone)
+        {
+            string clean = CleanText(tagged);
+            tone = (tone ?? "").Trim();
+            return tone.Length == 0 ? clean : "[" + tone + "] " + clean;
+        }
+
         /// <summary>Stable hash (FNV-1a 64, hex) of what the voice depends on: emotion + clean text.</summary>
-        public static string Hash(string tagged)
+        public static string Hash(string tagged) => Hash(tagged, null);
+
+        /// <summary>P0: hash including the tone. An empty tone gives the same hash as <see cref="Hash(string)"/>.</summary>
+        public static string Hash(string tagged, string tone)
         {
             string key = FirstEmotion(tagged) + "|" + CleanText(tagged);
+            tone = (tone ?? "").Trim();
+            if (tone.Length > 0) key += "|tone:" + tone;
             ulong h = 14695981039346656037UL;
             foreach (byte b in Encoding.UTF8.GetBytes(key))
             {
@@ -131,7 +151,7 @@ namespace FarmSide.Story
         public static bool ChangedSinceExport(LineEntry line, TtsManifest manifest)
         {
             var e = manifest?.Find(line.Id);
-            return e != null && e.hash != Hash(line.Text);
+            return e != null && e.hash != Hash(line.Text, line.Tone);
         }
 
         /// <param name="hasVoice">Whether the line already has a clip.</param>
@@ -143,7 +163,7 @@ namespace FarmSide.Story
             var seen = new HashSet<string>(StringComparer.Ordinal);
             foreach (var line in lines)
             {
-                if (line == null || line.Draft || string.IsNullOrEmpty(line.Id) || !seen.Add(line.Id)) continue;
+                if (line == null || line.Draft || string.IsNullOrEmpty(line.Id) || !LineTable.IsVoiced(line) || !seen.Add(line.Id)) continue;
                 string clean = CleanText(line.Text);
                 if (clean.Length == 0) continue;
 
@@ -155,22 +175,24 @@ namespace FarmSide.Story
                 else continue;
 
                 string emotion = FirstEmotion(line.Text);
-                string prefix = prefixFor != null ? prefixFor(emotion) : null;
+                string tone = (line.Tone ?? "").Trim();
+                string prefix = tone.Length == 0 && prefixFor != null ? prefixFor(emotion) : null;
                 rows.Add(new TtsRow
                 {
                     Id = line.Id,
                     Speaker = string.IsNullOrEmpty(line.Speaker) ? LineTable.DefaultSpeaker : line.Speaker,
                     CleanText = clean,
-                    Text = string.IsNullOrEmpty(prefix) ? clean : prefix + clean,
+                    Text = tone.Length > 0 ? S2Text(line.Text, tone) : string.IsNullOrEmpty(prefix) ? clean : prefix + clean,
                     Emotion = emotion,
-                    Hash = Hash(line.Text),
+                    Tone = tone,
+                    Hash = Hash(line.Text, tone),
                     Reason = reason,
                 });
             }
             return rows;
         }
 
-        /// <summary>tts_export.csv: id,speaker,text,emotion.</summary>
+        /// <summary>tts_export.csv: id,speaker,text,emotion (P0: text already carries the "[tone] " prompt).</summary>
         public static string ToCsv(IEnumerable<TtsRow> rows)
         {
             var sb = new StringBuilder();
@@ -204,7 +226,10 @@ namespace FarmSide.Story
             var missing = new List<string>();
             foreach (var line in lines.All)
             {
-                if (line.Draft) continue;
+                if (line.Draft || !LineTable.IsVoiced(line)) continue;   // P0: the player's inner voice has no clip
+                if (!string.IsNullOrEmpty(line.Tone) && (line.Tone.IndexOf('[') >= 0 || line.Tone.IndexOf(']') >= 0))
+                    issues.Add(new StoryError(line.File, line.Line,
+                        $"line '{line.Id}': tone \"{line.Tone}\" must not contain '[' or ']' (it is exported as the [tone] prompt)", StorySeverity.Warning));
                 bool voiced = hasVoice(line);
                 if (!voiced) { missing.Add(line.Id); continue; }
                 if (TtsScript.ChangedSinceExport(line, manifest))

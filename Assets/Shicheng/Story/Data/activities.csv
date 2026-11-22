@@ -1,15 +1,22 @@
-activity,label,anim_tag,energy_rate,hunger_effect
-wake,起床,wake,0,
-cook,做饭,cook,-0.1,
-eat,吃饭,eat,0.5,reset
-till,翻地,till,-0.3,
-water,浇水,water,-0.3,
-feed,照顾小羊,feed,-0.2,
-sweep,扫地,sweep,-0.3,
-sleep,睡觉,sleep,1,
-read,看书,read,0.5,
-harvest,收获,harvest,-0.3,
-rest,休息,rest,0.5,
-tea,喝茶,rest,0.3,
-tend_graves,照料墓园,,-0.1,
-return_home,回屋,,0,
+activity,label,anim_tag,energy_rate,hunger_effect,window,weight,game_minutes,energy_per_game_hour,point
+# P1 daily routine table (StoryMasterOutline section 8), read by DailyPlanner in free mode (Day 3+, Farm Life, Sandbox, ending B).
+# label = English overhead text (subtitle font, no brackets). window = hours she may pick it at random ("21-01 clear" = clear sky);
+# weight = random-pick weight ("need" / empty = need-driven or never picked); game_minutes = duration; energy_per_game_hour = energy
+# while doing it (awake default -5, see NpcStatsConfig); point = NPCPoint. energy_rate = legacy per-second value (unused when
+# energy_per_game_hour is set). Needs: sleep (energy < 10 or 01:00 -> NpcStatsConfig.sleepPoint) and cook + eat (hunger > 70, not 22:00-05:00).
+wake,Waking up…,wake,0,,,,,,
+cook,Cooking…,cook,-0.1,,05-22,need,20,-6,kitchen_stove
+eat,Eating…,eat,0.5,reset,after cook,need,15,-2,dining_table
+till,Tending the field…,till,-0.3,,07-18,3,40,-8,farm_field
+water,Tending the field…,water,-0.3,,,,40,-8,farm_field
+feed,Feeding the sheep…,feed,-0.2,,07-17,3,30,-6,sheep_pen
+tend_sheep,Looking after the sheep…,feed,-0.2,,,,,,
+sweep,Tidying up…,sweep,-0.3,,08-20,2,30,-6,living_room
+read,Reading…,read,0.5,,08-23,2,45,-3,study_room
+tea,Tea time~,rest,0.3,,14-22,2,30,-2,fireplace
+tend_graves,Visiting the graves…,,-0.1,,16-20,1,30,-4,cemetery
+stargaze,Stargazing…,,0.3,,21-01 clear,2,40,-2,stargazing_kuri
+sleep,Zzz…,sleep,1,,need,need,,11,study_room
+harvest,Harvesting…,harvest,-0.3,,,,,,
+rest,Resting…,rest,0.5,,,,,,
+return_home,Heading home…,,0,,,,,,

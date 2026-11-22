@@ -419,9 +419,9 @@ namespace FarmSide.Story.Tests
             w.Board.Set("name", "小禾");
             w.Board.Set("count", 3);
             w.Board.Set("ratio", 0.25f);
-            w.State.Set(NpcStat.Trust, 55f);
+            w.State.Set(NpcStat.Trust, 75f);   // P1: trust starts at 70 (#5) and only grows
             w.State.Set(NpcStat.Suspicion, 12f);
-            w.State.Set(NpcStat.MaskCrack, 7f);
+            w.State.Set(NpcStat.Control, 7f);
             w.State.WriteTo(w.Board);
             w.Rewards.OnceGiven.Add("lesson_done:*|lesson_done:water_crops");
             w.Dev.Hour = 13.5f;
@@ -447,10 +447,10 @@ namespace FarmSide.Story.Tests
             Assert.AreEqual("小禾", w2.Board.GetString("name"));
             Assert.AreEqual(3, w2.Board.GetInt("count"));
             Assert.AreEqual(0.25f, w2.Board.GetFloat("ratio"), 1e-5f);
-            Assert.AreEqual(55f, w2.State.Get(NpcStat.Trust), 0.01f);
+            Assert.AreEqual(75f, w2.State.Get(NpcStat.Trust), 0.01f);
             Assert.AreEqual(12f, w2.State.Get(NpcStat.Suspicion), 0.01f);
-            Assert.AreEqual(7f, w2.State.Get(NpcStat.MaskCrack), 0.01f);
-            Assert.AreEqual(55f, w2.Board.GetFloat("trust"), 0.01f, "the blackboard mirror follows");
+            Assert.AreEqual(7f, w2.State.Get(NpcStat.Control), 0.01f);
+            Assert.AreEqual(75f, w2.Board.GetFloat("trust"), 0.01f, "the blackboard mirror follows");
 
             CollectionAssert.AreEquivalent(new[] { "a" }, w2.Dir.Completed, "finished once tasks only ('long' is still running)");
             var b = w2.Dir.Library.Find("b");
@@ -494,7 +494,7 @@ namespace FarmSide.Story.Tests
             CollectionAssert.Contains(keys, "a_done");
             foreach (var owned in new[] { "trust", "hour", "player_idle", "humming" })
                 CollectionAssert.DoesNotContain(keys, owned, owned + " belongs to the state model / clock");
-            Assert.AreEqual(NpcStateModel.Count, data.stats.Count);
+            Assert.AreEqual(NpcStateModel.StatCount, data.stats.Count);
         }
 
         [Test]
@@ -593,7 +593,7 @@ namespace FarmSide.Story.Tests
         public void RewardOnceRecordsSurviveSoTheSameLessonIsNotPaidTwice()
         {
             var w1 = Make(Script);
-            var table = RewardTable.Parse("signal,trust,suspicion,longing,once,note\nlesson_done:*,5,0,0,true,x\n", "r.csv", null);
+            var table = RewardTable.Parse("signal,affection,trust,suspicion,once,note\nlesson_done:*,0,5,0,true,x\n", "r.csv", null);
             w1.Rewards.Table = table;
             w1.Rewards.OnSignal("lesson_done:water_crops", 0);
             Assert.AreEqual(1, w1.Rewards.OnceGiven.Count);

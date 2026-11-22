@@ -61,7 +61,16 @@ namespace FarmSide.Story
         /// <summary>Last action, for the debug panel.</summary>
         public string LastAction { get; private set; } = "-";
 
-        bool warnedMissing, warnedExternal;
+        /// <summary>
+        /// R1: a jump to an hour at most this far behind the clock is skipped (the clock is already there, e.g. a
+        /// free-time block ended a frame past its end hour) instead of running forward through a whole day.
+        /// </summary>
+        public const float BehindLimit = 22f;
+
+        /// <summary>R1: the story's flowing window (free_time / clock flow until=) seen at the last Tick, or null.</summary>
+        public ClockWindow Window { get; private set; }
+
+        bool warnedMissing, warnedExternal, inWindow;
         double now, reapplyAt = -1;
         static bool warnedNoClockStatic;
 
@@ -122,6 +131,14 @@ namespace FarmSide.Story
         public void Jump(float hour, float blendSeconds)
         {
             if (!CanWrite("clock jump")) return;
+            float ahead = Forward(Device.Hour, hour);
+            if (ahead >= BehindLimit)
+            {
+                // R1: already at (or just past) that hour: never wrap a whole day for it.
+                LastAction = $"jump {Format(Device.Hour)} -> {Format(hour)} skipped (already there)";
+                StoryLog.Info("[Story] clock: " + LastAction);
+                return;
+            }
             LastAction = $"jump {Format(Device.Hour)} -> {Format(hour)} ({blendSeconds:0.#} s)";
             StoryLog.Info("[Story] clock: " + LastAction);
             Device.JumpTo(hour, Math.Max(0f, blendSeconds));
@@ -133,22 +150,33 @@ namespace FarmSide.Story
         // ------------------------------------------------------------------ per frame
 
         /// <param name="frozenBy">Id of the active task with time=frozen (story tasks by default), or null.</param>
-        public void Tick(double time, string frozenBy)
+        /// <param name="window">R1: the story runner's flowing window (free_time / clock flow until=), or null. While it
+        /// flows and nothing freezes the clock, the GameClock flows at the window speed (after its start blend).</param>
+        public void Tick(double time, string frozenBy, ClockWindow window = null)
         {
             now = time;
-            if (frozenBy != FrozenBy)
+            Window = window;
+            bool windowFlow = frozenBy == null && window != null && window.Flowing;
+            if (frozenBy != FrozenBy || windowFlow != inWindow)
             {
                 string previous = FrozenBy;
+                bool wasWindow = inWindow;
                 FrozenBy = frozenBy;
+                inWindow = windowFlow;
                 warnedExternal = false;
                 if (frozenBy != null)
                 {
-                    StoryLog.Info($"[Story] clock: frozen by '{frozenBy}'");
+                    StoryLog.Info($"[Story] clock: frozen by '{frozenBy}'{(wasWindow ? " (flow window over)" : "")}");
                     if (ControlClock && CheckAvailable("time=frozen")) Device.StopFlow();
+                }
+                else if (windowFlow)
+                {
+                    LastAction = $"flow window '{window.Id}' {window.MinutesPerSecond:0.##} min/s until {Format(window.UntilHour)}";
+                    StoryLog.Info("[Story] clock: " + LastAction);
                 }
                 else
                 {
-                    StoryLog.Info($"[Story] clock: '{previous}' ended, idle mode {IdleMode.ToString().ToLowerInvariant()}");
+                    StoryLog.Info($"[Story] clock: '{previous ?? window?.Id}' ended, idle mode {IdleMode.ToString().ToLowerInvariant()}");
                     ApplyIdle();
                 }
             }
@@ -163,10 +191,15 @@ namespace FarmSide.Story
                 }
             }
 
+            // R1: keep the GameClock flowing at the window speed (a jump blend restores GameClock's own 'flowing').
+            if (windowFlow && ControlClock && Available && now >= window.BlendUntil &&
+                (!Device.Flowing || Math.Abs(Device.MinutesPerSecond - window.MinutesPerSecond) > 1e-3f))
+                Device.StartFlow(window.MinutesPerSecond);
+
             if (reapplyAt >= 0 && now >= reapplyAt)
             {
                 reapplyAt = -1;
-                if (!IsFrozen && ControlClock && Available)
+                if (!IsFrozen && !inWindow && ControlClock && Available)
                 {
                     bool wantFlow = IdleMode == IdleClockMode.Flow;
                     if (Device.Flowing != wantFlow) ApplyIdle();
@@ -192,7 +225,7 @@ namespace FarmSide.Story
         {
             if (!Available) return "no GameClock";
             string mode = IdleMode == IdleClockMode.Flow ? $"flow {IdleMinutesPerSecond:0.##} min/s" : "fixed";
-            string frozen = IsFrozen ? $"FROZEN by {FrozenBy}" : "not frozen";
+            string frozen = IsFrozen ? $"FROZEN by {FrozenBy}" : inWindow && Window != null ? $"FLOW window {Window.Id} {Window.DescribeLeft()}" : "not frozen";
             return $"idle {mode} · {frozen}{(ControlClock ? "" : " · read only")}";
         }
     }

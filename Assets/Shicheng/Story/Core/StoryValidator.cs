@@ -26,6 +26,16 @@ namespace FarmSide.Story
 
                 if (task.Steps.Count == 0)
                     issues.Add(new StoryError(task.File, task.Line, $"task '{task.Id}' has no steps", StorySeverity.Warning));
+                // P0: lead chat=<prefix> must find lines.
+                foreach (var step in task.Steps)
+                    if (step is Steps.LeadStep lead && !string.IsNullOrEmpty(lead.ChatPrefix))
+                    {
+                        bool any = false;
+                        foreach (var line in lib.Lines.All)
+                            if (line.Id.StartsWith(lead.ChatPrefix, StringComparison.Ordinal)) { any = true; break; }
+                        if (!any)
+                            issues.Add(new StoryError(step.File, step.Line, $"lead chat={lead.ChatPrefix}: no line id starts with it (she will not chat)", StorySeverity.Warning));
+                    }
                 if (task.Priority == TaskPriority.Story && !task.Once && task.Cooldown <= 0)
                     issues.Add(new StoryError(task.File, task.Line,
                         $"story task '{task.Id}' has neither 'once' nor 'cooldown=': it restarts as soon as it ends while 'when' holds",
@@ -62,7 +72,7 @@ namespace FarmSide.Story
             if (externalKeys != null) foreach (var k in externalKeys) known.Add(k);
             var reported = new HashSet<string>(StringComparer.Ordinal);
             foreach (var r in refs.KeysRead)
-                if (!known.Contains(r.Id) && reported.Add(r.Id + "@" + r.File + ":" + r.Line))
+                if (!known.Contains(r.Id) && !SignalMemory.IsKnownReadKey(r.Id) && reported.Add(r.Id + "@" + r.File + ":" + r.Line))
                     issues.Add(new StoryError(r.File, r.Line,
                         $"blackboard key '{r.Id}' is never set, added or declared (var); it reads as false / 0 / \"\"",
                         StorySeverity.Warning));
@@ -70,6 +80,11 @@ namespace FarmSide.Story
             foreach (var r in refs.KeysWritten)
                 if (NpcKeys.IsOwned(r.Id) && !NpcKeys.IsScriptWritable(r.Id))
                     issues.Add(new StoryError(r.File, r.Line, $"'{r.Id}' is read-only (NPC state); the write is ignored", StorySeverity.Warning));
+                else if (SignalMemory.IsSystemKey(r.Id))
+                    issues.Add(new StoryError(r.File, r.Line, $"'{r.Id}' is read-only (recorded from signals by the system); the write is ignored", StorySeverity.Warning));
+            foreach (var v in lib.Vars)
+                if (SignalMemory.IsSystemKey(v.Key))
+                    issues.Add(new StoryError(v.File, v.Line, $"'{v.Key}' is read-only (recorded from signals by the system); remove the var", StorySeverity.Warning));
 
             if (audioExists != null)
                 foreach (var line in lib.Lines.All)
@@ -77,6 +92,13 @@ namespace FarmSide.Story
                         issues.Add(new StoryError(line.File, line.Line,
                             $"audio '{line.Audio}' for line '{line.Id}' not found under Resources (subtitles only)",
                             StorySeverity.Warning));
+
+            // R2-P1: a flowing clock window whose talk is estimated to outlast until= (warning: the clock stops there).
+            foreach (var est in TalkEstimate.All(lib))
+                if (est.PastUntil)
+                    issues.Add(new StoryError(est.Flow.File, est.Flow.Line,
+                        $"clock flow until={StoryClock.Format(est.UntilHour)}: the talk after it is estimated at {est} — it ends past until=, " +
+                        "the clock stops there while the talk goes on", StorySeverity.Warning));
 
             return issues;
         }

@@ -13,10 +13,19 @@ namespace FarmSide.Menu
     {
         public const string NpcScene = "Shicheng_NPC";
         public const string NpcScenePath = "Assets/Shicheng/Scenes/Shicheng_NPC.unity";
-        public const string Day1SpawnId = "Day1_PlayerSpawn";
-        public const string FarmLifeSpawnId = "FarmLife_PlayerSpawn";
+        /// <summary>Morning wake, Start / Restart, death respawn and Farm Life spawn (StoryPoints.md).</summary>
+        public const string WakeSpawnId = "WakeSpawn";
+        /// <summary>Kept for compatibility: Day 1 now starts at <see cref="WakeSpawnId"/>.</summary>
+        public const string Day1SpawnId = WakeSpawnId;
+        /// <summary>Kept for compatibility: Farm Life now starts at <see cref="WakeSpawnId"/>.</summary>
+        public const string FarmLifeSpawnId = WakeSpawnId;
+        // Pre-merge IDs. Lookups fall back to them for one version and warn.
+        public const string LegacyDay1SpawnId = "Day1_PlayerSpawn";
+        public const string LegacyDay2WakeSpawnId = "Day2_WakeSpawn";
+        public const string LegacyFarmLifeSpawnId = "FarmLife_PlayerSpawn";
         public const string BedSideId = "bed_side";
-        public const string DefaultDay1SpawnPath = "StoryPoints/PlayerSpawns/" + Day1SpawnId;
+        public const string DefaultDay1SpawnPath = "StoryPoints/PlayerSpawns/" + WakeSpawnId;
+        public const string LegacyDay1SpawnPath = "StoryPoints/PlayerSpawns/" + LegacyDay1SpawnId;
         public const float Day1StartHour = 6f;
         const float PlacementTolerance = 0.01f;
         const float OverlapTolerance = 0.1f;
@@ -104,7 +113,7 @@ namespace FarmSide.Menu
 
         static string PlayerPlacementIssue(Transform marker)
         {
-            if (marker != null && NeedsPlacement(marker)) return "Day1_PlayerSpawn placement is not confirmed. Place it and confirm it before starting Day 1.";
+            if (marker != null && NeedsPlacement(marker)) return $"{marker.name} placement is not confirmed. Place it and confirm it before starting Day 1.";
             if (marker == null || !marker.gameObject.activeInHierarchy || marker.GetComponent<NPCPoint>() != null ||
                 Vector3.ProjectOnPlane(marker.forward, Vector3.up).sqrMagnitude < 0.0001f)
                 return "Day 1 needs an active player feet marker with a horizontal facing direction.";
@@ -118,8 +127,21 @@ namespace FarmSide.Menu
         static Transform FindDay1Marker(string configuredPath, out string result)
         {
             string path = Day1Path(configuredPath);
+            var marker = FindMarker(path, WakeSpawnId, DefaultDay1SpawnPath, out result, out int found);
+            if (marker != null || path != DefaultDay1SpawnPath || found != 0) return marker;
+            // Compatibility for one version: scenes saved before the WakeSpawn merge (only when WakeSpawn is missing).
+            var legacy = FindMarker(LegacyDay1SpawnPath, LegacyDay1SpawnId, LegacyDay1SpawnPath, out string legacyResult, out _);
+            if (legacy == null) return null;
+            result = legacyResult + $" Fallback: '{WakeSpawnId}' is missing.";
+            Debug.LogWarning($"[Menu] Using legacy {LegacyDay1SpawnId} because {WakeSpawnId} is missing. Run FarmSide > Tools > Build > NPC > Setup Story Points to migrate it, then save Shicheng_NPC.", legacy);
+            return legacy;
+        }
+
+        static Transform FindMarker(string path, string pointId, string defaultPath, out string result, out int found)
+        {
             var npc = SceneManager.GetSceneByPath(NpcScenePath);
             result = $"Scene '{NpcScenePath}', requested path '{path}'.";
+            found = -1;   // unknown (scene not loaded)
             if (!npc.isLoaded)
             {
                 result += " Scene is not loaded.";
@@ -129,9 +151,10 @@ namespace FarmSide.Menu
             var matches = new List<Transform>();
             foreach (var root in npc.GetRootGameObjects())
                 foreach (var item in root.GetComponentsInChildren<Transform>(true))
-                    if (item.name == name || (path == DefaultDay1SpawnPath &&
-                        item.TryGetComponent<StoryPointPlacement>(out var placement) && placement.PointId == Day1SpawnId))
+                    if (item.name == name || (path == defaultPath &&
+                        item.TryGetComponent<StoryPointPlacement>(out var placement) && placement.PointId == pointId))
                         matches.Add(item);
+            found = matches.Count;
             if (matches.Count != 1)
             {
                 result += matches.Count == 0 ? $" No object named '{name}'." :
@@ -141,7 +164,7 @@ namespace FarmSide.Menu
             var marker = matches[0];
             string actualPath = HierarchyPath(marker);
             result += $" Found '{actualPath}' at world position {marker.position.ToString("F3")}.";
-            if (path == DefaultDay1SpawnPath || actualPath == path) return marker;
+            if (path == defaultPath || actualPath == path) return marker;
             result += " The configured path does not match.";
             return null;
         }

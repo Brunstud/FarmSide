@@ -5,7 +5,7 @@ using FarmSide.Story.Steps;
 
 namespace FarmSide.Story
 {
-    /// <summary>One row of schedule.csv: start_hour,end_hour,activity,point_or_route,loop.</summary>
+    /// <summary>One row of schedule.csv: start_hour,end_hour,activity,point_or_route,loop[,weight].</summary>
     public sealed class ScheduleEntry
     {
         public float Start;
@@ -14,6 +14,8 @@ namespace FarmSide.Story
         /// <summary>NPCPoint id, or "route:&lt;id&gt;".</summary>
         public string Target;
         public bool Loop;
+        /// <summary>Optional column "weight" (StoryMasterOutline section 8). Default 1. Reserved for the P1 weighted picker.</summary>
+        public float Weight = 1f;
         public string File;
         public int Line;
 
@@ -63,11 +65,17 @@ namespace FarmSide.Story
         public static Schedule Parse(string csv, string file, List<StoryError> errors)
         {
             var schedule = new Schedule();
-            foreach (var row in RoutineCsv.Rows(csv, file, errors, "start_hour", "end_hour", "activity", "point_or_route", "loop"))
+            foreach (var row in RoutineCsv.Rows(csv, file, errors, "start_hour", "end_hour", "activity", "point_or_route", "loop", "weight?"))
             {
                 if (!RoutineCsv.Hour(row, 0, out float start, errors) | !RoutineCsv.Hour(row, 1, out float end, errors)) continue;
                 string activity = row.Get(2);
                 if (activity.Length == 0) { errors?.Add(row.Error("activity is empty")); continue; }
+                float weight = 1f;
+                if (row.Get(5).Length > 0 && (!RoutineCsv.TryFloat(row.Get(5), out weight) || weight < 0f))
+                {
+                    errors?.Add(row.Error($"bad weight '{row.Get(5)}' (a number >= 0)"));
+                    weight = 1f;
+                }
                 schedule.Entries.Add(new ScheduleEntry
                 {
                     Start = start,
@@ -75,6 +83,7 @@ namespace FarmSide.Story
                     Activity = activity,
                     Target = row.Get(3),
                     Loop = RoutineCsv.Bool(row.Get(4)),
+                    Weight = weight,
                     File = file,
                     Line = row.Line,
                 });
@@ -121,37 +130,62 @@ namespace FarmSide.Story
         }
     }
 
-    /// <summary>One row of activities.csv: activity,label,anim_tag,energy_rate,hunger_effect.</summary>
+    /// <summary>
+    /// One row of activities.csv: activity,label,anim_tag,energy_rate,hunger_effect and (P1, StoryMasterOutline section 8,
+    /// all optional) window,weight,game_minutes,energy_per_game_hour,point.
+    /// </summary>
     public sealed class ActivityDef
     {
         public string Name;
-        /// <summary>Overhead label, e.g. 浇水.</summary>
+        /// <summary>Overhead label (English, subtitle font), e.g. "Cooking…".</summary>
         public string Label;
         /// <summary>Animator trigger / state to play if the controller has it.</summary>
         public string AnimTag;
-        /// <summary>Energy per second while doing it (negative = work).</summary>
+        /// <summary>Legacy (P2): energy per real second. P1 uses <see cref="EnergyPerHour"/>; this is its fallback (x 60).</summary>
         public float EnergyRate;
         /// <summary>hunger_effect "reset": hunger becomes 0 when the activity starts.</summary>
         public bool HungerReset;
         /// <summary>hunger_effect as a number: extra hunger per second while doing it.</summary>
         public float HungerRate;
+        /// <summary>P1: energy_per_game_hour column (NaN = derive from energy_rate x 60).</summary>
+        public float EnergyPerHourColumn = float.NaN;
+        /// <summary>P1: hours she may pick it at random (window "07-18", wraps past midnight). False = need-driven / never picked.</summary>
+        public bool HasWindow;
+        public float WindowFrom, WindowTo;
+        /// <summary>P1: window "21-01 clear" needs a clear sky.</summary>
+        public bool NeedsClearSky;
+        /// <summary>P1: random-pick weight (0 = need-driven or not picked: "need" or empty).</summary>
+        public float Weight;
+        /// <summary>P1: duration in game minutes (NaN = until something else ends it, e.g. "until awake").</summary>
+        public float GameMinutes = float.NaN;
+        /// <summary>P1: NPCPoint where she does it (empty = where she stands).</summary>
+        public string Point = "";
         public int Line;
+
+        /// <summary>P1: energy per game hour while doing it.</summary>
+        public float EnergyPerHour => float.IsNaN(EnergyPerHourColumn) ? EnergyRate * 60f : EnergyPerHourColumn;
+
+        /// <summary>P1: inside its window at this hour (the clear-sky check is the planner's).</summary>
+        public bool InWindow(float hour) => HasWindow && NpcStatsSettings.InWindow(hour, WindowFrom, WindowTo);
     }
 
     public sealed class ActivityTable
     {
         public readonly Dictionary<string, ActivityDef> ByName = new Dictionary<string, ActivityDef>(StringComparer.Ordinal);
+        /// <summary>P1: activities in file order (the weighted picker walks them in this order).</summary>
+        public readonly List<ActivityDef> Ordered = new List<ActivityDef>();
 
         public bool TryGet(string name, out ActivityDef def) => ByName.TryGetValue(name ?? "", out def);
 
         public static ActivityTable Parse(string csv, string file, List<StoryError> errors)
         {
             var table = new ActivityTable();
-            foreach (var row in RoutineCsv.Rows(csv, file, errors, "activity", "label", "anim_tag", "energy_rate", "hunger_effect"))
+            foreach (var row in RoutineCsv.Rows(csv, file, errors, "activity", "label", "anim_tag", "energy_rate", "hunger_effect",
+                         "window?", "weight?", "game_minutes?", "energy_per_game_hour?", "point?"))
             {
                 string name = row.Get(0);
                 if (name.Length == 0) { errors?.Add(row.Error("activity is empty")); continue; }
-                var def = new ActivityDef { Name = name, Label = row.Get(1), AnimTag = row.Get(2), Line = row.Line };
+                var def = new ActivityDef { Name = name, Label = row.Get(1), AnimTag = row.Get(2), Line = row.Line, Point = row.Get(9) };
                 if (def.Label.Length == 0) def.Label = name;
                 if (row.Get(3).Length > 0 && !RoutineCsv.TryFloat(row.Get(3), out def.EnergyRate))
                     errors?.Add(row.Error($"bad energy_rate '{row.Get(3)}'"));
@@ -159,10 +193,61 @@ namespace FarmSide.Story
                 if (hunger == "reset") def.HungerReset = true;
                 else if (hunger.Length > 0 && !RoutineCsv.TryFloat(hunger, out def.HungerRate))
                     errors?.Add(row.Error($"hunger_effect must be 'reset' or a number (got '{hunger}')"));
+                ParseWindow(row, def, errors);
+                string weight = row.Get(6);
+                if (weight.Length > 0 && weight != "need" && (!RoutineCsv.TryFloat(weight, out def.Weight) || def.Weight < 0f))
+                {
+                    errors?.Add(row.Error($"bad weight '{weight}' (a number >= 0, need or empty)"));
+                    def.Weight = 0f;
+                }
+                string minutes = row.Get(7);
+                if (minutes.Length > 0 && RoutineCsv.TryFloat(minutes, out float m))
+                {
+                    if (m > 0f) def.GameMinutes = m;
+                    else errors?.Add(row.Error($"game_minutes must be > 0 (got '{minutes}')"));
+                }
+                string perHour = row.Get(8);
+                if (perHour.Length > 0 && !RoutineCsv.TryFloat(perHour, out def.EnergyPerHourColumn))
+                {
+                    errors?.Add(row.Error($"bad energy_per_game_hour '{perHour}'"));
+                    def.EnergyPerHourColumn = float.NaN;
+                }
                 if (table.ByName.ContainsKey(name)) errors?.Add(row.Error($"duplicate activity '{name}'"));
-                else table.ByName.Add(name, def);
+                else
+                {
+                    table.ByName.Add(name, def);
+                    table.Ordered.Add(def);
+                }
             }
             return table;
+        }
+
+        /// <summary>"07-18" or "21-01 clear"; anything else ("need", "after cook", empty) = no window.</summary>
+        static void ParseWindow(RoutineCsv.Row row, ActivityDef def, List<StoryError> errors)
+        {
+            string w = row.Get(5);
+            if (w.Length == 0) return;
+            string[] words = w.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            int dash = words[0].IndexOf('-');
+            if (dash <= 0)
+            {
+                if (char.IsDigit(words[0][0])) errors?.Add(row.Error($"bad window '{w}' (e.g. 07-18 or 21-01 clear)"));
+                return;
+            }
+            if (!RoutineCsv.TryFloat(words[0].Substring(0, dash), out float from) || !RoutineCsv.TryFloat(words[0].Substring(dash + 1), out float to) ||
+                from < 0f || from > 24f || to < 0f || to > 24f)
+            {
+                errors?.Add(row.Error($"bad window '{w}' (e.g. 07-18 or 21-01 clear)"));
+                return;
+            }
+            def.HasWindow = true;
+            def.WindowFrom = from % 24f;
+            def.WindowTo = to % 24f;
+            for (int i = 1; i < words.Length; i++)
+            {
+                if (string.Equals(words[i], "clear", StringComparison.OrdinalIgnoreCase)) def.NeedsClearSky = true;
+                else errors?.Add(row.Error($"unknown window option '{words[i]}' (only: clear)", StorySeverity.Warning));
+            }
         }
     }
 
@@ -208,6 +293,12 @@ namespace FarmSide.Story
                         issues.Add(new StoryError(first.File, 1, $"no schedule slot covers {h:0.#}h (she stands idle)", StorySeverity.Warning));
                         break;
                     }
+
+            // P1: points of the daily activities (StoryMasterOutline section 8).
+            if (pointIds != null)
+                foreach (var a in Activities.Ordered)
+                    if (!string.IsNullOrEmpty(a.Point) && !pointIds.Contains(a.Point))
+                        issues.Add(new StoryError("activities.csv", a.Line, $"activity '{a.Name}' uses unknown NPCPoint '{a.Point}'", StorySeverity.Warning));
 
             if (pointIds != null && !string.IsNullOrEmpty(sleepPoint) && !pointIds.Contains(sleepPoint))
                 issues.Add(new StoryError("NpcStatsConfig", 0, $"sleep point '{sleepPoint}' not found", StorySeverity.Warning));
@@ -377,10 +468,13 @@ namespace FarmSide.Story
             public int Line;
             public string[] Values;
             public string Get(int i) => i >= 0 && i < Values.Length ? Values[i] ?? "" : "";
-            public StoryError Error(string message) => new StoryError(File, Line, message);
+            public StoryError Error(string message, StorySeverity severity = StorySeverity.Error) => new StoryError(File, Line, message, severity);
         }
 
-        /// <summary>Rows with values in the order of the requested columns (looked up by header name, case-insensitive).</summary>
+        /// <summary>
+        /// Rows with values in the order of the requested columns (looked up by header name, case-insensitive).
+        /// A column name ending in '?' is optional: no error when the header lacks it (its values read as "").
+        /// </summary>
         public static IEnumerable<Row> Rows(string csv, string file, List<StoryError> errors, params string[] columns)
         {
             var records = Csv.Parse(csv, out string error, out int errorLine);
@@ -391,9 +485,11 @@ namespace FarmSide.Story
             for (int c = 0; c < columns.Length; c++)
             {
                 index[c] = -1;
+                bool optional = columns[c].EndsWith("?", StringComparison.Ordinal);
+                string column = optional ? columns[c].Substring(0, columns[c].Length - 1) : columns[c];
                 for (int h = 0; h < records[0].Fields.Count; h++)
-                    if (string.Equals(records[0].Fields[h].Trim(), columns[c], StringComparison.OrdinalIgnoreCase)) index[c] = h;
-                if (index[c] < 0) errors?.Add(new StoryError(file, records[0].Line, $"missing column '{columns[c]}'"));
+                    if (string.Equals(records[0].Fields[h].Trim(), column, StringComparison.OrdinalIgnoreCase)) index[c] = h;
+                if (index[c] < 0 && !optional) errors?.Add(new StoryError(file, records[0].Line, $"missing column '{column}'"));
             }
 
             for (int r = 1; r < records.Count; r++)

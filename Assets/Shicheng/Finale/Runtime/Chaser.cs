@@ -54,6 +54,8 @@ namespace FarmSide.Finale
         public bool DebugFrozen { get; set; }
 
         public float Speed { get; private set; }
+        /// <summary>Finale.md M7.3 layer (A / B / C); the per-layer look is P3.</summary>
+        public FarmSide.Story.Identity.RobotLayer Layer { get; set; } = FarmSide.Story.Identity.RobotLayer.C;
 
         /// <summary>Standing off the NavMesh (in a niche) until it wakes and steps out.</summary>
         public bool IsOffMesh => agent != null && !agent.enabled;

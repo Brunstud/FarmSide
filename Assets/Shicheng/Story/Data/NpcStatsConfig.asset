@@ -13,57 +13,80 @@ MonoBehaviour:
   m_Name: NpcStatsConfig
   m_EditorClassIdentifier: Assembly-CSharp::FarmSide.Story.Runtime.NpcStatsConfig
   settings:
-    energy: 80
+    energy: 90
     hunger: 20
-    trust: 20
+    affection: 20
     suspicion: 0
-    longing: 20
-    mood: 50
     detection: 0
-    maskCrack: 0
-    energyWalk: -0.1
-    energyIdle: 0
-    sleepBelow: 20
+    anxiety: 0
+    firstPlayerIndex: 5
+    trustFirst: 70
+    trustStepPerIdentity: 10
+    trustMin: 30
+    controlFloorPerTeaDeath: 20
+    energyAwakePerHour: -5
+    energySleepPerHour: 11
+    sleepBelow: 10
     wakeAbove: 90
+    latestSleepHour: 1
+    latestWakeHour: 8
+    jumpStepHours: 0.25
     hungerRate: 0.03
     hungryAbove: 70
-    trustChore: 5
-    giftTrustMin: 3
-    giftTrustMax: 8
-    trustWorkNearRate: 0.05
-    trustCaught: -10
-    suspicionForbiddenEnter: 15
-    suspicionItem: 10
-    suspicionDoor: 20
-    suspicionDecay: 0.05
-    suspicionChore: -5
-    coldAbove: 40
+    noCookFrom: 22
+    noCookUntil: 5
+    affectionWorkNearRate: 0.02
+    nearDistance: 3
+    familiarAbove: 34
+    intimateAbove: 67
+    trustWithinT: 8
+    trustWithin2T: 4
+    trustWithin3T: 1
+    suspicionDebugOverride: 10
+    suspiciousItems:
+    - id: hand_mirror
+      suspicion: 10
+      fromDay: 3
+    - id: fuse
+      suspicion: 10
+      fromDay: 0
+    - id: study_key
+      suspicion: 10
+      fromDay: 0
+    - id: gate_key
+      suspicion: 10
+      fromDay: 0
+    - id: old_door_key
+      suspicion: 10
+      fromDay: 0
+    suspicionDoor: 15
+    doorActSeconds: 4
     flickerAbove: 70
     flickerRepeat: 20
-    longingUnseen: 0.15
-    longingFar: 0.05
-    longingTogether: -0.5
-    farDistance: 6
-    togetherDistance: 3
+    detectionGain: 40
+    detectionRange: 8
+    detectionDecay: 20
+    detectionWarnAt: 50
+    controlRate: 0.15
+    controlSuspicionFrom: 30
+    anxietyRate: 0.02
+    togetherDistance: 6
+    playerViewAngle: 110
     impatientAbove: 70
-    moodSmoothing: 5
     moodLowEnergy: 30
     moodPenalty: 15
     joyAbove: 65
     sadBelow: 35
-    detectionGain: 40
-    detectionRange: 8
-    detectionDecay: 10
-    caughtSuspicion: 30
-    maskCrackRate: 0.02
-    maskLongingAbove: 80
-    maskSuspicionAbove: 60
-    talkDistanceFar: 2
-    talkDistanceNear: 1.1
-    glitchAbove: 50
-    glitchIntervalMin: 60
-    glitchIntervalMax: 120
-    glitchDuration: 0.3
+    talkDistance: 2
+    talkDistanceMin: 1
+    talkAffectionShrink: 0.6
+    talkControlShrink: 0.4
+    talkControlFrom: 40
+    zoneHysteresis: 0.3
+    settledTrust: 100
+    lookUpAngle: 45
+    lookUpHoldSeconds: 3
+    lookUpResetAngle: 30
     idleSeconds: 20
     idleDistance: 0.5
     noiseSeconds: 2
@@ -71,20 +94,16 @@ MonoBehaviour:
     nightEnd: 6
     visionAngle: 110
     visionRange: 15
-    forbiddenPrefix: forbidden_
     exitPrefix: exit_
-    suspiciousItems:
-    - knife
-    - cellar_key
-    - matches
-    - lockpick
-    choreSignals:
-    - 'watered:'
-    - 'fed:'
-    - 'swept:'
-    - 'chore:'
-    sleepPoint: ''
+    sleepPoint: study_room
     cookPoint: kitchen_stove
     eatPoint: dining_table
     cookSeconds: 20
     eatSeconds: 15
+    inviteAbove: 67
+    inviteChance: 0.5
+    inviteActivities:
+    - tea
+    - stargaze
+    clearSkyKey: weather.clear
+    idleMinutesPerSecond: 0.5

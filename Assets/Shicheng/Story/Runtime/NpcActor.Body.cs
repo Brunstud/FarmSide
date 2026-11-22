@@ -1,0 +1,423 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using FarmSide.Finale;
+using UnityEngine;
+using UnityEngine.XR.Interaction.Toolkit.Interactables;
+using UnityEngine.XR.Interaction.Toolkit.Interactors;
+
+namespace FarmSide.Story.Runtime
+{
+    /// <summary>
+    /// B2 body capabilities of NpcActor:
+    ///   - Poses (IPoseActor): sit / lie / stand through the Animator triggers Sit / Lie / Stand (FarmSide/Tools/Build/NPC/
+    ///     Add Poses To Locomotion Animator). Sitting down: lock the motor, slide (0.5 s) onto the point's position and
+    ///     forward (+ per-pose yaw offset), trigger. Standing up: trigger Stand, then slide back to where she stood and unlock.
+    ///     Any movement command stands her up first; a teleport ends the pose at once.
+    ///   - Hands (IHoldActor): attach points created on the humanoid RightHand / LeftHand bones (palm centre = towards the
+    ///     middle finger). hold puts an ItemCatalog item / Resources prefab / scene object there (physics off), release lets
+    ///     it go (physics restored; spawned props are destroyed).
+    ///   - Receive (IReceiveActor): she faces and looks at the player; a zone in front of her hand takes the matching item
+    ///     out of the player's hand (forced select exit), attaches it to hers and raises gift:&lt;itemId&gt;.
+    /// </summary>
+    public partial class NpcActor : IPoseActor, IHoldActor, IReceiveActor
+    {
+        [Header("B2: poses")]
+        [Tooltip("Seconds to slide onto the point before sitting / lying down.")]
+        public float poseAlignSeconds = 0.5f;
+        [Tooltip("Seconds the sit / lie transition takes before the step continues.")]
+        public float poseEnterSeconds = 1.0f;
+        [Tooltip("Seconds of the stand-up clip before she slides back to her standing spot.")]
+        public float poseExitSeconds = 0.9f;
+        [Tooltip("Extra yaw (degrees) on top of the point's forward when sitting.")]
+        public float sitYawOffset = 0f;
+        [Tooltip("Extra yaw (degrees) on top of the point's forward when lying. The point's blue axis is where her head points; set 180 if the clip lies the other way.")]
+        public float lieYawOffset = 0f;
+        [Tooltip("Offset from the point (point space) when sitting, e.g. to sit back on the chair.")]
+        public Vector3 sitOffset = Vector3.zero;
+        public Vector3 lieOffset = Vector3.zero;
+
+        [Header("B2: hands / receive")]
+        [Tooltip("Receive zone radius (m) around a spot in front of her hand.")]
+        public float receiveRadius = 0.4f;
+        [Tooltip("How far in front of her hand (along her forward) the receive zone sits.")]
+        public float receiveReach = 0.3f;
+
+        static readonly int SitHash = Animator.StringToHash("Sit");
+        static readonly int LieHash = Animator.StringToHash("Lie");
+        static readonly int StandHash = Animator.StringToHash("Stand");
+
+        NpcPose pose = NpcPose.Stand;
+        string posePoint;
+        bool poseChanging;
+        Coroutine poseRoutine;
+        Vector3 standPosition;
+        bool warnedNoPose;
+
+        public NpcPose Pose => pose;
+        public bool PoseChanging => poseChanging;
+
+        // ------------------------------------------------------------------ poses
+
+        bool HasTrigger(int hash)
+        {
+            var anim = motor != null ? motor.animator : null;
+            if (anim == null || anim.runtimeAnimatorController == null) return false;
+            foreach (var p in anim.parameters)
+                if (p.nameHash == hash && p.type == AnimatorControllerParameterType.Trigger) return true;
+            return false;
+        }
+
+        public bool SetPose(NpcPose target, string pointId)
+        {
+            if (motor == null) return false;
+            if (target != NpcPose.Stand) EnsureOnstage("pose");   // P1-b
+            if (target != NpcPose.Stand && !HasTrigger(target == NpcPose.Sit ? SitHash : LieHash))
+            {
+                if (!warnedNoPose) Debug.LogWarning($"[Story] {name}: the Animator has no '{(target == NpcPose.Sit ? "Sit" : "Lie")}' trigger. Run FarmSide/Tools/Build/NPC/Add Poses To Locomotion Animator.", this);
+                warnedNoPose = true;
+                return false;
+            }
+            if (target == pose && !poseChanging) return true;
+            if (poseRoutine != null) StopCoroutine(poseRoutine);
+            poseRoutine = StartCoroutine(PoseRoutine(target, pointId));
+            return true;
+        }
+
+        IEnumerator PoseRoutine(NpcPose target, string pointId)
+        {
+            poseChanging = true;
+            if (pose != NpcPose.Stand) yield return StandUp();
+            if (target != NpcPose.Stand) yield return SitOrLie(target, pointId);
+            poseChanging = false;
+            poseRoutine = null;
+        }
+
+        IEnumerator SitOrLie(NpcPose target, string pointId)
+        {
+            goal = GoalKind.None;
+            status = MoveStatus.Idle;
+            motor.Stop();
+            standPosition = transform.position;
+            motor.SetPoseLock(true);
+
+            Vector3 fromPos = transform.position;
+            Quaternion fromRot = transform.rotation;
+            Vector3 toPos = fromPos;
+            Quaternion toRot = fromRot;
+            if (!string.IsNullOrEmpty(pointId) && NPCPoint.All.TryGetValue(pointId, out var point) && point != null)
+            {
+                var p = point.transform;
+                float yaw = p.eulerAngles.y + (target == NpcPose.Sit ? sitYawOffset : lieYawOffset);
+                toRot = Quaternion.Euler(0f, yaw, 0f);
+                toPos = p.position + toRot * (target == NpcPose.Sit ? sitOffset : lieOffset);
+            }
+            for (float t = 0f; t < poseAlignSeconds; t += Time.deltaTime)
+            {
+                float k = Mathf.SmoothStep(0f, 1f, t / poseAlignSeconds);
+                transform.SetPositionAndRotation(Vector3.Lerp(fromPos, toPos, k), Quaternion.Slerp(fromRot, toRot, k));
+                yield return null;
+            }
+            transform.SetPositionAndRotation(toPos, toRot);
+
+            motor.animator.ResetTrigger(StandHash);
+            motor.animator.SetTrigger(target == NpcPose.Sit ? SitHash : LieHash);
+            pose = target;
+            posePoint = pointId;
+            StoryLog.Info($"[Story] {name}: {(target == NpcPose.Sit ? "sits" : "lies")} down{(pointId != null ? " at '" + pointId + "'" : "")}.");
+            yield return new WaitForSeconds(poseEnterSeconds);
+        }
+
+        IEnumerator StandUp()
+        {
+            var anim = motor.animator;
+            if (anim != null)
+            {
+                anim.ResetTrigger(SitHash);
+                anim.ResetTrigger(LieHash);
+                if (HasTrigger(StandHash)) anim.SetTrigger(StandHash);
+            }
+            yield return new WaitForSeconds(poseExitSeconds);
+            Vector3 from = transform.position;
+            Vector3 to = standPosition;
+            const float slide = 0.35f;
+            for (float t = 0f; t < slide; t += Time.deltaTime)
+            {
+                transform.position = Vector3.Lerp(from, to, Mathf.SmoothStep(0f, 1f, t / slide));
+                yield return null;
+            }
+            transform.position = to;
+            motor.SetPoseLock(false);
+            pose = NpcPose.Stand;
+            posePoint = null;
+            StoryLog.Info($"[Story] {name}: stands up.");
+        }
+
+        /// <summary>Movement gate used by Issue: false while posed (starts standing up) or changing pose.</summary>
+        bool ReadyToWalk()
+        {
+            if (pose == NpcPose.Stand && !poseChanging) return true;
+            if (!poseChanging) SetPose(NpcPose.Stand, null);
+            return false;
+        }
+
+        /// <summary>End the pose immediately (teleports, loads).</summary>
+        void ForceStand()
+        {
+            if (pose == NpcPose.Stand && !poseChanging) return;
+            if (poseRoutine != null) StopCoroutine(poseRoutine);
+            poseRoutine = null;
+            poseChanging = false;
+            var anim = motor != null ? motor.animator : null;
+            if (anim != null)
+            {
+                anim.ResetTrigger(SitHash);
+                anim.ResetTrigger(LieHash);
+                if (HasTrigger(StandHash)) anim.SetTrigger(StandHash);
+            }
+            if (motor != null) motor.SetPoseLock(false);
+            pose = NpcPose.Stand;
+            posePoint = null;
+        }
+
+        /// <summary>"anim sit / lie / stand" in older scripts means the pose.</summary>
+        bool RouteLegacyPoseTag(string tag)
+        {
+            switch (tag)
+            {
+                case "sit": SetPose(NpcPose.Sit, null); return true;
+                case "lie": SetPose(NpcPose.Lie, null); return true;
+                case "stand": SetPose(NpcPose.Stand, null); return true;
+                default: return false;
+            }
+        }
+
+        /// <summary>Body snapshot restore (a paused layer resumes): re-take a pose only when she is still at its point.</summary>
+        void RestorePose(NpcPose wanted, string point)
+        {
+            if (wanted == pose) return;
+            if (wanted == NpcPose.Stand) { SetPose(NpcPose.Stand, null); return; }
+            if (point != null && NPCPoint.All.TryGetValue(point, out var p) && p != null &&
+                (p.transform.position - transform.position).sqrMagnitude <= 1f)
+                SetPose(wanted, point);
+        }
+
+        // ------------------------------------------------------------------ hands
+
+        sealed class HeldProp
+        {
+            public GameObject Go;
+            public string Id;
+            public bool Spawned;
+            public Transform OldParent;
+            public Rigidbody Body;
+            public bool WasKinematic, UsedGravity;
+            public readonly List<Collider> Colliders = new List<Collider>();
+            public readonly List<Behaviour> Interactables = new List<Behaviour>();
+        }
+
+        readonly Dictionary<NpcHand, HeldProp> held = new Dictionary<NpcHand, HeldProp>();
+        readonly Dictionary<NpcHand, Transform> holdPoints = new Dictionary<NpcHand, Transform>();
+
+        /// <summary>Attach point on the hand bone (created on first use); null without a humanoid hand.</summary>
+        public Transform HoldPoint(NpcHand hand)
+        {
+            if (holdPoints.TryGetValue(hand, out var t) && t != null) return t;
+            var anim = motor != null ? motor.animator : null;
+            if (anim == null || !anim.isHuman) return null;
+            var bone = anim.GetBoneTransform(hand == NpcHand.Right ? HumanBodyBones.RightHand : HumanBodyBones.LeftHand);
+            if (bone == null) return null;
+            var middle = anim.GetBoneTransform(hand == NpcHand.Right ? HumanBodyBones.RightMiddleProximal : HumanBodyBones.LeftMiddleProximal);
+            var go = new GameObject(hand == NpcHand.Right ? "HoldPoint_R" : "HoldPoint_L");
+            go.transform.SetParent(bone, false);
+            go.transform.position = middle != null ? Vector3.Lerp(bone.position, middle.position, 0.6f) : bone.position;
+            go.transform.rotation = bone.rotation;
+            holdPoints[hand] = go.transform;
+            return go.transform;
+        }
+
+        public string HeldIn(NpcHand hand) => held.TryGetValue(hand, out var h) && h.Go != null ? h.Id : null;
+
+        public bool Hold(string prop, NpcHand hand)
+        {
+            if (string.IsNullOrEmpty(prop)) return false;
+            var catalog = ItemCatalog.Active;
+            var entry = catalog.Find(prop);
+            GameObject go = null;
+            bool spawned = false;
+            if (entry != null && entry.prefab != null) { go = Instantiate(entry.prefab); spawned = true; }
+            if (go == null && entry != null) go = NearestSceneItem(catalog, prop);
+            if (go == null)
+            {
+                var prefab = Resources.Load<GameObject>(prop);
+                if (prefab != null) { go = Instantiate(prefab); spawned = true; }
+            }
+            if (go == null) go = GameObject.Find(prop);
+            if (go == null) return false;
+            Attach(go, entry != null ? entry.id : prop, hand, spawned, entry);
+            return true;
+        }
+
+        GameObject NearestSceneItem(ItemCatalog catalog, string id)
+        {
+            GameObject best = null;
+            float bestDistance = float.MaxValue;
+            foreach (var body in FindObjectsByType<Rigidbody>(FindObjectsSortMode.None))
+            {
+                if (body == null || body.transform.IsChildOf(transform) || !catalog.Is(body.gameObject, id)) continue;
+                float d = (body.position - transform.position).sqrMagnitude;
+                if (d < bestDistance) { bestDistance = d; best = body.gameObject; }
+            }
+            return best;
+        }
+
+        void Attach(GameObject go, string id, NpcHand hand, bool spawned, ItemCatalog.Entry entry)
+        {
+            Release(hand);
+            var point = HoldPoint(hand);
+            if (point == null)
+            {
+                Debug.LogWarning($"[Story] {name}: no humanoid {hand} hand bone; '{id}' not attached.", this);
+                if (spawned) Destroy(go);
+                return;
+            }
+            var h = new HeldProp { Go = go, Id = id, Spawned = spawned, OldParent = go.transform.parent, Body = go.GetComponent<Rigidbody>() };
+            if (h.Body != null)
+            {
+                h.WasKinematic = h.Body.isKinematic;
+                h.UsedGravity = h.Body.useGravity;
+                h.Body.isKinematic = true;
+                h.Body.useGravity = false;
+            }
+            foreach (var c in go.GetComponentsInChildren<Collider>())
+                if (c.enabled) { c.enabled = false; h.Colliders.Add(c); }
+            foreach (var i in go.GetComponentsInChildren<XRBaseInteractable>())
+                if (i.enabled) { i.enabled = false; h.Interactables.Add(i); }
+            go.transform.SetParent(point, true);
+            if (entry != null)
+                go.transform.SetLocalPositionAndRotation(entry.holdPosition, Quaternion.Euler(entry.holdEuler));
+            else
+                go.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+            held[hand] = h;
+            StoryLog.Info($"[Story] {name}: holds '{id}' in the {hand.ToString().ToLowerInvariant()} hand.");
+        }
+
+        public bool Release(NpcHand hand)
+        {
+            if (!held.TryGetValue(hand, out var h)) return false;
+            held.Remove(hand);
+            if (h.Go == null) return false;
+            if (h.Spawned)
+            {
+                Destroy(h.Go);
+            }
+            else
+            {
+                h.Go.transform.SetParent(h.OldParent, true);
+                foreach (var c in h.Colliders) if (c != null) c.enabled = true;
+                foreach (var i in h.Interactables) if (i != null) i.enabled = true;
+                if (h.Body != null)
+                {
+                    h.Body.isKinematic = h.WasKinematic;
+                    h.Body.useGravity = h.UsedGravity;
+                }
+            }
+            StoryLog.Info($"[Story] {name}: lets go of '{h.Id}'.");
+            return true;
+        }
+
+        // ------------------------------------------------------------------ receive
+
+        bool receiving;
+        string receiveItem;
+        NpcHand receiveHand;
+        float nextReceiveScan, nextGrabRefresh;
+        readonly List<XRGrabInteractable> grabbables = new List<XRGrabInteractable>();
+
+        public void BeginReceive(string itemId, NpcHand hand)
+        {
+            receiving = true;
+            receiveItem = itemId;
+            receiveHand = hand;
+            nextGrabRefresh = 0f;
+            Face("player");
+            Look("player");
+            if (linePlayer != null) linePlayer.onAction.Invoke("receive");   // expression hook (open hand / smile)
+            TryPlayAnimation("receive");
+            StoryLog.Info($"[Story] {name}: reaches out for '{itemId}'.");
+        }
+
+        public void EndReceive()
+        {
+            receiving = false;
+            receiveItem = null;
+        }
+
+        /// <summary>Centre of the receive zone: in front of her hand (or her chest when there is no hand bone).</summary>
+        public Vector3 ReceiveZoneCenter
+        {
+            get
+            {
+                var point = HoldPoint(receiveHand);
+                Vector3 basePos = point != null ? point.position : transform.position + Vector3.up * 1.0f;
+                return basePos + transform.forward * receiveReach;
+            }
+        }
+
+        void LateUpdate()
+        {
+            StageLateUpdate();   // P1-b: pending offstage
+            if (!receiving || Time.time < nextReceiveScan) return;
+            nextReceiveScan = Time.time + 0.1f;
+            if (Time.time >= nextGrabRefresh)
+            {
+                nextGrabRefresh = Time.time + 1f;
+                grabbables.Clear();
+                grabbables.AddRange(FindObjectsByType<XRGrabInteractable>(FindObjectsSortMode.None));
+            }
+            var origin = FinalePlayer.Origin;
+            Vector3 center = ReceiveZoneCenter;
+            float r2 = receiveRadius * receiveRadius;
+            var catalog = ItemCatalog.Active;
+            foreach (var g in grabbables)
+            {
+                if (g == null || !g.isSelected) continue;
+                if ((g.transform.position - center).sqrMagnitude > r2) continue;
+                if (!HeldByPlayer(g, origin) || !catalog.Is(g.gameObject, receiveItem)) continue;
+                TakeFromPlayer(g);
+                return;
+            }
+        }
+
+        static bool HeldByPlayer(XRGrabInteractable g, Unity.XR.CoreUtils.XROrigin origin)
+        {
+            foreach (var interactor in g.interactorsSelecting)
+            {
+                if (interactor == null) continue;
+                if (origin == null || interactor.transform.IsChildOf(origin.transform)) return true;
+            }
+            return false;
+        }
+
+        void TakeFromPlayer(XRGrabInteractable g)
+        {
+            string id = receiveItem;
+            var manager = g.interactionManager;
+            g.throwOnDetach = false;
+            var selecting = new List<IXRSelectInteractor>(g.interactorsSelecting);
+            foreach (var interactor in selecting)
+                if (manager != null) manager.SelectExit(interactor, (IXRSelectInteractable)g);
+            Attach(g.gameObject, id, receiveHand, false, ItemCatalog.Active.Find(id));
+            receiving = false;
+            StoryLog.Info($"[Story] {name}: took '{id}' from the player.");
+            StorySignalLog.RaiseSystem(Steps.ReceiveStep.GiftPrefix + id);
+        }
+
+        void OnDrawGizmosSelected()
+        {
+            if (!receiving) return;
+            Gizmos.color = new Color(1f, 0.8f, 0.2f, 0.4f);
+            Gizmos.DrawWireSphere(ReceiveZoneCenter, receiveRadius);
+        }
+    }
+}

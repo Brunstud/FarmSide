@@ -165,13 +165,14 @@ namespace FarmSide.Story.Tests
             Assert.IsFalse(warnings.Exists(w => w.Contains("'intro_done'")));
         }
 
+        /// <summary>P1-a patch: the test lines (L_p1_*, L_csv_demo) live in Fixtures/test_lines.csv, not in the shipped lines.csv.</summary>
         [Test]
-        public void ShippedTestScriptValidatesAgainstShippedLines()
+        public void FixtureTestScriptValidatesAgainstFixtureLines()
         {
-            string data = Path.Combine(Application.dataPath, "Shicheng/Story/Data");
+            string fixtures = Path.Combine(Application.dataPath, "Shicheng/Story/Tests/EditMode/Fixtures");
             var lib = new StoryLibrary();
-            lib.LoadLines(File.ReadAllText(Path.Combine(data, "lines.csv")), "lines.csv");
-            string fixture = Path.Combine(Application.dataPath, "Shicheng/Story/Tests/EditMode/Fixtures/test_p1.story");
+            lib.LoadLines(File.ReadAllText(Path.Combine(fixtures, "test_lines.csv")), "test_lines.csv");
+            string fixture = Path.Combine(fixtures, "test_p1.story");
             lib.AddScript("test_p1.story", File.ReadAllText(fixture));
 
             var issues = StoryValidator.Validate(lib);

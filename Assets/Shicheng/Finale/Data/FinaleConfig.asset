@@ -431,8 +431,11 @@ MonoBehaviour:
   keyboardBeamWiden: <Keyboard>/equals
   attachLocalPosition: {x: 0, y: 0, z: 0}
   attachLocalEuler: {x: 0, y: 0, z: 0}
-  speedMin: 0.6
-  speedMax: 1.2
+  robotReferenceSpeed: 1
+  layerASpeed: 1.15
+  layerBSpeed: 1
+  layerCSpeed: 0.75
+  speedJitter: 0.05
   walkAnimBaseSpeed: 0
   initialYawSpread: 60
   repathInterval: 0.25
@@ -444,9 +447,11 @@ MonoBehaviour:
   catchHeight: 1.5
   headFallbackHeight: 1.55
   chestFallbackHeight: 1.2
-  baseCount: 4
-  maxExtra: 6
-  maxActive: 10
+  layerACap: 3
+  teaExtraCap: 1
+  entryCap: 6
+  totalCap: 12
+  maxActive: 12
   entranceClearRadius: 5
   exitClearRadius: 5
   minSpacing: 2.5
@@ -515,7 +520,6 @@ MonoBehaviour:
   tallySpacing: 0.041
   tallyGroupGap: 0.05
   tallyRowSpacing: 0.075
-  returnedNameIndex: 2
   liquidationSeconds: 4
   nameCarveSeconds: 1
   tallyCarveSeconds: 0.3

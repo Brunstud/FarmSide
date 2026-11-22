@@ -94,6 +94,12 @@ namespace FarmSide.Story
         /// </summary>
         public virtual bool KeepsSignalBuffer => false;
 
+        /// <summary>
+        /// P1-b: the step needs her body (moves, speaks, animates, ...). False for pure bookkeeping / timing / inner-voice
+        /// steps. While she is offstage the Director only starts reactions whose steps (and calls) need no body.
+        /// </summary>
+        public virtual bool UsesBody => true;
+
         public string Location => $"{File}:{Line}";
         public override string ToString() => Source;
     }
@@ -161,7 +167,12 @@ namespace FarmSide.Story
         /// <summary>P3a: signals the scripts emit (emit / unlock / hint).</summary>
         public readonly List<Ref> SignalsEmitted = new List<Ref>();
 
-        public void WaitSignal(string pattern, Step s) => SignalsWaited.Add(new Ref { Id = pattern, File = s.File, Line = s.Line });
+        public void WaitSignal(string pattern, Step s)
+        {
+            // P0: "a|b" waits for either; each alternative is a signal teammates must raise.
+            foreach (var alternative in SignalPattern.Alternatives(pattern))
+                SignalsWaited.Add(new Ref { Id = alternative, File = s.File, Line = s.Line });
+        }
         public void EmitSignal(string signal, Step s) => SignalsEmitted.Add(new Ref { Id = signal, File = s.File, Line = s.Line });
         public void Line(string id, Step s) => Lines.Add(new Ref { Id = id, File = s.File, Line = s.Line });
         public void Point(string id, Step s) => Points.Add(new Ref { Id = id, File = s.File, Line = s.Line });

@@ -315,7 +315,12 @@ namespace FarmSide.Menu
 
         void RequestFarmEntry(bool preview = false, bool farmLife = false)
         {
-            if (!preview && !farmLife) StartRequested?.Invoke();
+            if (!preview && !farmLife)
+            {
+                // P1: Start / Restart begins a new run: new seed, the Sunshine name pool shuffled again, #5 again.
+                FarmSide.Story.Identity.SunshineRegistry.Reset();
+                StartRequested?.Invoke();
+            }
             bool managed = sceneFlow != null && prepareFarm == null;
             if (!managed && (prepareFarm == null || farmLife))
             {

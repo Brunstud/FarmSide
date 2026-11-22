@@ -34,7 +34,7 @@ M7 起，菜单是「Sunshine Farm 路边农产品小摊」，立在开阔的山
 
 ## 统一剧情点位（M4.8）
 
-正式点位目录、摆放规则和验收见 [StoryPoints.md](StoryPoints.md)。在 Open All Scenes 后执行 **FarmSide → Tools → Build → NPC → Setup Story Points**，保留已存摆位并补齐新点。移动后用 **Confirm Selected Story Points** 标记就绪，再用 **Validate Story Points** 检查 NavMesh 并保存 Shicheng_NPC。现有 Day 1 玩家 Spawn 可继续使用。Start / Restart 在黑屏中先定位玩家，若正式 `intro_wake` 尚未接线则跳过开场。
+正式点位目录、摆放规则和验收见 [StoryPoints.md](StoryPoints.md)。在 Open All Scenes 后执行 **FarmSide → Tools → Build → NPC → Setup Story Points**，保留已存摆位并补齐新点。移动后用 **Confirm Selected Story Points** 标记就绪，再用 **Validate Story Points** 检查 NavMesh 并保存 Shicheng_NPC。P0 起 Day 1 与 Farm Life 共用 `WakeSpawn`：Setup 会把已摆好的 `Day1_PlayerSpawn` 改名为 `WakeSpawn`（位置和确认状态不变）；旧场景里找不到 `WakeSpawn` 时回退到旧 ID 并警告。Start / Restart 在黑屏中先定位玩家，然后启动 `day1.story` 的 `intro_wake`（P0 草稿，第一步把时钟从 06:00 瞬间跳到 08:30）。
 
 ## Main、Menu 与 Gameplay 生命周期
 
@@ -181,7 +181,7 @@ Settings 复用 Main 的相机与 XRI EventSystem。World Space Canvas 使用 `T
 
 暖门的 Credits 直接在地下室使用同一 CreditsConfig 和 CreditsPlayer。测试入口、点位、可选音效及 M6 完成信号见 [Finale.md](Finale.md)。Editor 与 Quest 需分别验证遮罩、字幕和回归后的每个菜单按钮。
 
-- **Day 1 出生点已摆放。** `bed_side` 及新增日程点需按 [StoryPoints.md](StoryPoints.md) 确认配置和 NavMesh。正式剧情开场仍待制作。
+- **Day 1 出生点已摆放。** `bed_side` 及新增日程点需按 [StoryPoints.md](StoryPoints.md) 确认配置和 NavMesh。正式剧情开场已有 P0 草稿（`day1.story`，节拍表见 [Day1_BeatSheet.md](Day1_BeatSheet.md)）。
 - Start 和 Restart 共用新一轮 Day 1 入口。重新载入 NPC 场景会生成新一轮黑板、状态、任务历史及触发缓存。沿用存档保护策略，保留已有剧情文件和永久解锁数据，且对新一轮入口跳过自动读档。Finale 死亡检查点重试仍在 Finale 内处理。
 - 完整 Start、Restart 和日程巡游依赖上述场景点位，APK 依赖 Build Profile 注册。代码中的重复加载入口已接通，三种模式转换、巡游和 Quest 表现须实测验收。
 

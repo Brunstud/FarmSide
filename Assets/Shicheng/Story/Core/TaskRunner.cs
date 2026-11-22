@@ -45,6 +45,23 @@ namespace FarmSide.Story
         /// <summary>P3a: reward log for the reward step (set by the Director; null = plain add).</summary>
         public RewardBook Rewards { get; set; }
 
+        /// <summary>
+        /// R1: flowing time inside this run (free_time / clock flow until=), kept across a pause and dropped when the run
+        /// starts, finishes or is aborted (see the ClockWindow class).
+        /// </summary>
+        public ClockWindow ClockWindow { get; set; }
+
+        /// <summary>R1: true while this run has a window that should make the clock flow.</summary>
+        public bool ClockWindowFlowing => ClockWindow != null && ClockWindow.Flowing;
+
+        void DropClockWindow()
+        {
+            if (ClockWindow == null) return;
+            ClockWindow.Closed = true;
+            ClockWindow = null;
+            if (ctx.Board.GetString(FreeTime.ActiveKey).Length > 0) ctx.Board.SetSystem(FreeTime.ActiveKey, StoryValue.From(""));
+        }
+
         /// <summary>Task library used by call (replaced on hot reload).</summary>
         public StoryLibrary Library
         {
@@ -79,6 +96,12 @@ namespace FarmSide.Story
 
         /// <summary>Why the current step is waiting (null when not waiting).</summary>
         public string WaitReason => entered ? ctx.WaitReason : null;
+
+        /// <summary>P0 wrap-up (debug panel): the running step's context (null when no step is entered).</summary>
+        public StepContext CurrentContext => entered ? ctx : null;
+
+        /// <summary>P0 wrap-up (debug panel): number of step entries so far (tells a re-entered step from the last visit).</summary>
+        public int EnterCount { get; private set; }
 
         public INpcActor Actor => ctx.Actor;
         public Blackboard Board => ctx.Board;
@@ -116,6 +139,7 @@ namespace FarmSide.Story
             if (task == null) throw new ArgumentNullException(nameof(task));
             if (IsActive) Abort();
             PausePending = false;
+            DropClockWindow();
             stack.Clear();
             pendingSignals.Clear();
             ClearBuffer();
@@ -257,6 +281,7 @@ namespace FarmSide.Story
             if (!IsActive) return;
             PausePending = false;
             ExitCurrent(true);
+            DropClockWindow();
             stack.Clear();
             pendingSignals.Clear();
             ClearBuffer();
@@ -309,6 +334,7 @@ namespace FarmSide.Story
                     current = top.Task.Steps[top.Index];
                     ctx.Reset();
                     entered = true;
+                    EnterCount++;
                     if (!current.IsControlFlow) StoryLog.Info($"[Story] {Describe(top)}");
                     StepEntered?.Invoke(current);
                     status = SafeEnter(current);
@@ -384,6 +410,7 @@ namespace FarmSide.Story
             PausePending = false;
             entered = false;
             current = null;
+            DropClockWindow();
             State = RunnerState.Finished;
             StoryLog.Info($"[Story] task '{Task.Id}' finished");
             TaskEnded?.Invoke(Task, RunnerState.Finished);

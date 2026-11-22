@@ -1,9 +1,9 @@
 # FarmSide · 栗子（Kuri）状态系统设计
 
-> 版本：v1.1（2026-11-21，根据剧情总脉络 v0.2 修订） · 负责人：Shicheng
+> 版本：v1.2（2026-11-21，P1-a 补丁：affection 跨周目保留、可疑区域改为 StoryZones、关键道具自动识别、对话距离） · 负责人：Shicheng
 > 依据：[KuriCharacterBible.md](KuriCharacterBible.md) V1.0（第 8 章「不服从容忍度与 Stats」、第 23 章「三层导演」）
 > 用途：这是 NPC 的**行为由什么决定、数值怎么算、怎样调整手感**的唯一依据。Reaction、查看玩家的系统、危险茶、追逐战 1 和结局 B 的行为都由本文的状态驱动。
-> 状态：**设计已定稿，代码待迁移**。现有代码仍是旧的 8 个状态：energy / hunger / trust / suspicion / longing / mood / detection / mask_crack。迁移方案见第 9 节。
+> 状态：**已实现（P1-a，2026-11-21；P1-a 补丁同日）**。代码：`Story/Core/NpcState.cs`（状态模型）、`Story/Core/DailyRoutine.cs`（日常）、`Story/Identity/`（身份），接线在 `Story/Runtime/NpcDirector.cs`。标注 🅿2 的部分（找人和查看、尾随、闪现、危险茶、"嗯？"表现、委托系统）是 P2。实现中的取舍和偏差见第 10 节。
 
 ---
 
@@ -37,7 +37,7 @@
 |---|---|---|---|---|
 | `energy` | 体力 | 0–100 | 升降 | Routine：睡觉 |
 | `hunger` | 饥饿 | 0–100 | 升降 | Routine：做饭、吃饭 |
-| `affection` | 对**这一位** Sunshine 的感情深度 | 0–100 | 只升 | 台词变体、表情、亲密小动作 |
+| `affection` | 她对 Sunshine 的感情深度（**整次运行累积**，换身份不重置） | 0–100 | 只升 | 台词变体、表情、亲密小动作、对话距离 |
 | `trust` | 玩家在日常里**靠不靠谱** | 0–100 | 只升 | 查看频率 |
 | `suspicion` | 她**记住了**多少可疑行为 | 0–100 | 只升 | 查看频率、审视态度、control 的输入 |
 | `detection` | 她**此刻**正在察觉的进度 | 0–100 | 快升快降 | 把"看见"转换成 suspicion |
@@ -49,7 +49,7 @@
 
 ## 3. 每个状态的详细规则
 
-所有速率按**真实秒**计算，可在 `NpcStatsConfig` 中调整。括号里是默认值。
+所有速率按**真实秒**计算（体力例外：按游戏小时），可在 `NpcStatsConfig` 中调整。括号里是默认值。
 
 ### 3.1 energy（体力）
 - **初始值**：90。
@@ -71,8 +71,12 @@
 - **规则**：hunger > 70 时插入"做饭 → 吃饭"。**22:00 到 05:00 之间不做饭**，再饿也不做。白天任何时间都可以做。
 
 ### 3.3 affection（感情深度）
-- **回答的问题**：她有多喜欢**这一位** Sunshine？
-- **初始值**：30（第一位，即 #5）。
+- **回答的问题**：她有多喜欢 Sunshine？（P1-a 补丁：不再按"这一位"清零，而是整次运行累积。）
+- **初始值**：每次**启动游戏**时为 **20**。
+- **整次运行只增不减**：死亡换身份、Restart、进入 Farm Life、结局 B 都**不重置**，保持当前值；其他状态照旧按规则重置（第 6 节）。
+- **不写入磁盘**：退出游戏后回到 20。StorySave 里保存的 affection 在读档时取 **max(内存值, 存档值)**，读档不会让它变低。
+- **上限** 100。
+- **以后的"减少"**：代码里预留了 `IAffectionPolicy`（`NpcStateModel.AffectionPolicy`，默认 `GrowOnlyAffectionPolicy`），现在**不实现**任何减少。
 - **上升来源**：
 
 | 来源 | 增量 | 说明 |
@@ -87,7 +91,7 @@
   - 台词变体（同一句话分温/暖/亲三档）、微表情、亲密小动作：准备第二只茶杯、哼歌、主动靠近。
   - 作为 anxiety 的输入。
 - **门槛**：34 = 熟悉，67 = 亲密。
-- **结局 B 锁定**：进入结局 B 时 affection **冻结**。之后自由生活里她的行为模板由这个锁定值决定。
+- **结局 B**：结局 B 的自由生活里 affection 不变；之后**只能在 Farm Life 里继续增加**，没有任何减少（P1-a 补丁）。
 
 ### 3.4 trust（可靠度）
 - **回答的问题**：你答应的事，靠不靠得住？
@@ -114,10 +118,13 @@
 
 | 被发现的行为 | 增量 |
 |---|---|
-| 出现在她**从没带你去过**的地方：书房 | +10 |
-| 出现在她**从没带你去过**的地方：地下室 | +20 |
+| 出现在她**从没带你去过**的地方：书房（StoryZone `study`） | +10 |
+| 出现在她**从没带你去过**的地方：地下室（StoryZone `basement`） | +20 |
 | 拿着关键道具：手镜（Day 3 起）、保险丝、书房钥匙、正门钥匙、旧门钥匙 | +10 |
 | 动门、撬门 | +15 |
+
+- **地点**（P1-a 补丁）：读取 `Shicheng_NPC/StoryZones` 下勾了「禁区」的 StoryZone，增量 = 该区域的 `severity`。判定点是玩家**头显相机的世界位置**是否在区域的三维盒子里（含 Y），进出防抖 0.3 s。不再按 AreaTrigger 的名字猜（`forbidden_*`、`study_room` 等已删除）。见 StoryPoints.md「StoryZones」。
+- **道具**（P1-a 补丁）：NpcDirector 每帧读取玩家所有 XR 交互器（XR Origin 下，不含 Socket）当前 select 的物体，用 ItemCatalog 识别 itemId，自动维护 `held.<itemId>` 并发 `item_pickup:<id>` / `item_drop:<id>`（来源 System；`held.<id>` 已经是同样的值时不重复发，所以和队友的信号去重）。增量放在 `NpcStatsConfig.suspiciousItems`，`fromDay` 表示从第几天起算可疑（手镜 = 3）。
 
 - **剧情直接写入**：D2 深夜回场时，她在走廊看到你 +5，在书房看到你 +25（见总脉络 D2-08）。
 - **下降**：无。
@@ -202,6 +209,14 @@ mood = 50 + 0.3·(affection − 50) + 0.2·(trust − suspicion)
 
 两者都会触发一次"她来找你"，**怎么来**由 control 决定，**说什么**由 affection 决定。就算尾随被发现，她也照样开心地打招呼、聊天。
 
+**对话距离**（P1-a 补丁，已实现）：她走到你面前停下的距离由 affection 和 control 共同决定：
+
+```
+d = 2.0 − 0.6·(affection/100) − 0.4·max(0, control − 40)/60，限制在 [1.0, 2.0] m
+```
+
+越喜欢越靠近；control 超过 40 后会站得更近，并且**更正面**：走向玩家视线正前方的位置（正面程度 = max(0, control − 40)/60，0 = 从哪边来就停在哪边，1 = 正对你的脸）。参数在 NpcStatsConfig，F1 面板显示当前 d 和正面程度。
+
 ### 4.1 频率
 
 ```
@@ -241,8 +256,10 @@ mood = 50 + 0.3·(affection − 50) + 0.2·(trust − suspicion)
 | Day 3 起（自由） | 全部启用：找人、查看、control 解锁、任务板、危险茶 |
 | 追逐战 1 | suspicion 和 control 冻结；anxiety 决定她的速度（×0.9 / ×1.0 / ×1.1）和喊叫 |
 | 终局入口 | anxiety 决定哭戏强度 |
-| 结局 B 自由生活 | **affection 锁定**；trust = 100、suspicion = 0、control = 0；detection 不计；anxiety 不再使用；energy、hunger、mood 正常运行 |
-| Sandbox / Farm Life | 同结局 B 的设定值，但 affection 正常增长：trust 拉满，suspicion、control 为 0，detection 关闭，anxiety 不用；energy、hunger、affection、mood 有效 |
+| 结局 B 自由生活 | affection 在这段自由生活里**不变**（不增也不减）；trust = 100、suspicion = 0、control = 0；detection 不计；anxiety 不再使用；energy、hunger、mood 正常运行 |
+| Sandbox / Farm Life | 同结局 B 的设定值，但 affection 正常增长：trust 拉满，suspicion、control 为 0，detection 关闭，anxiety 不用；energy、hunger、affection、mood 有效。**结局 B 之后 affection 只在这里继续增加** |
+
+**affection 跨阶段**（P1-a 补丁）：以上所有阶段之间（包括 Restart、进入 Farm Life、结局 B），affection 都保持当前值，只增不减；只有重新启动游戏才回到 20。
 
 ## 6. 身份更替时的重置
 
@@ -250,7 +267,7 @@ mood = 50 + 0.3·(affection − 50) + 0.2·(trust − suspicion)
 
 | 状态 | 换身份后 |
 |---|---|
-| affection | 重置为 30，她面对的是"新的人" |
+| affection | **保持**（P1-a 补丁：整次运行只增不减，见 3.3） |
 | trust | 前一位的起点 − 10（最低 30） |
 | suspicion、detection | 0 |
 | control | 重置为**下限**。每次被危险茶杀死，下限提高 20，所以她一轮比一轮更早出手 |
@@ -265,7 +282,9 @@ mood = 50 + 0.3·(affection − 50) + 0.2·(trust − suspicion)
 | 太容易被发现 | detection 的上升速率、距离衰减、50 时的警告 |
 | 危险茶来得太快 | control 的积分系数 k、suspicion 的起算阈值 30 |
 | 追逐战 1 太难 / 太简单 | anxiety 三档对应的速度倍率 |
-| 好感涨得太慢 | 剧情节拍的 reward 数值、喜好食物的加成 |
+| 好感涨得太慢 | 剧情节拍的 reward 数值、喜好食物的加成、启动时的初始值 `affection`（20） |
+| 她站得太远 / 太近 | 对话距离 `talkDistance` 2.0、`talkDistanceMin` 1.0、`talkAffectionShrink` 0.6、`talkControlShrink` 0.4、`talkControlFrom` 40 |
+| 区域进出太敏感 | `zoneHysteresis`（0.3 s） |
 | 夜里潜行窗口太短 | 最晚睡觉 / 起床的时间 |
 
 ## 8. 调试与展示
@@ -275,7 +294,7 @@ mood = 50 + 0.3·(affection − 50) + 0.2·(trust − suspicion)
   - 在 Sandbox 用 `[` `]` 调整 suspicion，可以看到查看频率和方式的变化。
   - 把 control 调到 60、80、100，分别演示跟随、闪现、危险茶。
 
-## 9. 从旧状态迁移
+## 9. 从旧状态迁移（✅ P1-a 已完成）
 
 | 旧 | 新 | 处理 |
 |---|---|---|
@@ -296,3 +315,28 @@ mood = 50 + 0.3·(affection − 50) + 0.2·(trust − suspicion)
 - 调试面板
 - StorySave（版本号 +1，兼容旧档）
 - EditMode 测试
+
+---
+
+## 10. 实现说明与偏差（P1-a，2026-11-21）
+
+已实现：第 3 节全部规则（3.4 的委托任务只提供接口）、第 5 节的阶段、第 6 节的身份更替、第 8 节的调试面板（查看倒计时除外）、第 9 节的迁移。
+
+| 条目 | 实现 | 与设计的差别 / 说明 |
+| --- | --- | --- |
+| 阶段判定 | `StatPhase`：Story（正式剧情 Day 1–2）/ Free（`mode.free`，Day 3 起）/ Settled（Farm Life、Sandbox）/ EndingB（结局 B 交还 NPC 之后） | 追逐战 1 的冻结（suspicion、control）是 P3，现在没有单独的阶段 |
+| 体力 | 按游戏小时：GameClock 每帧走过的小时数 × 活动的 `energy_per_game_hour`（走路 / 无活动 −5，睡 +11） | 时钟**跳转**（入睡转场、剧情 `clock jump`）时不按当时的活动算，而按睡眠规则每 0.25 h 一步模拟。时钟不走时体力不变（Day 1–2 的 Fixed 时间里只在跳时间时变化） |
+| 睡眠硬规则 | 状态模型给出 `WantsSleep`，日常跟随 | 01:00–08:00 内睡足（≥ 90）起床后，同一晚不再被 01:00 规则拉回去睡；"到 08:00 必起"判定为时钟**经过** 08:00（所以白天小睡只会在 ≥ 90 时醒） |
+| 饥饿 | 按真实秒 +0.03/s | 时钟跳转不增加饥饿 |
+| affection 被动增长 | 她在做活动（不含睡觉、不在走路）且玩家 3 m 内 +0.02/s | 只在 Free / Settled；Day 1–2 只有剧情写入；rewards.csv 也只在 Day 3 起和 Farm Life / Sandbox 生效 |
+| anxiety | 共处 = 她看得见玩家（视野射线）且玩家视锥（±55°）里有她、距离 ≤ 6 m；或剧情层正在运行任务 | **Day 1–2 也积累**（第 5 节没有禁止；否则追逐战 1 前几乎都是低档）。互相可见只做一次射线（她→玩家），视线是对称的 |
+| detection | 可疑行为 = 在禁区 StoryZone 里（P1-a 补丁：`study`、`basement`，三维盒子、头显位置判定）、拿着关键道具（`suspiciousItems`，XR 选中物自动识别；手镜 Day 3 起）、动门后 4 s 内 | 同时有多种行为时写入**最重的一项**，不累加。"她从没带你去过"现在用禁区表示（没有"带去过"的记录），需要时再加 |
+| detection 50 | 发 `kuri:hm`，回到 0 才会再次发 | 表现是 P2 |
+| detection 100 | 按行为写 suspicion，发 `story:caught`，归零 | 旧的"被抓 trust −10 / suspicion +30"（rewards.csv `story:caught` 行）删除 |
+| control | 积分 + 下限；`control_tier` 0–5 | 等级行为是 P2。对话距离（P1-a 补丁）按第 4 节公式由 affection 和 control 决定，control > 40 时还会走到玩家正前方 |
+| 只升的状态 | 脚本往下写被忽略并警告；调试面板可以强制 | 存档读取、身份更替也是强制写入 |
+| mood | 实时公式，不平滑 | 旧的"冷脸"（suspicion ≥ 40）和面具裂缝表情闪烁删除；保留 `env:flicker`（suspicion ≥ 70）和 `story:suspicion_max` 两个旧信号，场景可能已订阅 |
+| 存档 | StorySave 版本 2：8 个状态 + control 下限 + 身份（种子、历任名字、死亡记录） | 版本 1 存档：longing / mask_crack / mood 丢弃并警告；缺少的新状态取当前身份的默认值；文件里完全没有状态时不改动 |
+| 调试 | F1：8 个状态条 + mood、P 值、control 等级名、阶段、身份、是否想睡；Story Signal Panel「状态」区：每个状态一个滑条、模拟死亡 Tea / Chase1 / Finale | 查看倒计时是 P2 |
+| affection（P1-a 补丁） | 启动时 20；`AffectionMemory.Run`（进程内静态）记住整次运行的值，NpcDirector 创建状态模型时取 max(初始值, 记忆值)；换身份不重置；读档取 max(内存, 存档) | 不写磁盘；`IAffectionPolicy` 预留"减少"，现在只增不减。结局 B 自由生活里不变 |
+| 区域 / 道具（P1-a 补丁） | StoryZones（Shicheng_NPC/StoryZones）、XR 交互器的 select 物 + ItemCatalog | `player.in.<zoneId>` 只读、不存档；`held.*` 仍由 item_pickup / item_drop 信号写入（系统自己发，和队友的信号去重） |

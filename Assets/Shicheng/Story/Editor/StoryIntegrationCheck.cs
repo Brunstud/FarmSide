@@ -25,8 +25,9 @@ namespace FarmSide.Story.EditorTools
         /// <summary>Signals the NPC state model listens to (raised by teammates' systems).</summary>
         static readonly (string Pattern, string Meaning, string Owner)[] StateInputs =
         {
-            ("enter:<areaId> / exit:<areaId>", "玩家进入 / 离开区域（forbidden_* 禁区、exit_* 出口）", "AreaTrigger（场景作者放置）"),
-            ("item_pickup:<itemId> / item_drop:<itemId>", "拿起 / 放下物品（knife / cellar_key / matches / lockpick 为可疑物）", "交互 / 物品系统"),
+            ("enter:<zoneId> / exit:<zoneId>", "玩家进入 / 离开 StoryZone（study、basement 为禁区；bedroom）", "Shicheng（StoryZones，自动发出）"),
+            ("enter:<areaId> / exit:<areaId>", "其他区域（exit_* 出口等）", "AreaTrigger（场景作者放置）"),
+            ("item_pickup:<itemId> / item_drop:<itemId>", "拿起 / 放下物品（hand_mirror（Day 3 起）/ fuse / study_key / gate_key / old_door_key 为可疑物）", "Shicheng 自动识别 XR 选中物（ItemCatalog）；队友发同名信号会去重"),
             ("door_tamper:<doorId>", "擅自开 / 撬门", "门交互"),
             ("noise", "制造噪音", "交互 / 物理"),
             ("gift:<itemId>", "把物品交给 NPC（react_gift，暂不加分，待手部交互完成）", "交互系统"),
@@ -36,7 +37,8 @@ namespace FarmSide.Story.EditorTools
         static readonly (string Signal, string Meaning)[] StateOutputs =
         {
             ("env:flicker", "suspicion ≥ 70，每 20 s 一次：场景实现灯光闪烁"),
-            ("story:caught", "detection 到 100：被抓"),
+            ("story:caught", "detection 到 100：被抓（P1：按行为写入 suspicion）"),
+            ("kuri:hm", "P1：detection 到 50：她「嗯？」一声（表现在 P2）"),
             ("story:suspicion_max", "suspicion 到 100"),
             ("task_done:<剧情/反应任务 id>", "剧情 / 反应任务正常结束（Director 自动发出）"),
         };
@@ -102,7 +104,7 @@ namespace FarmSide.Story.EditorTools
             // Signals the NPC itself produces (so they are not asked from teammates).
             var emitted = new SortedDictionary<string, Need>(StringComparer.Ordinal);
             foreach (var r in refs.SignalsEmitted) AddNeed(emitted, r.Id, $"{r.File}:{r.Line}");
-            var internalSignals = new List<string> { "env:flicker", "story:caught", "story:suspicion_max" };
+            var internalSignals = new List<string> { "env:flicker", "story:caught", "story:suspicion_max", "kuri:hm" };
             foreach (var t in lib.Tasks)
                 if (t.Priority != TaskPriority.Routine) internalSignals.Add("task_done:" + t.Id);
             internalSignals.AddRange(emitted.Keys);
@@ -123,6 +125,7 @@ namespace FarmSide.Story.EditorTools
             // ---- what the loaded scenes have
             var scenePoints = new Dictionary<string, string>(StringComparer.Ordinal);
             var sceneAreas = new Dictionary<string, string>(StringComparer.Ordinal);
+            var sceneZones = new Dictionary<string, string>(StringComparer.Ordinal);
             var sceneNames = new List<string>();
             var areaProblems = new List<string>();
             for (int i = 0; i < SceneManager.sceneCount; i++)
@@ -134,6 +137,12 @@ namespace FarmSide.Story.EditorTools
                 {
                     foreach (var p in root.GetComponentsInChildren<NPCPoint>(true))
                         if (!string.IsNullOrEmpty(p.id)) scenePoints[p.id] = scene.name;
+                    foreach (var z in root.GetComponentsInChildren<StoryZone>(true))
+                        if (!string.IsNullOrWhiteSpace(z.ZoneId))
+                        {
+                            sceneZones[z.ZoneId.Trim()] = scene.name;
+                            sceneAreas[z.ZoneId.Trim()] = scene.name + " (StoryZone)";
+                        }
                     foreach (var a in root.GetComponentsInChildren<AreaTrigger>(true))
                     {
                         if (string.IsNullOrEmpty(a.areaId)) { areaProblems.Add($"{scene.name}/{a.name}: AreaTrigger 没有 areaId"); continue; }
@@ -163,8 +172,9 @@ namespace FarmSide.Story.EditorTools
                 }
             }
 
-            // ---- forbidden_ / exit_ coverage
-            bool hasForbidden = sceneAreas.Keys.Any(a => a.StartsWith(settings.forbiddenPrefix, StringComparison.Ordinal));
+            // ---- StoryZones (P1-a patch) / exit_ coverage
+            var missingZones = StoryZoneCatalog.Defaults.Select(z => z.id).Where(id => !sceneZones.ContainsKey(id)).ToList();
+            bool hasForbidden = missingZones.Count == 0;
             bool hasExit = sceneAreas.Keys.Any(a => a.StartsWith(settings.exitPrefix, StringComparison.Ordinal));
 
             // ---- report
@@ -186,7 +196,7 @@ namespace FarmSide.Story.EditorTools
 
             md.Append("\n## 2. 区域（AreaTrigger，areaId；Collider 勾 Is Trigger；只对 Player 标签生效）\n\n");
             md.Append($"| 状态 | 要求 | 说明 |\n|---|---|---|\n");
-            md.Append($"| {(hasForbidden ? "✅" : "❌ 缺失")} | 至少一个 `{settings.forbiddenPrefix}*` | 禁区（例如 forbidden_cellar）：进入 suspicion +15，被她看见会累积 detection |\n");
+            md.Append($"| {(hasForbidden ? "✅" : "❌ 缺失 " + string.Join("、", missingZones))} | StoryZones（Shicheng_NPC/StoryZones：{string.Join("、", StoryZoneCatalog.Defaults.Select(z => z.id))}） | 3D 盒子，按头显位置判定；禁区被她看见会累积 detection（study +10、basement +20）。FarmSide/Tools/Build/NPC/Setup Story Zones |\n");
             md.Append($"| {(hasExit ? "✅" : "❌ 缺失")} | 至少一个 `{settings.exitPrefix}*` | 出口附近（例如 exit_gate）：near_exit 标志 |\n");
             foreach (var a in areas.Values)
             {
@@ -235,7 +245,7 @@ namespace FarmSide.Story.EditorTools
             if (missingPoints > 0) Debug.LogWarning("[Story] missing NPCPoint(s): " + string.Join(", ", points.Keys.Where(p => !scenePoints.ContainsKey(p))));
             if (missingAreas > 0)
                 Debug.LogWarning("[Story] missing area(s): " + string.Join(", ", areas.Keys.Where(a => !sceneAreas.ContainsKey(a))
-                    .Concat(hasForbidden ? new string[0] : new[] { settings.forbiddenPrefix + "*" })
+                    .Concat(missingZones.Select(z => "StoryZone " + z))
                     .Concat(hasExit ? new string[0] : new[] { settings.exitPrefix + "*" })));
             if (!playerOk) Debug.LogWarning("[Story] player: " + playerReport);
             foreach (var p in areaProblems) Debug.LogWarning("[Story] area: " + p);
