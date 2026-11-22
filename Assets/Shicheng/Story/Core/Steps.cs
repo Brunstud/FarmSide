@@ -82,9 +82,13 @@ namespace FarmSide.Story.Steps
         /// <summary>R2-P1: "optional" — skip the walk (she stays where she is) when the point is not placed yet
         /// (<see cref="IPointQuery"/>; bodies without it always walk).</summary>
         public bool Optional;
+        /// <summary>P0-02: system key (read-only, not saved): the last goto was skipped because the point was missing or unreachable,
+        /// so a script can skip the performance that belongs to that place (e.g. feeding the sheep) instead of doing it where she stands.</summary>
+        public const string FailedKey = "goto.failed";
 
         public override StepStatus Enter(StepContext c)
         {
+            c.Board.SetSystem(FailedKey, StoryValue.From(false));
             if (Optional && c.Actor is IPointQuery points && !points.IsPointPlaced(PointId))
             {
                 StoryLog.Info($"[Story] {Location} goto {PointId} optional: the point is not placed yet; she stays where she is.");
@@ -99,7 +103,9 @@ namespace FarmSide.Story.Steps
         public override StepStatus Tick(StepContext c)
         {
             if (SightWatch.Fire(c, this, OnSee)) return StepStatus.Done;
-            return MoveWait.Tick(c, this, (Run ? "running to " : "walking to ") + PointId + (OnSee != null ? " (watching for the player)" : ""));
+            var st = MoveWait.Tick(c, this, (Run ? "running to " : "walking to ") + PointId + (OnSee != null ? " (watching for the player)" : ""));
+            if (st == StepStatus.Done && c.Actor.MoveStatus != MoveStatus.Arrived) c.Board.SetSystem(FailedKey, StoryValue.From(true));
+            return st;
         }
 
         public override void Exit(StepContext c, bool interrupted)

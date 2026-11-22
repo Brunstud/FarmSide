@@ -311,6 +311,7 @@ namespace FarmSide.Story.Runtime
             if (config == null) Debug.LogWarning("[Story] NpcDirector: no NpcStatsConfig assigned, using defaults.", this);
             // D3-A (D-02): the one flow speed (free_time, stargazing, clock flow, Day 3+ free mode).
             if (Settings.freeClockMinPerSec > 0f) StoryClock.FlowMinutesPerSecond = Settings.freeClockMinPerSec;
+            DialoguePacing.Current = Settings.dialoguePacing ?? new DialoguePacing();
 
             // Scripts, lines, routine tables, rewards
             var content = BuildContent(false);
@@ -867,6 +868,7 @@ namespace FarmSide.Story.Runtime
             bool speaking = actor.IsSpeakingNow || (actor.linePlayer != null && actor.linePlayer.IsPlaying);
             Face.Tick(State, speaking, Time.time);
 
+            if (Settings.dialoguePacing != null) DialoguePacing.Current = Settings.dialoguePacing;   // H: live Inspector edits
             Core.Bedtime.DrowsySeconds = Settings.bedtimeDrowsySeconds;   // R2-P1: tunable in NpcStatsConfig > Bedtime
             Core.Bedtime.SleepSeconds = Settings.bedtimeSleepSeconds;
             Core.AutoRunStory = autoRunStory && (!managedFarmSession || farmStoryStarted);

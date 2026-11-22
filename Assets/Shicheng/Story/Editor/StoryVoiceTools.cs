@@ -211,11 +211,12 @@ namespace FarmSide.Story.EditorTools
 
     /// <summary>
     /// P3a: import settings for voice clips in Assets/Shicheng/Story/Resources/StoryAudio:
-    /// Force To Mono, Vorbis quality 0.7, Decompress On Load, Preload Audio Data.
+    /// Quest friendly (H Part 2): Force To Mono, Vorbis quality 0.5, no Load In Background, Preload Audio Data.
+    /// Decompress On Load (not Compressed In Memory) on purpose: LipSyncDriver reads the samples with AudioClip.GetData every frame.
     /// </summary>
     public class StoryAudioPostprocessor : AssetPostprocessor
     {
-        public override uint GetVersion() => 1;
+        public override uint GetVersion() => 2;
 
         void OnPreprocessAudio()
         {
@@ -226,9 +227,10 @@ namespace FarmSide.Story.EditorTools
             var s = importer.defaultSampleSettings;
             s.loadType = AudioClipLoadType.DecompressOnLoad;
             s.compressionFormat = AudioCompressionFormat.Vorbis;
-            s.quality = 0.7f;
+            s.quality = 0.5f;
             s.preloadAudioData = true;
             importer.defaultSampleSettings = s;
+            importer.loadInBackground = false;
         }
     }
 }

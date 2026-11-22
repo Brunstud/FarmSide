@@ -306,7 +306,7 @@ task d1_tea once when d1.afternoon_done and !d1.tea_done
   wait 1.5
   say L_d1_tea_taste "[surprised]…Oh! This is lovely." tone="genuinely moved, soft"   # ……噢！真好喝。
   say L_d1_tea_honey "[shy]Honey would make it perfect — but this is perfect too." tone="tender, smiling"   # 加点蜂蜜就完美了——不过这样也很完美。（喜好伏笔 2）
-  wait 3
+  wait 1.8
   reward affection 12
   # 把杯子放回桌上，起身
   release
@@ -321,24 +321,24 @@ end
 line L_d1_graves_friends "[sad]…Friends. Good friends." tone="quiet, a little evasive"   # ……朋友。很好的朋友。（看向 #1–#3 的墓）
 line L_d1_graves_sora "[sad]She stayed till the very end. She was the kindest person I ever knew." tone="warm, quietly grieving"   # 她一直陪到了最后。她是我认识的最善良的人。（Sora 的墓，重要伏笔）
 
+# P2-09: two short walking lines per long route (lead chat=<prefix>); the lead step pauses them while the player lags
+line L_d1_talk_graves_farm "[think]The farm's quiet in the evenings. I never get tired of it." tone="soft, content"   # 傍晚的农场很安静。我怎么也看不腻。
+line L_d1_talk_graves_land "[shy]This land has been good to my family. I'd like to be good to it too." tone="warm, a little shy"   # 这片土地一直善待我的家人。我也想好好待它。
+
 task d1_graves once when d1.tea_done and !d1.graves_done
   clock jump 19.5
-  lead cemetery else=L_d1_lead_wait catchup=L_d1_lead_back
+  lead cemetery chat=L_d1_talk_graves_ else=L_d1_lead_wait catchup=L_d1_lead_back
   # cemetery 的蓝轴朝向 grave_memory（face 只支持 NPCPoint）
   goto cemetery
-  # 待 B2：跪姿（先站着），整理花
-  anim kneel
-  act tend_graves 6
-  wait 3
+  # P1-03: no extra "look at the grave" state in Day 1 (the generic tend_graves activity stays for the Day 3+ routine); straight to the talk
   say L_d1_graves_family "[think]My family's been on this farm for a long, long time. I'm the only one left to look after it." tone="steady, quietly proud"   # 我的家人在这座农场生活了很久很久。现在只剩我来照顾它了。
-  wait 4
+  wait 2.4
   say L_d1_graves_alone "[sad]I like coming here. It makes me feel less alone." tone="soft, wistful"   # 我喜欢来这里。这让我觉得没那么孤单。
-  wait 6
-  anim stand
+  wait 3.6
   face player
   look player
   say L_d1_graves_today "[shy]But I'm not sad. Not today. Today I have you." tone="gentle, warm"   # 但我不难过。今天不会。今天有你在。
-  wait 2
+  wait 1.2
   say L_d1_graves_glad "[joy]I'm really glad you're here, Sunshine." tone="sincere, tender"   # 有你在这里，我真的很开心，Sunshine。
   reward affection 10
   set d1.graves_done true
@@ -349,12 +349,17 @@ end
 line L_d1_stars_come "[shy]There's room right here next to me~" tone="soft, inviting"   # 我旁边还有位置哦~
 line L_d1_stars_look "[shy]Look up… the sky's lovely tonight~" tone="soft, inviting, hushed"   # 抬头看看……今晚的天空很美~
 
+line L_d1_talk_stars_night "[shy]The stars are best on a night like this. Clear and close." tone="hushed, happy"   # 这样的夜晚星星最好看。又清楚，又近。
+line L_d1_talk_stars_like "[joy]I hope you like it here. I like the farm most at night." tone="warm, hopeful"   # 希望你喜欢这里。我最喜欢夜里的农场。
+
 task d1_stars once when d1.graves_done and !d1.stars_done
   clock jump 21
   face player
   say L_d1_stars_follow "[shy]One more place. It's my favourite." tone="hushed, excited"   # 还有一个地方。是我最喜欢的。
-  lead house_back else=L_d1_lead_wait catchup=L_d1_lead_back
-  lead stargazing_kuri else=L_d1_lead_wait catchup=L_d1_lead_back
+  # P1-06: round the back of the house via two waypoints (no stop, no idle, no lines); house_back is no longer a stop on this route
+  lead house_rear_right via chat=L_d1_talk_stars_ else=L_d1_lead_wait catchup=L_d1_lead_back
+  lead house_rear_left via chat=L_d1_talk_stars_ else=L_d1_lead_wait catchup=L_d1_lead_back
+  lead stargazing_kuri chat=L_d1_talk_stars_ else=L_d1_lead_wait catchup=L_d1_lead_back
   # 蓝轴是她躺下后头部的朝向；拍拍身边的草地（动作待补充）
   pose lie at=stargazing_kuri
   say L_d1_stars_lie "[shy]Lie down with me?" tone="soft, inviting, a little shy"   # 和我一起躺下吧？
@@ -367,19 +372,19 @@ task d1_stars once when d1.graves_done and !d1.stars_done
   # 到了就停住，对话照常说完。3 分钟/秒下 21:00→03:00 约 120 秒；校验器按每词 0.4 s + wait 估算，超过 110 秒给警告（该缩短台词 / 停顿了）。
   # 现状：台词 + 停顿估算约 90 秒（R2-P1 的长停顿）；R1 的停顿 5/6/6/5/6/3 秒约 47 秒。
   clock flow until=3
-  wait 8
+  wait 4.8
   say L_d1_stars_names "[joy]See the bright one, just above the trees? I call it Biscuit. And the tiny one beside it is Crumb." tone="playful, dreamy"   # 看到树梢上那颗最亮的吗？我叫它饼干。旁边那颗小小的叫饼干屑。
-  wait 14
+  wait 8.4
   say L_d1_stars_before "[think]Do you ever feel like you've been somewhere before?" tone="quiet, wondering"   # 你有没有觉得，自己好像来过某个地方？
-  wait 14
+  wait 8.4
   # 哼两句童谣的旋律（第一次出现；待 B2：哼唱音频）
   say L_d1_stars_hum "[shy]Mm-mm, mm-mm-mm… mm-mm…" tone="humming softly, a gentle lullaby"   # （哼童谣）
-  wait 12
+  wait 7.2
   say L_d1_stars_glad "[joy]I'm glad you came." tone="sincere, almost a whisper"   # 我很高兴你来了。
-  wait 14
+  wait 8.4
   # 心声（玩家的内心独白，淡蓝字幕，不配音）
   think L_d1_think_sleepy "…I'm getting sleepy."   # ……我有点困了。
-  wait 12
+  wait 7.2
   # R2-P1：说完就停在当前时刻（不再 clock jump 23）
   clock fixed
   pose stand
@@ -390,15 +395,18 @@ end
 
 # ---------------------------------------------------------------- D1-09 晚安
 
+line L_d1_talk_home_thanks "[shy]Thank you for helping today. It meant a lot." tone="sincere, soft"   # 谢谢你今天帮忙。这对我很重要。
+line L_d1_talk_home_tomorrow "[joy]I hope tomorrow we can do it all again, together." tone="warm, drowsy, hopeful"   # 希望明天我们还能一起做这些。
+
 task d1_goodnight once when d1.stars_done and !d1.goodnight
   # 观星最晚停在 03:00（可能已过午夜）。晚安时只有在 12:00–23:30 之间才跳到 23:30；过了午夜（0–3 点）不跳，否则会向前跳一整天。
   if hour >= 12 and hour < 23.5
     clock jump 23.5
   end
   # 返回路线：stargazing_kuri → stargaze_return（途经点，不停；避免沿屋角贴墙走）→ farmhouse_door（农舍入口，途经点）→ bed_side
-  lead stargaze_return via else=L_d1_lead_wait catchup=L_d1_lead_back
-  lead farmhouse_door via else=L_d1_lead_wait catchup=L_d1_lead_back
-  lead bed_side else=L_d1_lead_wait catchup=L_d1_lead_back
+  lead stargaze_return via chat=L_d1_talk_home_ else=L_d1_lead_wait catchup=L_d1_lead_back
+  lead farmhouse_door via chat=L_d1_talk_home_ else=L_d1_lead_wait catchup=L_d1_lead_back
+  lead bed_side chat=L_d1_talk_home_ else=L_d1_lead_wait catchup=L_d1_lead_back
   face player
   look player
   say L_d1_goodnight "[joy]Sleep well, Sunshine. See you in the morning~" tone="warm, a little sleepy"   # 睡个好觉，Sunshine。明天早上见~

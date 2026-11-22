@@ -1,15 +1,15 @@
 ﻿id,speaker,text,emotion
-L_r_idle_warm,kuri,发什么呆呢？我这里有刚烤好的饼干，要不要？,joy
-L_r_forbid_gentle,kuri,那边不能去哦……地窖里很危险的，回来吧。,surprised
-L_r_forbid_again,kuri,我说过了，那里不可以去。,sad
-L_r_forbid_cold,kuri,……你在那里做什么。出来。,neutral
-L_r_noise,kuri,刚才是什么声音？,surprised
-L_r_longing,kuri,没什么事……就是想看看你在做什么。,shy
-L_r_gift,kuri,给我的吗？谢谢你！,joy
-L_r_gift_close,kuri,你总是记得我喜欢什么……我会好好收着的。,shy
-L_r_caught,kuri,……你在这里做什么？,angry
-L_r_door,kuri,门怎么开着……是你动过吗？,think
-L_r_exit,kuri,别走太远哦，外面天黑得很快的。,sad
+L_r_idle_warm,kuri,"[warm, cheerful] Spacing out? I've got fresh-baked cookies. Want one?",joy
+L_r_forbid_gentle,kuri,"[gentle, worried] You can't go over there… the cellar's dangerous. Come back, okay?",surprised
+L_r_forbid_again,kuri,"[soft, firm, a little hurt] I told you. You can't go in there.",sad
+L_r_forbid_cold,kuri,"[flat, controlled] …What are you doing in there. Come out.",neutral
+L_r_noise,kuri,"[startled, alert] What was that sound?",surprised
+L_r_longing,kuri,"[shy, soft] It's nothing… I just wanted to see what you were up to.",shy
+L_r_gift,kuri,[delighted] For me? Thank you!,joy
+L_r_gift_close,kuri,"[shy, touched] You always remember what I like… I'll keep it safe.",shy
+L_r_caught,kuri,"[cold, sharp] …What are you doing here?",angry
+L_r_door,kuri,"[uneasy, probing] Why is the door open… did you touch it?",think
+L_r_exit,kuri,"[soft, worried] Don't go too far, okay? It gets dark out there fast.",sad
 L_seek_call,kuri,"[calling out from a distance, warm, light] Sunshine~? Over here!",fun
 L_r_morning_after,kuri,"[warm, perfectly calm] Good morning, Sunshine.",joy
 L_r_morning,kuri,"[bright, cheerful] Good morning, Sunshine!",joy

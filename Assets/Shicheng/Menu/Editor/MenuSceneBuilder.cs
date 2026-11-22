@@ -427,8 +427,6 @@ namespace FarmSide.Menu
             var player = stand.gameObject.AddComponent<NpcLinePlayer>();
             player.subtitles = BuildKuriSubtitle(stand, "SubtitleCanvas", config, style, fonts);
             player.subtitlesAlt = BuildKuriSubtitle(stand, "SubtitleCanvasB", config, style, fonts);
-            player.secondsPerChar = 0.066f;
-            player.holdAfterLine = 0.85f;
             player.testText = config.initialWelcome?.text ?? "";
             var head = animator != null && animator.isHuman ? animator.GetBoneTransform(HumanBodyBones.Head) : null;
             var voice = Child(head != null ? head : stand, "Menu Voice");

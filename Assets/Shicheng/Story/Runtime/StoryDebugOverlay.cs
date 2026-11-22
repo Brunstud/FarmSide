@@ -73,6 +73,7 @@ namespace FarmSide.Story.Runtime
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         bool fast;
+        DeskSide.Avatar.LipSyncDriver lipSync;
         bool savedFlowing;
         float savedSpeed;
         GUIStyle style, header;
@@ -318,6 +319,18 @@ namespace FarmSide.Story.Runtime
                     if (r.BufferedSignalCount > 0) sb.Append("\n      <color=#fc6>buffered signals: ").Append(r.BufferedSignalCount).Append("</color>");
                 }
                 sb.Append('\n');
+            }
+
+            // H: voice — current line, clip length, subtitle speed, mouth opening, pacing multiplier.
+            var lp = d.actor != null ? d.actor.linePlayer : null;
+            if (lp != null)
+            {
+                if (lipSync == null && d.actor != null) lipSync = d.actor.GetComponentInChildren<DeskSide.Avatar.LipSyncDriver>(true);
+                float mouth = lipSync != null ? Mathf.Max(lipSync.GetWeight(0), lipSync.GetWeight(4)) : 0f;
+                sb.Append("Voice: ").Append(lp.IsPlaying ? "<b>" + lp.CurrentLineId + "</b>" : "<color=#888>idle</color>")
+                  .Append("  clip ").Append(lp.CurrentAudioSeconds.ToString("0.0")).Append(" s  subs ")
+                  .Append(lp.CurrentCharsPerSecond.ToString("0.0")).Append(" c/s  mouth ").Append(mouth.ToString("0.00"))
+                  .Append("  pace x").Append(DialoguePacing.Current.speed.ToString("0.0#")).Append('\n');
             }
 
             // P3a: clock rules

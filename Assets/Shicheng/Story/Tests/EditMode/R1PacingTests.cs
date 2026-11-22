@@ -242,7 +242,7 @@ namespace FarmSide.Story.Tests
             var r = StartTask(lib, "t", a, board);
             TickAt(r, a, 0);
             CollectionAssert.Contains(a.Log, "approach player 2.5");
-            Assert.AreEqual(NpcGait.Walk, a.Gait, "walks (no run; jog later)");
+            Assert.AreEqual(NpcGait.Jog, a.Gait, "jogs while seeking (P1-05)");
             TickAt(r, a, 3);
             Assert.IsFalse(board.GetBool("done"));
             a.PlayerDistance = 2.7f;

@@ -106,6 +106,13 @@ namespace FarmSide.Story
                             $"audio '{line.Audio}' for line '{line.Id}' not found under Resources (subtitles only)",
                             StorySeverity.Warning));
 
+            // H Part 0: every line the player sees or hears is English; CJK text in a line is a regression (one warning per id).
+            foreach (var line in lib.Lines.All)
+                if (TtsScript.HasCjk(TtsScript.CleanText(line.Text)))
+                    issues.Add(new StoryError(line.File, line.Line,
+                        $"line '{line.Id}' contains Chinese / Japanese / Korean text; player-visible lines must be English (put the original in the note column)",
+                        StorySeverity.Warning));
+
             // R2-P1: a flowing clock window whose talk is estimated to outlast until= (warning: the clock stops there).
             foreach (var est in TalkEstimate.All(lib))
             {

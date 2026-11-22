@@ -67,7 +67,7 @@ namespace FarmSide.Story.Steps
     /// </summary>
     public sealed class LeadStep : Step
     {
-        public const float DefaultNear = 3f, DefaultWait = 6f, DefaultBack = 12f;
+        public const float DefaultNear = 3f, DefaultWait = 5f, DefaultBack = 12f; // P1-04: wait when the player is more than 5 m behind
         public const float CatchUpDistance = 2.5f;
         public const float ChatMinSeconds = 8f, ChatMaxSeconds = 12f;
         public const float WaitElseDelay = 3f, RequireElseDelay = 0.5f;

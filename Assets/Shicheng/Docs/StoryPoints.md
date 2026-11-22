@@ -47,6 +47,8 @@
 | `maze_entrance` | 已序列化，configured=0 | 追逐时的巡航咽喉点 | 正门外、迷宫入口处（Zijian 的室外 NavMesh 上） |
 | `maze_return_gate` | 已序列化，configured=0 | 追逐时的巡航咽喉点 | 迷宫绕回庄园的那扇门的内侧 |
 | `guard_maze_exit` | D3-B 新增（Add Chase Story Points 补缺，初始 (0,0,0)） | 追逐：玩家在庄园外时她在这里守候（迷宫出口） | 迷宫出口外、NavMesh 上，给玩家留出逃跑的余地；蓝轴朝向迷宫出口。不在 29 点主清单里（只给追逐用） |
+| `house_rear_right` | P1-06 新增（Add Chase Story Points 补缺，初始 (0,0,0)） | D1-08 墓地 → 观星路线的**途经点**（经过不停、不转身、不等玩家）：`cemetery` → `house_rear_right` → `house_rear_left` → `stargazing_kuri` | 房屋右后侧，**离墙至少 1.5 m**，NavMesh 上；朝向不重要。不在 29 点主清单里 |
+| `house_rear_left` | P1-06 新增（同上） | 同上（第二个途经点） | 房屋左后侧，离墙至少 1.5 m，NavMesh 上；朝向不重要。不在 29 点主清单里 |
 | `barn` | D3-B 新增（Add Chase Story Points 补缺，初始 (0,0,0)） | 追逐：庄园内巡航候选点（牛棚） | 牛棚门外可以走的地面，NavMesh 上；蓝轴朝向牛棚。不在 29 点主清单里（只给追逐用） |
 
 ## StoryAnchors

@@ -35,24 +35,20 @@ namespace FarmSide.Story.Runtime
         public float arriveTolerance = 0.6f;
         [Tooltip("Not moving and not arrived for this long = stuck (reported as unreachable).")]
         public float stuckSeconds = 4f;
-        [Tooltip("After reaching a point, wait at most this long for the turn toward the point's forward.")]
+        [Tooltip("After reaching a point, wait at most this long for the turn toward the point's forward (capped by NpcStatsConfig > Dialogue Pacing > turnWait).")]
         public float faceSettleSeconds = 2.5f;
         [Tooltip("Re-plan interval (s) while approaching the (moving) player.")]
         public float approachRepath = 0.3f;
-
-        [Header("Lines")]
-        [Tooltip("Duration per character when there is no NpcLinePlayer (log-only fallback).")]
-        public float fallbackSecondsPerChar = 0.12f;
 
         [Header("Activity label")]
         public float labelHeight = 2.05f;
         [Tooltip("Activity name -> label text. Unknown names show the name itself.")]
         public List<ActivityName> activityNames = new List<ActivityName>
         {
-            new ActivityName("water", "浇水"), new ActivityName("cook", "做饭"), new ActivityName("sweep", "扫地"),
-            new ActivityName("feed", "喂食"), new ActivityName("harvest", "收获"), new ActivityName("eat", "吃饭"),
-            new ActivityName("sleep", "睡觉"), new ActivityName("read", "看书"), new ActivityName("wash", "洗衣"),
-            new ActivityName("rest", "休息"), new ActivityName("plant", "播种"), new ActivityName("clean", "打扫"),
+            new ActivityName("water", "Watering"), new ActivityName("cook", "Cooking"), new ActivityName("sweep", "Sweeping"),
+            new ActivityName("feed", "Feeding"), new ActivityName("harvest", "Harvesting"), new ActivityName("eat", "Eating"),
+            new ActivityName("sleep", "Sleeping"), new ActivityName("read", "Reading"), new ActivityName("wash", "Washing"),
+            new ActivityName("rest", "Resting"), new ActivityName("plant", "Planting"), new ActivityName("clean", "Cleaning"),
         };
 
         [Serializable]
@@ -345,7 +341,7 @@ namespace FarmSide.Story.Runtime
                 if (goal == GoalKind.Point && !FacingPoint())
                 {
                     if (reachedAt < 0f) reachedAt = Time.time;
-                    if (Time.time - reachedAt < faceSettleSeconds) { status = MoveStatus.Moving; return; }
+                    if (Time.time - reachedAt < Mathf.Min(faceSettleSeconds, DialoguePacing.Current.turnWait)) { status = MoveStatus.Moving; return; }
                 }
                 Arrive();
                 return;
@@ -503,8 +499,8 @@ namespace FarmSide.Story.Runtime
             }
             else
             {
-                int chars = Mathf.Max(1, TagRegex.Replace(line.Text ?? "", "").Length);
-                fallbackSpeechEnd = Time.time + (clip != null ? clip.length : chars * fallbackSecondsPerChar);
+                string plain = TagRegex.Replace(line.Text ?? "", "");
+                fallbackSpeechEnd = Time.time + (clip != null ? clip.length + DialoguePacing.Current.AudioTail : DialoguePacing.Current.TextSeconds(plain));
             }
             return true;
         }

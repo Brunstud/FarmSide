@@ -327,7 +327,7 @@ namespace FarmSide.Story.Tests
             var issues = StoryValidator.Validate(lib, new[]
             {
                 "bedroom_door", "bed_side", "living_room", "fireplace", "farmhouse_door", "sheep_pen", "sheep_fence", "farm_junction", "farm_field", "stargaze_return",
-                "kitchen_stove", "dining_table", "house_back", "stargazing_kuri", "cemetery", "study_room",
+                "kitchen_stove", "dining_table", "house_back", "house_rear_right", "house_rear_left", "stargazing_kuri", "cemetery", "study_room",
                 "task_board_kuri",   // R2-P1: D1-03 task list (goto ... optional)
             });
             var errors = issues.Where(i => i.IsError).Select(i => i.ToString()).ToList();

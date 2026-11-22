@@ -1533,50 +1533,50 @@
         },
         {
             "id": "L_r_caught",
-            "hash": "d569b69a1e01ea7e",
-            "text": "……你在这里做什么？",
+            "hash": "afbb754ccbe03b7b",
+            "text": "…What are you doing here?",
             "exported": "2026-11-22 16:44"
         },
         {
             "id": "L_r_door",
-            "hash": "7db7b2c4a948ecf8",
-            "text": "门怎么开着……是你动过吗？",
+            "hash": "7f44e2d740ba7459",
+            "text": "Why is the door open… did you touch it?",
             "exported": "2026-11-22 16:44"
         },
         {
             "id": "L_r_exit",
-            "hash": "75f1e2fc2507dccb",
-            "text": "别走太远哦，外面天黑得很快的。",
+            "hash": "226aeba3c135b3b9",
+            "text": "Don't go too far, okay? It gets dark out there fast.",
             "exported": "2026-11-22 16:44"
         },
         {
             "id": "L_r_forbid_again",
-            "hash": "4850c3c337ebb083",
-            "text": "我说过了，那里不可以去。",
+            "hash": "e26a8fb8c01ffa1f",
+            "text": "I told you. You can't go in there.",
             "exported": "2026-11-22 16:44"
         },
         {
             "id": "L_r_forbid_cold",
-            "hash": "205b694290780660",
-            "text": "……你在那里做什么。出来。",
+            "hash": "44417d1d132fb668",
+            "text": "…What are you doing in there. Come out.",
             "exported": "2026-11-22 16:44"
         },
         {
             "id": "L_r_forbid_gentle",
-            "hash": "702ca829a11d753c",
-            "text": "那边不能去哦……地窖里很危险的，回来吧。",
+            "hash": "016c30bbf4d6fc01",
+            "text": "You can't go over there… the cellar's dangerous. Come back, okay?",
             "exported": "2026-11-22 16:44"
         },
         {
             "id": "L_r_gift",
-            "hash": "cfe99b2bbc0ff0ab",
-            "text": "给我的吗？谢谢你！",
+            "hash": "7225fdd4e25cf455",
+            "text": "For me? Thank you!",
             "exported": "2026-11-22 16:44"
         },
         {
             "id": "L_r_gift_close",
-            "hash": "acd9c8ab2f45edc3",
-            "text": "你总是记得我喜欢什么……我会好好收着的。",
+            "hash": "7aa594ec83077f4f",
+            "text": "You always remember what I like… I'll keep it safe.",
             "exported": "2026-11-22 16:44"
         },
         {
@@ -1587,8 +1587,8 @@
         },
         {
             "id": "L_r_idle_warm",
-            "hash": "b5d26fcda1b4e6e3",
-            "text": "发什么呆呢？我这里有刚烤好的饼干，要不要？",
+            "hash": "68c88aaca56d49dd",
+            "text": "Spacing out? I've got fresh-baked cookies. Want one?",
             "exported": "2026-11-22 16:44"
         },
         {
@@ -1605,8 +1605,8 @@
         },
         {
             "id": "L_r_longing",
-            "hash": "39b9c08ab852b869",
-            "text": "没什么事……就是想看看你在做什么。",
+            "hash": "a9953feb1dab8f7b",
+            "text": "It's nothing… I just wanted to see what you were up to.",
             "exported": "2026-11-22 16:44"
         },
         {
@@ -1623,8 +1623,8 @@
         },
         {
             "id": "L_r_noise",
-            "hash": "ddfa2ddf4525b3df",
-            "text": "刚才是什么声音？",
+            "hash": "af704f0d0fd8bef9",
+            "text": "What was that sound?",
             "exported": "2026-11-22 16:44"
         },
         {

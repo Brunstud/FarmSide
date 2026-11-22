@@ -112,18 +112,23 @@ task d2_sheep once when d2.morning_done and !d2.sheep_done
   end
   goto sheep_pen
   # 喂羊：头顶显示 "Feeding the sheep…"（养殖任务做好前只有标签和台词）
-  act feed 5
+  # P0-02: goto.failed = the point is missing / unreachable (warned in the Console); skip the feeding instead of doing it where she stands
+  if !goto.failed
+    act feed 5
+  end
   wait_player 4 timeout=60 else=L_d2_sheep_call nudges=2
   # 玩家一直没来：她走过去接（已经在 4 米内时这两步立即完成）
   approach player 4
-  lead sheep_pen near=4 wait=7 back=14 else=L_d1_lead_wait catchup=L_d2_sheep_fetch
+  lead sheep_pen near=4 wait=5 back=14 else=L_d1_lead_wait catchup=L_d2_sheep_fetch
   goto sheep_pen
-  act feed 4
+  if !goto.failed
+    act feed 4
+  end
   say L_d2_sheep_fav "[joy]This one's my favorite. She follows me everywhere." tone="fond, beaming"   # 这只是我最喜欢的。我走到哪儿她就跟到哪儿。
-  wait 2
+  wait 1.2
   # 圣经 9.1：小羊 = 被温柔照顾、命运由人安排；说得像一句再平常不过的话
   say L_d2_sheep_easy "[shy]Sheep are easy to love. They never wander off." tone="soft, content, almost dreamy"   # 小羊很容易让人爱上。它们从来不会走丢。
-  wait 2
+  wait 1.2
   face player
   look player
   say L_d2_sheep_field "[joy]Now — our field! I bet the carrots are ready." tone="excited, eager"   # 好啦——去我们的田里！胡萝卜肯定已经熟了。
@@ -224,9 +229,9 @@ task d2_lunch once when d2.harvest_done and !d2.lunch_done
   wait_player 2.5 timeout=30 else=L_d2_lunch_come nudges=2
   act eat 6
   say L_d2_lunch_taste "[joy]Mm! The carrots are so sweet. I think they liked you." tone="happy, mouth half full"   # 嗯！胡萝卜好甜。我觉得它们喜欢你。
-  wait 3
+  wait 1.8
   say L_d2_lunch_two "[think]I haven't cooked for two in a long time." tone="wistful, almost to herself"   # 我好久没有做两个人的饭了。
-  wait 2
+  wait 1.2
   say L_d2_lunch_while "[neutral]…Well. Not in a while." tone="quiet, correcting herself, a small pause"   # ……嗯。有一阵子没有了。
   wait 1
   # 习惯三：迅速重新微笑
@@ -313,9 +318,9 @@ task d2_fireside once when d2.afternoon_done and !d2.fireside_done
   wait 4
   say L_d2_radio_notthis "[neutral]Oh, not this one…" tone="quiet, soft, a little tired"   # 噢，不要这个……
   emit radio:switch
-  wait 2
+  wait 1.2
   say L_d2_radio_better "[shy]There. That's better." tone="soft, content"   # 好了。这样好多了。
-  wait 3
+  wait 1.8
 
   # ── ① 回顾这两天（只说真实发生过的事）
   say L_d2_talk_nice "[shy]Can I tell you something? These two days have been… really nice." tone="soft, a little nervous, sincere"   # 我可以告诉你一件事吗？这两天……真的很好。
@@ -340,28 +345,28 @@ task d2_fireside once when d2.afternoon_done and !d2.fireside_done
     say L_d2_talk_stars "[joy]And Biscuit and Crumb. You actually looked up to find them." tone="playful, fond"   # 还有饼干和饼干屑。你真的抬头去找它们了。
   end
   say L_d2_talk_list "[shy]I keep a little list in my head. Of everything we've done." tone="soft, confiding"   # 我脑子里有一张小小的清单。记着我们一起做过的每一件事。
-  wait 5
+  wait 3
   wait_gaze timeout=5
 
   # ── ② 她的回忆（圣经 10.2：下午茶、小羊第一次站起来）
   say L_d2_talk_teatime "[think]When I was little, we had tea every afternoon. Right here, by this fire." tone="remembering, slow, warm"   # 我小时候，每天下午都要喝茶。就在这儿，在这个壁炉边。
   say L_d2_talk_honey "[fun]Someone always put too much honey in mine. I never said a word. I liked that they remembered." tone="smiling at the memory"   # 总有人往我的茶里放太多蜂蜜。我从来没说过。我喜欢他们记得我。
-  wait 2
+  wait 1.2
   say L_d2_talk_lamb "[joy]And the first lamb I ever looked after — she couldn't stand. Her legs kept folding like paper." tone="tender, storytelling"   # 我照顾的第一只小羊——她站不起来。腿总是像纸一样折下去。
   say L_d2_talk_lamb_night "[shy]I sat with her the whole night. And in the morning she just… stood up. Wobbly, but she stood." tone="soft, quietly moved"   # 我陪了她一整夜。到了早上，她就……站起来了。摇摇晃晃的，可她站起来了。
   wait 1.5
   say L_d2_talk_lamb_always "[think]I think that's when I decided I'd always look after things. So they'd never be alone." tone="thoughtful, gentle, certain"   # 我想就是从那时候起，我决定要一直照顾好身边的一切。这样它们就永远不会孤单。
-  wait 5
+  wait 3
   wait_gaze timeout=5
 
   # ── ③ 孤独
   say L_d2_talk_winter "[sad]It gets so quiet here in winter." tone="quiet, wistful"   # 冬天的时候，这里好安静。
-  wait 2
+  wait 1.2
   say L_d2_talk_snow "[sad]The snow covers the field, the sheep stay in, and the radio's the only one who talks." tone="soft, a little lonely"   # 雪盖住了田，小羊都待在圈里，只有收音机还在说话。
   say L_d2_talk_cups "[think]Some days I'd set out two cups without thinking… and then put one back." tone="quiet, a small self-conscious laugh"   # 有时候我会不自觉地摆出两只杯子……然后再把一只放回去。
   wait 1.5
   say L_d2_talk_used "[neutral]You get used to it. …Mostly." tone="light on the surface, sad underneath"   # 会习惯的。……大部分时候。
-  wait 5
+  wait 3
   wait_gaze timeout=5
 
   # ── ④ 曾经有人陪过她（暗指 Sora，不说名字）
@@ -369,9 +374,9 @@ task d2_fireside once when d2.afternoon_done and !d2.fireside_done
   wait 1.5
   say L_d2_talk_radio_sleep "[shy]We'd listen to this radio until one of us fell asleep. It was usually her." tone="fond, a soft laugh"   # 我们会一起听这台收音机，直到有一个人睡着。通常是她先睡着。
   say L_d2_talk_stayed "[think]She could have gone anywhere, you know. But she stayed." tone="quiet, proud, holding on to it"   # 你知道吗，她本来可以去任何地方的。但她留下来了。
-  wait 2
+  wait 1.2
   say L_d2_talk_hill "[sad]She's up on the hill now. With the flowers." tone="very soft, calm, not crying"   # 她现在在山坡上。和花在一起。
-  wait 5
+  wait 3
   wait_gaze timeout=5
 
   # ── ⑤ 欣赏玩家，害羞地移开视线（圣经 7.3）
@@ -383,15 +388,15 @@ task d2_fireside once when d2.afternoon_done and !d2.fireside_done
   wait 1.5
   say L_d2_talk_strange "[shy]…Sorry. That was a strange thing to say, wasn't it?" tone="embarrassed, a small laugh"   # ……对不起。这话说得有点奇怪，对吧？
   look player
-  wait 5
+  wait 3
   wait_gaze timeout=5
 
   # ── ⑥ "永远"
   say L_d2_talk_this "[think]The fire. The radio. You, right here." tone="slow, savouring each word"   # 炉火。收音机。还有你，就在这里。
-  wait 2
+  wait 1.2
   say L_d2_talk_forever "[shy]If only it could stay like this forever." tone="soft, longing, completely sincere"   # 要是能永远这样就好了。
   # 这句之后的沉默最重要：玩家看向她，就是回答
-  wait 5
+  wait 3
   wait_gaze timeout=5
   # 习惯三：迅速重新微笑
   say L_d2_talk_sentimental "[joy]…Hehe. Listen to me. The fire's making me sentimental." tone="light again, a little embarrassed"   # ……嘿嘿。听听我在说什么。都是炉火让我变得多愁善感了。
@@ -404,7 +409,7 @@ end
 # ---------------------------------------------------------------- D2-06 她离开 22:00
 
 task d2_leave once when d2.fireside_done and !d2.left
-  wait 4
+  wait 2.4
   clock jump 22
   pose stand
   # 伸懒腰（待动画）
@@ -552,7 +557,7 @@ task d2_spotted priority=routine
     look player
     wait 1
     say L_d2_caught_what "[neutral]…What are you doing in here?" tone="very quiet, flat, completely still"   # ……你在这里做什么？
-    wait 2
+    wait 1.2
     say L_d2_caught_late "[neutral]It's late. You should be asleep." tone="calm, serious, no smile at all"   # 很晚了。你应该在睡觉。
     reward suspicion 25
     set d2.caught_study true

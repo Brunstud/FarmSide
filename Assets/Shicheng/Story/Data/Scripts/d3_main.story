@@ -46,7 +46,7 @@ end
 task d3_chase1_go priority=story cooldown=1 when d3.manual
   if d3.restart
     # caught: she stands in the kitchen for a moment, then goes out again
-    wait 3
+    wait 1.8
     set d3.restart false
   end
   if !d3.knife

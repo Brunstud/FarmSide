@@ -169,3 +169,23 @@
 **⑦ 测试**：新增 `GSignalHookupTests`（通配、真实登记、退役名校验、seen 锁存、d1_field / d1_dress 提前完成、床去抖 + sleep_day1 只睡一次、日号补发）和 `GCommissionHarvestTests`（连发只完成一次、fed:cow、新委托、做菜一天一次、收获兜底只触发一次 / 真收获不触发、相似名字识别）。离线全套 **600 过 / 8 败**（还是那 8 个原生调用失败，没有新增失败）；FlowLintTests 6/6。
 **⑧ 需队友处理**：没有必须项。两个条件项（README §8）：Integration Check 若报路线穿暗门 → Yunfan 在暗门处挖掉 NavMesh；活板门马达若抖动 / 翻不到位 → Yunfan 给感应器加固定开启方向，我们再删掉运行时逻辑。
 **⑨ 你在 Unity 的验证顺序**：Open All Scenes → 跑 Build/Story/Add Old Door Key（存场景）→ Validate/Integration Check 清零 → Main 菜单进 Story，全程开 Story Signal Panel 看 Signal Log：Day 1 换衣 / 扫灰 / 擦窗 → 田间 翻地 / 播种 / 施肥 / 浇水 → 泡茶并递杯（杯子回到桌上、变空）→ 抓枕头睡觉（只睡一次，出现 `day_tick:2`）→ Day 2 收获（或等 90 s 兜底）/ 做饭 / 炉边点蜡烛、开壁炉、开收音机 / 深夜调查五步（中途抓枕头只出心声）→ Day 3 委托（挤奶 / 耕地 / 喂羊各做一次，看是否只打一次勾）→ 地窖保险丝 + 真钥匙开正门 → 追逐战 1（看她下地窖时活板门）→ 迷宫钥匙台上拿旧钥匙 → 地下室 → Finale。
+
+## H 台词节奏 + Fish TTS + 口型（未开 Unity；离线编译 6 个程序集 0 错误；EditMode 600 过 / 8 败 = 基线；按要求没写新测试）
+**Part 0 英文化**：lines.csv 11 条 L_r_* 改成指定译文并带 tone（中文原文移到 note 列 `zh: …`），Export 三个文件（csv / txt / manifest 哈希）同步改；NpcActor 12 个活动标签改英文；.story 里中文只剩行尾 `#` 对照注释；Validate 新增"台词含 CJK"警告（StoryValidator，按 id 列）。无法判定的位置：0（.asset / .prefab / .unity 里序列化的字符串不能扫也不能改）。
+**节奏参数**集中在 `DialoguePacing`（Story/Core/DialoguePacing.cs）→ NpcStatsConfig.asset > Dialogue Pacing，NpcDirector 每帧发布，`speed` 0.7–1.5。旧→新：字速 8.3→11.7 字/s；句末停留 1.0→0.2~0.3 s；句间隔 0→0.15 s；逗号/句号/省略号停顿 无→0.06/0.12/0.3（省略号封顶 0.35）；转身等待 2.5→1.5 s；有音频时停留 = `audioTailGap` 0.25，字幕速度 = 字数/音频长度（夹在 6–24 字/s）。NpcLinePlayer 的 secondsPerChar / holdAfterLine 与 NpcActor.fallbackSecondsPerChar 已删（Menu 构建器两行赋值同删）。
+**wait 缩短**：>1.5 s 的共 30 条 ×0.6（day1 11、day2 18、d3_main 1）；保留 day2 收音机新闻那条 wait 4（等收音机自带音频）和全部 wait_signal / wait_player / wait_gaze。注意：day1 观星 6 个长停顿也缩了（估算约 60 s）。
+**TTS 脚本**：`Assets/Shicheng/Tools~/FishTTS/fish_tts.py`（+json +README）。先 `set FISH_API_KEY=…` 并填 `reference_id`，再 `python fish_tts.py --dry-run` → `--only "L_d1_wake_*"` → `--limit 10` → `--day day1`。接口按官方文档：POST /v1/tts、Bearer、模型走 header `model`（文档里没有 "s2"，默认 `s2.1-pro`，`s2.1-pro-free` 为 $0 测试）、`prosody.speed`。已用本地假服务测过 429 重试 / 缓存 / lines.csv 补 audio；未连真实 API。dry-run：276 条、约 1.95 万字符；跳过 CJK 0、skip_ids 1（L_d1_stars_hum）。
+**音频位置**：`Story/Resources/StoryAudio/<id>.mp3`（NpcActor 本来就按 audio 列 → `StoryAudio/<id>` 回退，没改代码）；导入设置改在既有 StoryAudioPostprocessor（Mono、Vorbis 0.5、不后台加载）。偏离：保留 Decompress On Load 而非 Compressed In Memory，因为 LipSyncDriver 每帧 `AudioClip.GetData`。
+**口型**：没有新建 NpcLipSync——NPC.prefab 已有 LipSyncDriver（uLipSync 元音，无 Profile 退音量）写 ExpressionController 独立嘴型通道 aa/ih/ou/ee/oh，不碰情绪；最大开口由 NpcLinePlayer 设 `MouthWeightScale`=0.7。打断：Stop() 停音频→嘴立即归零→字幕落下；Play 先 Stop，不叠音；SpeechPlayer 保证 3D。F1 面板新增 Voice 行。
+**需你在 Unity 看**：嘴型是否自然（0.7 上限）、音量与 3D 衰减、字幕与语音是否同步结束、Decompress On Load 的内存；在 Unity 点一次 Export TTS Script 刷新 tts_export.csv（我离线只改了那 11 条）；先填 reference_id。
+
+## I 实测 Bug 清单复核（未开 Unity；离线编译 0 错误；EditMode 600 过 / 8 败 = 基线；未新增测试）
+**状态表**：已修 3（P0-01 M1-lite 到点停稳，`brakeDistance` / `NpcMoveMath` 短距离分支仍在，未动；P1-07、P1-08 路线与 `via` 不刹车已正确：屋内→`sheep_fence`(停+两句)→`farm_junction`(via)→`farm_field`，`farmhouse_door` 按 R1 已删）；部分 1（P0-02）；未修 5（P1-03、P1-04、P1-05、P1-06、P2-09）→ 本次修 6 项。
+**P0-02**：`sheepn` 全项目不存在（场景 / StoryPoints.md / 代码均无），实际喂羊点是 `sheep_pen`（≠ 剧情点 `sheep_fence`，保持分开）。`goto` 被跳过（点缺失 / 不可达，原有 Console 警告）时新增只读系统键 `goto.failed`（Steps.cs `GotoStep.FailedKey` + SignalMemory 登记），day2.story `d2_sheep` 两处 `act feed` 用 `if !goto.failed` 包住，失败就不原地喂羊，剧情照常继续。
+**P1-03**：day1.story `d1_graves` 删掉 `anim kneel / act tend_graves / wait` 与配套 `anim stand`，到点直接对话；`tend_graves` 活动与 Day 3 Routine 未动。
+**P1-04**：`LeadStep.DefaultWait` 6→5 m（Near 3 / Back 12 / follow 3 m 未动）；day2 `lead sheep_pen` 显式 `wait=7`→`wait=5`。
+**P1-05**：`SeekRun.Begin`（FreeTime.cs，`seek player` 与 free_time 找人共用）改 `NpcGait.Jog`，结束还原原步态；无 Jog 状态时 NPCMotor 既有回退 + 警告一次。`lead` / goto / Routine 仍 Walk。R1PacingTests 里 "seek 走路" 的一条断言按新规格改成 Jog（意图变更，非新增测试）。
+**P1-06**：路线改 `cemetery → house_rear_right(via) → house_rear_left(via) → stargazing_kuri`（`house_back` 不再作停点）。新点位走"只补缺"：StoryPointsSetup.`ChasePoints` 加 `house_rear_right`、`house_rear_left`（菜单 Add Chase Story Points (fill missing)，初始 (0,0,0)，不动 29 点主清单与 Outline 镜像表），StoryPoints.md 补两行；B1PatchTests / P0Day1Tests / P1bDay2Tests 的点位清单同步加这两个。
+**P2-09**：`lead … chat=` 本就是边走边说且落后时暂停；原只有农场段有。给 喝茶→墓地 / 墓地→观星 / 观星→卧室 各补 2 句（`L_d1_talk_graves_*`、`L_d1_talk_stars_*`、`L_d1_talk_home_*`，英文带 tone + 中文注释），无需 DSL 扩展。**lines.csv 与 TTS Export 没重生成**——请在 Unity 点 Export TTS Script / 同步 lines。
+**需你手摆**：`house_rear_right`、`house_rear_left`（先跑菜单补缺；房屋右后 / 左后，离墙 ≥1.5 m，NavMesh 上）。没摆时 `lead via` 会因不可达等 UnreachableTimeout 后跳过。
+**Unity 验证**：①开场卧室→门前不绕圈；②D2 到 `sheep_pen` 喂羊（临时改名点位看 Console 警告 + 不原地喂）；③D1 到墓地直接开口，无蹲/看碑；④墓地→观星绕屋后、途经点不停不说话、落后 5 m 左右她才等；⑤`sheep_fence` 停下两句小羊台词，岔路口不停；另看 seek 找人是否小跑。
