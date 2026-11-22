@@ -357,16 +357,17 @@ namespace FarmSide.Story.EditorTools
             EditorGUILayout.LabelField(
                 $"D3-A · day <b>{d.Board.GetInt(SleepRules.DayKey, 1)}</b> (settled {d.Days.SettledDay}) · <b>{StoryClock.Format(hour)}</b> · " +
                 $"clock {(d.ClockSpeedNow > 0f ? $"<b>{d.ClockSpeedNow:0.##}</b> min/s" : "<b>stopped</b>")} (flow {StoryClock.FlowMinutesPerSecond:0.##}) · " +
-                $"bed {(free ? (SleepRules.InFreeSleepWindow(hour) ? "<b>can sleep</b> (22-08)" : "not tired (22-08)") : "Day 1-2 rules")} · " +
+                $"bed {(free ? (SleepRules.InFreeSleepWindow(hour) ? $"<b>can sleep</b> ({SleepRules.FreeWindowLabel})" : $"not tired ({SleepRules.FreeWindowLabel})") : "Day 1-2 rules")} · " +
                 $"control <b>{st.Get(NpcStat.Control):0}</b>/cap {d.Settings.controlCapOnDeath:0} · anxiety <b>{st.Get(NpcStat.Anxiety):0}</b>/cap {d.Settings.anxietyCapOnDeath:0}",
                 wrap);
             using (new EditorGUILayout.HorizontalScope())
             {
                 bool blocked = EditorGUILayout.ToggleLeft("Sleep Blocked", d.SleepBlocked, GUILayout.Width(110));
                 if (blocked != d.SleepBlocked) d.SleepBlocked = blocked;
-                if (GUILayout.Button("跳到 21:59", GUILayout.Width(80))) d.DebugSetHour(21f + 59.5f / 60f);
-                if (GUILayout.Button("跳到 07:59", GUILayout.Width(80))) d.DebugSetHour(7f + 59.5f / 60f);
-                if (GUILayout.Button("player_in_bed", GUILayout.Width(100))) c.Raise(SignalMemory.SignalInBed);
+                if (GUILayout.Button("跳到 17:59", GUILayout.Width(80))) d.DebugSetHour(SleepRules.FreeSleepFrom - 0.5f / 60f);
+                if (GUILayout.Button("跳到 04:59", GUILayout.Width(80))) d.DebugSetHour(SleepRules.FreeSleepUntil - 0.5f / 60f);
+                // F2b: the real bed raises player_in_bed:<story day>, so does the button
+                if (GUILayout.Button("player_in_bed", GUILayout.Width(100))) c.Raise(SignalMemory.SignalInBed + ":" + d.Board.GetInt(SleepRules.DayKey, 1));
             }
             for (int i = 0; i < NpcStateModel.StatCount; i++)
             {

@@ -41,12 +41,12 @@
 | 触发 | `d1.wake and !d1.dressed` |
 | 点位 | `bed_side` → 领路到 `living_room` |
 | 她的行为 | 面向玩家：**只建议开灯，不说灯在哪**（R1）；明确说工作服在衣柜里；多选一等待；换好后 "Perfect! Follow me~"，`lead living_room` |
-| 等待信号 | `wait_signal light_on:bedroom\|outfit:work`（命中写 `wait.matched`）→ 分支；然后 `wait_until seen.outfit.work`（必须）。**开灯可选**：床头灯、门边灯两盏都发 `light_on:bedroom`（信号不变） |
+| 等待信号 | `wait_signal light_on:bedroom\|task_done:get_dressed`（命中写 `wait.matched`）→ 分支；然后 `wait_until seen.task_done.get_dressed`（必须）。**开灯可选**：床头灯、门边灯两盏都发 `light_on:bedroom`（信号不变） |
 | 提示 / 超时 | 45 s × 2 次 `L_d1_dress_nudge`（R1：只提衣柜）；衣柜 45 s × 2 次 `L_d1_dress_nudge_wardrobe`；之后无超时继续等 |
 | 台词 | `L_d1_dress_light`（R1：只建议开灯）、`L_d1_dress_clothes`、`L_d1_dress_better`（先开灯）/ `L_d1_dress_found`（先换衣）、`L_d1_dress_follow` |
 | 附加反应 | `d1_light_thanks`（reaction，interrupt=story，once）：换好衣服后才开灯 → "Thanks!"（`L_d1_light_thanks`） |
 | affection | 无；写 `d1.dressed`、`d1.light_first` |
-| 队友信号 | Yunfan：`light_on:bedroom`、`outfit:work` |
+| 队友信号 | Yunfan：`light_on:bedroom`、`task_done:get_dressed` |
 
 ### D1-03 室内清扫 `d1_chores`（09:30）
 
@@ -55,14 +55,14 @@
 | 触发 | `d1.dressed and !d1.chores_done` |
 | 点位 | `living_room` |
 | 她的行为 | 口头说明，自己 `act sweep 8`（头顶 "Tidying up…"），然后等玩家；不示范。擦窗时说"先喷清洁喷雾，再用海绵擦"。擦完窗顺口提一句植物（**可选**） |
-| 等待信号 | **扫地、擦窗必须**：`seen.task_done.indoor_sweep` → `seen.task_done.indoor_windows`（各一个汇总信号，场景汇总三处目标 / 三扇窗，剧情不逐项检查）。**浇植物可选**：`wait_until seen.task_done.indoor_plants timeout=20`（不提醒）；浇了夸一句，没浇直接收尾 |
+| 等待信号 | **扫地、擦窗必须**：`seen.task_done.sweep_dust` → `seen.task_done.clean_window`（各一个汇总信号，场景汇总三处目标 / 三扇窗，剧情不逐项检查）。**浇植物可选**：`wait_until seen.task_done.water_houseplant timeout=20`（不提醒）；浇了夸一句，没浇直接收尾 |
 | 提示 / 超时 | 扫地、擦窗各 45 s × 2 次提醒（`L_d1_sweep_nudge`、`L_d1_windows_nudge`），之后继续等；植物等 20 s，不提醒 |
 | 台词 | `L_d1_sweep_intro`、`L_d1_sweep_good`、`L_d1_windows_intro`（R1：喷雾 + 海绵）、`L_d1_windows_good`、`L_d1_plants_hint`（R1 新：顺口一句）、`L_d1_plants_good`（R1 新：浇了才说）、`L_d1_plants_talk`、`L_d1_plants_leave`（小伏笔，浇没浇都说）、`L_d1_chores_done`（说完马上笑）；`L_d1_plants_intro`、`L_d1_plants_nudge` 已删除（植物改为可选） |
 | 任务列表（R2-P1） | `L_d1_chores_done` 之后、D1-04 领路之前：`goto task_board_kuri optional`（点位摆好了就走过去停一下；还在原点 / 没确认就原地说）→ `L_d1_list_board` "Oh, and I keep a little list of everyday things on the board by the door — tidying up, watering the plants, the field, the sheep." → `L_d1_list_help` "If you ever have some free time, you could help with one or two. Only if you feel like it~"；写 `d1.tasklist_mentioned`。**只加剧情，不生成板子、不做任务系统**。这份清单是 Day 1–2 自由时间可选任务的入口，和 **Day 3 任务板是同一个 prefab**；**任务内容和奖励等 Day 3 设计后补** |
 | 可选任务回响 | 开灯：本节拍开头 `if seen.light_on.bedroom` → `L_d1_echo_light` |
 | 手镜事件 | `d1_hand_mirror`（reaction，interrupt=story，once）：`d1.chores_started and seen.item_found.hand_mirror` → `approach player 1.5 run` → `L_d1_mirror_found`、`L_d1_mirror_place` → 等 `seen.item_placed.hand_mirror.fireplace` 40 s，超时说 `L_d1_mirror_later` → affection +3。清扫任务被优雅暂停，期间到达的信号恢复后照常处理；如果镜子在清扫开始前就被找到，清扫一开始就触发 |
 | affection | 完成 +4；手镜 +3；写 `d1.chores_started`、`d1.chores_done`、`d1.mirror_done`、`d1.tasklist_mentioned`（R2-P1） |
-| 队友信号 | Yunfan：`task_done:indoor_sweep`、`task_done:indoor_windows`、`task_done:indoor_plants`（可选）、`item_found:hand_mirror`、`item_placed:hand_mirror@fireplace` |
+| 队友信号 | Yunfan：`task_done:sweep_dust`、`task_done:clean_window`、`task_done:water_houseplant`（可选）、`item_found:hand_mirror`、`item_placed:hand_mirror@fireplace` |
 | 遗留 | 边扫边等需要非阻塞的 `act`（P1）；现在是先扫 8 s 再等（R1 未做通用 nowait，见 Progress_R1.md 决策记录） |
 
 ### D1-04 领路去田里 `d1_walk`（12:30）
@@ -110,12 +110,12 @@
 | 触发 | `d1.afternoon_done and !d1.tea_done`（R1：自由时间之后；开头 `clock jump 17.5 3`，到点出口时已是 17:30 就跳过） |
 | 点位 | 领路到 `kitchen_stove`，她坐在 `dining_table`（`pose sit at=dining_table`：按蓝轴对齐后坐下） |
 | 她的行为 | 坐下、歪头请求（圣经 7.1 习惯一）；一步一步教，每完成一步才说下一步；伸手接茶（`receive tea_cup … must`：玩家把茶杯递到她手边时自动松手、杯子挂到她手上）→ 停顿 → 表情；把杯子放下（`release`）、起身（`pose stand`） |
-| 等待信号（全部必须） | `seen.item_pickup.kettle` → `seen.kettle_filled` →（放回灶台无信号，与开火合并为一句）→ `seen.stove_on` → `seen.kettle_boiled` → `seen.tea_poured` → 接物 `gift:tea_cup`（由 receive 自动发出） |
+| 等待信号（全部必须） | `seen.item_pickup.kettle` → `seen.kettle_filled` →（放回灶台无信号，与开火合并为一句）→ `seen.stove_on` → `seen.kettle_boiled` → `seen.task_done.make_tea` → 接物 `gift:tea_cup`（由 receive 自动发出） |
 | 提示 / 超时 | 每步 40 s × 2 次提醒（`L_d1_tea_nudge_*`），之后继续等；烧水无提醒 |
 | 台词 | `L_d1_tea_home`、`L_d1_tea_ask`、`L_d1_tea_kettle`、`L_d1_tea_fill`、`L_d1_tea_stove`、`L_d1_tea_boil`、`L_d1_tea_pour`、`L_d1_tea_bring`、`L_d1_tea_taste`、`L_d1_tea_honey`（喜好伏笔 2）、`L_d1_tea_somewhere` |
 | affection | **+12**；写 `d1.tea_done` |
-| 队友信号 | Yunfan：`item_pickup:kettle`、`kettle_filled`、`stove_on`、`kettle_boiled`、`tea_poured`（`gift:tea_cup` 不用队友发；茶杯要是 XRGrabInteractable，名字含 cup / mug / teacup） |
-| 可选任务回响 | 开头 `if did.found_d1` → `L_d1_echo_found`（提前来找她）；进屋后 `if seen.task_done.indoor_plants` → `L_d1_echo_plants` |
+| 队友信号 | Yunfan：`item_pickup:kettle`、`kettle_filled`、`stove_on`、`kettle_boiled`、`task_done:make_tea`（`gift:tea_cup` 不用队友发；茶杯要是 XRGrabInteractable，名字含 cup / mug / teacup） |
+| 可选任务回响 | 开头 `if did.found_d1` → `L_d1_echo_found`（提前来找她）；进屋后 `if seen.task_done.water_houseplant` → `L_d1_echo_plants` |
 | 待补充 | 歪头 `anim head_tilt`、伸手动作（现在只有朝向 + 表情）、喝茶动作。桌上本来就摆两只杯子（道具） |
 
 ### D1-07 扫墓 `d1_graves`（19:30）【墓地待补充】
@@ -164,13 +164,13 @@
 | 信号 | 谁 | 节拍 |
 |---|---|---|
 | `light_on:bedroom` | Yunfan | D1-02（R1：床头灯和门边灯**都发这个**；开灯可选） |
-| `outfit:work` | Yunfan | D1-02 |
-| `task_done:indoor_sweep` / `indoor_windows` / `indoor_plants`（植物可选） | Yunfan | D1-03（汇总信号：三处扫完 / 三扇窗擦完才发） |
+| `task_done:get_dressed` | Yunfan | D1-02 |
+| `task_done:sweep_dust` / `clean_window` / `water_houseplant`（植物可选） | Yunfan | D1-03（汇总信号：三处扫完 / 三扇窗擦完才发） |
 | `item_found:hand_mirror` | Yunfan | D1-03 |
 | `item_placed:hand_mirror@fireplace` | Yunfan | D1-03 |
 | `tilled:plot_<n>` / `fertilized:plot_<n>` / `watered:plot_<n>` | Zijian | D1-05 |
 | `sowed:plot_<n>:<crop>` | Zijian | D1-05（格式见决策记录） |
-| `item_pickup:kettle`、`kettle_filled`、`stove_on`、`kettle_boiled`、`tea_poured` | Yunfan | D1-06（`gift:tea_cup` 由接物自动发出） |
+| `item_pickup:kettle`、`kettle_filled`、`stove_on`、`kettle_boiled`、`task_done:make_tea` | Yunfan | D1-06（`gift:tea_cup` 由接物自动发出） |
 | `player_in_bed` / `player_out_of_bed` | Yunfan（床） | D1-09（⑧） |
 | `npc:click`（新增） | Shicheng（#005 点击入口，待实现；调试面板可发） | 下午自由时间：算「找到她」 |
 
@@ -194,6 +194,6 @@
 | 可选任务 | 判定 | 回响位置 | 台词 |
 |---|---|---|---|
 | 开灯 | `seen.light_on.bedroom` | D1-03 开头 | `L_d1_echo_light` "You got the lights on first thing — I love a bright start to the day." |
-| 浇室内植物 | `seen.task_done.indoor_plants` | 当场 `L_d1_plants_good`；D1-06 进屋后 `L_d1_echo_plants` | "The plants by the window look so perky since you watered them." |
+| 浇室内植物 | `seen.task_done.water_houseplant` | 当场 `L_d1_plants_good`；D1-06 进屋后 `L_d1_echo_plants` | "The plants by the window look so perky since you watered them." |
 | 两种作物都种 | `did.sow_both`（D1-05 结束时写） | D2-03 | 见 Day2_BeatSheet.md 第 4 节 |
 | 提前来找她（下午） | `did.found_d1` | 接触时 `L_d1_free_found` + affection +1；D1-06 开头 `L_d1_echo_found` | "I'm glad you came looking for me." |

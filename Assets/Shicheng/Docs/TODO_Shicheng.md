@@ -60,7 +60,7 @@
 ## 对接队友（Day 1–2 走通后发送）
 - [ ] 发送 [Handoff_Teammates.md](Handoff_Teammates.md) + [SignalCatalog.md](SignalCatalog.md) 给 Yunfan / Zijian（信号、物品 prefab、需订阅的信号）
 - [ ] ItemCatalog 的匹配规则按 Handoff 第 2 节的关键词统一（TeaCup、Kettle、HandMirror、StudyKey、Fuse、GateKey、Carrot、Tomato、OldDoorKey），确认包含 `kettle` 条目；队友交付 prefab 后执行 Validate Item Catalog
-- [ ] 🆕 第一轮试玩后追加的信号：**已写进 Handoff_Teammates.md 第 6 节「第一轮试玩后追加」，由你自己发给队友**：`day_start:2`（Yunfan 决定重置哪些环境物品，#008）、`task_done:harvest`（Zijian）、`cooked:dish`、`served:dish`（Yunfan）、两盏灯都发 `light_on:bedroom`（Yunfan）
+- [ ] 🆕 第一轮试玩后追加的信号：**已写进 Handoff_Teammates.md 第 6 节「第一轮试玩后追加」，由你自己发给队友**：`day_start:2`（Yunfan 决定重置哪些环境物品，#008）、`task_done:harvest`（Zijian）、`task_done:cook_soup`、`served:dish`（Yunfan）、两盏灯都发 `light_on:bedroom`（Yunfan）
 - [ ] 🆕 给 Zijian 的一句话：请检查农田及附近的 NavMesh 烘焙，用 `NavMesh Modifier` 调整农田区域，避免 NPC 穿过不该走的农田（R2）
 - [ ] （低优先级）Export Signal Catalog 自动附上 ItemCatalog 的物品表，以后只发一个文件
 

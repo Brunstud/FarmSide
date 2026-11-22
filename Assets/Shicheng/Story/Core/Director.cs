@@ -204,6 +204,7 @@ namespace FarmSide.Story
         public void PostSignal(string signal)
         {
             if (string.IsNullOrEmpty(signal)) return;
+            signal = SignalAliases.Canonical(signal);   // F2b: old names and "player_in_bed:<day>" become the story's name
             // P0: written before the layers see the signal, so a wait_until on seen.* / held.* sees it this tick.
             if (RecordSignals) SignalMemory.Record(Board, signal);
             Bedtime.OnSignal(signal, Actor.Now, Board);
@@ -318,8 +319,11 @@ namespace FarmSide.Story
                 if (!running || !runningInterrupts)
                 {
                     // An idle reaction layer takes any allowed candidate; a busy one only an interrupt=story one.
+                    // F1 (D-01): a running chase owns her body outright: not even an interrupt=story reaction
+                    // (react_caught, react_bed_early ...) may suspend it.
                     var t = FindEligible(TaskPriority.Reaction, c =>
                         Arbiter.CanStartReaction(StoryOwnsBody, running, runningInterrupts, c.InterruptStory) != Arbiter.ReactionDecision.Reject &&
+                        !(Chase.IsActive && c.InterruptStory) &&
                         (!offstage || !NeedsBody(c)));
                     if (t != null)
                     {

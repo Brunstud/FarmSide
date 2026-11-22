@@ -115,6 +115,15 @@ namespace FarmSide.Story.Runtime
 
             if (tea.Stage == TeaStage.Pending && !director.Core.Chase.IsActive && tea.BeginBrewing(HerAsleep())) StartTea();
             if (tea.Poll(Now) == TeaEvent.Expired) OnExpired();
+            // F1 watchdog: d3_tea_run was aborted from outside (load, debug jump, follow mode) while the flow still ran:
+            // without this the flow would stay active (SleepBlocked on, social timers paused, control_max ignored) for good.
+            if ((tea.Stage == TeaStage.Brewing || tea.Stage == TeaStage.Offering || tea.Stage == TeaStage.Hunting) &&
+                !director.Core.Chase.IsActive && !StoryRuns(TeaTask))
+            {
+                Debug.LogWarning($"[D3] danger tea: '{TeaTask}' is no longer running (stage {tea.Stage}); the flow is reset.", this);
+                tea.Finish();
+                CleanupProps();
+            }
             if (Logic.RestartPending && !director.Core.Chase.IsActive) TickRestart();
             UpdateSleepBlock();
         }
@@ -365,8 +374,13 @@ namespace FarmSide.Story.Runtime
 
         void AbortStory(string taskId)
         {
+            if (StoryRuns(taskId)) director.Core.Story.Abort();
+        }
+
+        bool StoryRuns(string taskId)
+        {
             var runner = director.Core.Story;
-            if (runner.IsActive && runner.Task != null && runner.Task.Id == taskId) runner.Abort();
+            return runner.IsActive && runner.Task != null && runner.Task.Id == taskId;
         }
 
         /// <summary>The cup goes away now (stove / alarm / old door): not grabbable, off her hand.</summary>

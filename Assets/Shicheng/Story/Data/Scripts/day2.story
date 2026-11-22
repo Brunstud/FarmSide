@@ -5,7 +5,7 @@
 # R1 pacing (Docs/Pacing_Plan.md, Progress_R1.md): two free-time blocks (free_time, the one flow speed: NpcStatsConfig freeClockMinPerSec = 3 game minutes per real second):
 # morning 08:30 -> 10:30 at the sheep pen, afternoon 12:00 -> 18:00 resting in her study (D3-A). Nominal hours: D2-01 08:30,
 # D2-02 10:30, D2-03 11:00, D2-04 11:30 -> 12:00, D2-05 18:00. Harvest / cooking / serving wait for one summary signal
-# each (task_done:harvest, cooked:dish, served:dish). D2-01 raises day_start:2 (Yunfan decides which room items reset).
+# each (task_done:harvest, task_done:cook_soup, served:dish). D2-01 raises day_start:2 (Yunfan decides which room items reset).
 # From D2-05 on nothing changes except the fireside echo reading seen.task_done.harvest.
 # Lines: English, invite never command, say where things are, no pointing, no demonstrations (KuriCharacterBible 2.2 / 26 / 27).
 # Each line is followed by a Chinese reference comment (中文对照). tone="..." is the Fish Audio S2 prompt.
@@ -162,7 +162,7 @@ task d2_harvest once when d2.sheep_done and !d2.harvest_done
 end
 
 # ---------------------------------------------------------------- D2-04 做饭、吃饭 11:30 → 12:00（口头一步一步指导，不示范）
-# R1：切菜（chopped:carrot / chopped:tomato）→ 烹饪只等 cooked:dish → 洗两只盘子 → 上桌只等 served:dish → 共进午餐（原样）。
+# R1：切菜（chopped:carrot / chopped:tomato）→ 烹饪只等 task_done:cook_soup → 洗两只盘子 → 上桌只等 served:dish → 共进午餐（原样）。
 # 真实的烹饪互动（下锅、开火、搅拌）照旧由厨房提供，剧情只是不逐步等待。
 
 line L_d2_cook_nudge_chop "[fun]The knife's right beside the board~" tone="patient, gentle"   # 刀就在切菜板旁边~
@@ -189,14 +189,14 @@ task d2_lunch once when d2.harvest_done and !d2.lunch_done
   wait_until seen.chopped.carrot and seen.chopped.tomato
   set d2.chopping false
   say L_d2_cook_chop_good "[joy]Oh, nice and even!" tone="pleased"   # 噢，切得好均匀！
-  # 2 烹饪：口头说明下锅、开火、搅拌，只等「菜做好了」（cooked:dish）；提醒依次用三句旧提示
+  # 2 烹饪：口头说明下锅、开火、搅拌，只等「菜做好了」（task_done:cook_soup）；提醒依次用三句旧提示
   say L_d2_cook_pot "[joy]Now into the pot — it's on the stove." tone="gentle, guiding"   # 现在下锅——锅在灶台上。
   say L_d2_cook_stove "[joy]Then the knob to the right, just like the tea yesterday." tone="warm, remembering"   # 然后把旋钮向右拧，就像昨天泡茶那样。
   say L_d2_cook_stir "[fun]Give it a little stir? The ladle's hanging right by the pot." tone="light, guiding"   # 搅一搅？汤勺就挂在锅边。
-  wait_until seen.cooked.dish timeout=45 else=L_d2_cook_nudge_pot nudges=1
-  wait_until seen.cooked.dish timeout=45 else=L_d2_cook_nudge_stove nudges=1
-  wait_until seen.cooked.dish timeout=45 else=L_d2_cook_nudge_stir nudges=1
-  wait_until seen.cooked.dish
+  wait_until seen.task_done.cook_soup timeout=45 else=L_d2_cook_nudge_pot nudges=1
+  wait_until seen.task_done.cook_soup timeout=45 else=L_d2_cook_nudge_stove nudges=1
+  wait_until seen.task_done.cook_soup timeout=45 else=L_d2_cook_nudge_stir nudges=1
+  wait_until seen.task_done.cook_soup
   say L_d2_cook_simmer "[fun]Now we let it bubble. Smells good already~" tone="cosy, happy"   # 现在让它咕嘟一会儿。已经好香了~
   # 3 洗盘子（两个：plate_1、plate_2）
   say L_d2_cook_wash "[joy]While it cooks — could you rinse two plates for us? They're by the sink." tone="gentle, asking a small favour"   # 趁它在煮——能帮我们冲两个盘子吗？就在水池边。
@@ -290,8 +290,8 @@ task d2_fireside once when d2.afternoon_done and !d2.fireside_done
   say L_d2_fire_ask "[shy]Could you light a candle? And the fireplace, too?" tone="hesitant, hopeful, a little shy"   # 能点一支蜡烛吗？壁炉也点上？
   wait_signal candle_lit:* timeout=40 else=L_d2_fire_nudge_candle nudges=2
   say L_d2_fire_candle "[joy]Mm. Lovely." tone="soft, pleased"   # 嗯。真好看。
-  wait_until seen.fireplace_lit timeout=40 else=L_d2_fire_nudge_fire nudges=2
-  wait_until seen.fireplace_lit
+  wait_until seen.task_done.light_fire timeout=40 else=L_d2_fire_nudge_fire nudges=2
+  wait_until seen.task_done.light_fire
   say L_d2_fire_cosy "[shy]There. Isn't that cosy?" tone="warm, settling in"   # 好了。是不是很温暖？
   say L_d2_fire_radio "[joy]One more thing — could you turn on the radio? I like a little music in the evening." tone="gentle, asking a small favour"   # 还有一件事——能打开收音机吗？晚上我喜欢听一点音乐。
   wait_until seen.radio_on timeout=40 else=L_d2_fire_nudge_radio nudges=2
@@ -460,11 +460,11 @@ task d2_investigate once when d2.left and !d2.note_read
   think L_d2_think_study "It's getting late… she'll be back soon. I shouldn't be poking around her room. Just a quick look."   # 已经很晚了……她快回来了。我不该在她房间里乱翻的。就看一眼。
   clock jump 23.67 2
   # 5 解谜，打开保险箱
-  wait_until seen.safe_open timeout=120
-  if !seen.safe_open
+  wait_until seen.task_done.safe_opened timeout=120
+  if !seen.task_done.safe_opened
     think L_d2_hint_safe "A safe… the numbers must be written down somewhere in here."   # 一个保险箱……密码一定写在这房间的某个地方。
   end
-  wait_until seen.safe_open
+  wait_until seen.task_done.safe_opened
   clock jump 0 2
   # 6 读到纸条（保险箱里：前任们的照片、终身合同、逃生地图和前任留下的纸条；纸条道具上第三条加粗）
   wait_until seen.clue.safe_note timeout=60

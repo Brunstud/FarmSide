@@ -25,7 +25,7 @@
 |---|---|
 | D1-01 早安 | 不改 |
 | D1-02 开灯、换工作服 | 开灯**可选**（床头灯和门边灯任一盏都算；统一映射到 `light_on:bedroom`；她只建议开灯，不说灯在哪）。换工作服**必须**（她明确说在衣柜里） |
-| D1-03 室内清扫 | **扫地、擦窗必须，浇植物可选。** 扫地：三个目标全做完，场景统一发 `task_done:indoor_sweep`；擦窗：三扇窗，她只说"先喷清洁喷雾再用海绵擦"，三扇都完成后发 `task_done:indoor_windows`；植物：擦窗后她顺口提一句，玩家浇了自然推进，没浇等一小段时间她就说"室内的活做完了"，不卡关。手镜发现、她的特殊反应、放到壁炉上的伏笔**保持原样** |
+| D1-03 室内清扫 | **扫地、擦窗必须，浇植物可选。** 扫地：三个目标全做完，场景统一发 `task_done:sweep_dust`；擦窗：三扇窗，她只说"先喷清洁喷雾再用海绵擦"，三扇都完成后发 `task_done:clean_window`；植物：擦窗后她顺口提一句，玩家浇了自然推进，没浇等一小段时间她就说"室内的活做完了"，不卡关。手镜发现、她的特殊反应、放到壁炉上的伏笔**保持原样** |
 | D1-04 前往田地 | 保留领路闲聊、等待、回追。**路线改为：屋内 → `sheep_fence`（栅栏旁看小羊，停下，"The sheep are so cute!"）→ 岔路口（`farm_junction`，经过不停）→ `farm_field`。删除 `farmhouse_door` 途经点**。她故意带错路到羊圈、笑着纠正方向的桥段保留 |
 | D1-05 田间教学 | 保留完整流程：耕地 → 施肥 → 播种 → 浇水。播种涉及胡萝卜和番茄（Day 2 收获、烹饪的铺垫） |
 | **新增：下午自由时间** | **14:30 → 17:30**（3 小时，现实 3 分钟；田间教学完成后时钟跳到 14:30）。她说主要农活做完了，去照顾小羊，玩家可随意逛逛、无聊就来找她。时钟 Flow。玩家提前找到她并互动 → 提前结束，下一个节拍（泡茶）用 `clock jump` 渐黑跳到 17:30，她邀请回屋泡茶；一直没来找 → 17:30 她结束照顾小羊，主动去找玩家邀请泡茶。栅栏旁和农田里能做的互动由队友的场景提供。期间不自动播下一段，不频繁催促 |
@@ -102,7 +102,7 @@ D2-04 的新流程：
 | Day 1 播种 | 种一种即可完成教学；两种都种有额外的回响台词 |
 | Day 2 上午自由时间 | 固定 10:30 她主动来找 |
 | Day 2 下午她去哪 | **书房**（已确认） |
-| Day 2 收获、烹饪的汇总信号 | 收获 `task_done:harvest`（Zijian 的农田），烹饪 `cooked:dish`、上桌 `served:dish`（Yunfan 的厨房）；**命名已确认，由你自己发给队友** |
+| Day 2 收获、烹饪的汇总信号 | 收获 `task_done:harvest`（Zijian 的农田），烹饪 `task_done:cook_soup`、上桌 `served:dish`（Yunfan 的厨房）；**命名已确认，由你自己发给队友** |
 | 自由时间时长 | 以后按 VR 试玩反馈调整 |
 
 ## 8. 已确认
@@ -129,7 +129,7 @@ D3-A：全游戏只有一个流速 NpcStatsConfig `freeClockMinPerSec`（默认 
 
 ## 10. 实施状态（S1 完成，2026-11-21；详见 [Progress_R1.md](Progress_R1.md)）
 
-**已实现**：`free_time` 自由时间块（接触 / 到点两个出口）、`seek player`、`lead … via`、`clock flow … until=`、书房心声与硬闯、四块自由时间的剧本、汇总信号（`task_done:harvest`、`cooked:dish`、`served:dish`）、`day_start:2`、可选任务回响（除下面省略的）、Day 1 路线 `sheep_fence → farm_junction → farm_field`。
+**已实现**：`free_time` 自由时间块（接触 / 到点两个出口）、`seek player`、`lead … via`、`clock flow … until=`、书房心声与硬闯、四块自由时间的剧本、汇总信号（`task_done:harvest`、`task_done:cook_soup`、`served:dish`）、`day_start:2`、可选任务回响（除下面省略的）、Day 1 路线 `sheep_fence → farm_junction → farm_field`。
 
 **与设计的差异**：
 - `clock jump … 3` 是 3 秒的天空平滑过渡，**没有黑屏**。

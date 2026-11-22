@@ -103,7 +103,7 @@ namespace FarmSide.Story.Tests
             var c = NewBoard();
             c.Post(CommissionKind.Sweep, 0);
             Assert.IsNull(c.OnSignal("task_done:indoor_day1", 1), "only the sweep task counts");
-            Assert.IsNotNull(c.OnSignal("task_done:indoor_sweep", 2));
+            Assert.IsNotNull(c.OnSignal("task_done:sweep_dust", 2));
         }
 
         [Test]
@@ -118,7 +118,7 @@ namespace FarmSide.Story.Tests
             Assert.IsFalse(board.CanPost(CommissionKind.Dish), "three open already");
             Assert.IsEmpty(board.Postable());
 
-            board.OnSignal("task_done:indoor_sweep", 4);   // one done: two open
+            board.OnSignal("task_done:sweep_dust", 4);   // one done: two open
             Assert.IsTrue(board.CanPost(CommissionKind.Dish), "room for one more open");
             Assert.IsFalse(board.CanPost(CommissionKind.Sweep), "a done line still counts as on the board: no repeat before 08:00");
             CollectionAssert.AreEquivalent(new[] { CommissionKind.Dish, CommissionKind.Harvest, CommissionKind.FeedSheep }, board.Postable());

@@ -206,8 +206,9 @@ namespace FarmSide.Story
         public static readonly CommissionDef[] All =
         {
             new CommissionDef(CommissionKind.Water, "water", "watered:*", "watered:plot_1", "Water the field"),
-            new CommissionDef(CommissionKind.Sweep, "sweep", "task_done:indoor_sweep", "task_done:indoor_sweep", "Sweep the floor"),
-            new CommissionDef(CommissionKind.Tea, "tea", "gift:tea", "gift:tea", "Make me a cup of tea"),
+            new CommissionDef(CommissionKind.Sweep, "sweep", "task_done:sweep_dust", "task_done:sweep_dust", "Sweep the floor"),   // F2b: Yunfan's own name (the old indoor_sweep is translated at the entry)
+            // F1: the hand-over raises gift:<itemId> and the cup's id is tea_cup (P0 B2); the old gift:tea stays accepted.
+            new CommissionDef(CommissionKind.Tea, "tea", "gift:tea_cup|gift:tea", "gift:tea_cup", "Make me a cup of tea"),
             new CommissionDef(CommissionKind.Dish, "dish", "served:*", "served:dish", "Cook a dish"),
             new CommissionDef(CommissionKind.Harvest, "harvest", "task_done:harvest", "task_done:harvest", "Bring in the harvest"),
             // The sheep-feeding signal is not decided yet (Zijian's fed:<animal> family); fed:sheep is the placeholder, panel only.

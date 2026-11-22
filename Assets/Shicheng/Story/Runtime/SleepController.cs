@@ -8,7 +8,8 @@ namespace FarmSide.Story.Runtime
     /// <summary>
     /// B2: sleeping and waking up (rules in <see cref="SleepRules"/>). Created by NpcDirector; listens on the story bus:
     ///   player_in_bed  -&gt; bed_locked: bed_refused (reactions.story thinks a line) · before 22:00 without sleep.allowed:
-    ///                     bed_too_early · otherwise sleep.
+    ///                     bed_too_early · otherwise sleep. Day 3+ the window is SleepRules.FreeSleepFrom-FreeSleepUntil (18:00-05:00);
+    ///                     outside it, or while SleepBlocked, only the inner voice plays. The bed (Yunfan) just raises player_in_bed:&lt;day&gt;.
     ///   sleep:request  -&gt; sleep (forced; the Day 1-2 bedtime constraint).
     ///   vision:drowsy  -&gt; the view edges darken slowly (until sleep / player_awake).
     /// Sleep: sleep:start -&gt; eyes close (the menu's VrEyeTransition when it is available, otherwise an own one with the
@@ -83,7 +84,7 @@ namespace FarmSide.Story.Runtime
         /// <summary>Ask for sleep (forced = the story's sleep:request).</summary>
         public SleepDecision Request(bool forced)
         {
-            // D3-A (D-03): Day 3+ free mode uses the 22:00-08:00 window and SleepBlocked; Day 1-2 rules are unchanged.
+            // D3-A (D-03) / F2b: Day 3+ free mode uses the SleepRules.FreeSleep* window and SleepBlocked; Day 1-2 rules are unchanged.
             bool free = director != null && director.Phase == StatPhase.Free;
             bool blocked = director != null && director.SleepBlocked;
             var decision = SleepRules.Decide(IsSleeping, forced, Hour, Board, free, blocked);
@@ -99,7 +100,7 @@ namespace FarmSide.Story.Runtime
                     break;
                 case SleepDecision.TooEarly:
                     Debug.Log(free
-                        ? $"[Sleep] {StoryClock.Format(Hour)} is outside the Day 3 sleep window (22:00-08:00)."
+                        ? $"[Sleep] {StoryClock.Format(Hour)} is outside the Day 3 sleep window ({SleepRules.FreeWindowLabel})."
                         : $"[Sleep] {StoryClock.Format(Hour)} is too early to sleep (22:00, or set sleep.allowed).", this);
                     StorySignalLog.RaiseSystem(SleepRules.SignalTooEarly);
                     break;

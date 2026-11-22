@@ -76,7 +76,7 @@
 | 触发 | `d2.harvest_done and !d2.lunch_done`（D3-A：名义时刻 11:30，开头 `clock jump 11.5 3`，结束 `clock jump 12 3`） |
 | 点位 | `kitchen_counter`（切菜板旁）→ `dining_table`（坐） |
 | 她的行为 | 站在切菜板旁**口头**一步一步指导，不示范；做完一起在餐桌坐下（`pose sit at=dining_table`），`act eat`，聊天；**午餐结束 `clock jump 15 3`** |
-| 步骤（R1，等待） | ① 切菜 `seen.chopped.carrot and seen.chopped.tomato` → ② 烹饪：她口头说放进锅里、开火、搅拌（`L_d2_cook_pot` → `L_d2_cook_stove` → `L_d2_cook_stir`），**只等 `seen.cooked.dish`**（新汇总信号，Yunfan 的厨房；不再等 `pot_added:*`、`stove_on`、`stirred:pot`，真实的烹饪互动照旧由厨房提供）→ ③ 洗两只盘子 `seen.washed.plate_1 and seen.washed.plate_2` → ④ 盛菜上桌 **只等 `seen.served.dish`**（新汇总信号，不再分别等 `served:plate_1/2`）→ ⑤ 玩家到餐桌 2.5 m 内，共进午餐（原样） |
+| 步骤（R1，等待） | ① 切菜 `seen.chopped.carrot and seen.chopped.tomato` → ② 烹饪：她口头说放进锅里、开火、搅拌（`L_d2_cook_pot` → `L_d2_cook_stove` → `L_d2_cook_stir`），**只等 `seen.task_done.cook_soup`**（新汇总信号，Yunfan 的厨房；不再等 `pot_added:*`、`stove_on`、`stirred:pot`，真实的烹饪互动照旧由厨房提供）→ ③ 洗两只盘子 `seen.washed.plate_1 and seen.washed.plate_2` → ④ 盛菜上桌 **只等 `seen.served.dish`**（新汇总信号，不再分别等 `served:plate_1/2`）→ ⑤ 玩家到餐桌 2.5 m 内，共进午餐（原样） |
 | 提示 / 超时 | 切菜：第一次 45 s 提示冰箱 `L_d2_cook_fridge`（"There's carrot and tomato in the fridge too~"），第二次 45 s 提示刀 `L_d2_cook_nudge_chop`；切菜期间玩家点击她（`npc:click`）也说冰箱这句（`d2_fridge_hint`）。烹饪：45 s 一次，依次 `L_d2_cook_nudge_pot` / `_stove` / `_stir`；洗盘、上桌 45 s × 2 次；以上之后都继续等（必须）。餐桌 30 s × 2 次 `L_d2_lunch_come` |
 | 台词 | `L_d2_cook_intro`、`L_d2_cook_chop`、`L_d2_cook_chop_good`、`L_d2_cook_pot`、`L_d2_cook_stove`、`L_d2_cook_stir`、`L_d2_cook_simmer`、`L_d2_cook_wash`、`L_d2_cook_serve`、`L_d2_cook_done`、`L_d2_cook_fridge`（R1 新）、`L_d2_lunch_taste`、`L_d2_lunch_two`（"I haven't cooked for two in a long time."）、`L_d2_lunch_while`（"…Well. Not in a while."）、`L_d2_lunch_more`（迅速重新微笑，圣经 7.1 习惯三） |
 | 状态 | affection **+8**；写 `d2.lunch_done` |
@@ -100,7 +100,7 @@
 |---|---|
 | 触发 | `d2.afternoon_done and !d2.fireside_done`（R1：下午自由时间之后；内容不改） |
 | 点位 | 领路到 `fireplace`，她坐下（`pose sit at=fireplace`） |
-| 准备 | 歪头请求（`anim head_tilt` 占位）："Could you light a candle? And the fireplace, too?" → `wait_signal candle_lit:*`（40 s × 2 次，之后继续，蜡烛只是气氛）→ `seen.fireplace_lit`（必须）→ "Could you turn on the radio?" → `seen.radio_on`（必须）→ `emit bgm:fireside`（占位） |
+| 准备 | 歪头请求（`anim head_tilt` 占位）："Could you light a candle? And the fireplace, too?" → `wait_signal candle_lit:*`（40 s × 2 次，之后继续，蜡烛只是气氛）→ `seen.task_done.light_fire`（必须）→ "Could you turn on the radio?" → `seen.radio_on`（必须）→ `emit bgm:fireside`（占位） |
 | 新闻插播 | 收音机开机后自己播出 "…still no word on the missing—"（收音机的音频，Yunfan）；4 s 后她轻声 "Oh, not this one…" → `emit radio:switch`（收音机订阅、自己换台；**她不走过去**）→ "There. That's better." |
 | 长谈 6 段 | 每段之后沉默 5–10 s：`wait 5` + `wait_gaze timeout=5`（玩家看向她就提前结束 = 用视线回应；第 6 次在 "forever" 之后） |
 | ① 回顾这两天 | 只说真实发生过的事：`seen.item_found.hand_mirror` → 镜子（`seen.item_placed.hand_mirror.fireplace` 时补一句"就在壁炉台上，你放的地方"）；`seen.sowed.carrot`（+ `seen.task_done.harvest`，R1：原来读 `seen.harvested.carrot`）→ 胡萝卜；`seen.gift.tea_cup` → 你泡的茶；`d1.stars_done` → 饼干和饼干屑；收尾 "I keep a little list in my head. Of everything we've done." |
@@ -135,7 +135,7 @@
 | 2 抽出红书 | `seen.clue.red_book` | "A red book… there was one on the shelf, wasn't there?" | 23:00 |
 | 3 回卧室关八音盒，弹出书房钥匙 | `seen.item_pickup.study_key` | "The music box in my room… it's still playing." | 23:20 |
 | 4 进入书房 | `player.in.study`（StoryZone `study`，玩家头显在书房里才算） | "This key… it has to be for her study." | 进门后心声 "It's getting late… she'll be back soon. I shouldn't be poking around her room. Just a quick look."；23:40 |
-| 5 解谜，打开保险箱 | `seen.safe_open`（120 s） | "A safe… the numbers must be written down somewhere in here." | 00:00 |
+| 5 解谜，打开保险箱 | `seen.task_done.safe_opened`（120 s） | "A safe… the numbers must be written down somewhere in here." | 00:00 |
 | 6 读到纸条 | `seen.clue.safe_note`（60 s） | "There's a folded note under the photos." | — |
 
 - **纸条**（道具文字，Yunfan；第三条**加粗**）：
@@ -180,14 +180,14 @@
 |---|---|---|---|
 | `task_done:harvest` **（R1 新增）** | Zijian | D2-03 | 收获的汇总信号（收完即发；自由时间里提前收也一样） |
 | `chopped:carrot` / `chopped:tomato` | Yunfan | D2-04 | `chopped:<食材>` |
-| `cooked:dish` **（R1 新增）** | Yunfan | D2-04 | 菜做好了的汇总信号 |
+| `task_done:cook_soup` **（R1 新增）** | Yunfan | D2-04 | 菜做好了的汇总信号 |
 | `washed:plate_1` / `washed:plate_2` | Yunfan | D2-04 | **约定：两个盘子的 id 是 `plate_1`、`plate_2`** |
 | `served:dish` **（R1 新增）** | Yunfan | D2-04 | 菜盛好上桌的汇总信号 |
 | `npc:click` **（R1 新增）** | Shicheng（#005 点击入口，待实现；调试面板可发） | 自由时间、D2-04 切菜 | 自由时间里算「找到她」；切菜时她提示冰箱 |
 | ~~`harvested:*`、`pot_added:*`、`stove_on`（D2-04）、`stirred:pot`、`served:plate_*`~~ | — | — | R1 起剧情**不再等待**（仍然接受、照常记录 `seen.*`；`stove_on` 仍用于 D1-06 泡茶） |
 | `candle_lit:<id>` | Yunfan | D2-05 | 任意一支蜡烛 |
-| `fireplace_lit`、`radio_on` | Yunfan | D2-05 | |
-| `clue:mirror_card`、`clue:red_book`、`clue:safe_note`、`safe_open` | Yunfan | D2-07 | |
+| `task_done:light_fire`、`radio_on` | Yunfan | D2-05 | |
+| `clue:mirror_card`、`clue:red_book`、`clue:safe_note`、`task_done:safe_opened` | Yunfan | D2-07 | |
 | `item_pickup:study_key` | 自动（ItemCatalog 需要有 study_key）/ Yunfan | D2-07 | |
 | `enter:study` / `exit:study`、`enter:bedroom` / `exit:bedroom` | 自动（StoryZones） | D2-07、D2-08 | 只要摆好 StoryZones |
 | `player_in_bed` / `player_out_of_bed` | Yunfan（床） | D2-08 | |

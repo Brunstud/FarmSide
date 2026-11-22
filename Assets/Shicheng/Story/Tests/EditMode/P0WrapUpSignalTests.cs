@@ -28,11 +28,11 @@ namespace FarmSide.Story.Tests
             Assert.IsNotNull(light, "a|b alternatives are listed separately");
             Assert.AreEqual("d1_dress", light.TaskId);
             Assert.AreEqual("D1-02", light.Beat);
-            Assert.IsNotNull(Use("outfit:work", SignalUseKind.Wait));
+            Assert.IsNotNull(Use("task_done:get_dressed", SignalUseKind.Wait));
 
-            var sweep = Use("task_done:indoor_sweep", SignalUseKind.Condition);
-            Assert.IsNotNull(sweep, "seen.task_done.indoor_sweep maps back to its signal");
-            Assert.AreEqual("seen.task_done.indoor_sweep", sweep.Key);
+            var sweep = Use("task_done:sweep_dust", SignalUseKind.Condition);
+            Assert.IsNotNull(sweep, "seen.task_done.sweep_dust maps back to its signal");
+            Assert.AreEqual("seen.task_done.sweep_dust", sweep.Key);
             Assert.AreEqual("Yunfan", c.SuggestOwner(sweep.Signal, sweep.Kind));
 
             Assert.IsNotNull(Use("item_placed:hand_mirror@fireplace", SignalUseKind.Condition), "item_placed shape: <item>@<place>");

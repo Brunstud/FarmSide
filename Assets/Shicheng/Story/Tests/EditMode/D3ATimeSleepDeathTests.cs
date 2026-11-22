@@ -88,14 +88,16 @@ namespace FarmSide.Story.Tests
 
         // ------------------------------------------------------------------ sleep window (D-03)
 
-        [TestCase(21f + 59f / 60f, SleepDecision.TooEarly)]
+        // F2b: the window is 18:00-05:00 (the same as Yunfan's Bed.nightFrom / nightTo); see F2bSignalNameTests as well
+        [TestCase(17f + 59f / 60f, SleepDecision.TooEarly)]
+        [TestCase(18f, SleepDecision.Sleep)]
         [TestCase(22f, SleepDecision.Sleep)]
-        [TestCase(7f + 59f / 60f, SleepDecision.Sleep)]
+        [TestCase(4f + 59f / 60f, SleepDecision.Sleep)]
+        [TestCase(5f, SleepDecision.TooEarly)]
         [TestCase(8f, SleepDecision.TooEarly)]
-        [TestCase(8f + 1f / 60f, SleepDecision.TooEarly)]
         [TestCase(1f, SleepDecision.Sleep)]
         [TestCase(14f, SleepDecision.TooEarly)]
-        public void DayThreeBedWindowIsTenPmToEightAm(float hour, SleepDecision expected)
+        public void DayThreeBedWindowIsSixPmToFiveAm(float hour, SleepDecision expected)
         {
             var board = new Blackboard();
             Assert.AreEqual(expected, SleepRules.Decide(false, false, hour, board, freeMode: true));

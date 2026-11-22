@@ -83,18 +83,18 @@ task d1_dress once when d1.wake and !d1.dressed
   face player
   say L_d1_dress_light "[think]It's still dim in here… maybe turn on a light?" tone="light, conversational"   # 这里还有点暗……要不要开个灯？
   say L_d1_dress_clothes "[joy]And your work clothes are in the wardrobe. Want to change? We've got a fun day ahead!" tone="bright, inviting"   # 你的工作服在衣柜里。要换上吗？今天会很好玩的！
-  wait_signal light_on:bedroom|outfit:work timeout=45 else=L_d1_dress_nudge nudges=2
+  wait_signal light_on:bedroom|task_done:get_dressed timeout=45 else=L_d1_dress_nudge nudges=2
   if wait.matched == "light_on:bedroom"
     set d1.light_first true
     say L_d1_dress_better "[joy]Much better! Now, the wardrobe~" tone="pleased, playful"   # 好多了！接下来是衣柜~
   else
-    if wait.matched == "outfit:work"
+    if wait.matched == "task_done:get_dressed"
       say L_d1_dress_found "[surprised]Oh, you found them already!" tone="delighted, surprised"   # 噢，你已经找到啦！
     end
   end
   # 换衣服是必须的：提醒两次以后继续安静地等
-  wait_until seen.outfit.work timeout=45 else=L_d1_dress_nudge_wardrobe nudges=2
-  wait_until seen.outfit.work
+  wait_until seen.task_done.get_dressed timeout=45 else=L_d1_dress_nudge_wardrobe nudges=2
+  wait_until seen.task_done.get_dressed
   set d1.dressed true
   say L_d1_dress_follow "[joy]Perfect! Follow me~" tone="cheerful, upbeat"   # 完美！跟我来~
   lead living_room else=L_d1_lead_wait catchup=L_d1_lead_back
@@ -124,17 +124,17 @@ task d1_chores once when d1.dressed and !d1.chores_done
   say L_d1_sweep_intro "[joy]Let's start with the floor! The broom's leaning by the door. I'll take this side." tone="cheerful, energetic"   # 我们先扫地吧！扫帚靠在门边。我来扫这一边。
   # 她自己扫一会儿（头顶标签），然后等玩家；边扫边等需要非阻塞 act（P1）
   act sweep 8
-  wait_until seen.task_done.indoor_sweep timeout=45 else=L_d1_sweep_nudge nudges=2
-  wait_until seen.task_done.indoor_sweep
+  wait_until seen.task_done.sweep_dust timeout=45 else=L_d1_sweep_nudge nudges=2
+  wait_until seen.task_done.sweep_dust
   say L_d1_sweep_good "[joy]The floor's spotless! Not a speck left." tone="impressed, happy"   # 地板一尘不染！一点灰都没有了。
   say L_d1_windows_intro "[fun]The windows next? Give them a spray of cleaner first, then wipe them with the sponge." tone="light, encouraging"   # 接下来擦窗户？先喷清洁喷雾，再用海绵擦。
-  wait_until seen.task_done.indoor_windows timeout=45 else=L_d1_windows_nudge nudges=2
-  wait_until seen.task_done.indoor_windows
+  wait_until seen.task_done.clean_window timeout=45 else=L_d1_windows_nudge nudges=2
+  wait_until seen.task_done.clean_window
   say L_d1_windows_good "[surprised]Look how clear they are!" tone="impressed, delighted"   # 看，多透亮！
   # R1：浇植物可选。她顺口提一句，等 20 秒；浇了就夸，没浇也直接收尾（不提醒、不卡关）
   say L_d1_plants_hint "[shy]Oh, and the plants look a little thirsty… the watering can's by the window, if you feel like it." tone="casual, light, no pressure"   # 噢，植物好像有点渴了……水壶在窗边，你想浇的话。
-  wait_until seen.task_done.indoor_plants timeout=20
-  if seen.task_done.indoor_plants
+  wait_until seen.task_done.water_houseplant timeout=20
+  if seen.task_done.water_houseplant
     say L_d1_plants_good "[joy]Look at them perk up! Thank you." tone="pleased, warm"   # 你看它们精神起来了！谢谢你。
   end
   say L_d1_plants_talk "[think]I talk to them sometimes. They never talk back…" tone="musing, half-joking"   # 我有时候会跟它们说话。它们从来不回答……
@@ -272,7 +272,7 @@ task d1_tea once when d1.afternoon_done and !d1.tea_done
   say L_d1_tea_home "[think]The sun's getting low. Let's head back inside." tone="calm, content"   # 太阳快下山了。我们回屋吧。
   lead kitchen_stove chat=L_d1_chat_ else=L_d1_lead_wait catchup=L_d1_lead_back
   # R1 可选任务回响：浇过室内植物
-  if seen.task_done.indoor_plants
+  if seen.task_done.water_houseplant
     say L_d1_echo_plants "[joy]The plants by the window look so perky since you watered them." tone="fond, light"   # 你浇过水以后，窗边的植物都精神多了。
   end
   # 走到她的椅子，按 dining_table 的蓝轴对齐后坐下
@@ -294,8 +294,8 @@ task d1_tea once when d1.afternoon_done and !d1.tea_done
   say L_d1_tea_boil "[fun]Now we wait for it to boil. It sings when it's ready~" tone="cosy, playful"   # 现在等水烧开。好了它会唱歌哦~
   wait_until seen.kettle_boiled
   say L_d1_tea_pour "[joy]Could you pour it into a cup? Careful, it's hot." tone="caring, soft"   # 能把水倒进茶杯吗？小心，很烫。
-  wait_until seen.tea_poured timeout=40 else=L_d1_tea_nudge_pour nudges=2
-  wait_until seen.tea_poured
+  wait_until seen.task_done.make_tea timeout=40 else=L_d1_tea_nudge_pour nudges=2
+  wait_until seen.task_done.make_tea
   say L_d1_tea_bring "[shy]Is that for me?" tone="shy, happy"   # 是给我的吗？
   # 她伸手接茶：玩家把茶杯递到她手边时自动松手、杯子挂到她手上，发出 gift:tea_cup；提醒两次后继续等（must）
   receive tea_cup timeout=40 else=L_d1_tea_nudge_give nudges=2 must

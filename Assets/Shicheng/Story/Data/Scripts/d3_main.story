@@ -6,6 +6,8 @@
 # Signals (source until the teammates deliver: Story Signal Panel > "Main Line"):
 #   fuse_installed, item_pickup:gate_key, gate_open:front, item_pickup:old_door_key, finale:gate_unlocked, finale:gate_open,
 #   story:finale_enter. gate_open:front (alarm) / finale:gate_unlocked / story:finale_enter are handled by the coordinator.
+# F1: Yunfan's TaskTracker already raises task_done:restore_power (fuse in + breaker pulled) and task_done:get_gate_key
+#   (first grab of the gate key); both count as the real sources next to the draft names.
 # Tasks with "when d3.manual" are started BY ID from the coordinator (d3.manual is never true, so the director never auto-starts
 # them): d3_chase1_go (alarm + restart after a capture), d3_basement (after the old door took its key).
 # Parameters: restart wait in the kitchen 3 s (d3_chase1_go, "wait 3"); chase shouts every 8-15 s (ChaseShoutRules).
@@ -23,12 +25,12 @@ var did.chase1_done false
 
 # ---------------------------------------------------------------- inner voice beats (reactions; formal story Day 3+ only)
 
-task d3_fuse priority=reaction on=fuse_installed once when d3.active
+task d3_fuse priority=reaction on=fuse_installed|task_done:restore_power once when d3.active
   think L_d3_think_fuse "…What's behind that door?"   # 心声：……那扇门后面是什么？
   set d3.fuse true
 end
 
-task d3_gate_key priority=reaction on=item_pickup:gate_key once when d3.active
+task d3_gate_key priority=reaction on=item_pickup:gate_key|task_done:get_gate_key once when d3.active
   # no story reaction: suspicious-item detection is handled by the existing P1/A logic
   set d3.gate_key true
 end

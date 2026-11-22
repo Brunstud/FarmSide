@@ -95,8 +95,8 @@
 - *"It's still dim in here… maybe turn on a light?"*（R1：只建议开灯，**不说灯在哪**；床头灯、门边灯两盏都发 `light_on:bedroom`）
 - *"And your work clothes are in the wardrobe. Want to change? We've got a fun day ahead!"*
 - **逻辑**：开灯是可选的，换衣服是必须的。
-  - 等 `light_on:bedroom` **或** `outfit:work`，哪个先到都可以：
-    - 先开了灯："Much better! Now, the wardrobe~"，然后继续等 `outfit:work`。
+  - 等 `light_on:bedroom` **或** `task_done:get_dressed`，哪个先到都可以：
+    - 先开了灯："Much better! Now, the wardrobe~"，然后继续等 `task_done:get_dressed`。
     - 先换了衣服："Oh, you found them already!"
   - 换好衣服就进入下一步。之后再开灯，她会说一句 "Thanks!"。
   - 需要的 DSL 扩展见第 11 节："多选一等待"和"等待条件成立"。
@@ -105,14 +105,14 @@
 ### D1-03 室内清扫（09:30） 📍`living_room` `fireplace`
 **不示范**：她站在 `living_room`，用口头说明来引导，自己做 `act sweep` 并显示头顶标签。
 
-1. **扫地**：*"Let's start with the floor! The broom's leaning by the door. I'll take this side."* 等 `task_done:indoor_sweep`。
+1. **扫地**：*"Let's start with the floor! The broom's leaning by the door. I'll take this side."* 等 `task_done:sweep_dust`。
    - **手镜事件**：收到 `item_found:hand_mirror`。
      - 她🆕跑过来，惊喜地说："My mirror! I've been looking everywhere for it! Thank you, Sunshine!"
      - 接着说："Could you put it on the fireplace for now? We'll find it a proper home later."
      - 等 `item_placed:hand_mirror@fireplace`，超时就自己说 "I'll do it later." 然后继续。
      - affection +3。
-2. **擦窗**：*"The windows next? Give them a spray of cleaner first, then wipe them with the sponge."* 等 `task_done:indoor_windows`（汇总信号：三扇窗都擦完）。她夸具体的事："Look how clear they are!"
-3. **浇室内植物（R1：可选）**：擦完窗她顺口提一句 *"Oh, and the plants look a little thirsty… the watering can's by the window, if you feel like it."*，等 20 秒；浇了（`task_done:indoor_plants`）夸一句 "Look at them perk up! Thank you."，没浇也不催。
+2. **擦窗**：*"The windows next? Give them a spray of cleaner first, then wipe them with the sponge."* 等 `task_done:clean_window`（汇总信号：三扇窗都擦完）。她夸具体的事："Look how clear they are!"
+3. **浇室内植物（R1：可选）**：擦完窗她顺口提一句 *"Oh, and the plants look a little thirsty… the watering can's by the window, if you feel like it."*，等 20 秒；浇了（`task_done:water_houseplant`）夸一句 "Look at them perk up! Thank you."，没浇也不催。
    - 小伏笔（浇没浇都说）："I talk to them sometimes. They never talk back… but they never leave either." 说完马上笑。
 - **扫地、擦窗必须**（各一个汇总信号，剧情不逐项检查）。开灯做了的话，本节开头她提一句（可选任务回响）。
 - **完成**：affection +4。她说 "The field's waiting for us!"，**直接衔接下一段**，不处理午饭。
@@ -154,7 +154,7 @@ R1（#006）：路线 屋内 → `sheep_fence` → `farm_junction` → `farm_fie
    3. 放回灶台。
    4. 把灶台旋钮向右拧，开火。`stove_on`
    5. 等水烧开。`kettle_boiled`
-   6. 倒进茶杯。`tea_poured`
+   6. 倒进茶杯。`task_done:make_tea`
    7. 把茶杯递给坐着的她。`gift:tea`
 4. 她接过来（🆕接物）喝了一口，惊喜："…Oh! This is lovely. Honey would make it perfect — but this is perfect too." → **喜好伏笔 2**
    - 喝茶的动作【待补充】，现在先做"接过 → 停顿 → 表情"。
@@ -219,7 +219,7 @@ R1（#006）：路线 屋内 → `sheep_fence` → `farm_junction` → `farm_fie
 ### D2-04 做饭、吃饭（R1：13:00 → 15:00） 📍`kitchen_counter` `dining_table`
 - 她站在 `kitchen_counter`（切菜板旁，和泡茶时的 kitchen_stove 不是同一个位置），一步一步口头指导（R1：减少信号检查，不删真实的烹饪互动）：
   1. 切菜 `chopped:carrot`、`chopped:tomato`（迟迟不切或点击她："There's carrot and tomato in the fridge too~"）
-  2. 烹饪：她说下锅、开火、搅拌，**只等 `cooked:dish`**（不再分别等 `pot_added:*`、`stove_on`、`stirred:pot`）
+  2. 烹饪：她说下锅、开火、搅拌，**只等 `task_done:cook_soup`**（不再分别等 `pot_added:*`、`stove_on`、`stirred:pot`）
   3. 洗两只盘子 `washed:plate_1`、`washed:plate_2`
   4. 盛菜上桌，**只等 `served:dish`**（不再分别等两盘）
 - 两人在 `dining_table` 坐下吃饭。聊天的台词方向："I haven't cooked for two in a long time." 停一下："…Well. Not in a while."
@@ -233,7 +233,7 @@ R1（#006）：路线 屋内 → `sheep_fence` → `farm_junction` → `farm_fie
 
 ### D2-05 壁炉长谈（18:00）⭐⭐ 全篇最大的高峰 📍`fireplace`
 1. 她坐在 `fireplace` 旁（🆕坐姿）："Could you light a candle? And the fireplace, too?"
-   - 等 `candle_lit:*`、`fireplace_lit`、`radio_on`。
+   - 等 `candle_lit:*`、`task_done:light_fire`、`radio_on`。
    - 🆕 BGM 切换为收音机音乐。
 2. **新闻插播**：收音机播出 "…still no word on the missing—"
    - 她轻声说："Oh, not this one…"，**收音机自己换了台**（剧情发出 `radio:switch`，由收音机订阅）。
@@ -258,7 +258,7 @@ R1（#006）：路线 屋内 → `sheep_fence` → `farm_junction` → `farm_fie
 2. 抽出红书：`clue:red_book`
 3. 回卧室关上八音盒，弹出书房钥匙：`item_pickup:study_key`
 4. 进入书房：`enter:study`（P1-a 补丁起由 StoryZone `study` 自动发出，按头显位置判定，不需要 Yunfan 发；同时 `player.in.study` = true）。心声要**委婉**，不能让玩家太早起疑："It's getting late… she'll be back soon. I shouldn't be poking around her room. Just a quick look."
-5. 解谜，打开保险箱：`safe_open`
+5. 解谜，打开保险箱：`task_done:safe_opened`
 6. 读到纸条：`clue:safe_note`
    - 保险箱里有：前任们的照片、终身合同、逃生地图，以及一张前任留下的纸条。
    - 纸条内容：

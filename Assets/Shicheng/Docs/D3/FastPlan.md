@@ -40,7 +40,7 @@
 - **A**：D2 末尾 `clock flow 3`；日期事件（跨 08:00 只发一次，睡眠跳时与自然流逝共用）；Control 增量参数（每次"发现判定"+X，删掉历史 suspicion 积分与死亡下限）；死亡协调器 `RecordDeath(cause)` 重入保护；Tea 睡眠式：时钟到 08:30、床边醒来；Chase1：玩家回正门检查点、她回厨房；复活后 Control/Anxiety = min(死前, 80)；床 22:00–08:00 可睡，其余播心声；输入口 `SleepBlocked`（茶/追逐时禁睡）。
 - **B**：一个 `ChaseTask`（Prepare/Chase/Lost/Search/Patrol/Caught/Exit），只在真实视线内更新目标，抓捕 1 m·0.4 s·无遮挡；Estate StoryZone 内外判定 + 出口守候点；局搜取 NavMesh 可达随机点 2–3 个；巡航在 D-10 候选点里选（缺的点跳过并警告）；步态按 Anxiety 四档，前三档 Jog、仅 100 档 Run（需要你先导入 Jogging 动画，沿用 root motion）；调试面板加"开始/停止追逐"。
 - **C**：茶——Control≥100 一次挂起（睡着等醒）→ 灶台 `Making tea...` → 持杯找人 → 递杯 30 真实秒 → **玩家接过杯子（XR 抓取）= 喝下 = Tea 死亡**；超时：借口加糖、放杯取刀、从最后目击点转入同一 `ChaseTask`。主线信号走调试面板：`fuse_installed`→`item_pickup:gate_key`→`gate_open:front`→警报立即追逐（已在茶追逐就地升级，不重 Prepare）→`item_pickup:old_door_key`→旧门插钥匙→停追逐→她闪现到地下室入口点、走到演出点、收刀、Cry 与挽留台词→玩家自由入内，由原 Finale 接管。
-- **D**：找人/查看两个真实秒计时（D-17 数值）；`seek` 到对话距离；Control 60–79 概率尾随，80+ 更高：从玩家视野外接近，被看到 1 s 后圆场；`kuri:hm` 表现（停下转头 + "Hm?"）；任务板五行、完成变绿勾划线、08:00 清已完成；委托池 6 类用现有完成信号（`watered:*`、`task_done:indoor_sweep`、`gift:tea`、`served:*`、`task_done:harvest`、喂羊待信号），仅计发布后的匹配信号，奖励 Affection/Trust。
+- **D**：找人/查看两个真实秒计时（D-17 数值）；`seek` 到对话距离；Control 60–79 概率尾随，80+ 更高：从玩家视野外接近，被看到 1 s 后圆场；`kuri:hm` 表现（停下转头 + "Hm?"）；任务板五行、完成变绿勾划线、08:00 清已完成；委托池 6 类用现有完成信号（`watered:*`、`task_done:sweep_dust`、`gift:tea`、`served:*`、`task_done:harvest`、喂羊待信号），仅计发布后的匹配信号，奖励 Affection/Trust。
 - **所有 prompt 的固定头部**（沿用既有规则）：只改 `Assets/Shicheng/`、不动 git 状态、不开 Unity、不手改 .unity/.prefab、英文注释 / 中文报告、玩家可见对白英文带 tone 与中文注释、只补缺点位不清理用户对象。再加两句：**"不做超出本批要点的严谨性工作；遇到不确定就选最简单实现并在报告里写明；报告 ≤ 20 行，写进 Handoff.md，不新建 Progress 文件，不改接口台账。"**
 
 ## 4. 你要做的（几乎不花 token）

@@ -120,12 +120,19 @@ namespace FarmSide.Story
         public static bool Record(Blackboard board, string signal)
         {
             if (board == null || string.IsNullOrEmpty(signal)) return false;
+            signal = SignalAliases.Canonical(signal);
             bool any = false;
             string seen = SeenKey(signal);
             if (seen != null)
             {
                 board.SetSystem(seen, StoryValue.From(true));
                 any = true;
+                // F2b: a condition written with the old name (seen.task_done.indoor_sweep) keeps working
+                foreach (var old in SignalAliases.OldNamesOf(signal))
+                {
+                    string oldKey = SeenKey(old);
+                    if (oldKey != null) board.SetSystem(oldKey, StoryValue.From(true));
+                }
             }
             string summary = SummaryKey(signal);
             if (summary != null && summary != seen) board.SetSystem(summary, StoryValue.From(true));

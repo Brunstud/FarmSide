@@ -107,7 +107,8 @@ MonoBehaviour:
     prefab: {fileID: 0}
   - id: gate_key
     displayName: Gate key
-    nameContains: []
+    nameContains:
+    - gatekey
     excludeContains: []
     tags: []
     holdPosition: {x: 0, y: 0, z: 0}
@@ -115,18 +116,10 @@ MonoBehaviour:
     prefab: {fileID: 0}
   - id: old_door_key
     displayName: Old door key
-    nameContains: []
+    nameContains:
+    - olddoorkey
     excludeContains: []
     tags: []
     holdPosition: {x: 0, y: 0, z: 0}
     holdEuler: {x: 0, y: 0, z: 0}
     prefab: {fileID: 0}
-  - id: tea_dangerous
-    displayName: Dangerous tea
-    nameContains:
-    - dangeroustea
-    excludeContains: []
-    tags: []
-    holdPosition: {x: 0, y: 0, z: 0}
-    holdEuler: {x: 0, y: 0, z: 0}
-    prefab: {fileID: 4814381008294403299, guid: f0000deedc53c894dae0801acfa0aaef, type: 3}

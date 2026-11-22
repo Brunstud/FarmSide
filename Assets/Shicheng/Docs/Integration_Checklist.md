@@ -49,7 +49,7 @@ NPC 会走到这些点；蓝色箭头 = 到达后面朝的方向。
 | [ ] | `gift:*` | reactions.story:48 on= |
 | [ ] | `lesson_done:*` | rewards.csv:2 |
 | [ ] | `light_on:bedroom` | day1.story:70 wait_signal, day1.story:88 on= |
-| [ ] | `outfit:work` | day1.story:70 wait_signal |
+| [ ] | `task_done:get_dressed` | day1.story:70 wait_signal |
 | [ ] | `player_awake` | reactions.story:93 on= |
 | [ ] | `task_done:indoor_*` | rewards.csv:3 |
 | [ ] | `task_done:outdoor_*` | rewards.csv:4 |

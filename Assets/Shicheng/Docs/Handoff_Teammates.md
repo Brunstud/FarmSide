@@ -66,7 +66,7 @@
 |---|---|---|---|
 | `day_start:2` | **剧情发出**，Yunfan 订阅 | Day 2 早上，她进门说早安之前 | 用来做 Day 2 早晨的物品重置（试玩 #008）。**重置哪些物品、恢复到什么位置和状态，由 Yunfan 决定**；剧情这边不重置任何物品，也不清任何剧情状态。注意不要在玩家之后再次进房间时重复重置 |
 | `task_done:harvest` | Zijian 发 | Day 2 收获完成时（收获完一次就发） | 收获的**汇总信号**。剧情只等这一个；玩家在上午自由时间里提前收完也要发（剧情会记住，正式收获时直接跳过教学） |
-| `cooked:dish` | Yunfan 发 | Day 2 午饭的菜做好时 | 烹饪的**汇总信号**。下锅、开火、搅拌这些真实互动照旧由厨房提供，只是剧情不再一步一步等 |
+| `task_done:cook_soup` | Yunfan 发 | Day 2 午饭的菜做好时 | 烹饪的**汇总信号**。下锅、开火、搅拌这些真实互动照旧由厨房提供，只是剧情不再一步一步等 |
 | `served:dish` | Yunfan 发 | 菜盛好放上餐桌时 | 上桌的**汇总信号**（不再分别等两个盘子） |
 | `light_on:bedroom` | Yunfan 发 | 打开卧室的**任意一盏**灯 | 卧室有两盏灯（床头灯、门边灯），**两盏都发这个信号**（试玩 #004）。开灯现在是可选的 |
 
@@ -77,9 +77,9 @@
 | 旧信号 | 原来的用途 | 现在 |
 |---|---|---|
 | `harvested:*`（`harvested:carrot`、`harvested:tomato`、`harvested:plot_<n>:<crop>`） | Day 2 收获两样 | 改等 `task_done:harvest` |
-| `pot_added:*` | Day 2 下锅 | 改等 `cooked:dish` |
-| `stove_on`（Day 2 做饭那次） | Day 2 开火 | 改等 `cooked:dish`；**Day 1 泡茶仍然等 `stove_on`**，信号本身保留 |
-| `stirred:pot` | Day 2 搅拌 | 改等 `cooked:dish` |
+| `pot_added:*` | Day 2 下锅 | 改等 `task_done:cook_soup` |
+| `stove_on`（Day 2 做饭那次） | Day 2 开火 | 改等 `task_done:cook_soup`；**Day 1 泡茶仍然等 `stove_on`**，信号本身保留 |
+| `stirred:pot` | Day 2 搅拌 | 改等 `task_done:cook_soup` |
 | `served:plate_1` / `served:plate_2` | Day 2 盛两盘 | 改等 `served:dish` |
 
 另外：Day 2 去厨房时不再要求玩家两手各拿一样菜，玩家可以用冰箱里的胡萝卜和番茄（她会提示 "There's carrot and tomato in the fridge too~"），这句台词假设冰箱里有这两样；如果厨房没有冰箱里的胡萝卜 / 番茄，请告诉 Shicheng，我们改台词。

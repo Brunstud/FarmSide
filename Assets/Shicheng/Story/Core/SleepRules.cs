@@ -21,9 +21,14 @@ namespace FarmSide.Story
     /// B2: sleep rules shared by the runtime SleepController and the tests.
     ///   player_in_bed: sleep when it is bedtime (22:00-06:00) or the story allows it (sleep.allowed = true); bed_locked
     ///   refuses first; P1-b: sleep.hold = true keeps the player lying awake (the story's good night comes first).
-    ///   D3-A (D-03), Day 3+ free mode: the player may stay up all night (nothing forces sleep); the bed sleeps inside the
-    ///   window <see cref="FreeSleepFrom"/> &lt;= hour &lt; <see cref="FreeSleepUntil"/> (22:00-08:00; 08:00 itself is
-    ///   outside, Q-01 default); outside it, or while SleepBlocked, only the inner voice plays (bed_too_early).
+    ///   D3-A (D-03) / F2b, Day 3+ free mode: the player may stay up all night (nothing forces sleep); the bed sleeps inside
+    ///   the window <see cref="FreeSleepFrom"/> &lt;= hour &lt; <see cref="FreeSleepUntil"/> (18:00-05:00; 05:00 itself is
+    ///   outside); outside it, or while SleepBlocked, only the inner voice plays (bed_too_early). The window lives in these
+    ///   two constants only. Whether the player may sleep is decided HERE, never by the bed: Yunfan's Bed only raises
+    ///   player_in_bed[:day] on every click (F2b), no chores / time / once-only conditions on his side.
+    ///   Idempotent: a repeated player_in_bed while the transition runs is Busy (nothing happens twice).
+    ///   Day 1: Yunfan's old one-shot task_done:sleep_day1 may arrive as well as player_in_bed; we consume only
+    ///   player_in_bed (task_done:sleep_day1 is ignored on purpose), so the two never sleep twice.
     ///   sleep:request (the story's bedtime constraint) always sleeps, even when locked, held or blocked.
     ///   Sleeping: sleep:start -> eyes close -> clock to the next 08:30 (the day service counts the 08:00 it passes),
     ///   player to WakeSpawn -> player_awake (still black, so a reaction can place her before the eyes open) -> eyes open.
@@ -34,10 +39,12 @@ namespace FarmSide.Story
         public const float NightEndHour = 6f;
         public const float WakeHour = 8.5f;
 
-        /// <summary>D3-A (D-03): Day 3+ bed window start (inclusive).</summary>
-        public const float FreeSleepFrom = 22f;
-        /// <summary>D3-A (D-03, Q-01): Day 3+ bed window end (exclusive: 08:00 sharp cannot sleep).</summary>
-        public const float FreeSleepUntil = 8f;
+        /// <summary>F2b: Day 3+ bed window start (inclusive, game hour). The ONE place to change the window.</summary>
+        public const float FreeSleepFrom = 18f;
+        /// <summary>F2b: Day 3+ bed window end (exclusive: 05:00 sharp cannot sleep). Wraps past midnight.</summary>
+        public const float FreeSleepUntil = 5f;
+        /// <summary>"18:00-05:00" for logs and the debug panel, derived from the two constants above.</summary>
+        public static string FreeWindowLabel => StoryClock.Format(FreeSleepFrom) + "-" + StoryClock.Format(FreeSleepUntil);
 
         public const string AllowedKey = "sleep.allowed";
         /// <summary>P1-b: script key. True = lying in bed does not start the sleep (no refusal either); sleep:request still does.</summary>
@@ -52,7 +59,7 @@ namespace FarmSide.Story
 
         public static bool IsBedtime(float hour) => hour >= BedtimeHour || hour < NightEndHour;
 
-        /// <summary>D3-A (D-03): Day 3+ the bed works from 22:00 until just before 08:00.</summary>
+        /// <summary>F2b: Day 3+ the bed works from <see cref="FreeSleepFrom"/> until just before <see cref="FreeSleepUntil"/> (18:00-05:00).</summary>
         public static bool InFreeSleepWindow(float hour) => NpcStatsSettings.InWindow(hour, FreeSleepFrom, FreeSleepUntil);
 
         /// <param name="freeMode">D3-A: Day 3+ free mode (the Day 3 sleep window and SleepBlocked apply).</param>

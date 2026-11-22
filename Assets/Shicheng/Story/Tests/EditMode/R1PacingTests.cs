@@ -523,7 +523,7 @@ namespace FarmSide.Story.Tests
             Assert.IsFalse(lib.Find("d1_walk").Steps.Any(st => st is LeadStep l && l.PointId == "farmhouse_door"), "farmhouse_door is off the D1-04 route");
 
             var plants = lib.Find("d1_chores").Steps.OfType<WaitUntilStep>()
-                .Where(w => w.Condition.ToString().Contains("indoor_plants")).ToList();
+                .Where(w => w.Condition.ToString().Contains("water_houseplant")).ToList();
             Assert.AreEqual(1, plants.Count, "the plants are optional: one wait with a timeout");
             Assert.AreEqual(20f, plants[0].Timeout);
             Assert.IsNull(plants[0].ElseLine, "no nagging");
@@ -553,7 +553,7 @@ namespace FarmSide.Story.Tests
             Assert.IsFalse(lib.Lines.Contains("L_d2_need_both"));
 
             string lunch = string.Join(" | ", lib.Find("d2_lunch").Steps.OfType<WaitUntilStep>().Select(w => w.Condition.ToString()));
-            StringAssert.Contains("seen.cooked.dish", lunch);
+            StringAssert.Contains("seen.task_done.cook_soup", lunch);
             StringAssert.Contains("seen.served.dish", lunch);
             foreach (var old in new[] { "pot_added", "stirred", "served.plate", "stove_on" })
                 StringAssert.DoesNotContain(old, lunch);

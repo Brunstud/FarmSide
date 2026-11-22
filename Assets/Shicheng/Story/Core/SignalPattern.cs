@@ -29,9 +29,23 @@ namespace FarmSide.Story
             return (alternatives.Length > 0 ? alternatives[0] : "").Replace("*", "test").Replace("?", "x");
         }
 
+        /// <summary>
+        /// F2b: a pattern written with a former name still matches the renamed signal (SignalAliases), so old scripts keep working:
+        /// the signal is tried as given, then as its canonical name, then under every former name of that canonical name.
+        /// </summary>
         public static bool Match(string pattern, string signal)
         {
             if (pattern == null || signal == null) return false;
+            if (MatchPattern(pattern, signal)) return true;
+            string canonical = SignalAliases.Canonical(signal);
+            if (canonical != signal && MatchPattern(pattern, canonical)) return true;
+            foreach (var old in SignalAliases.OldNamesOf(canonical))
+                if (old != signal && MatchPattern(pattern, old)) return true;
+            return false;
+        }
+
+        static bool MatchPattern(string pattern, string signal)
+        {
             if (pattern.IndexOf(Separator) < 0) return MatchOne(pattern, signal);
             foreach (var part in pattern.Split(Separator))
                 if (part.Length > 0 && MatchOne(part, signal)) return true;
