@@ -484,7 +484,7 @@
   "file": "L_d1_list_help.mp3"
  },
  "L_d1_list_board": {
-  "hash": "28d93e8bf83d6ea55148a29f3c23c9eaf216befc",
+  "hash": "e48d7998e6c45597992a4f5c6c9cac45ba2625e8",
   "file": "L_d1_list_board.mp3"
  },
  "L_d1_mirror_found": {
@@ -1158,5 +1158,69 @@
  "L_d2_shear_already": {
   "hash": "5a63447f6bff1e1690d1ad1ee75967d2d6a00301",
   "file": "L_d2_shear_already.mp3"
+ },
+ "L_d1_all_done": {
+  "hash": "6230c63dff2dc195551a3eb6e29687688d65a8fe",
+  "file": "L_d1_all_done.mp3"
+ },
+ "L_d1_all_done_2": {
+  "hash": "e6d460d8846ce7ce4bfbbabd1de3d9218802d98c",
+  "file": "L_d1_all_done_2.mp3"
+ },
+ "L_d2_all_done": {
+  "hash": "2277772034938ffe9337e4354ec327c873d926e6",
+  "file": "L_d2_all_done.mp3"
+ },
+ "L_d2_all_done_2": {
+  "hash": "cfd8933a448889f4b52b513edf37880bd81827fb",
+  "file": "L_d2_all_done_2.mp3"
+ },
+ "L_endb_welcome_1": {
+  "hash": "8a3b7a50c3e40acd61935d343eedefb80bbffc5f",
+  "file": "L_endb_welcome_1.mp3"
+ },
+ "L_endb_welcome_2": {
+  "hash": "c5a5639e537ed32f03b5ce3038112d6e9546bc89",
+  "file": "L_endb_welcome_2.mp3"
+ },
+ "L_endb_welcome_3": {
+  "hash": "97d0ab0941eafadc71518ce2cd21984781823a8b",
+  "file": "L_endb_welcome_3.mp3"
+ },
+ "L_endb_cellar_1": {
+  "hash": "37840adc2366fc2e49f92452ebba93321192918e",
+  "file": "L_endb_cellar_1.mp3"
+ },
+ "L_endb_cellar_2": {
+  "hash": "a68e3bfeb6df8ee2fc4617b29ea3aeefe9d8b020",
+  "file": "L_endb_cellar_2.mp3"
+ },
+ "L_endb_cellar_3": {
+  "hash": "c31b28ecf0e7c01b4a71b58c6fa21bd429ea796f",
+  "file": "L_endb_cellar_3.mp3"
+ },
+ "L_endb_cellar_4": {
+  "hash": "716be233cfefca5fafafe3136ad38f4c934aa9f9",
+  "file": "L_endb_cellar_4.mp3"
+ },
+ "L_endb_house_1": {
+  "hash": "0241f595b05c7dd2977b98b24674540668ea3885",
+  "file": "L_endb_house_1.mp3"
+ },
+ "L_endb_house_2": {
+  "hash": "3293feaff44f8be5b997a8164c6ffe5593dd80cf",
+  "file": "L_endb_house_2.mp3"
+ },
+ "L_endb_house_3": {
+  "hash": "fbfba87d70c7299a20e6a24472783efebbd99de8",
+  "file": "L_endb_house_3.mp3"
+ },
+ "L_endb_gate": {
+  "hash": "ba995e82af96e92580b7ee5842d560d5cef75f61",
+  "file": "L_endb_gate.mp3"
+ },
+ "L_endb_cellar_door": {
+  "hash": "93f2b5b1bbf3cc28e44a7a5701e204b161e26040",
+  "file": "L_endb_cellar_door.mp3"
  }
 }
