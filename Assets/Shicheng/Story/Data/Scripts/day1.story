@@ -373,6 +373,8 @@ task d1_stars once when d1.graves_done and !d1.stars_done
   # 玩家抬头（俯仰角 ≥ 45° 持续 3 秒）时 PlayerGazeProbe 发出 player:look_up；45 秒没抬头就轻轻提醒（最多 2 次），之后照常继续
   wait_signal player:look_up timeout=45 else=L_d1_stars_look nudges=2
   emit bgm:stargazing
+  # I-B: stars twinkle harder while she and the player stargaze (StargazeTwinkle subscribes; FOV restriction stays off meanwhile)
+  emit stargaze:start
   # D3-A：对话开始时（玩家抬头之后）时钟以全游戏统一流速流动（NpcStatsConfig freeClockMinPerSec，默认 3 游戏分钟/秒），
   # 星空随时钟旋转（Main 的 StarField）。以她把话说完为准（最后是玩家心声 "…I'm getting sleepy."）；硬上限 03:00（会跨午夜，再晚天就亮了），
   # 到了就停住，对话照常说完。3 分钟/秒下 21:00→03:00 约 120 秒；校验器按每词 0.4 s + wait 估算，超过 110 秒给警告（该缩短台词 / 停顿了）。
@@ -395,6 +397,7 @@ task d1_stars once when d1.graves_done and !d1.stars_done
   wait 3.6
   # R2-P1：说完就停在当前时刻（不再 clock jump 23）
   clock fixed
+  emit stargaze:end
   pose stand
   say L_d1_stars_home "[joy]Let's go home." tone="soft, content"   # 我们回家吧。
   reward affection 15

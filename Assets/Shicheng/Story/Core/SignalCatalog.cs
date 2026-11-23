@@ -398,6 +398,8 @@ namespace FarmSide.Story
             ("social:", "Shicheng（找人 / 查看 / 尾随 D3-D 内部）"),
             // F1: registered so the flow lint finds an owner (NpcState emits kuri:hm; NpcDirector.ObserveDay emits day_tick:<n>)
             ("kuri:", "Shicheng（NpcState：detection 到 50）"), ("day_tick:", "Shicheng（A：每天经过 08:00 一次）"),
+            // I-B: day1 d1_stars emits stargaze:start / stargaze:end; StargazeTwinkle (stronger star twinkle) subscribes
+            ("stargaze:", "Shicheng（StargazeTwinkle 订阅）"),
             ("alarm:", "Shicheng（警报占位；音频待补）"), ("chase1:", "Shicheng（A：追逐战 1 被抓后复位）"),
             ("gate_open:", "Zijian（FarmGateLock.cs:34，真实）"), ("fuse_installed", "待定（保险丝，队友未交付；暂用面板）"), ("control_max", "Shicheng（A：Control 达到 100）"),
             // R1: clicking her (#005 click entry, not built yet: the debug panel raises it)
