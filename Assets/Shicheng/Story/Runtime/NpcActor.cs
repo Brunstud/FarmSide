@@ -17,8 +17,11 @@ namespace FarmSide.Story.Runtime
     [DisallowMultipleComponent]
     [RequireComponent(typeof(NPCMotor))]
     public partial class NpcActor : MonoBehaviour, INpcActor, IGaitActor, ILeadActor, IInnerVoice, IWarpActor, IWaypointActor,
-        ITalkDistanceActor, IPointQuery, IViaGoalActor, IDebugBodyActor
+        ITalkDistanceActor, IPointQuery, IViaGoalActor, IDebugBodyActor, ILeadTuningActor
     {
+        /// <summary>Patch J: global lead wait distance (NPCMotor.tuning.leadWaitDistance); 0 = field not initialised in an old instance.</summary>
+        public float LeadWaitDistance => motor != null ? motor.tuning.leadWaitDistance : 0f;
+
         [Header("Wiring (auto-filled from this GameObject when empty)")]
         public NPCMotor motor;
         public NPCGaze gaze;

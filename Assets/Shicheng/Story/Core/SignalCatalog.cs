@@ -400,6 +400,11 @@ namespace FarmSide.Story
             ("kuri:", "Shicheng（NpcState：detection 到 50）"), ("day_tick:", "Shicheng（A：每天经过 08:00 一次）"),
             // I-B: day1 d1_stars emits stargaze:start / stargaze:end; StargazeTwinkle (stronger star twinkle) subscribes
             ("stargaze:", "Shicheng（StargazeTwinkle 订阅）"),
+            // I-C: day2 d2_fireside emits fireside:start / fireside:end (StoryBgmController cue "fireside")
+            ("fireside:", "Shicheng（StoryBgmController 订阅）"),
+            // I-C: Day 1-2 task board counters; Zijian has not sent these two yet (Handoff_Zijian "木头与石头")
+            ("collected:", "Zijian（待实现：collected:wood，见 Handoff_Zijian）"), ("mined:", "Zijian（待实现：mined:stone，见 Handoff_Zijian）"),
+            ("board_done:", "Shicheng（I-C：任务板固定清单完成，只喂奖励表）"),
             ("alarm:", "Shicheng（警报占位；音频待补）"), ("chase1:", "Shicheng（A：追逐战 1 被抓后复位）"),
             ("gate_open:", "Zijian（FarmGateLock.cs:34，真实）"), ("fuse_installed", "待定（保险丝，队友未交付；暂用面板）"), ("control_max", "Shicheng（A：Control 达到 100）"),
             // R1: clicking her (#005 click entry, not built yet: the debug panel raises it)

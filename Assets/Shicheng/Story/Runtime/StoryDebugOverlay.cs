@@ -240,6 +240,12 @@ namespace FarmSide.Story.Runtime
                       .Append(" · player ").Append(float.IsInfinity(d) ? "-" : d.ToString("0.0") + " m");
                     if (actor.CurrentActivity != null) sb.Append(" · act ").Append(actor.CurrentActivity);
                     sb.Append('\n');
+                    // Patch J: global lead wait distance and the one in force for the running lead step.
+                    sb.Append("Lead wait: global ").Append(actor is ILeadTuningActor lt ? lt.LeadWaitDistance.ToString("0.0") : "-").Append(" m");
+                    if (step is FarmSide.Story.Steps.LeadStep leadStep)
+                        sb.Append(" · this lead ").Append(leadStep.EffectiveWait(actor).ToString("0.0")).Append(" m")
+                          .Append(leadStep.HasWaitOverride ? " (wait=)" : " (default)");
+                    sb.Append('\n');
                 }
                 GUILayout.Label(sb.ToString(), style);
 

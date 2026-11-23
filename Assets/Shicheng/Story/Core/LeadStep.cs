@@ -40,6 +40,15 @@ namespace FarmSide.Story
     {
         bool NextGoalIsVia { get; set; }
     }
+
+    /// <summary>
+    /// Patch J: optional body hook with the global default wait distance of "lead" (NPCMotor.tuning.leadWaitDistance).
+    /// Without it (EditMode logic tests) lead falls back to <see cref="Steps.LeadStep.DefaultWait"/>.
+    /// </summary>
+    public interface ILeadTuningActor
+    {
+        float LeadWaitDistance { get; }
+    }
 }
 
 namespace FarmSide.Story.Steps
@@ -77,7 +86,23 @@ namespace FarmSide.Story.Steps
         public const float CatchUpCooldown = 4f;
 
         public string PointId;
-        public float Near = DefaultNear, Wait = DefaultWait, Back = DefaultBack;
+        public float Near = DefaultNear, Back = DefaultBack;
+        float waitOverride = float.NaN;
+        /// <summary>wait= from the script (setting it makes it an override); without one: the fallback constant. At runtime use <see cref="EffectiveWait"/>.</summary>
+        public float Wait { get => float.IsNaN(waitOverride) ? DefaultWait : waitOverride; set => waitOverride = value; }
+        /// <summary>True when the script gave wait= (it beats the global default).</summary>
+        public bool HasWaitOverride => !float.IsNaN(waitOverride);
+
+        /// <summary>
+        /// Patch J: the wait distance in force: the script's wait= if any, else the body's global default
+        /// (NPCMotor.tuning.leadWaitDistance), else the constant. Never above Back (keeps near &lt;= wait &lt; back).
+        /// </summary>
+        public float EffectiveWait(INpcActor actor)
+        {
+            float w = HasWaitOverride ? waitOverride
+                    : actor is ILeadTuningActor t && t.LeadWaitDistance >= 1f ? t.LeadWaitDistance : DefaultWait;
+            return Math.Max(Near, Math.Min(w, Back - 0.1f));
+        }
         /// <summary>Explicit chat line ids (chat=a,b,c), or null.</summary>
         public List<string> ChatIds;
         /// <summary>chat=&lt;prefix&gt;: every line id starting with it, or null.</summary>
@@ -173,7 +198,7 @@ namespace FarmSide.Story.Steps
                 {
                     if (!required) { EnterWait(c, r, true); break; }
                     if (ShouldCatchUp(c, r, d)) { EnterCatchUp(c, r); break; }
-                    if (d > Wait) { EnterWait(c, r, false); break; }
+                    if (d > EffectiveWait(c.Actor)) { EnterWait(c, r, false); break; }
 
                     var status = c.Actor.MoveStatus;
                     if (Via && (status == MoveStatus.Arrived ||

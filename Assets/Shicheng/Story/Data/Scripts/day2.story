@@ -102,6 +102,7 @@ end
 # ---------------------------------------------------------------- D2-02 小羊 10:30【养殖区待补充】
 
 line L_d2_sheep_call "[fun]Over here, Sunshine! By the sheep pen~" tone="calling cheerfully across the yard"   # 这边，Sunshine！在羊圈这儿~
+line L_d2_shear_nudge "[fun]Take your time — just pick whichever one is closest~" tone="patient, gentle"   # 不急——挑离你最近的那只就好~
 line L_d2_sheep_fetch "[joy]There you are! Come on, they're waiting for you." tone="relieved, warm"   # 你在这儿呀！来，它们在等你呢。
 
 task d2_sheep once when d2.morning_done and !d2.sheep_done
@@ -121,7 +122,7 @@ task d2_sheep once when d2.morning_done and !d2.sheep_done
   wait_player 4 timeout=60 else=L_d2_sheep_call nudges=2
   # 玩家一直没来：她走过去接（已经在 4 米内时这两步立即完成）
   approach player 4
-  lead sheep_pen near=4 wait=5 back=14 else=L_d1_lead_wait catchup=L_d2_sheep_fetch
+  lead sheep_pen near=4 back=14 else=L_d1_lead_wait catchup=L_d2_sheep_fetch
   goto sheep_pen
   if !goto.failed
     act feed 4
@@ -133,6 +134,22 @@ task d2_sheep once when d2.morning_done and !d2.sheep_done
   wait 1.2
   face player
   look player
+  # I-C: shear one sheep (Zijian's sheared:sheep, once per sheep per day; the first one completes it).
+  # Already sheared earlier (latched seen.*) -> skip with an echo. No shears are mentioned: Zijian's sheep is simply selected.
+  # Not done: nudge at 30 s and 60 s, at 90 s (parameter) she covers and the story goes on.
+  if seen.sheared.sheep
+    say L_d2_shear_already "[surprised]Oh, you've already sheared one? Look how soft that wool is~" tone="pleased, a little surprised"   # 噢，你已经剪过一只啦？这羊毛好软~
+    reward affection 2
+  else
+    say L_d2_shear_ask "[shy]Would you like to shear one? Any of them will do~" tone="shy, inviting"   # 想不想剪一只？哪只都可以~
+    wait_until seen.sheared.sheep timeout=30 else=L_d2_shear_nudge nudges=2
+    if seen.sheared.sheep
+      say L_d2_shear_done "[joy]Oh, look how soft! Thank you~" tone="delighted, warm"   # 噢，你看多软！谢谢你~
+      reward affection 2
+    else
+      say L_d2_shear_later "[fun]Maybe later~" tone="easy, covering gracefully"   # 那就等会儿吧~
+    end
+  end
   say L_d2_sheep_field "[joy]Now — our field! I bet the carrots are ready." tone="excited, eager"   # 好啦——去我们的田里！胡萝卜肯定已经熟了。
   look none
   set d2.sheep_done true
@@ -173,6 +190,8 @@ task d2_harvest once when d2.sheep_done and !d2.harvest_done
   end
   if !d2.harvest_skipped
     say L_d2_harvest_kitchen "[joy]Let's take them to the kitchen!" tone="bright, eager"   # 我们把它们拿去厨房吧！
+    # I-C: Zijian's grabbable "Harvest bag" (Harvest bag stand prefab, label HARVEST BAG) holds harvested carrots / tomatoes; there is no bag signal, so a hint only (once: this task is once)
+    think P_d2_harvest_bag "…I could carry these back in the bag."   # 玩家心声（无语音）：……我可以用包把它们带回去。 tone: practical, light
   end
   lead kitchen_counter else=L_d1_lead_wait catchup=L_d1_lead_back
   set d2.harvest_done true
@@ -187,7 +206,7 @@ line L_d2_cook_nudge_pot "[fun]Into the pot on the stove — both of them~" tone
 line L_d2_cook_nudge_stir "[fun]Just a few slow circles with the ladle~" tone="patient, gentle"   # 用汤勺慢慢搅几圈就好~
 line L_d2_cook_nudge_stove "[fun]The knob on the front of the stove — to the right, like yesterday~" tone="patient, gentle"   # 灶台前面的旋钮——向右拧，和昨天一样~
 line L_d2_cook_nudge_wash "[fun]Two plates, by the sink. A quick rinse is plenty~" tone="patient, gentle"   # 两个盘子，在水池边。冲一下就够啦~
-line L_d2_cook_nudge_serve "[shy]One plate for you, one for me~" tone="soft, hopeful"   # 一盘给你，一盘给我~
+line L_d2_cook_nudge_table "[shy]The bowl by the stove — the placemat's just there on the table~" tone="soft, hopeful"   # 灶台边那碗——餐垫就在桌上~
 line L_d2_lunch_come "[shy]Come sit with me? The food's getting cold~" tone="soft, inviting"   # 来和我坐一起吧？饭菜要凉啦~
 line L_d2_cook_fridge "[fun]There's carrot and tomato in the fridge too~" tone="helpful, light"   # 冰箱里也有胡萝卜和番茄哦~
 
@@ -219,10 +238,15 @@ task d2_lunch once when d2.harvest_done and !d2.lunch_done
   say L_d2_cook_wash "[joy]While it cooks — could you rinse two plates for us? They're by the sink." tone="gentle, asking a small favour"   # 趁它在煮——能帮我们冲两个盘子吗？就在水池边。
   wait_until seen.washed.plate_1 and seen.washed.plate_2 timeout=45 else=L_d2_cook_nudge_wash nudges=2
   wait_until seen.washed.plate_1 and seen.washed.plate_2
-  # 4 盛菜上桌：只等「上桌完成」（served:dish）
-  say L_d2_cook_serve "[shy]And now… two plates. One for you, one for me." tone="soft, quietly happy"   # 现在……盛两盘。一盘给你，一盘给我。
-  wait_until seen.served.dish timeout=45 else=L_d2_cook_nudge_serve nudges=2
-  wait_until seen.served.dish
+  # 4 I-C: 两个盘子都洗完后她才提示"把菜端到桌上"，只等「上桌完成」（served:dish）。
+  # 玩家提前放好了（seen.served.dish 已锁存）就不再提示；迟迟不放：30 s 提醒一次，再 30 s 仍没放（共 60 s，参数）她自己圆场并继续。
+  if !seen.served.dish
+    say L_d2_cook_table "[joy]Now let's put it on the table — the placemat's all set~" tone="gentle, inviting, a little proud of the setup"   # 现在把菜端到桌上吧——餐垫都摆好啦~
+    wait_until seen.served.dish timeout=30 else=L_d2_cook_nudge_table nudges=1
+    if !seen.served.dish
+      say L_d2_cook_table_skip "[fun]No rush — I'll carry it over myself~" tone="easy, covering gracefully"   # 不急——我自己端过去吧~
+    end
+  end
   say L_d2_cook_done "[surprised]Look at that! You made a real lunch, Sunshine." tone="delighted, proud of them"   # 你看！你做了一顿真正的午饭，Sunshine。
   # 两人在餐桌坐下吃饭
   pose sit at=dining_table
@@ -317,6 +341,8 @@ task d2_fireside once when d2.afternoon_done and !d2.fireside_done
   wait_until seen.radio_on
   # 收音机音乐（BGM_Player 订阅，P4 占位）
   emit bgm:fireside
+  # I-C: StoryBgmController's fireside cue (start here, end when she leaves in d2_leave)
+  emit fireside:start
   # 新闻插播："…still no word on the missing—"（收音机自己的音频，Yunfan）。她不用走过去，收音机自己换台
   wait 4
   say L_d2_radio_notthis "[neutral]Oh, not this one…" tone="quiet, soft, a little tired"   # 噢，不要这个……
@@ -406,6 +432,7 @@ task d2_leave once when d2.fireside_done and !d2.left
   say L_d2_leave_goodnight "[shy]I like to say goodnight to them. Don't wait up~" tone="soft, fond"   # 我喜欢去跟他们道个晚安。不用等我~
   # I-A: she is leaving: the study is open again (the key and the safe come later at night)
   set d2.study_blocked false
+  emit fireside:end
   # 深夜：纸条读到之前，床不能用来睡觉（点床时 react_bed_refused 的心声）
   set bed_locked true
   emit bed:locked

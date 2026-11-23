@@ -148,7 +148,7 @@ task d1_chores once when d1.dressed and !d1.chores_done
   goto task_board_kuri optional
   face player
   look player
-  say L_d1_list_board "[shy]Oh, and I keep a little list of everyday things on the board by the door — tidying up, watering the plants, the field, the sheep." tone="light, a little shy, matter-of-fact"   # 噢，还有，我在门边的板子上列了一份日常小事——打扫屋子、浇植物、照顾田地、看看小羊。
+  say L_d1_list_board "[shy]Oh, and I keep a little list on the board by the door — gathering some wood, digging up a few stones, and watering the plants." tone="light, a little shy, matter-of-fact"   # 噢，还有，我在门边的板子上列了一份小清单——捡点木头、挖几块石头、给植物浇水。（I-C：与板子 Day 1 的三条一致）
   say L_d1_list_help "[joy]If you ever have some free time, you could help with one or two. Only if you feel like it~" tone="warm, gentle, no pressure at all"   # 如果你哪天有空，可以帮忙做一两件。想做的时候再做就好~
   set d1.tasklist_mentioned true
   look none

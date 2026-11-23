@@ -500,6 +500,14 @@ namespace FarmSide.Story.EditorTools
                 using (new EditorGUILayout.HorizontalScope())
                     for (int i = row; i < Mathf.Min(row + 4, defs.Length); i++)
                         if (GUILayout.Button(new GUIContent(defs[i].PanelSignal, defs[i].Label + " · " + (TeammateSignals.OwnerOf(defs[i].PanelSignal) ?? "Shicheng")))) c.Raise(defs[i].PanelSignal);
+
+            // I-C: the Day 1-2 fixed board. One button per line = +1 count by sending the line's signal (wood / stone: Zijian has not
+            // sent collected:wood / mined:stone yet, see Handoff_Zijian "木头与石头").
+            GUILayout.Label("Day 1–2 Board (fixed list, Day 1–2 story only; each button = +1 for that line):", small);
+            var tasks = BoardTaskCatalog.All;
+            using (new EditorGUILayout.HorizontalScope())
+                foreach (var def in tasks)
+                    if (GUILayout.Button(new GUIContent("+1 " + def.Id, def.Label + " · " + def.PanelSignal + " · target " + def.Target + " · from Day " + def.FirstDay))) c.Raise(def.PanelSignal);
         }
 
         // ------------------------------------------------------------------ all signals
