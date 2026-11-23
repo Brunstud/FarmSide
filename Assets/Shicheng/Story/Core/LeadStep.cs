@@ -61,6 +61,7 @@ namespace FarmSide.Story.Steps
     /// R2-P1 "timeout=&lt;s&gt;": she gives up on a player who does not follow — once the player has not been within near= m for
     /// that many seconds (the count restarts whenever they are), the step ends where she is and the system key
     /// lead.gave_up is true (false when a lead step finishes normally). Without timeout= she waits as long as it takes.
+    /// I-A: each chat line is spoken once per task run (<see cref="TaskRunner.LeadChatPlayed"/>); when the pool is used up she is quiet.
     /// Pausing (director) exits the step like any other: she stops, the line in progress may finish first, the gait is
     /// restored; on resume the step starts again in Advance. While advancing, an unreachable point for
     /// UnreachableTimeout skips the step (same rule as goto).
@@ -395,12 +396,15 @@ namespace FarmSide.Story.Steps
         {
             var pool = ChatPool(c);
             ScheduleChat(c, r);
+            // I-A: every chat line is spoken once per task run (never again after a pause / resume or on the next leg)
+            var played = c.Runner?.LeadChatPlayed;
+            if (played != null) pool.RemoveAll(played.Contains);
             if (pool.Count == 0) return;
             if (pool.Count > 1 && r.LastChat != null) pool.Remove(r.LastChat);
             string id;
             lock (Random) id = pool[Random.Next(pool.Count)];
             r.LastChat = id;
-            Say(c, r, id);
+            if (Say(c, r, id)) played?.Add(id);
         }
 
         /// <summary>Chat lines available now (explicit ids, or every line whose id starts with the prefix).</summary>
@@ -414,10 +418,12 @@ namespace FarmSide.Story.Steps
             return pool;
         }
 
-        static void Say(StepContext c, LeadRun r, string lineId)
+        static bool Say(StepContext c, LeadRun r, string lineId)
         {
-            if (string.IsNullOrEmpty(lineId)) return;
-            if (c.Actor.Say(lineId, out int handle)) r.Handle = handle;
+            if (string.IsNullOrEmpty(lineId)) return false;
+            if (!c.Actor.Say(lineId, out int handle)) return false;
+            r.Handle = handle;
+            return true;
         }
 
         static string Format(float d) => float.IsInfinity(d) ? "no player" : d.ToString("0.0", CultureInfo.InvariantCulture) + " m";

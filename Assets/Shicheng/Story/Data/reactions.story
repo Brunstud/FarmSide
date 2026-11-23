@@ -196,7 +196,7 @@ end
 # no body. Day 2 afternoon (free time d2_afternoon) she rests in there: a different thought, and a player who stays in
 # for 3 s is gently walked out (study_walk_out); the free time then goes on.
 
-task react_study_private priority=reaction interrupt=story cooldown=60 on=enter:study when !mode.free and !d2.fireside_done and free.active != "d2_afternoon"
+task react_study_private priority=reaction interrupt=story cooldown=60 on=enter:study when !mode.free and !d2.fireside_done and !d2.study_blocked and free.active != "d2_afternoon"
   think L_r_think_study_private "Walking into someone else's room doesn't feel right."   # 心声：随便进别人的房间，好像不太好。
 end
 

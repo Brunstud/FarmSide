@@ -867,7 +867,7 @@ namespace FarmSide.Story
 
         // ------------------------------------------------------------------ P0: lead
 
-        const string LeadUsage = "lead <pointId> [near=3] [wait=6] [back=12] [chat=<lineId prefix | id,id,...>] " +
+        const string LeadUsage = "lead <pointId> [near=3] [wait=5] [back=12] [chat=<lineId prefix | id,id,...>] " +
                                  "[require=\"<condition>\"] [else=lineId] [missing=lineId] [catchup=lineId] [run] [via] [timeout=s]";
 
         static Step ParseLead(List<Token> args, Dictionary<string, string> attrs, Action<string> error)

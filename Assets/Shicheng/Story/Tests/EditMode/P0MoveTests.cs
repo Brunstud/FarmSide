@@ -310,7 +310,9 @@ namespace FarmSide.Story.Tests
                 foreach (var entry in r.Actor.Log.Skip(before))
                     if (entry.StartsWith("say ")) said.Add((t, entry.Substring(4)));
             }
-            Assert.GreaterOrEqual(said.Count, 3, string.Join(", ", said));
+            // I-A: every chat line is spoken once per task run (no repeats at all), so the pool is used up and she goes quiet
+            Assert.GreaterOrEqual(said.Count, 2, string.Join(", ", said));
+            Assert.AreEqual(said.Count, said.Select(s => s.Item2).Distinct().Count(), "each line only once: " + string.Join(", ", said));
             Assert.GreaterOrEqual(said[0].Item1, 8.0);
             Assert.LessOrEqual(said[0].Item1, 12.5);
             for (int i = 1; i < said.Count; i++)

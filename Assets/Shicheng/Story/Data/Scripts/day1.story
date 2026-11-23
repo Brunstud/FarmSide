@@ -65,6 +65,7 @@ task intro_wake once when !d1.wake
   wait 1
   say L_d1_wake_blank "[think]Don't remember much? That's alright." tone="gentle, reassuring"   # 想不起来太多？没关系的。
   say L_d1_wake_name "[shy]I'll call you Sunshine — is that okay?" tone="soft, a little shy"   # 我就叫你 Sunshine 吧——可以吗？
+  think P_d1_wake_name "…Sunshine. Okay."   # 玩家回应（无语音）：……Sunshine。好的。 tone: quiet, a little dazed, agreeable
   # 不等回答。她看一眼玩家的手表，0.5 秒后笑着移开目光（待 B2：手表挂点）
   anim glance_watch
   wait 0.5
@@ -138,8 +139,8 @@ task d1_chores once when d1.dressed and !d1.chores_done
   if seen.task_done.water_houseplant
     say L_d1_plants_good "[joy]Look at them perk up! Thank you." tone="pleased, warm"   # 你看它们精神起来了！谢谢你。
   end
-  say L_d1_plants_talk "[think]I talk to them sometimes. They never talk back…" tone="musing, half-joking"   # 我有时候会跟它们说话。它们从来不回答……
-  say L_d1_plants_leave "[neutral]…but they never leave either." tone="quiet, slow"   # ……但它们也从来不会离开。
+  say L_d1_plants_talk "[think]I talk to them sometimes. They never talk back… but they never leave either." tone="musing, half-joking, the last part quiet and slow"   # 我有时候会跟它们说话。它们从来不回答……但它们也从来不会离开。（I-A：合并 plants_leave）
+  think P_d1_plants_reply "I'll talk to them too."   # 玩家回应（无语音）：我也会跟它们说话。 tone: warm, gentle
   # 说完马上笑
   say L_d1_chores_done "[joy]Hehe. The field's waiting for us!" tone="bright, quickly cheerful again"   # 嘿嘿。田里在等我们啦！
   # R2-P1 任务列表：她顺口提一下门边板子上的日常小事清单（Day 3 起任务板的同一个 prefab 的入口；板子、任务内容和奖励等 Day 3 设计后补）。
@@ -156,15 +157,21 @@ task d1_chores once when d1.dressed and !d1.chores_done
 end
 
 # 扫地时找到手镜（item_found:hand_mirror）：她跑过来（打断剧情，结束后接着清扫）
-task d1_hand_mirror priority=reaction interrupt=story once when d1.chores_started and seen.item_found.hand_mirror and !d1.mirror_done
+# I-A: seen.* is the permanent latch (recorded for every signal at any beat, saved, never cleared by day or death): a mirror found / placed
+# before this beat (even before the chores started) is not asked for again.
+task d1_hand_mirror priority=reaction interrupt=story once when d1.chores_started and (seen.item_found.hand_mirror or seen.item_placed.hand_mirror.fireplace) and !d1.mirror_done
   approach player 1.5 run
   face player
   look player
   say L_d1_mirror_found "[surprised]My mirror! I've been looking everywhere for it! Thank you, Sunshine!" tone="delighted, breathless"   # 我的镜子！我到处都找不到它！谢谢你，Sunshine！
-  say L_d1_mirror_place "[joy]Could you put it on the fireplace for now? We'll find it a proper home later." tone="sweet, asking a small favour"   # 能先把它放在壁炉上吗？之后我们再给它找个合适的地方。
-  wait_until seen.item_placed.hand_mirror.fireplace timeout=40
-  if !seen.item_placed.hand_mirror.fireplace
-    say L_d1_mirror_later "[fun]I'll do it later." tone="easygoing, light"   # 我待会儿再放吧。
+  if seen.item_placed.hand_mirror.fireplace
+    say L_d1_mirror_there "[joy]And there it is on the mantel already. Thank you." tone="warm, pleased, a little touched"   # 它已经在壁炉台上了。谢谢你。
+  else
+    say L_d1_mirror_place "[joy]Could you put it on the fireplace for now? We'll find it a proper home later." tone="sweet, asking a small favour"   # 能先把它放在壁炉上吗？之后我们再给它找个合适的地方。
+    wait_until seen.item_placed.hand_mirror.fireplace timeout=40
+    if !seen.item_placed.hand_mirror.fireplace
+      say L_d1_mirror_later "[fun]I'll do it later." tone="easygoing, light"   # 我待会儿再放吧。
+    end
   end
   reward affection 3
   set d1.mirror_done true
@@ -321,25 +328,25 @@ end
 line L_d1_graves_friends "[sad]…Friends. Good friends." tone="quiet, a little evasive"   # ……朋友。很好的朋友。（看向 #1–#3 的墓）
 line L_d1_graves_sora "[sad]She stayed till the very end. She was the kindest person I ever knew." tone="warm, quietly grieving"   # 她一直陪到了最后。她是我认识的最善良的人。（Sora 的墓，重要伏笔）
 
-# P2-09: two short walking lines per long route (lead chat=<prefix>); the lead step pauses them while the player lags
+# P2-09: short walking lines per long route (lead chat=<prefix>); the lead step pauses them while the player lags and speaks each line once per task run (I-A)
 line L_d1_talk_graves_farm "[think]The farm's quiet in the evenings. I never get tired of it." tone="soft, content"   # 傍晚的农场很安静。我怎么也看不腻。
-line L_d1_talk_graves_land "[shy]This land has been good to my family. I'd like to be good to it too." tone="warm, a little shy"   # 这片土地一直善待我的家人。我也想好好待它。
 
+# I-A: long talk compressed (4 lines -> 3, about 55 -> 30 words) + two silent player replies (think, ids P_*, never voiced / not in the TTS export)
 task d1_graves once when d1.tea_done and !d1.graves_done
   clock jump 19.5
   lead cemetery chat=L_d1_talk_graves_ else=L_d1_lead_wait catchup=L_d1_lead_back
   # cemetery 的蓝轴朝向 grave_memory（face 只支持 NPCPoint）
   goto cemetery
   # P1-03: no extra "look at the grave" state in Day 1 (the generic tend_graves activity stays for the Day 3+ routine); straight to the talk
-  say L_d1_graves_family "[think]My family's been on this farm for a long, long time. I'm the only one left to look after it." tone="steady, quietly proud"   # 我的家人在这座农场生活了很久很久。现在只剩我来照顾它了。
-  wait 2.4
-  say L_d1_graves_alone "[sad]I like coming here. It makes me feel less alone." tone="soft, wistful"   # 我喜欢来这里。这让我觉得没那么孤单。
-  wait 3.6
+  say L_d1_graves_family "[think]My family farmed here for ages. Now it's just me." tone="steady, quietly proud"   # 我的家人在这里种了很多很多年。现在只剩我了。
+  think P_d1_graves_sorry "…I'm sorry."   # 玩家回应（无语音）：……我很抱歉。 tone: soft, sympathetic
+  wait 1.2
+  say L_d1_graves_alone "[sad]I like coming here. I feel less alone." tone="soft, wistful"   # 我喜欢来这里。我觉得没那么孤单。
+  wait 1.8
   face player
   look player
-  say L_d1_graves_today "[shy]But I'm not sad. Not today. Today I have you." tone="gentle, warm"   # 但我不难过。今天不会。今天有你在。
-  wait 1.2
-  say L_d1_graves_glad "[joy]I'm really glad you're here, Sunshine." tone="sincere, tender"   # 有你在这里，我真的很开心，Sunshine。
+  say L_d1_graves_today "[shy]But not today. I'm glad you're here, Sunshine." tone="gentle, warm, sincere"   # 但今天不会。有你在，我很开心，Sunshine。（合并 graves_glad）
+  think P_d1_graves_here "I'm here."   # 玩家回应（无语音）：我在这儿。 tone: warm, quiet
   reward affection 10
   set d1.graves_done true
 end
@@ -350,7 +357,6 @@ line L_d1_stars_come "[shy]There's room right here next to me~" tone="soft, invi
 line L_d1_stars_look "[shy]Look up… the sky's lovely tonight~" tone="soft, inviting, hushed"   # 抬头看看……今晚的天空很美~
 
 line L_d1_talk_stars_night "[shy]The stars are best on a night like this. Clear and close." tone="hushed, happy"   # 这样的夜晚星星最好看。又清楚，又近。
-line L_d1_talk_stars_like "[joy]I hope you like it here. I like the farm most at night." tone="warm, hopeful"   # 希望你喜欢这里。我最喜欢夜里的农场。
 
 task d1_stars once when d1.graves_done and !d1.stars_done
   clock jump 21
@@ -370,21 +376,23 @@ task d1_stars once when d1.graves_done and !d1.stars_done
   # D3-A：对话开始时（玩家抬头之后）时钟以全游戏统一流速流动（NpcStatsConfig freeClockMinPerSec，默认 3 游戏分钟/秒），
   # 星空随时钟旋转（Main 的 StarField）。以她把话说完为准（最后是玩家心声 "…I'm getting sleepy."）；硬上限 03:00（会跨午夜，再晚天就亮了），
   # 到了就停住，对话照常说完。3 分钟/秒下 21:00→03:00 约 120 秒；校验器按每词 0.4 s + wait 估算，超过 110 秒给警告（该缩短台词 / 停顿了）。
-  # 现状：台词 + 停顿估算约 90 秒（R2-P1 的长停顿）；R1 的停顿 5/6/6/5/6/3 秒约 47 秒。
+  # 现状（I-A）：台词 4 句 + 2 句玩家回应，停顿再 ×0.5（2.4 / 2.1 / 2.1 / 3.6 / 4.2 / 3.6 秒），估算约 45 秒；星空 21:00 → 约 23:15 就收。
   clock flow until=3
-  wait 4.8
-  say L_d1_stars_names "[joy]See the bright one, just above the trees? I call it Biscuit. And the tiny one beside it is Crumb." tone="playful, dreamy"   # 看到树梢上那颗最亮的吗？我叫它饼干。旁边那颗小小的叫饼干屑。
-  wait 8.4
-  say L_d1_stars_before "[think]Do you ever feel like you've been somewhere before?" tone="quiet, wondering"   # 你有没有觉得，自己好像来过某个地方？
-  wait 8.4
+  wait 2.4
+  say L_d1_stars_names "[joy]See that bright one? I call it Biscuit. The tiny one's Crumb." tone="playful, dreamy"   # 看到那颗最亮的吗？我叫它饼干。小小的那颗是饼干屑。
+  think P_d1_stars_pretty "It's beautiful."   # 玩家回应（无语音）：真美。 tone: soft, awed
+  wait 2.1
+  say L_d1_stars_before "[think]Ever feel like you've been somewhere before?" tone="quiet, wondering"   # 你有没有觉得，自己好像来过某个地方？
+  think P_d1_stars_unsure "…I'm not sure."   # 玩家回应（无语音）：……我不确定。 tone: hesitant, quiet
+  wait 2.1
   # 哼两句童谣的旋律（第一次出现；待 B2：哼唱音频）
   say L_d1_stars_hum "[shy]Mm-mm, mm-mm-mm… mm-mm…" tone="humming softly, a gentle lullaby"   # （哼童谣）
-  wait 7.2
+  wait 3.6
   say L_d1_stars_glad "[joy]I'm glad you came." tone="sincere, almost a whisper"   # 我很高兴你来了。
-  wait 8.4
+  wait 4.2
   # 心声（玩家的内心独白，淡蓝字幕，不配音）
   think L_d1_think_sleepy "…I'm getting sleepy."   # ……我有点困了。
-  wait 7.2
+  wait 3.6
   # R2-P1：说完就停在当前时刻（不再 clock jump 23）
   clock fixed
   pose stand
