@@ -1,0 +1,100 @@
+using UnityEngine;
+using UnityEngine.XR.Interaction.Toolkit;
+using UnityEngine.XR.Interaction.Toolkit.Interactables;
+
+namespace FarmSide.Story.Runtime
+{
+    /// <summary>
+    /// V0.2 B04 (#005, the click entry that never existed): makes Kuri clickable. Added at run time to her NpcActor object by
+    /// MainLineCoordinator.Attach (no prefab change). It puts an XRSimpleInteractable on her own body CapsuleCollider
+    /// (physics layer Default, interaction layer Default) so the player's ray / near interactors can select her.
+    /// A select = one click:
+    ///   1. while the danger tea is held out (TeaFlow Offering) it is "take the tea and drink it" (tea:accepted through
+    ///      MainLineCoordinator.TryAcceptByClick); nothing else sees that click;
+    ///   2. otherwise npc:click is raised (free time "found her", d2_fridge_hint, react_click).
+    /// Clicks closer together than <see cref="minInterval"/> count once. The selection is dropped right away, so the player's
+    /// hand does not keep "holding" her.
+    /// </summary>
+    [DisallowMultipleComponent]
+    public sealed class KuriClickTarget : MonoBehaviour
+    {
+        public const string ClickSignal = FreeTime.ClickSignal;
+
+        public NpcDirector director;
+        [Tooltip("Seconds between two counted clicks.")]
+        public float minInterval = 0.5f;
+
+        XRSimpleInteractable interactable;
+        float lastClick = -10f;
+
+        public static KuriClickTarget Attach(NpcDirector director)
+        {
+            if (director == null || director.actor == null) return null;
+            var go = director.actor.gameObject;
+            if (!go.TryGetComponent<KuriClickTarget>(out var target)) target = go.AddComponent<KuriClickTarget>();
+            target.director = director;
+            target.Build();
+            return target;
+        }
+
+        void Build()
+        {
+            if (interactable != null) return;
+            var body = GetComponent<CapsuleCollider>();
+            if (body == null) body = GetComponentInChildren<CapsuleCollider>();
+            if (body == null)
+            {
+                Debug.LogWarning($"[Click] {name}: no CapsuleCollider on Kuri; she cannot be clicked.", this);
+                return;
+            }
+            interactable = body.GetComponent<XRSimpleInteractable>();
+            if (interactable == null) interactable = body.gameObject.AddComponent<XRSimpleInteractable>();
+            // only her body capsule (held props have their own interactables): re-register with exactly that collider
+            interactable.enabled = false;
+            interactable.colliders.Clear();
+            interactable.colliders.Add(body);
+            interactable.enabled = true;
+            interactable.selectEntered.AddListener(OnSelect);
+            Debug.Log($"[Click] {name}: clickable (XRSimpleInteractable on '{body.name}', physics layer {LayerMask.LayerToName(body.gameObject.layer)}, " +
+                      $"interaction layers {interactable.interactionLayers.value}).", this);
+        }
+
+        void OnDestroy()
+        {
+            if (interactable != null) interactable.selectEntered.RemoveListener(OnSelect);
+        }
+
+        bool dropSelection;
+
+        void Update()
+        {
+            if (!dropSelection || interactable == null) return;
+            dropSelection = false;
+            // a click, not a grab: let go of her the frame after the select (not inside the select callback)
+            var manager = interactable.interactionManager;
+            if (manager == null || !interactable.isSelected) return;
+            foreach (var interactor in new System.Collections.Generic.List<UnityEngine.XR.Interaction.Toolkit.Interactors.IXRSelectInteractor>(interactable.interactorsSelecting))
+                manager.SelectExit(interactor, (IXRSelectInteractable)interactable);
+        }
+
+        void OnSelect(SelectEnterEventArgs args)
+        {
+            dropSelection = true;
+            if (Time.unscaledTime - lastClick < minInterval) return;
+            lastClick = Time.unscaledTime;
+            Click();
+        }
+
+        /// <summary>One click (also callable from debug tools).</summary>
+        public void Click()
+        {
+            var main = director != null ? director.MainLine : null;
+            if (main != null && main.TryAcceptByClick())
+            {
+                Debug.Log("[Click] Kuri clicked while she holds out the tea: accepted (drink).", this);
+                return;
+            }
+            StorySignalLog.RaiseAs(StorySignalLog.Source.Scene, ClickSignal);
+        }
+    }
+}

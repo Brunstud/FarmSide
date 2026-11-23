@@ -297,7 +297,10 @@ namespace FarmSide.Story.Runtime
                 if (i.enabled) { i.enabled = false; h.Interactables.Add(i); }
             go.transform.SetParent(point, true);
             if (entry != null)
-                go.transform.SetLocalPositionAndRotation(entry.holdPosition, Quaternion.Euler(entry.holdEuler));
+            {
+                entry.HoldPose(hand, out var position, out var rotation);   // V0.2 B04: per-hand offsets (left = mirrored until tuned)
+                go.transform.SetLocalPositionAndRotation(position, rotation);
+            }
             else
                 go.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
             held[hand] = h;
@@ -315,6 +318,9 @@ namespace FarmSide.Story.Runtime
             }
             else
             {
+                // V0.2 B07: a danger cup that is set down is an ordinary scene cup again (not armed, not grabbable as tea)
+                var danger = h.Go.GetComponent<DangerousTeaCup>();
+                if (danger != null && danger.Armed) danger.Arm(false);
                 h.Go.transform.SetParent(h.OldParent, true);
                 // G: a scene item (the one TeaCup) is set down upright on what is below her hand, not dropped; the tea is
                 // drunk / poured away (empty again, so it can be filled for the next time)
@@ -330,6 +336,21 @@ namespace FarmSide.Story.Runtime
             }
             StoryLog.Info($"[Story] {name}: lets go of '{h.Id}'.");
             return true;
+        }
+
+        /// <summary>
+        /// V0.2 B07: set the item in that hand down where she stands now: straight down from her hand onto the floor / table
+        /// (upright, yaw kept), colliders / interactables / Rigidbody back to their state before "hold", a danger cup disarmed
+        /// and emptied. A spawned prop (knife, placeholder cup) is removed instead. Same as <see cref="Release"/> (which does
+        /// exactly this); returns the placed object (null when nothing was held or it was removed).
+        /// </summary>
+        public GameObject PlaceHeldProp(NpcHand hand)
+        {
+            if (!held.TryGetValue(hand, out var h) || h.Go == null) { held.Remove(hand); return null; }
+            var go = h.Spawned ? null : h.Go;
+            Release(hand);
+            if (go != null) StoryLog.Info($"[Story] {name}: set '{h.Id}' down at {go.transform.position.ToString("F2")}.");
+            return go;
         }
 
         /// <summary>

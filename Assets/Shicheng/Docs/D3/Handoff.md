@@ -271,3 +271,59 @@
 
 **没有验证的**：①alarm 文件的听感与循环接缝；②B03 整条 Ending A → Home → 走动 → Restart 链路都只做了读码 + 编译，没跑 Unity / 头显（尤其 Mode.Menu 下 MenuMoveBounds 以 Ending A 半径启动、Farm Life 牌子出现、Restart 全链路）；③B09 Patrol 慢跑的手感、tier4 run 片段 0.74× 慢放是否滑步、`ChaseSpeedTuner` 修正后的实际速度；④B10 think 与栗子晨间招呼的实际先后（按 fadeIn 1.2 s / wait 1.5 s 算的，没在游戏里看）；⑤B11 TMP 描边是否生效、1.4× 在 VR 手腕上是否清晰、Tea 死亡后高亮是否落在睁眼之后；⑥`AlarmPlayer` 混音组跟随 BGM 组的时机（BGM_Player 的组由菜单流程在运行时指派，没实机确认）。
 **离线结果**：`cc.py all`：Core / KuriSubtitle / Assembly-CSharp / Story.Tests / 两个 Editor 程序集全部 0 错误；EditMode：600 PASS / 8 FAIL（SaveTests ×6、VoiceTests.ManifestJsonRoundTrip、ParserTests.FixtureTestScript…，与基线相同）。
+
+## V0.2 L2 · 会话 2（B04 / B05 / B06 / B07）——未开 Unity；离线 Roslyn 编译 0 错误（6 个程序集）；EditMode 600 过 / 8 败 = 基线（同一批 JsonUtility / Application 离线失败）；没新增测试文件，改了 4 条旧断言（30 s→10 s ×2、默认右手→左手 ×2），另加 1 条 `ForceExpire` 断言
+
+**B04 左撇子递茶 / 点击接茶**（做法已确认；Unity 内动画与手感未验证）
+　· **剪辑与 DSL 名字**：`X Bot@Reaching Out.fbx` → 状态 `ReachOut`，DSL **`anim reachout`**（触发器 ReachOut）；`X Bot@Drinking.fbx` → 状态 `Drinking`，DSL **`anim drink`**（触发器 Drink）；`X Bot@Sitting Idle.fbx` 就是已有的 Sit 状态，DSL **`pose sit`**（老写法 `anim sit` 也行）。两个新 FBX **还没有 .meta（Unity 没导入过），所以不在 Controller 里**。Controller 是生成的：改在 `Scripts/Editor/NPCPoseSetup.cs` 的表里（菜单 `FarmSide/Tools/Build/NPC/Add Poses To Locomotion Animator`，幂等 / Undo），没手改 `.controller`。ReachOut：非循环、**没有 Exit Time**（停最后一帧），只有 `IsMoving → Idle`（她开始走才放下）；Drinking：非循环，exit time 0.92 → Idle，外加 IsMoving → Idle。都从 Any State 进（不可自转）。
+　· **惯用手**：`Story/Core/BodySteps.cs` 新增 `NpcHands.Dominant = Left`（唯一一处）。`hold` / `receive` 不写 hand= 时都用它；`FindCup` / `BuildFallbackCup` / `KnifeInHand` / `CleanupCup` / `CleanupProps` 读它；刀也在左手。`release` 不写仍是两只手。注意：Day 1 的 `receive tea_cup` 现在也是左手接。
+　· **左手偏移**：`ItemCatalog.Entry` 新增 `leftHoldSet` / `holdPositionLeft` / `holdEulerLeft`；没勾 `leftHoldSet` 时用右手镜像兜底（位置 x 取反，旋转 y/z 取反）。现在资产里所有物品的右手偏移都是 0，所以镜像也是 0。新菜单 **`FarmSide/Tools/Build/Story/Fill Left Hand Hold Offsets`**：只填没设过的条目（镜像值）并勾上，幂等 / Undo，跑完选中资产，在 Inspector 微调。
+　· **d3_tea.story**：`goto kitchen_stove → act make_tea 6 → hold tea_cup（左）→ emit tea:cup_ready → seek → face/look → anim reachout → emit tea:offer → say L_d3_tea_offer → follow on → wait_signal tea:accepted|tea:expired`；`anim give` 和那行注释已删。跟随时她走路会放下手臂，**协调器在她停下 0.6 s 后自动把 ReachOut 再伸出来**（Offering 期间；没 ReachOut 状态时只警告一次）。
+　· **接茶 = 点击栗子或杯子**：新文件 `Story/Runtime/KuriClickTarget.cs`，由 `MainLineCoordinator.Attach` 运行时挂到栗子身上（不改 prefab），在她身上的 CapsuleCollider 上加 `XRSimpleInteractable`。select 一次 = 点一次（下一帧自动放开，0.5 s 去抖）：Offering 中 → `MainLineCoordinator.TryAcceptByClick()` → `RaiseSystem(tea:accepted)`（与 `OnCupGrabbed` 同一条路径，不发 npc:click，所以**优先于普通点击反应**）；否则发 `npc:click`。面板的 npc:click 在 Offering 中也按接茶处理。杯子仍 `Arm`，`Cache()` 改成查子物体的 `XRGrabInteractable`，找不到只警告一次；`GetOrAdd` 也按子物体判断。两条路径都过 `TeaFlow.Accept`，只结算一次。
+　· **喝下再死**：`OnAccepted` 立刻停掉 `d3_tea_run`（否则脚本会 release 杯子）、`HoldRoutine(2.8 s)`、停步；协程里杯子 0.8 s 缩小并隐藏（玩家若抓到了，会先强制松手、杯子回她手里），她保持 ReachOut 末帧；然后 `drank:tea` → `DeathCoordinator.Die(Tea)` → 杯子恢复大小、放下在她手下方（空杯）、手臂回 Idle。没加台词。
+　· 文件：`BodySteps.cs`、`ItemCatalog.cs`、`NpcActor.Body.cs`、`NpcActor.cs`、`DangerousTeaCup.cs`、`KuriClickTarget.cs`(新)、`MainLineCoordinator.cs`、`d3_tea.story`、`NPCPoseSetup.cs`、`ItemCatalogMenu.cs`、`reactions.story`、`SignalCatalog.cs`。
+
+**B04-5 点击没反应：根因已确认（读码）**：#005 点击入口**从来没做过**——全项目只有调试面板会发 `npc:click`；栗子身上只有一个 CapsuleCollider（Default 物理层，非 Trigger），**没有任何 Interactable**；而且就算发了 `npc:click`，也只有 Day 1/2 自由时间和 `d2_fridge_hint` 在听，平时没有任何反应任务。Director 没有"吞掉"它（普通 reaction 在剧情任务占身体时本来就被拒，这是设计）。修法：上面的 `KuriClickTarget` + 新反应 `react_click`（`on=npc:click cooldown=4`：转身、看玩家 1.5 s，**无台词**；剧情任务占身体时自然不触发）。**交互层未确认**：`XRSimpleInteractable` 用默认 Interaction Layer（Default）；如果 Starter Rig 的手部 Near-Far / Ray Interactor 的 Interaction Layer Mask 不含 Default，就点不到——这是队友 / 共享 rig 的设置，我没改，请在 Unity 里看 Console 的 `[Click] … clickable (… interaction layers N)` 并对照手上 Interactor 的设置。
+
+**B04-6 Day 1 / Day 2 的茶与坐姿：只检查**：Day 1 喝茶是**坐着**（`pose sit at=dining_table` + `receive tea_cup` + "喝茶动作待补充" 的 `wait 1.5`）；Day 2 午饭是坐着 `act eat 6`（`eat` 没有对应动画状态，现在什么都不播）。Base Layer 里坐（Sit）和喝（Drinking）是同一层的两个全身状态，在坐着时 `anim drink` 会把她从 Sit 拉成站姿喝水，**不能直接替换**；"sit idle + 左手 drinking" 需要新建一个上半身 Animator 层 + 左臂 Avatar Mask，**按要求没做**。站着喝茶 `anim drink` 跑完菜单后可直接用，但现有脚本里没有站着喝的地方，所以没替换任何 `anim`。
+
+**B05 Chase1 重试卡厨房（根因未确认）**
+　· 我把整条链逐段读了一遍：`TickCaught → Die → OnDied（传送玩家、WarpToPoint(kitchen_stove)、chase1:reset）→ Finish（chase:end）→ 同帧协调器 Update(110) → TickRestart → StartTaskById(d3_chase1_go)`。**纯逻辑上这条链是通的**（`StartTaskById` 对正在运行的同层任务是先 Abort 再起新的，chase:end 只是排队，不会吃掉新任务第一步；层切换的 `ResetBody` 不释放手里的东西；`ChaseTask.Start` 的 `InterruptRoutine` 只在 Routine 层拥有身体时才清手，追逐重启时不会；死亡保护 / `OnIdentityChanged` 不占 Story 层；SocialCoordinator 在 Chase1 循环里因 SleepBlocked 一直是 busy，不会抢 Story 层）。所以**离线找不到确定根因**。可疑点：①`ConfirmRestart` 先清 pending、再启动，启动失败或启动后被别的东西中止就**没有任何补救**；②`d3.knife` 是缓存标志且 `KnifeInHand` 只看右手——黑板说有刀而手里没有时，脚本会跳过拿刀；③`DeathCoordinator.Died` 的某个监听抛异常时 `Finish()` 不执行，追逐会卡在 Caught。
+　· **面板里的 `low poly`**：F1 叠层的 "holding:" 显示的是**玩家**手里拿着的物品（ItemCatalog id），不是她的刀；刀 prefab `D3_Knife` 是内置 Cube，名字里没有 low poly；整个 Assets 的场景 / prefab 里也搜不到叫 low poly 的对象（FBX 内部网格名搜不到）。**未确认是哪个字段**——请截图告诉我是哪一行。
+　· **修复**：`StartChase1Task` 返回 bool，检查 `StartTaskById` 的返回值 + 任务确实在 Story 层运行；`TickRestart` 只有真正启动后才消费 pending，失败下一帧重试（10 次后交给看门狗）；`TickCaught` 只 Die 一次，并用 try/finally 保证 `Finish()`。**看门狗**（`MainLineCoordinator.WatchChase1`）：Formal + `Chase1Loop` + 没追逐 + 没 pending + `d3_chase1_go` / `d3_tea_run` / `d3_basement` 都不在跑 + 不在喝茶协程 + 调试 Follow 没开，持续 ≥ 2 s → `Logic.OnChase1Reset()` 再走一次重启（Warning 日志带层 / 任务 / 追逐状态 / 两只手的东西），最多 3 次；只要有一次 Chase1 真的 `chase:start` 就清零。诊断日志前缀 `[D3·B05]`（StoryLog，每次启动 / 拒收各一行）。
+　· **刀**：`d3.knife` 不再是事实来源——协调器每帧把它写成 `Actor.HeldIn(左手) == "knife"` 的镜像（脚本里的 `set d3.knife` 已删）。`d3_chase1_go`：重试分支 `wait 1.8` 后，左手没刀就**直接 `hold knife`（瞬间生成，不走 knife_rack）**；首次警报分支保留 `goto knife_rack + hold knife`。临时测试（跑完已删）确认：重试无刀 = 只有 `hold knife left`；重试有刀 = 不拿；首次无刀 = `goto knife_rack | hold knife left`。
+　· **距离**：点位在 `Shicheng_NPC.unity`（Main 加载的 NPC 场景）：`kitchen_stove` (3.57, 0, −1.30)，`Chase1_Checkpoint` (0, 0, −30)，直线约 **28.9 m**（路径只会更长）。重试时间线：1.8 s 等待 + 0.5 s Prepare，之后以 2.1–2.75 m/s 跑，**玩家复活后至少约 12–16 s 才会被追上**（站着不动的情况；未实测）。注意 Yunfan 的 `House.prefab` 里还有一个 `NPCPoint_kitchen_stove`（同 id），哪个生效取决于加载顺序，**未确认**。
+　· **不会出现的状态（读码 + 设计保证，未实机）**：回 Routine（Chase1 循环里 SleepBlocked、Story 层一直有 d3_chase1_go 或追逐；漏了就看门狗）；卡厨房（看门狗）；重复启动两次追逐（`ChaseTask.Start` 已在跑时拒绝；pending 只消费一次）；`chase:end` 后 `d3.active` 被误关（`d3.active` 只由 Formal && !Blocked 决定，与追逐无关）。
+　· 文件：`MainLine.cs`（`RestartAllowed`）、`MainLineCoordinator.cs`、`ChaseTask.cs`、`d3_main.story`。
+
+**B06 近身捕获不播 Walk Stop**（做法已确认；动画衔接未实机验证）
+　· 根因（已确认，读码）：追逐目标的 `GoalSpeed` 在玩家慢 / 停时 < 0.3 → 被当"固定目标"按 `brakeDistance` 提前刹车（Walk Stop）；`chaseFastToWalkDistance 0.6` 还会让她在最后一段先跑转走；进 Caught 时 `StopMoving` + Any State 触发器，IsMoving 与 Stab 同帧竞争。
+　· 改法：`NPCMotor.GoToMoving()`（`NpcActor` 的追逐腿走它）+ `ChaseMovingGoal`（仅 `NPCDoorSensor.ChaseMode` 开启时生效）：追逐目标**永远按移动目标**，不刹车、Run/Jog 保持到底；进入 overrun / 被玩家挡住的区域后再跑 `chaseOverrunGrace 0.35 s`（个人空间照样不让她穿过玩家），正常捕获 0.15 s 先到；真的停下时用 hardStop（不滑）。走到行为点的普通导航不变。`NPCMotor.HardStop()` 新增；`ChaseWorld.Strike()`：`StopMoving` + `HardStop` + 直接 `CrossFadeInFixedTime("Stab", 0.08 s)`（不经 Any State / Idle，同时清掉 Stab 触发器）。
+　· 捕获判定：水平 ≤ `catchDistance` + 视线 + **`|Δy| ≤ catchMaxHeight`（新，1.2 m）** + **NavMesh 路径 ≤ `catchDistance × catchPathFactor`（新，1.6）**，算不出路径 = 不可达。`catchHoldSeconds` 默认 0.4 → **0.15**；`caughtDelay` 默认 1.2 → **0.6**（Stabbing 共 80 帧 ≈ 2.67 s @30fps，**刀刺中的确切帧没量过**，0.6 是估计，可调）。Caught 只进一次、只 Die 一次，不依赖 DeathGate。
+　· **Apply Chase Tuning Defaults** 追加 3 项（会话 1 的两项不动）：`catchHoldSeconds` 资产旧值 **0.4** → 0.15；`caughtDelay` 资产旧值 **1.2** → 0.6；`catchMaxHeight` 资产里**原本没有**（新字段，加载即 1.2），菜单写 1.2 只是为了显式。`catchPathFactor` 新字段不进菜单（加载即 1.6）。
+　· 文件：`NPCMotor.cs`、`NpcActor.cs`、`ChaseWorld.cs`、`ChaseTask.cs`、`ChaseLogic.cs`、`NpcTuningMenus.cs`。
+
+**B07 茶的等待与超时**（做法已确认；未实机）
+　· `TeaFlow.DefaultOfferSeconds` 30 → **10**；协调器头注释、`d3_tea.story` 头注释、F1 叠层注释、`SignalCatalog` 描述里的 30 s 都改了，`Docs/SignalCatalog.md` 已离线重导。NpcStatsConfig 里没有这项（不需要菜单）。
+　· 超时流程：`face/look → say L_d3_tea_sugar → release`（**杯子放在她站的位置**：从手的位置向下射线到地面 / 桌面，直立，恢复碰撞 / 交互 / Rigidbody 原状态，`Arm(false)`，`SetCupFull(false)` 沿用）→ `goto knife_rack → hold knife（左）→ emit d3:face_angry → chase start cause=Tea from=marked → wait_signal chase:end`；原来的 `goto kitchen_stove + release` 已删。放下后是普通茶杯（`Armed` 假，点它 / 抓它都不接茶）。超时那一刻协调器把手臂放回 Idle（说加糖台词时不再伸手）。
+　· 放置工具：`NpcActor.PlaceHeldProp(hand)`（= `Release`，并在 Release 里对 `DangerousTeaCup` 先 `Arm(false)`）；接茶 / 死亡 / 警报 / 旧门的 `CleanupCup` 都走它，不会悬空。
+　· **面板 Tea Expire 等价**：根因已确认——面板直接发 `tea:expired`，协调器以前不处理它，`d3.tea_expired` 仍是 false，脚本跳过整个追逐分支。现在 `OnSignal(tea:expired)` → `TeaFlow.ForceExpire()`（只在 Offering 时结算一次）→ 与自动超时同一个 `OnExpired`（先写黑板再让脚本继续）；我们自己发出的 tea:expired（阶段已是 Hunting）被忽略；接茶后再发也不结算。面板的 `tea:accepted` 本来就走完整路径（`OnAccepted`），核实无误。接茶后 `Stage = Accepted`，`Poll` 不再触发（测试覆盖）。
+　· 设计决定已写进 `DangerousTeaCup.cs` 头注释：**点击 = 喝下**，不区分拿起 / 喝下。
+　· 文件：`MainLine.cs`、`MainLineCoordinator.cs`、`d3_tea.story`、`NpcActor.Body.cs`、`DangerousTeaCup.cs`、`D3CMainLineTests.cs`。
+
+**★我必须手动做的清单**
+1. 打开 Unity，等它导入 `Animations/X Bot@Reaching Out.fbx` 和 `X Bot@Drinking.fbx`（第一次生成 .meta）。
+2. 菜单 **`FarmSide/Tools/Build/NPC/Add Poses To Locomotion Animator`**（会把两个 FBX 设成 Humanoid、非循环，加 ReachOut / Drinking 状态与触发器；对话框里应出现 "ReachOut = X Bot@Reaching Out.fbx; Drinking = …"）。
+3. 菜单 **`FarmSide/Tools/Build/NPC/Apply Chase Tuning Defaults`**（写入 catchHoldSeconds 0.15、caughtDelay 0.6、catchMaxHeight 1.2；会话 1 没点过的话 B09 两项也会一起写）。
+4. 菜单 **`FarmSide/Tools/Build/Story/Fill Left Hand Hold Offsets`**，然后在 `Story/Resources/FarmSideItemCatalog` 的 `tea_cup`、`knife` 条目里调 `holdPositionLeft` / `holdEulerLeft`（Play 时看她左手里的杯子 / 刀）。
+5. Inspector 可选：`NpcStatsConfig > settings > chase > caughtDelay`（按 Stabbing 刺中帧调）；NPC 的 `NPCMotor > chaseOverrunGrace`（0.35）。
+6. 验证点击交互层：Play 后 Console 有 `[Click] … clickable`，用手柄射线 / 手点她，Console 应出 `npc:click`（递茶时是 `tea:accepted`）。
+7. 新脚本 `KuriClickTarget.cs` 首次打开 Unity 会生成 .meta。没有要放的新点位。
+
+**新增台词**：无（`react_click` 不说话），不需要重新导出 TTS。
+
+**需要队友配合（请转发，我没改）**：如果点不到栗子，需要确认 XR Origin 手上 Interactor 的 Interaction Layer Mask 包含 Default（共享 rig / Main 归谁管谁改）。
+
+**没有验证的**：①两个新 FBX 导入后是否真是左手版本、ReachOut 末帧是否自然、`IsMoving → Idle` 放手臂的 0.2 s 过渡；②左手偏移镜像兜底（现在全是 0）是否穿模；③`XRSimpleInteractable` 能否被 Starter Rig 的手部 Interactor 选中（交互层、射线是否打到她的胶囊）、选中后下一帧强制松开在 XRI 3.5.1 里是否有警告；④杯子被玩家真的抓走时的强制松手与 0.8 s 缩小；⑤B05 的真实根因（只有防护 + 日志 + 看门狗；请复现一次后把 Console 里 `[D3·B05]` 和 `[Chase]` 的行发我）和面板 `low poly` 是哪一行；⑥B06 在 VR 里是否真的从 Run/Jog 直接切到 Stabbing、0.35 s 宽限是否会让她贴着玩家原地跑、`caughtDelay 0.6` 是否对上刀刺中；⑦Chase1 重试后她到玩家的距离 / 时间只按点位坐标估算；⑧`react_click` 在 Day 1/2 普通时段是否打扰其他反应；⑨Day 3 外的 `receive tea_cup`（Day 1）改左手后的手感。
+
+**离线结果**：`cc.py all`：Core / KuriSubtitle / Assembly-CSharp / Story.Tests / 两个 Editor 程序集全部 0 错误；EditMode：600 PASS / 8 FAIL（SaveTests ×6、VoiceTests.ManifestJsonRoundTrip、ParserTests.FixtureTestScript…，与基线相同）。`Docs/SignalCatalog.md` 已用离线导出器重导。另：工作区里有个**不是我写的**未跟踪文件 `Docs/FinalProjectScoringAudit.md`（本会话期间 21:34 出现），我没碰。

@@ -29,7 +29,8 @@ namespace FarmSide.Story
     /// </summary>
     public sealed class TeaFlow
     {
-        public const float DefaultOfferSeconds = 30f;
+        /// <summary>V0.2 B07: 10 real seconds (was 30).</summary>
+        public const float DefaultOfferSeconds = 10f;
 
         public float OfferSeconds = DefaultOfferSeconds;
         public TeaStage Stage { get; private set; } = TeaStage.Idle;
@@ -71,6 +72,18 @@ namespace FarmSide.Story
         public TeaEvent Poll(double now)
         {
             if (Stage != TeaStage.Offering || !TimeUp(now)) return TeaEvent.None;
+            Stage = TeaStage.Hunting;
+            Settled++;
+            return TeaEvent.Expired;
+        }
+
+        /// <summary>
+        /// V0.2 B07: the debug panel sent tea:expired before the timer ran out: settle exactly like <see cref="Poll"/> at
+        /// the time-out (once; ignored unless Offering, so it never settles after an accept or a second time).
+        /// </summary>
+        public TeaEvent ForceExpire()
+        {
+            if (Stage != TeaStage.Offering) return TeaEvent.None;
             Stage = TeaStage.Hunting;
             Settled++;
             return TeaEvent.Expired;
@@ -148,6 +161,8 @@ namespace FarmSide.Story
         /// <summary>Alarm went off and the old door is not unlocked yet: the Chase 1 loop owns the world.</summary>
         public bool Chase1Loop => AlarmHandled && !Chase1Done;
         public bool RestartPending => restartPending;
+        /// <summary>V0.2 B05: a restart is pending and may still run (not blocked, old door not done).</summary>
+        public bool RestartAllowed => restartPending && !Blocked && !Chase1Done;
 
         /// <summary>Restore did.alarm / did.chase1_done after a load.</summary>
         public void Restore(bool alarmHandled, bool chase1Done)

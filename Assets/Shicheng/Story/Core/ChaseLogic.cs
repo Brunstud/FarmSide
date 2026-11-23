@@ -28,9 +28,13 @@ namespace FarmSide.Story
         [Tooltip("Horizontal distance to the player's head (m).")]
         public float catchDistance = 1f;
         [Tooltip("Continuous seconds within catchDistance with a clear line before she catches the player.")]
-        public float catchHoldSeconds = 0.4f;
-        [Tooltip("Seconds of the stab before DeathCoordinator.Die (the stab plays first).")]
-        public float caughtDelay = 1.2f;
+        public float catchHoldSeconds = 0.15f;
+        [Tooltip("Seconds of the stab before DeathCoordinator.Die: about when the knife lands in the Stabbing clip (80 frames ≈ 2.7 s; the exact hit frame is not measured yet).")]
+        public float caughtDelay = 0.6f;
+        [Tooltip("V0.2 B06: no catch when the player's feet are more than this far above / below hers (m): never through a floor.")]
+        public float catchMaxHeight = 1.2f;
+        [Tooltip("V0.2 B06: no catch unless the NavMesh path to the player is at most catchDistance x this (no path = no catch): never through a wall.")]
+        public float catchPathFactor = 1.6f;
         [Tooltip("Stop distance of the chase walk toward the player (m). Keep it below catchDistance.")]
         public float approachStop = 0.6f;
 

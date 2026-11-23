@@ -291,7 +291,7 @@ namespace FarmSide.Story.Runtime
             switch (goal)
             {
                 case GoalKind.Point: ok = motor.GoTo(goalPoint, goalVia); break;
-                case GoalKind.Position: ok = motor.GoTo(goalPosition, goalStop, !goalMoving); break;
+                case GoalKind.Position: ok = goalMoving ? motor.GoToMoving(goalPosition, goalStop) : motor.GoTo(goalPosition, goalStop, true); break;
                 case GoalKind.Player:
                     if (!FindPlayer()) { status = MoveStatus.Unreachable; return; }
                     frontalIssued = approachFrontal > 0.01f && FrontalSpot(out frontalSpot);
@@ -880,6 +880,47 @@ namespace FarmSide.Story.Runtime
         void RefreshLabel()
         {
             if (activityLabel != null && labelText != null && activityLabel.Visible) activityLabel.SetText(LabelWithHumming());
+        }
+
+        /// <summary>
+        /// V0.2 B06: cut straight into a base-layer state (no Any State trigger, so no Idle / Walk Stop in between).
+        /// The state's trigger is reset so it cannot fire again later. False when the controller has no such state.
+        /// </summary>
+        public bool CrossFadeState(string state, float seconds)
+        {
+            if (string.IsNullOrEmpty(state) || motor == null) return false;
+            var anim = motor.animator;
+            if (anim == null || anim.runtimeAnimatorController == null || !anim.isActiveAndEnabled) return false;
+            int full = Animator.StringToHash(anim.GetLayerName(0) + "." + state);
+            if (!anim.HasState(0, full)) return false;
+            foreach (var p in anim.parameters)
+                if (p.type == AnimatorControllerParameterType.Trigger && string.Equals(p.name, state, StringComparison.OrdinalIgnoreCase))
+                    anim.ResetTrigger(p.nameHash);
+            anim.CrossFadeInFixedTime(full, Mathf.Max(0f, seconds), 0);
+            return true;
+        }
+
+        /// <summary>V0.2 B04: the base layer is in (or blending into) this state.</summary>
+        public bool InAnimState(string state)
+        {
+            var anim = motor != null ? motor.animator : null;
+            if (anim == null || anim.runtimeAnimatorController == null || !anim.isActiveAndEnabled) return false;
+            int full = Animator.StringToHash(anim.GetLayerName(0) + "." + state);
+            if (anim.GetCurrentAnimatorStateInfo(0).fullPathHash == full) return true;
+            return anim.IsInTransition(0) && anim.GetNextAnimatorStateInfo(0).fullPathHash == full;
+        }
+
+        /// <summary>
+        /// V0.2 B04: end the held-out arm (ReachOut, holds its last frame) or a drink: back to Idle now, pending triggers
+        /// dropped. Nothing happens in any other state (walking ends ReachOut by itself through IsMoving).
+        /// </summary>
+        public void EndHoldOut()
+        {
+            var anim = motor != null ? motor.animator : null;
+            if (anim == null || anim.runtimeAnimatorController == null || !anim.isActiveAndEnabled) return;
+            foreach (var p in anim.parameters)
+                if (p.type == AnimatorControllerParameterType.Trigger && (p.name == "ReachOut" || p.name == "Drink")) anim.ResetTrigger(p.nameHash);
+            if (InAnimState("ReachOut") || InAnimState("Drinking")) CrossFadeState("Idle", 0.3f);
         }
 
         /// <summary>

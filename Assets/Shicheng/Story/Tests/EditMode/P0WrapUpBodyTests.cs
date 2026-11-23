@@ -33,7 +33,7 @@ namespace FarmSide.Story.Tests
             var hold = Single<HoldStep>("hold tea_cup hand=left");
             Assert.AreEqual("tea_cup", hold.Prop);
             Assert.AreEqual(NpcHand.Left, hold.Hand);
-            Assert.AreEqual(NpcHand.Right, Single<HoldStep>("hold Props/Cup").Hand);
+            Assert.AreEqual(NpcHands.Dominant, Single<HoldStep>("hold Props/Cup").Hand);   // V0.2 B04: left-handed by default
             Assert.IsNull(Single<ReleaseStep>("release").Hand);
             Assert.AreEqual(NpcHand.Right, Single<ReleaseStep>("release hand=right").Hand);
             Assert.IsNull(Single<ReleaseStep>("release hand=both").Hand);
@@ -123,11 +123,12 @@ namespace FarmSide.Story.Tests
         [Test]
         public void HoldAndReleaseUseTheHands()
         {
-            var lib = Load("task t\n  hold tea_cup\n  hold flower hand=left\n  release hand=right\n  release\nend\n");
+            // V0.2 B04: "hold" without hand= is her dominant (left) hand
+            var lib = Load("task t\n  hold tea_cup\n  hold flower hand=right\n  release hand=left\n  release\nend\n");
             var actor = new FakeActor();
             var runner = StartTask(lib, "t", actor, new Blackboard());
             TickAt(runner, actor, 0);
-            CollectionAssert.AreEqual(new[] { "hold tea_cup right", "hold flower left", "release right", "release left" },
+            CollectionAssert.AreEqual(new[] { "hold tea_cup left", "hold flower right", "release left", "release right" },
                 actor.Log.Where(l => l.StartsWith("hold") || l.StartsWith("release")).ToArray());
         }
 
@@ -141,7 +142,7 @@ namespace FarmSide.Story.Tests
             var d = new Director(lib, board, actor) { AutoRunStory = false };
             d.StartTaskById("t");
             d.Tick();
-            CollectionAssert.Contains(actor.Log, "receive tea_cup right");
+            CollectionAssert.Contains(actor.Log, "receive tea_cup left");   // V0.2 B04: left-handed by default
             Assert.AreEqual("tea_cup", actor.Receiving);
 
             actor.Now = 10.5; d.Tick();

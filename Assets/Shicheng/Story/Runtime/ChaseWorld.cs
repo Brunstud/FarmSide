@@ -11,7 +11,7 @@ namespace FarmSide.Story.Runtime
     /// Begin / End switch NPCDoorSensor.ChaseMode, SleepBlocked (previous value restored), the slower chase turns and
     /// the chase playback rates (story run / jog rates restored).
     /// </summary>
-    public sealed class ChaseWorld : IChaseWorld
+    public sealed class ChaseWorld : IChaseWorld, IChaseCatchWorld
     {
         readonly NpcDirector director;
         readonly HashSet<string> warned = new HashSet<string>();
@@ -218,6 +218,49 @@ namespace FarmSide.Story.Runtime
             lookActive = false;
             Motor?.SetFaceTarget(null);
             if (Actor != null && Actor.gaze != null) Actor.gaze.Clear();
+        }
+
+        // ------------------------------------------------------------------ V0.2 B06: capture
+
+        public bool CatchReachable(float maxHeight, float maxPath, out string why)
+        {
+            why = null;
+            if (Actor == null || !HasPlayer) { why = "no player / body"; return false; }
+            Vector3 from = NpcPosition, to = PlayerPosition;
+            float dy = Mathf.Abs(to.y - from.y);
+            if (dy > maxHeight) { why = $"height difference {dy:0.00} m > {maxHeight:0.00} m"; return false; }
+            var agent = Motor != null ? Motor.Agent : null;
+            var filter = new NavMeshQueryFilter
+            {
+                agentTypeID = agent != null ? agent.agentTypeID : 0,
+                areaMask = agent != null ? agent.areaMask : NavMesh.AllAreas,
+            };
+            if (!NavMesh.SamplePosition(from, out var a, 1.0f, filter) || !NavMesh.SamplePosition(to, out var b, 1.0f, filter))
+            {
+                why = "her / the player's feet are not on the NavMesh";
+                return false;
+            }
+            if (!NavMesh.CalculatePath(a.position, b.position, filter, path) || path.status != NavMeshPathStatus.PathComplete)
+            {
+                why = "no NavMesh path to the player";
+                return false;
+            }
+            float length = 0f;
+            var corners = path.corners;
+            for (int i = 1; i < corners.Length; i++) length += Vector3.Distance(corners[i - 1], corners[i]);
+            if (length > maxPath) { why = $"path {length:0.00} m > {maxPath:0.00} m (wall / floor between)"; return false; }
+            return true;
+        }
+
+        public void Strike()
+        {
+            var actor = Actor;
+            if (actor == null) return;
+            actor.StopMoving();         // drop the actor's goal (nothing re-issues the chase leg)
+            Motor?.HardStop();          // no stop clip, no root motion: she stands where the stab starts
+            actor.Face("player");
+            // straight from Run / Jog into Stabbing (<= 0.1 s), never through Idle / Walk Stop
+            if (!actor.CrossFadeState("Stab", 0.08f)) actor.PlayAction("stab");
         }
 
         // ------------------------------------------------------------------ begin / end

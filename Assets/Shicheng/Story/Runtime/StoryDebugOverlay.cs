@@ -461,7 +461,7 @@ namespace FarmSide.Story.Runtime
             sb.Append("\nSocial: ").Append(d.Social.Describe());
         }
 
-        /// <summary>D3-C: danger tea stage and the 30 s offer countdown, did.alarm / did.chase1_done, pending Chase 1 restart.</summary>
+        /// <summary>D3-C: danger tea stage and the 10 s offer countdown, did.alarm / did.chase1_done, pending Chase 1 restart.</summary>
         void AppendMainLine(NpcDirector d)
         {
             if (d.MainLine == null) return;

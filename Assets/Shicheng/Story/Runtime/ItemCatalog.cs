@@ -30,9 +30,31 @@ namespace FarmSide.Story.Runtime
             public string[] excludeContains = new string[0];
             [Tooltip("Or the object has one of these tags.")]
             public string[] tags = new string[0];
-            [Tooltip("Local offset of the item in her hand (relative to the hand hold point).")]
+            [Tooltip("Local offset of the item in her RIGHT hand (relative to the hand hold point).")]
             public Vector3 holdPosition = Vector3.zero;
             public Vector3 holdEuler = Vector3.zero;
+            [Tooltip("V0.2 B04: the left-hand offsets below are filled in. Off = the right-hand offsets mirrored (x of the position, y / z of the rotation) are used. " +
+                     "FarmSide/Tools/Build/Story/Fill Left Hand Hold Offsets fills them from the mirror once, then tune them here.")]
+            public bool leftHoldSet;
+            [Tooltip("Local offset of the item in her LEFT hand (her dominant hand: tea cup, knife).")]
+            public Vector3 holdPositionLeft = Vector3.zero;
+            public Vector3 holdEulerLeft = Vector3.zero;
+
+            /// <summary>The right-hand offsets mirrored for the left hand (fallback while the left ones are not set).</summary>
+            public static void Mirror(Vector3 position, Vector3 euler, out Vector3 mirroredPosition, out Vector3 mirroredEuler)
+            {
+                mirroredPosition = new Vector3(-position.x, position.y, position.z);
+                mirroredEuler = new Vector3(euler.x, -euler.y, -euler.z);
+            }
+
+            /// <summary>Local position / rotation of the item in that hand.</summary>
+            public void HoldPose(FarmSide.Story.NpcHand hand, out Vector3 position, out Quaternion rotation)
+            {
+                if (hand == FarmSide.Story.NpcHand.Right) { position = holdPosition; rotation = Quaternion.Euler(holdEuler); return; }
+                if (leftHoldSet) { position = holdPositionLeft; rotation = Quaternion.Euler(holdEulerLeft); return; }
+                Mirror(holdPosition, holdEuler, out position, out var euler);
+                rotation = Quaternion.Euler(euler);
+            }
             [Tooltip("Prop spawned by 'hold <id>' when no scene object is given (optional).")]
             public GameObject prefab;
         }

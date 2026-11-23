@@ -70,6 +70,15 @@ task react_caught priority=reaction interrupt=story cooldown=20 on=story:caught
   say L_r_caught
 end
 
+# 6b. V0.2 B04: the player clicked her (KuriClickTarget raises npc:click; during the tea offer a click is the tea instead).
+#     Non-verbal acknowledgement only: she turns to the player and looks at them. A story task that owns her body (free time,
+#     Day 2 chopping, the tea, a chase) takes npc:click itself, so this ordinary reaction never interrupts one.
+task react_click priority=reaction cooldown=4 on=npc:click
+  face player
+  look player
+  wait 1.5
+end
+
 # 7. Someone tampered with a door.
 task react_door priority=reaction cooldown=60 when door_tampered
   face player
