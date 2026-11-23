@@ -447,7 +447,7 @@ namespace FarmSide.Story
             ["tea:offer"] = "D3-C：她把杯子递出（30 s 计时开始，杯子可抓）",
             ["tea:accepted"] = "D3-C：玩家抓住杯子 = 喝下（面板也可发）；之后 drank:tea 与 DeathCoordinator.Die(Tea)",
             ["tea:expired"] = "D3-C：递杯 30 s 未接（之后加糖台词、取刀、Tea 追逐）",
-            ["alarm:on"] = "D3-C：正门警报（无音频资源，占位信号）",
+            ["alarm:on"] = "B01：正门警报开始（AlarmPlayer 循环播放，旧门解锁后停止）",
             ["d3:face_angry"] = "D3-C：凶狠表情（NpcFaceDriver.Override；红光暂缺）",
             ["social:arrived"] = "D3-D：找人 / 查看走到位（d3_social_find / d3_social_check 发出，SocialCoordinator 接着说话）",
             ["kuri:hm"] = "D3-D：detection 到 50，她「Hm?」（d3_hm 反应；只在 Day 3+ 正式自由模式由 NpcState 发出）",

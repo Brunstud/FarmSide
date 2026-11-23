@@ -108,6 +108,10 @@ task react_good_morning priority=reaction interrupt=story cooldown=60 on=player_
     face player
     look player
     wait 1.5
+    # B10: eyes are open now (the eye fade-in is 1.2 s after player_awake). The player's inner voice comes first, her greeting after it.
+    # wake.after_death is only set by a Tea death, so ordinary mornings and Chase 1 deaths never get this line.
+    think L_d3_wake_dream "…Was that a dream? What time is it…"   # 心声：……是梦吗？现在几点了…… tone: quiet, a little dazed
+    wait 0.6
     say L_r_morning_after "[joy]Good morning, Sunshine." tone="warm, perfectly calm"   # 早上好，Sunshine。
     set wake.after_death false
   else

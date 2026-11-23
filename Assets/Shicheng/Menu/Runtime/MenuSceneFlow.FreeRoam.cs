@@ -47,33 +47,38 @@ namespace FarmSide.Menu
             }
             else
             {
-                menu.HideEndingPages();
-                // MenuLocalSky lives on Environment, below Menu_root.
-                var localSky = menu.GetComponentInChildren<MenuLocalSky>(true);
-                if (localSky != null) localSky.ReleaseSky();
-                EnsureCourtyardBounds(menu);
-                // The authored farm occupies the courtyard footprint. Keep the same set and visible performer.
-                Debug.Log("[Finale] Ending A free roam retains the courtyard and its original Kuri.", this);
+                // B03: Ending A ends in the courtyard MENU (Mode.Menu), not in a Home-less free roam. The credits page is replaced by the
+                // revealed Home (title, Restart / Settings / Credits / Quit, Farm Life by the unlock rule below). Mode.Menu is what makes
+                // Restart work (FarmEntryBlocker) and what lets MenuMoveBounds walk the player over the Ending A radius (courtyard,
+                // windmill, manor). The old 5x5 invisible walls (EnsureCourtyardBounds) and the sky hand-over belonged to the XRI free roam
+                // and are not used here; MenuMoveBounds is the boundary. The same set and the original Kuri stay.
+                menu.RestoreHomeAfterEnding();
+                Debug.Log("[Finale] Ending A returns to the revealed Menu Home in the courtyard (Restart available).", this);
             }
 
             var screen = returned ? FindInScene<FinaleController>(SceneManager.GetSceneByPath(FinalePath))?.fader
                 : menu.GetComponent<ScreenFader>();
             if (screen != null && screen.Alpha > 0.001f) screen.FadeIn(0f).MoveNext();
-            SetFarmSystems(true, allowTimeRules: false);
-            if (clock != null) clock.StartFlow(sandboxFlowSpeed);
-            else Debug.LogError("[Finale] Main's GameClock is unavailable.", this);
+            if (returned)
+            {
+                SetFarmSystems(true, allowTimeRules: false);
+                if (clock != null) clock.StartFlow(sandboxFlowSpeed);
+                else Debug.LogError("[Finale] Main's GameClock is unavailable.", this);
+            }
             Physics.SyncTransforms();
 
             CompletedEnding = returned ? CreditsMode.EndingB : CreditsMode.EndingA;
-            Mode = returned ? FarmRunMode.EndingBFreeRoam : FarmRunMode.PostEndingFreeRoam;
+            Mode = returned ? FarmRunMode.EndingBFreeRoam : FarmRunMode.Menu;
             Ending = EndingStage.FreeRoam;
             var after = CaptureHandoffPose(npc, animator, expression);
             after.locked = before.locked;
             if (before != after)
                 Debug.LogWarning($"[Finale] Pose changed during the handoff. Before {before}. After {after}.", this);
             Debug.Log($"[Finale] {CompletedEnding} free roam (entry={entry}, previous locomotion lock={before.locked}).", this);
+            if (entry == EndingEntry.Door) Progress.RecordCompletion(returned);
+            // B03: the completion above may unlock Farm Life; show the sign now (Ending A only: B has no menu).
+            if (!returned) ApplyMenuProgress(menu);
             if (entry != EndingEntry.Door) return;
-            Progress.RecordCompletion(returned);
             GameEvents.Raise(returned ? EndingBComplete : EndingAComplete);
         }
 

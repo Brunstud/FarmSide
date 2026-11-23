@@ -171,8 +171,10 @@ namespace FarmSide.Finale
             float r = cfg != null ? cfg.tagRingRadius : 0.034f;
             float thick = cfg != null ? cfg.tagPlateSize.z : 0.003f;
             float dialR = cfg != null ? cfg.wristDialRadius : 0.011f;
-            float nameH = cfg != null ? cfg.wristNameMaxHeight : 0.005f;
-            float nameW = cfg != null ? cfg.wristNameWidth : 0.042f;
+            // V0.2 B11: the name line is larger than the R2-P1 layout (wristNameScale); the plate below is sized from the scaled values
+            float nameScale = cfg != null ? Mathf.Max(0.1f, cfg.wristNameScale) : 1.4f;
+            float nameH = (cfg != null ? cfg.wristNameMaxHeight : 0.005f) * nameScale;
+            float nameW = (cfg != null ? cfg.wristNameWidth : 0.042f) * nameScale;
             float margin = cfg != null ? cfg.wristBandMargin : 0.002f;
             bool clock = cfg == null || cfg.wristBandShowsClock;
             if (!clock) dialR = 0f;
@@ -201,6 +203,7 @@ namespace FarmSide.Finale
             text.fontSize = maxFont;
             text.textWrappingMode = TextWrappingModes.NoWrap;
             text.overflowMode = TextOverflowModes.Ellipsis;
+            WristNameStyle.Apply(text, cfg);
 
             if (clock)
             {

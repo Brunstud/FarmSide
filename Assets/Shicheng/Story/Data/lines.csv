@@ -311,3 +311,4 @@ L_d1_all_done,kuri,"[surprised]Oh, you've already done all of that!",StoryAudio/
 L_d1_all_done_2,kuri,[joy]You've been busy! That's all done already.,StoryAudio/L_d1_all_done_2,inline: day1.story:113,"impressed, warm"
 L_d2_all_done,kuri,"[surprised]Oh, you got ahead of me — that's all done!",StoryAudio/L_d2_all_done,inline: day2.story:201,"delighted, a little sheepish"
 L_d2_all_done_2,kuri,[shy]You've even got the room all cosy already.,StoryAudio/L_d2_all_done_2,inline: day2.story:202,"soft, pleasantly surprised"
+L_d3_wake_dream,player_voice,…Was that a dream? What time is it…,,inline: reactions.story:113,

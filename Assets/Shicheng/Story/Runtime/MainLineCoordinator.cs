@@ -54,6 +54,7 @@ namespace FarmSide.Story.Runtime
             c.director = director;
             ChaseShouts.Attach(director);
             NpcEyeGlow.Attach(director);   // red eyes while a chase runs (chase:start / chase:end)
+            AlarmPlayer.Attach(director);  // front-gate alarm loop (alarm:on, B01)
             return c;
         }
 
@@ -289,8 +290,7 @@ namespace FarmSide.Story.Runtime
             }
             director.Board.Set(KeyAlarm, true);
             if (result.RecycleCup) CleanupCup();
-            // No alarm audio yet: placeholder signal + console note (an audio player may subscribe to alarm:on).
-            Debug.LogWarning("[D3] ALARM (placeholder): no alarm audio asset yet — only the alarm:on signal is raised.", this);
+            Debug.Log("[D3] ALARM: front gate opened -> alarm:on (AlarmPlayer loops the clip until the old door unlocks).", this);
             StorySignalLog.RaiseSystem(SignalAlarmOn);
 
             if (result.Action == AlarmAction.UpgradeRunningChase)

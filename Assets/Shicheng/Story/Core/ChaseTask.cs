@@ -50,7 +50,7 @@ namespace FarmSide.Story
     /// <see cref="Director"/>; while active it holds the Story layer (ordinary reactions and the routine cannot take her
     /// body; an interrupt=story reaction suspends it and it picks up again afterwards).
     ///   Prepare (0.5 s placeholder) -&gt; Chase -&gt; (6 s unseen) Lost: to the last-seen position
-    ///   -&gt; Search: circle there for a few seconds -&gt; Patrol (random StoryPoints, walk, look around at each).
+    ///   -&gt; Search: circle there for a few seconds -&gt; Patrol (random StoryPoints, jog at the tier speed, look around at each).
     ///   Player outside the estate while she cannot see them (Lost / Search / Patrol) -&gt; Guard (nearest guard point, holds);
     ///   back inside while she guards -&gt; Lost at the entry position, then circle, then patrol.
     ///   Any state that sees the player -&gt; Chase. Catch: 1 m, 0.4 s, clear line -&gt; Caught (stab, chase:caught,
@@ -292,7 +292,8 @@ namespace FarmSide.Story
         {
             var s = S;
             Tier = ChaseGaitTable.Tier(World.Anxiety, s.anxietyTierFrom);
-            bool walk = State == ChaseState.Search || State == ChaseState.Patrol || State == ChaseState.Prepare || State == ChaseState.Caught;
+            // B09: Patrol jogs at the tier speed like the chase itself; Search (circling on the spot), Prepare and Caught stay walk
+            bool walk = State == ChaseState.Search || State == ChaseState.Prepare || State == ChaseState.Caught;
             Gait = walk ? NpcGait.Walk : ChaseGaitTable.GaitOf(Tier);
             TargetSpeed = walk ? 0f : ChaseGaitTable.TargetSpeed(Tier, s.playerRefSpeed, s.tierSpeedRatio);
             World.ApplyGait(Gait, TargetSpeed);

@@ -84,10 +84,17 @@ namespace FarmSide.Story.Tests
             Assert.AreEqual(0, actor.Count("goto bedroom_door"));
             Assert.AreEqual(0, actor.Count("goto bed_side"), "B1 patch: she is warped to the bed, not walking");
             Assert.AreEqual(1, actor.Count("warp bed_side player"), "warp bed_side face=player onlyUnseen=false");
-            actor.Now = 2;
+            actor.Now = 2;   // eyes are open: B10 inner voice first, her greeting only after it
+            d.Tick();
+            Assert.AreEqual(1, actor.Count("think L_d3_wake_dream"));
+            Assert.AreEqual(0, actor.Count("say L_r_morning_after"), "the monologue comes first");
+            actor.Now = 4;   // caption over, short pause
+            d.Tick();
+            Assert.AreEqual(0, actor.Count("say L_r_morning_after"));
+            actor.Now = 4.7;
             d.Tick();
             Assert.AreEqual(1, actor.Count("say L_r_morning_after"));
-            actor.Now = 4.1;   // line over
+            actor.Now = 7;   // line over
             d.Tick();
             Assert.IsFalse(board.GetBool("wake.after_death"));
         }

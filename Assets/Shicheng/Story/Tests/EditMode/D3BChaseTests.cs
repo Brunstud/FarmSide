@@ -104,7 +104,7 @@ namespace FarmSide.Story.Tests
         public void TierSpeedsAreShareOfThePlayersSpeed()
         {
             var s = new ChaseSettings { playerRefSpeed = 2f };
-            float[] expected = { 1.5f, 1.7f, 1.9f, 2.2f };
+            float[] expected = { 1.7f, 1.84f, 2.0f, 2.2f };
             for (int tier = 0; tier < 4; tier++)
                 Assert.AreEqual(expected[tier], ChaseGaitTable.TargetSpeed(tier, s.playerRefSpeed, s.tierSpeedRatio), 1e-4f);
         }
