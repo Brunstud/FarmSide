@@ -173,16 +173,16 @@ namespace FarmSide.Story.Runtime
             Timers.ScheduleFind(S, director.State.Get(NpcStat.Affection), Rand());
             float control = director.State.Get(NpcStat.Control);
             bool stalk = forceStalk || StalkRules.ShouldStalk(S, control, rng.NextDouble());
-            Start(stalk ? Mode.Stalk : Mode.Find);
+            StartSession(stalk ? Mode.Stalk : Mode.Find);
         }
 
         void BeginCheck()
         {
             Timers.ScheduleCheck(S, director.State.CheckP, Rand());
-            Start(Mode.Check);
+            StartSession(Mode.Check);
         }
 
-        bool Start(Mode mode)
+        bool StartSession(Mode mode)
         {
             string id = mode == Mode.Find ? FindTask : mode == Mode.Check ? CheckTask : HoldTask;
             if (director.Library.Find(id) == null)
@@ -599,9 +599,9 @@ namespace FarmSide.Story.Runtime
             return why == null;
         }
 
-        public void ForceFind() { if (CanForce(out var why)) { Timers.ScheduleFind(S, director.State.Get(NpcStat.Affection), Rand()); Start(Mode.Find); } else Debug.Log($"[Social] force find ignored: {why}.", this); }
-        public void ForceCheck() { if (CanForce(out var why)) { Timers.ScheduleCheck(S, director.State.CheckP, Rand()); Start(Mode.Check); } else Debug.Log($"[Social] force check ignored: {why}.", this); }
-        public void ForceStalk() { if (CanForce(out var why)) { Timers.ScheduleFind(S, director.State.Get(NpcStat.Affection), Rand()); Start(Mode.Stalk); } else Debug.Log($"[Social] force stalk ignored: {why}.", this); }
+        public void ForceFind() { if (CanForce(out var why)) { Timers.ScheduleFind(S, director.State.Get(NpcStat.Affection), Rand()); StartSession(Mode.Find); } else Debug.Log($"[Social] force find ignored: {why}.", this); }
+        public void ForceCheck() { if (CanForce(out var why)) { Timers.ScheduleCheck(S, director.State.CheckP, Rand()); StartSession(Mode.Check); } else Debug.Log($"[Social] force check ignored: {why}.", this); }
+        public void ForceStalk() { if (CanForce(out var why)) { Timers.ScheduleFind(S, director.State.Get(NpcStat.Affection), Rand()); StartSession(Mode.Stalk); } else Debug.Log($"[Social] force stalk ignored: {why}.", this); }
 
         // ------------------------------------------------------------------ debug text (F1 overlay / panel)
 

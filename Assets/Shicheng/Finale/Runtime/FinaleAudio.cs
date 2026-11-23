@@ -58,9 +58,13 @@ namespace FarmSide.Finale
         void OnEnable()
         {
             string selectedPlugin = AudioSettings.GetSpatializerPluginName();
+            spatializerAvailable = !string.IsNullOrEmpty(selectedPlugin);
+#if UNITY_EDITOR
+            // Plugin enumeration is Editor-only; players query the current platform's plugin above.
             string[] availablePlugins = AudioSettings.GetSpatializerPluginNames();
-            spatializerAvailable = !string.IsNullOrEmpty(selectedPlugin) && availablePlugins != null &&
+            spatializerAvailable = spatializerAvailable && availablePlugins != null &&
                 System.Array.IndexOf(availablePlugins, selectedPlugin) >= 0;
+#endif
             if (director != null) director.RobotSpawned += OnRobotSpawned;
             if (controller != null)
             {
