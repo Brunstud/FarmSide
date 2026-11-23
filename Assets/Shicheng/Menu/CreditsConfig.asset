@@ -29,6 +29,11 @@ MonoBehaviour:
     - name: Zijian
       contribution: Outdoor Scene and Tasks
       description: 
+  - title: Fonts
+    entries:
+    - name: "Fredoka \u2014 SIL Open Font License"
+      contribution: 
+      description: 
   scrollSpeed: 33
   openingHold: 2
   endingHold: 3
