@@ -38,17 +38,19 @@ namespace FarmSide.Story
         /// <summary>Concrete reward signal (rewards.csv row board_done:*) fed to the reward table when a line is done.</summary>
         public const string RewardPrefix = "board_done:";
 
+        // K-B: THE one place for task names (board text, panel tooltips). Labels without a counter are plain lines;
+        // for Target > 1 the board appends " (n/Target)". Keep them long and concrete (the player reads them on the board).
         public static readonly BoardTaskDef[] All =
         {
             // Zijian: not sent yet (FarmCare.CollectWood / CollectStone raise nothing); see Handoff_Zijian "木头与石头"
-            new BoardTaskDef("wood", "Wood", "collected:wood", "collected:wood", 5, 1),
-            new BoardTaskDef("stone", "Stone", "mined:stone", "mined:stone", 3, 1),
-            // Zijian FarmCareSite.cs:322: every successful watering of a plot (any plot, 3 signals)
-            new BoardTaskDef("water", "Water", "watered:*", "watered:plot_1", 3, 1),
+            new BoardTaskDef("wood", "Collect the wood", "collected:wood", "collected:wood", 5, 1),
+            new BoardTaskDef("stone", "Mine the rocks", "mined:stone", "mined:stone", 3, 1),
+            // K-B: once, not 3 waterings. Yunfan Plant.cs (taskId water_houseplant) raises it once per day, TaskTracker resets it on the day update.
+            new BoardTaskDef("water", "Water the plant in the living room", "task_done:water_houseplant", "task_done:water_houseplant", 1, 1),
             // Zijian FarmAnimalCare.cs:35: once per cow per day
-            new BoardTaskDef("milk", "Milk", "milked:cow", "milked:cow", 2, 2),
+            new BoardTaskDef("milk", "Milk the cows", "milked:cow", "milked:cow", 2, 2),
             // Yunfan TaskTracker: one task_done:sweep_dust when all three dust piles are gone (resets on day_tick)
-            new BoardTaskDef("sweep", "Sweep", "task_done:sweep_dust", "task_done:sweep_dust", 1, 2),
+            new BoardTaskDef("sweep", "Sweep up the dust in the house", "task_done:sweep_dust", "task_done:sweep_dust", 1, 2),
         };
     }
 
@@ -102,10 +104,10 @@ namespace FarmSide.Story
         }
     }
 
-    /// <summary>I-C: the board text of the fixed list ("Wood 2/5"); done lines get the green check + strikethrough like the commission lines.</summary>
+    /// <summary>I-C: the board text of the fixed list ("Collect the wood (2/5)"); done lines get the green check + strikethrough like the commission lines.</summary>
     public static class BoardTaskText
     {
-        public static string Line(BoardTaskEntry e) => e.Def.Target > 1 ? $"{e.Def.Label} {Math.Min(e.Count, e.Def.Target)}/{e.Def.Target}" : e.Def.Label;
+        public static string Line(BoardTaskEntry e) => e.Def.Target > 1 ? $"{e.Def.Label} ({Math.Min(e.Count, e.Def.Target)}/{e.Def.Target})" : e.Def.Label;
 
         public static string Format(IReadOnlyList<BoardTaskEntry> entries)
         {

@@ -15,6 +15,10 @@ namespace FarmSide.Menu
         public CreditsMode? CompletedEnding { get; private set; }
         internal bool FarmLifeAvailable => Progress.farmLifeUnlocked || simulateUnlock;
         bool simulateUnlock;
+        internal bool IsBusy => busy;
+
+        /// <summary>K-B: read-only. Ending A has been completed (saved progress, this session, or the Editor unlock simulation).</summary>
+        internal bool EndingAUnlocked => Progress.endingACompleted || CompletedEnding == CreditsMode.EndingA || simulateUnlock;
         GameObject courtyardBounds;
 
         void ApplyMenuProgress(MenuController menu) =>

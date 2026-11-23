@@ -30,9 +30,9 @@ namespace FarmSide.Story.Tests
             Assert.AreEqual("D1-02", light.Beat);
             Assert.IsNotNull(Use("task_done:get_dressed", SignalUseKind.Wait));
 
-            var sweep = Use("task_done:sweep_dust", SignalUseKind.Condition);
-            Assert.IsNotNull(sweep, "seen.task_done.sweep_dust maps back to its signal");
-            Assert.AreEqual("seen.task_done.sweep_dust", sweep.Key);
+            // K-B: the chores are "teach" steps now; a teach step is a signal wait (it reads the seen.* latch itself).
+            var sweep = Use("task_done:sweep_dust", SignalUseKind.Wait);
+            Assert.IsNotNull(sweep, "the sweep teach step waits for its signal");
             Assert.AreEqual("Yunfan", c.SuggestOwner(sweep.Signal, sweep.Kind));
 
             Assert.IsNotNull(Use("item_placed:hand_mirror@fireplace", SignalUseKind.Condition), "item_placed shape: <item>@<place>");

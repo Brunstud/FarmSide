@@ -176,6 +176,7 @@ namespace FarmSide.Menu
             menu.BindSceneFlow(this);
             ApplyMenuProgress(menu);
             if (menu.TryGetComponent<MenuRig>(out var rig)) rig.BindMain(origin, sky, stars);
+            MenuMoveBounds.GetOrAdd(menu, this, origin);
             RouteMainMusic(menu.Config);
             return true;
         }

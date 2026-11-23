@@ -152,8 +152,12 @@ namespace FarmSide.Story.Tests
             Assert.IsTrue(board.GetBool("d1.field_done"), "no wait stays open");
             Assert.IsFalse(actor.Log.Any(e => e.StartsWith("say L_d1_till_nudge") || e.StartsWith("say L_d1_fert_nudge") || e.StartsWith("say L_d1_water_nudge")),
                 "no nudge for work already done: " + string.Join(", ", actor.Log));
-            int sow = actor.Log.IndexOf("say L_d1_sow"), fert = actor.Log.IndexOf("say L_d1_fert");
-            Assert.That(sow >= 0 && fert > sow, "fertilizer comes after sowing (Zijian: fertilized crops ripen overnight)");
+            // K-B: all four steps were already done: no explanations, one short line for the whole run, then the beat goes on.
+            foreach (var intro in new[] { "L_d1_till", "L_d1_sow", "L_d1_fert", "L_d1_water" })
+                CollectionAssert.DoesNotContain(actor.Log, "say " + intro, intro + " is not explained again: " + string.Join(", ", actor.Log));
+            Assert.AreEqual(1, actor.Log.Count(e => e == "say L_d1_all_done_2"), "one summary line: " + string.Join(", ", actor.Log));
+            CollectionAssert.DoesNotContain(actor.Log, "say L_d1_till_good", "no separate praise inside the merged run");
+            Assert.That(actor.Log.IndexOf("say L_d1_all_done_2") < actor.Log.IndexOf("say L_d1_field_done"), "the summary comes before the wrap-up");
         }
 
         [Test]

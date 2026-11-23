@@ -59,6 +59,10 @@ namespace FarmSide.Menu
             credits.SetActive(false);
         }
         internal void RestoreHome() => ShowPage(Page.Home);
+
+        /// <summary>K-B: the player may walk around (MenuMoveBounds) on Home / Settings, outside any transition or welcome.</summary>
+        internal bool AllowsRoaming => isActiveAndEnabled && !transitioning && !endingArrival && !kuri.IsEndingWelcomePlaying &&
+            (CurrentPage == Page.Home || CurrentPage == Page.Settings);
         readonly List<MenuButton> hovered = new(4);
         MenuButton pendingButton;
         float executeAt, nextClickAt;

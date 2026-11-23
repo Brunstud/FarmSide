@@ -108,10 +108,21 @@ task d1_light_thanks priority=reaction interrupt=story once on=light_on:bedroom 
   say L_d1_light_thanks "[joy]Thanks!" tone="light, grateful"   # 谢谢！
 end
 
+# K-B: one short line for a run of already-done teaching steps (TeachStep all=). Generic on purpose: it fits any run, whole block or part.
+line L_d1_all_done "[surprised]Oh, you've already done all of that!" tone="surprised, delighted"   # 噢，这些你都已经做完啦！
+line L_d1_all_done_2 "[joy]You've been busy! That's all done already." tone="impressed, warm"   # 你一直没闲着！这些都已经做完了。
+
 # ---------------------------------------------------------------- D1-03 室内清扫 09:30（不示范，口头说明）
 
 line L_d1_sweep_nudge "[fun]Take your time! The broom's leaning by the door, whenever you're ready." tone="easygoing, warm"   # 慢慢来！扫帚就靠在门边，准备好了就开始吧。
 line L_d1_windows_nudge "[fun]A spray of cleaner first, then the sponge~" tone="light, helpful"   # 先喷清洁喷雾，再用海绵~
+
+line L_d1_sweep_intro "[joy]Let's start with the floor! The broom's leaning by the door. I'll take this side." tone="cheerful, energetic"   # 我们先扫地吧！扫帚靠在门边。我来扫这一边。
+line L_d1_sweep_good "[joy]The floor's spotless! Not a speck left." tone="impressed, happy"   # 地板一尘不染！一点灰都没有了。
+line L_d1_windows_intro "[fun]The windows next? Give them a spray of cleaner first, then wipe them with the sponge." tone="light, encouraging"   # 接下来擦窗户？先喷清洁喷雾，再用海绵擦。
+line L_d1_windows_good "[surprised]Look how clear they are!" tone="impressed, delighted"   # 看，多透亮！
+line L_d1_plants_hint "[shy]Oh, and the plants look a little thirsty… the watering can's by the window, if you feel like it." tone="casual, light, no pressure"   # 噢，植物好像有点渴了……水壶在窗边，你想浇的话。
+line L_d1_plants_good "[joy]Look at them perk up! Thank you." tone="pleased, warm"   # 你看它们精神起来了！谢谢你。
 
 task d1_chores once when d1.dressed and !d1.chores_done
   clock jump 9.5
@@ -123,22 +134,11 @@ task d1_chores once when d1.dressed and !d1.chores_done
   if seen.light_on.bedroom
     say L_d1_echo_light "[joy]You got the lights on first thing — I love a bright start to the day." tone="cheerful, appreciative"   # 你一起来就把灯打开了——我喜欢亮堂堂地开始一天。
   end
-  say L_d1_sweep_intro "[joy]Let's start with the floor! The broom's leaning by the door. I'll take this side." tone="cheerful, energetic"   # 我们先扫地吧！扫帚靠在门边。我来扫这一边。
-  # 她自己扫一会儿（头顶标签），然后等玩家；边扫边等需要非阻塞 act（P1）
-  act sweep 8
-  wait_until seen.task_done.sweep_dust timeout=45 else=L_d1_sweep_nudge nudges=2
-  wait_until seen.task_done.sweep_dust
-  say L_d1_sweep_good "[joy]The floor's spotless! Not a speck left." tone="impressed, happy"   # 地板一尘不染！一点灰都没有了。
-  say L_d1_windows_intro "[fun]The windows next? Give them a spray of cleaner first, then wipe them with the sponge." tone="light, encouraging"   # 接下来擦窗户？先喷清洁喷雾，再用海绵擦。
-  wait_until seen.task_done.clean_window timeout=45 else=L_d1_windows_nudge nudges=2
-  wait_until seen.task_done.clean_window
-  say L_d1_windows_good "[surprised]Look how clear they are!" tone="impressed, delighted"   # 看，多透亮！
-  # R1：浇植物可选。她顺口提一句，等 20 秒；浇了就夸，没浇也直接收尾（不提醒、不卡关）
-  say L_d1_plants_hint "[shy]Oh, and the plants look a little thirsty… the watering can's by the window, if you feel like it." tone="casual, light, no pressure"   # 噢，植物好像有点渴了……水壶在窗边，你想浇的话。
-  wait_until seen.task_done.water_houseplant timeout=20
-  if seen.task_done.water_houseplant
-    say L_d1_plants_good "[joy]Look at them perk up! Thank you." tone="pleased, warm"   # 你看它们精神起来了！谢谢你。
-  end
+  # K-B: each beat skips its intro / nudge (and only praises) when the player already did it; two or more in a row get one short line.
+  teach intro=L_d1_sweep_intro act=sweep:8 nudge=L_d1_sweep_nudge wait=task_done:sweep_dust praise=L_d1_sweep_good timeout=45 nudges=2 must all=L_d1_all_done
+  teach intro=L_d1_windows_intro nudge=L_d1_windows_nudge wait=task_done:clean_window praise=L_d1_windows_good timeout=45 nudges=2 must all=L_d1_all_done
+  # R1：浇植物可选。她顺口提一句，等 20 秒；浇了就夸，没浇也直接收尾（不提醒、不卡关）。已经浇过 = 直接夸，不再提
+  teach intro=L_d1_plants_hint wait=task_done:water_houseplant praise=L_d1_plants_good timeout=20 nudges=0
   say L_d1_plants_talk "[think]I talk to them sometimes. They never talk back… but they never leave either." tone="musing, half-joking, the last part quiet and slow"   # 我有时候会跟它们说话。它们从来不回答……但它们也从来不会离开。（I-A：合并 plants_leave）
   think P_d1_plants_reply "I'll talk to them too."   # 玩家回应（无语音）：我也会跟它们说话。 tone: warm, gentle
   # 说完马上笑
@@ -148,7 +148,7 @@ task d1_chores once when d1.dressed and !d1.chores_done
   goto task_board_kuri optional
   face player
   look player
-  say L_d1_list_board "[shy]Oh, and I keep a little list on the board by the door — gathering some wood, digging up a few stones, and watering the plants." tone="light, a little shy, matter-of-fact"   # 噢，还有，我在门边的板子上列了一份小清单——捡点木头、挖几块石头、给植物浇水。（I-C：与板子 Day 1 的三条一致）
+  say L_d1_list_board "[shy]Oh, and I keep a little list on the board by the door — collecting some wood, mining a few rocks, and watering the plant in the living room." tone="light, a little shy, matter-of-fact"   # 噢，还有，我在门边的板子上列了一份小清单——收集点木头、挖几块石头、给客厅的盆栽浇水。（K-B：与板子 Day 1 的三条名称一致）
   say L_d1_list_help "[joy]If you ever have some free time, you could help with one or two. Only if you feel like it~" tone="warm, gentle, no pressure at all"   # 如果你哪天有空，可以帮忙做一两件。想做的时候再做就好~
   set d1.tasklist_mentioned true
   look none
@@ -205,24 +205,25 @@ line L_d1_fert_untilled "[fun]Till it first~" tone="playful, gentle correction" 
 line L_d1_sow_nudge "[joy]Carrots and tomatoes, both on the seed table. I'd love to have both!" tone="sweet, hopeful"   # 胡萝卜和番茄都在种子台上。两样都种我会很开心！
 line L_d1_water_nudge "[fun]Just toss some water onto the soil — that counts!" tone="playful, conspiratorial"   # 往土里泼点水就行——那就算浇过啦！
 
+line L_d1_till "[joy]The hoe's right next to the seed table. Want to try tilling? It makes the soil nice and soft." tone="inviting, warm"   # 锄头就在种子台旁边。想试试翻地吗？这样土会变得松松软软的。
+line L_d1_till_good "[joy]Look at that, nice and soft!" tone="pleased"   # 你看，松松软软的！
+line L_d1_sow "[joy]Seeds are on the seed table — carrots and tomatoes. Let's plant both! I love both." tone="excited, fond"   # 种子在种子台上——胡萝卜和番茄。两样都种吧！我两样都喜欢。（喜好伏笔 1）
+line L_d1_fert "[fun]The fertilizer's on the other side. A little goes a long way!" tone="light, cheerful"   # 肥料在另一边。一点点就很管用！
+line L_d1_water "[fun]The watering can's by the seed table too. Just toss it onto the soil — that counts!" tone="playful, matter-of-fact"   # 水壶也在种子台旁边。往土里一泼就行——那就算浇过啦！（第四面墙暗示）
+
 task d1_field once when d1.walk_done and !d1.field_done
   clock jump 13
   goto farm_field
   face player
   look player
-  say L_d1_till "[joy]The hoe's right next to the seed table. Want to try tilling? It makes the soil nice and soft." tone="inviting, warm"   # 锄头就在种子台旁边。想试试翻地吗？这样土会变得松松软软的。
-  # G：顺序改为 翻地 → 播种 → 施肥 → 浇水（Zijian：施过肥的作物一夜成熟，只浇水要两晚；肥要施在种了的地块上）。
-  # 每一步 seen = 她开口前已经做过也算，不会卡住；没做到就提醒两次后照常继续（Day 2 收获有兜底）。
-  wait_signal tilled:plot_* seen timeout=45 else=L_d1_till_nudge nudges=2
-  say L_d1_till_good "[joy]Look at that, nice and soft!" tone="pleased"   # 你看，松松软软的！
-  say L_d1_sow "[joy]Seeds are on the seed table — carrots and tomatoes. Let's plant both! I love both." tone="excited, fond"   # 种子在种子台上——胡萝卜和番茄。两样都种吧！我两样都喜欢。（喜好伏笔 1）
+  # G：顺序 翻地 → 播种 → 施肥 → 浇水（Zijian：施过肥的作物一夜成熟，只浇水要两晚；肥要施在种了的地块上）。
+  # K-B: each step is a "teach": already done (seen.* latch) = no intro, no nudge, just the praise; several in a row = one short line.
+  # 没做到就提醒两次后照常继续（Day 2 收获有兜底）；播种一步不放弃（must），两种作物任选一种就算。
+  teach intro=L_d1_till nudge=L_d1_till_nudge wait=tilled:plot_* praise=L_d1_till_good timeout=45 nudges=2 all=L_d1_all_done_2
   # R1：种一种就算完成（sowed:<plotId>:<crop> 也会记成 seen.sowed.<crop>）；两种都种了记 did.sow_both（D2-03 回响）
-  wait_until seen.sowed.carrot or seen.sowed.tomato timeout=60 else=L_d1_sow_nudge nudges=2
-  wait_until seen.sowed.carrot or seen.sowed.tomato
-  say L_d1_fert "[fun]The fertilizer's on the other side. A little goes a long way!" tone="light, cheerful"   # 肥料在另一边。一点点就很管用！
-  wait_signal fertilized:plot_* seen timeout=45 else=L_d1_fert_nudge nudges=2
-  say L_d1_water "[fun]The watering can's by the seed table too. Just toss it onto the soil — that counts!" tone="playful, matter-of-fact"   # 水壶也在种子台旁边。往土里一泼就行——那就算浇过啦！（第四面墙暗示）
-  wait_signal watered:plot_* seen timeout=45 else=L_d1_water_nudge nudges=2
+  teach intro=L_d1_sow nudge=L_d1_sow_nudge wait=sowed:plot_*:* timeout=60 nudges=2 must all=L_d1_all_done_2
+  teach intro=L_d1_fert nudge=L_d1_fert_nudge wait=fertilized:plot_* timeout=45 nudges=2 all=L_d1_all_done_2
+  teach intro=L_d1_water nudge=L_d1_water_nudge wait=watered:plot_* timeout=45 nudges=2 all=L_d1_all_done_2
   face player
   say L_d1_field_done "[joy]Look! We did it. They'll be ready by tomorrow." tone="proud, beaming"   # 你看！我们做到了。明天就能收获啦。
   reward affection 5
@@ -271,6 +272,12 @@ line L_d1_tea_nudge_stove "[fun]The knob's on the front of the stove — turn it
 line L_d1_tea_nudge_pour "[fun]The cups are on the table, right here with me~" tone="patient, gentle"   # 茶杯在桌上，就在我这儿~
 line L_d1_tea_nudge_give "[shy]I'm right here at the table~" tone="soft, hopeful"   # 我就在桌边哦~
 
+line L_d1_tea_kettle "[joy]The kettle's on the stove." tone="gentle, guiding"   # 水壶在灶台上。
+line L_d1_tea_fill "[joy]Now let's fill it — the tap's right by the stove." tone="gentle, guiding"   # 现在接点水——水龙头就在灶台旁边。
+line L_d1_tea_stove "[joy]Lovely. Back on the stove, then turn the knob to the right." tone="gentle, guiding"   # 很好。放回灶台，然后把旋钮向右拧。
+line L_d1_tea_boil "[fun]Now we wait for it to boil. It sings when it's ready~" tone="cosy, playful"   # 现在等水烧开。好了它会唱歌哦~
+line L_d1_tea_pour "[joy]Could you pour it into a cup? Careful, it's hot." tone="caring, soft"   # 能把水倒进茶杯吗？小心，很烫。
+
 task d1_tea once when d1.afternoon_done and !d1.tea_done
   # R1：自由时间提前结束时平滑跳到 17:30（到点出口时已经是 17:30，跳转被跳过）
   clock jump 17.5 3
@@ -292,20 +299,12 @@ task d1_tea once when d1.afternoon_done and !d1.tea_done
   # 圣经 7.1 习惯一：提出请求前微微歪头（待 B2）
   anim head_tilt
   say L_d1_tea_ask "[shy]Would you… make me some tea? I'd really like that." tone="hesitant, hopeful, a little shy"   # 你能……给我泡杯茶吗？我会很开心的。
-  say L_d1_tea_kettle "[joy]The kettle's on the stove." tone="gentle, guiding"   # 水壶在灶台上。
-  wait_until seen.item_pickup.kettle timeout=40 else=L_d1_tea_nudge_kettle nudges=2
-  wait_until seen.item_pickup.kettle
-  say L_d1_tea_fill "[joy]Now let's fill it — the tap's right by the stove." tone="gentle, guiding"   # 现在接点水——水龙头就在灶台旁边。
-  wait_until seen.kettle_filled timeout=40 else=L_d1_tea_nudge_fill nudges=2
-  wait_until seen.kettle_filled
-  say L_d1_tea_stove "[joy]Lovely. Back on the stove, then turn the knob to the right." tone="gentle, guiding"   # 很好。放回灶台，然后把旋钮向右拧。
-  wait_until seen.stove_on timeout=40 else=L_d1_tea_nudge_stove nudges=2
-  wait_until seen.stove_on
-  say L_d1_tea_boil "[fun]Now we wait for it to boil. It sings when it's ready~" tone="cosy, playful"   # 现在等水烧开。好了它会唱歌哦~
-  wait_until seen.kettle_boiled
-  say L_d1_tea_pour "[joy]Could you pour it into a cup? Careful, it's hot." tone="caring, soft"   # 能把水倒进茶杯吗？小心，很烫。
-  wait_until seen.task_done.make_tea timeout=40 else=L_d1_tea_nudge_pour nudges=2
-  wait_until seen.task_done.make_tea
+  # K-B: one teach per step; a step already done is skipped silently, a run of two or more gets one short line.
+  teach intro=L_d1_tea_kettle nudge=L_d1_tea_nudge_kettle wait=item_pickup:kettle timeout=40 nudges=2 must all=L_d1_all_done
+  teach intro=L_d1_tea_fill nudge=L_d1_tea_nudge_fill wait=kettle_filled timeout=40 nudges=2 must all=L_d1_all_done
+  teach intro=L_d1_tea_stove nudge=L_d1_tea_nudge_stove wait=stove_on timeout=40 nudges=2 must all=L_d1_all_done
+  teach intro=L_d1_tea_boil wait=kettle_boiled timeout=0 all=L_d1_all_done
+  teach intro=L_d1_tea_pour nudge=L_d1_tea_nudge_pour wait=task_done:make_tea timeout=40 nudges=2 must all=L_d1_all_done
   say L_d1_tea_bring "[shy]Is that for me?" tone="shy, happy"   # 是给我的吗？
   # 她伸手接茶：玩家把茶杯递到她手边时自动松手、杯子挂到她手上，发出 gift:tea_cup；提醒两次后继续等（must）
   receive tea_cup timeout=40 else=L_d1_tea_nudge_give nudges=2 must

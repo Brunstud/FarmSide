@@ -197,6 +197,10 @@ task d2_harvest once when d2.sheep_done and !d2.harvest_done
   set d2.harvest_done true
 end
 
+# K-B: one short line for a run of already-done teaching steps (TeachStep all=).
+line L_d2_all_done "[surprised]Oh, you got ahead of me — that's all done!" tone="delighted, a little sheepish"   # 噢，你比我还快——这些都做完啦！
+line L_d2_all_done_2 "[shy]You've even got the room all cosy already." tone="soft, pleasantly surprised"   # 你连房间都布置得暖暖的了。
+
 # ---------------------------------------------------------------- D2-04 做饭、吃饭 11:30 → 12:00（口头一步一步指导，不示范）
 # R1：切菜（chopped:carrot / chopped:tomato）→ 烹饪只等 task_done:cook_soup → 洗两只盘子 → 上桌只等 served:dish → 共进午餐（原样）。
 # 真实的烹饪互动（下锅、开火、搅拌）照旧由厨房提供，剧情只是不逐步等待。
@@ -210,34 +214,29 @@ line L_d2_cook_nudge_table "[shy]The bowl by the stove — the placemat's just t
 line L_d2_lunch_come "[shy]Come sit with me? The food's getting cold~" tone="soft, inviting"   # 来和我坐一起吧？饭菜要凉啦~
 line L_d2_cook_fridge "[fun]There's carrot and tomato in the fridge too~" tone="helpful, light"   # 冰箱里也有胡萝卜和番茄哦~
 
+line L_d2_cook_chop "[joy]Let's start by chopping them on the board here. Little pieces, so they cook fast." tone="gentle, guiding"   # 先在这块板上把它们切开。切小块，熟得快。
+line L_d2_cook_chop_good "[joy]Oh, nice and even!" tone="pleased"   # 噢，切得好均匀！
+line L_d2_cook_pot "[joy]Now into the pot — it's on the stove." tone="gentle, guiding"   # 现在下锅——锅在灶台上。
+line L_d2_cook_stove "[joy]Then the knob to the right, just like the tea yesterday." tone="warm, remembering"   # 然后把旋钮向右拧，就像昨天泡茶那样。
+line L_d2_cook_stir "[fun]Give it a little stir? The ladle's hanging right by the pot." tone="light, guiding"   # 搅一搅？汤勺就挂在锅边。
+line L_d2_cook_simmer "[fun]Now we let it bubble. Smells good already~" tone="cosy, happy"   # 现在让它咕嘟一会儿。已经好香了~
+line L_d2_cook_wash "[joy]While it cooks — could you rinse two plates for us? They're by the sink." tone="gentle, asking a small favour"   # 趁它在煮——能帮我们冲两个盘子吗？就在水池边。
+
 task d2_lunch once when d2.harvest_done and !d2.lunch_done
   clock jump 11.5 3
   goto kitchen_counter
   face player
   look player
   say L_d2_cook_intro "[joy]Lunch! I'll tell you each step — you do the cooking, and I'll be your assistant." tone="playful, warm"   # 做午饭啦！我一步一步告诉你——你来做，我给你当助手。
-  # 1 切菜（胡萝卜和番茄都切）
-  say L_d2_cook_chop "[joy]Let's start by chopping them on the board here. Little pieces, so they cook fast." tone="gentle, guiding"   # 先在这块板上把它们切开。切小块，熟得快。
-  # 迟迟不切菜：第一次提醒冰箱里也有（玩家可能只种了一样 / 没拿菜），第二次提醒刀；切菜期间点击她也提示冰箱（d2_fridge_hint）
+  # K-B: teach = intro (skipped when already done) + nudges + praise; a run of already-done steps gets one short line.
+  # 1 切菜（胡萝卜和番茄都切）。迟迟不切：第一次提醒冰箱里也有，第二次提醒刀；切菜期间点击她也提示冰箱（d2_fridge_hint）
   set d2.chopping true
-  wait_until seen.chopped.carrot and seen.chopped.tomato timeout=45 else=L_d2_cook_fridge nudges=1
-  wait_until seen.chopped.carrot and seen.chopped.tomato timeout=45 else=L_d2_cook_nudge_chop nudges=1
-  wait_until seen.chopped.carrot and seen.chopped.tomato
+  teach intro=L_d2_cook_chop nudge=L_d2_cook_fridge|L_d2_cook_nudge_chop wait=chopped:carrot&chopped:tomato praise=L_d2_cook_chop_good timeout=45 nudges=2 must all=L_d2_all_done
   set d2.chopping false
-  say L_d2_cook_chop_good "[joy]Oh, nice and even!" tone="pleased"   # 噢，切得好均匀！
   # 2 烹饪：口头说明下锅、开火、搅拌，只等「菜做好了」（task_done:cook_soup）；提醒依次用三句旧提示
-  say L_d2_cook_pot "[joy]Now into the pot — it's on the stove." tone="gentle, guiding"   # 现在下锅——锅在灶台上。
-  say L_d2_cook_stove "[joy]Then the knob to the right, just like the tea yesterday." tone="warm, remembering"   # 然后把旋钮向右拧，就像昨天泡茶那样。
-  say L_d2_cook_stir "[fun]Give it a little stir? The ladle's hanging right by the pot." tone="light, guiding"   # 搅一搅？汤勺就挂在锅边。
-  wait_until seen.task_done.cook_soup timeout=45 else=L_d2_cook_nudge_pot nudges=1
-  wait_until seen.task_done.cook_soup timeout=45 else=L_d2_cook_nudge_stove nudges=1
-  wait_until seen.task_done.cook_soup timeout=45 else=L_d2_cook_nudge_stir nudges=1
-  wait_until seen.task_done.cook_soup
-  say L_d2_cook_simmer "[fun]Now we let it bubble. Smells good already~" tone="cosy, happy"   # 现在让它咕嘟一会儿。已经好香了~
+  teach intro=L_d2_cook_pot|L_d2_cook_stove|L_d2_cook_stir nudge=L_d2_cook_nudge_pot|L_d2_cook_nudge_stove|L_d2_cook_nudge_stir wait=task_done:cook_soup praise=L_d2_cook_simmer timeout=45 nudges=3 must all=L_d2_all_done
   # 3 洗盘子（两个：plate_1、plate_2）
-  say L_d2_cook_wash "[joy]While it cooks — could you rinse two plates for us? They're by the sink." tone="gentle, asking a small favour"   # 趁它在煮——能帮我们冲两个盘子吗？就在水池边。
-  wait_until seen.washed.plate_1 and seen.washed.plate_2 timeout=45 else=L_d2_cook_nudge_wash nudges=2
-  wait_until seen.washed.plate_1 and seen.washed.plate_2
+  teach intro=L_d2_cook_wash nudge=L_d2_cook_nudge_wash wait=washed:plate_1&washed:plate_2 timeout=45 nudges=2 must all=L_d2_all_done
   # 4 I-C: 两个盘子都洗完后她才提示"把菜端到桌上"，只等「上桌完成」（served:dish）。
   # 玩家提前放好了（seen.served.dish 已锁存）就不再提示；迟迟不放：30 s 提醒一次，再 30 s 仍没放（共 60 s，参数）她自己圆场并继续。
   if !seen.served.dish
@@ -314,6 +313,9 @@ line L_d2_fire_nudge_candle "[shy]There's a candle on the mantel, and matches ri
 line L_d2_fire_nudge_fire "[shy]The fireplace too, if you don't mind? The logs are already in~" tone="soft, patient"   # 壁炉也点上好吗？木柴已经放好了~
 line L_d2_fire_nudge_radio "[shy]The radio, too? It's just over there on the shelf~" tone="soft, patient"   # 收音机也打开吧？就在那边的架子上~
 
+line L_d2_fire_ask "[shy]Could you light a candle? And the fireplace, too?" tone="hesitant, hopeful, a little shy"   # 能点一支蜡烛吗？壁炉也点上？
+line L_d2_fire_radio "[joy]There. Isn't that cosy? Could you turn on the radio too?" tone="warm, settling in, asking a small favour"   # 好了。是不是很温暖？能把收音机也打开吗？
+
 task d2_fireside once when d2.afternoon_done and !d2.fireside_done
   if day < 2
     set day 2
@@ -330,15 +332,11 @@ task d2_fireside once when d2.afternoon_done and !d2.fireside_done
   wait_player 3 timeout=30 else=L_d2_fire_come nudges=2
   # 圣经 7.1 习惯一：请求前微微歪头（待动画）
   anim head_tilt
-  say L_d2_fire_ask "[shy]Could you light a candle? And the fireplace, too?" tone="hesitant, hopeful, a little shy"   # 能点一支蜡烛吗？壁炉也点上？
-  # G：seen = 之前点过的蜡烛也算（candle_lit:candle_1 / candle_2 各只发一次）
-  wait_signal candle_lit:* seen timeout=40 else=L_d2_fire_nudge_candle nudges=2
-  wait_until seen.task_done.light_fire timeout=40 else=L_d2_fire_nudge_fire nudges=2
-  wait_until seen.task_done.light_fire
+  # K-B: teach (skips itself when done); candle -> fireplace -> radio. Nudges as before.
+  teach intro=L_d2_fire_ask nudge=L_d2_fire_nudge_candle wait=candle_lit:* timeout=40 nudges=2 all=L_d2_all_done_2
+  teach nudge=L_d2_fire_nudge_fire wait=task_done:light_fire timeout=40 nudges=2 must all=L_d2_all_done_2
   # I-A: "Mm. Lovely." and "There. Isn't that cosy?" merged into the radio request
-  say L_d2_fire_radio "[joy]There. Isn't that cosy? Could you turn on the radio too?" tone="warm, settling in, asking a small favour"   # 好了。是不是很温暖？能把收音机也打开吗？
-  wait_until seen.radio_on timeout=40 else=L_d2_fire_nudge_radio nudges=2
-  wait_until seen.radio_on
+  teach intro=L_d2_fire_radio nudge=L_d2_fire_nudge_radio wait=radio_on timeout=40 nudges=2 must all=L_d2_all_done_2
   # 收音机音乐（BGM_Player 订阅，P4 占位）
   emit bgm:fireside
   # I-C: StoryBgmController's fireside cue (start here, end when she leaves in d2_leave)
