@@ -115,12 +115,12 @@ L_d1_windows_intro|[light, encouraging] The windows next? Give them a spray of c
 L_d1_windows_good|[impressed, delighted] Look how clear they are!
 L_d1_plants_hint|[casual, light, no pressure] Oh, and the plants look a little thirsty… the watering can's by the window, if you feel like it.
 L_d1_plants_good|[pleased, warm] Look at them perk up! Thank you.
-L_d1_plants_talk|[musing, half-joking] I talk to them sometimes. They never talk back…
-L_d1_plants_leave|[quiet, slow] …but they never leave either.
+L_d1_plants_talk|[musing, half-joking, the last part quiet and slow] I talk to them sometimes. They never talk back… but they never leave either.
 L_d1_chores_done|[bright, quickly cheerful again] Hehe. The field's waiting for us!
-L_d1_list_board|[light, a little shy, matter-of-fact] Oh, and I keep a little list of everyday things on the board by the door — tidying up, watering the plants, the field, the sheep.
+L_d1_list_board|[light, a little shy, matter-of-fact] Oh, and I keep a little list on the board by the door — gathering some wood, digging up a few stones, and watering the plants.
 L_d1_list_help|[warm, gentle, no pressure at all] If you ever have some free time, you could help with one or two. Only if you feel like it~
 L_d1_mirror_found|[delighted, breathless] My mirror! I've been looking everywhere for it! Thank you, Sunshine!
+L_d1_mirror_there|[warm, pleased, a little touched] And there it is on the mantel already. Thank you.
 L_d1_mirror_place|[sweet, asking a small favour] Could you put it on the fireplace for now? We'll find it a proper home later.
 L_d1_mirror_later|[easygoing, light] I'll do it later.
 L_d1_walk_go|[excited, inviting] Come on, I'll show you the way!
@@ -162,16 +162,15 @@ L_d1_tea_honey|[tender, smiling] Honey would make it perfect — but this is per
 L_d1_tea_somewhere|[warm, a little mysterious] There's somewhere I'd like to show you.
 L_d1_graves_friends|[quiet, a little evasive] …Friends. Good friends.
 L_d1_graves_sora|[warm, quietly grieving] She stayed till the very end. She was the kindest person I ever knew.
-L_d1_graves_family|[steady, quietly proud] My family's been on this farm for a long, long time. I'm the only one left to look after it.
-L_d1_graves_alone|[soft, wistful] I like coming here. It makes me feel less alone.
-L_d1_graves_today|[gentle, warm] But I'm not sad. Not today. Today I have you.
-L_d1_graves_glad|[sincere, tender] I'm really glad you're here, Sunshine.
+L_d1_graves_family|[steady, quietly proud] My family farmed here for ages. Now it's just me.
+L_d1_graves_alone|[soft, wistful] I like coming here. I feel less alone.
+L_d1_graves_today|[gentle, warm, sincere] But not today. I'm glad you're here, Sunshine.
 L_d1_stars_come|[soft, inviting] There's room right here next to me~
 L_d1_stars_look|[soft, inviting, hushed] Look up… the sky's lovely tonight~
 L_d1_stars_follow|[hushed, excited] One more place. It's my favourite.
 L_d1_stars_lie|[soft, inviting, a little shy] Lie down with me?
-L_d1_stars_names|[playful, dreamy] See the bright one, just above the trees? I call it Biscuit. And the tiny one beside it is Crumb.
-L_d1_stars_before|[quiet, wondering] Do you ever feel like you've been somewhere before?
+L_d1_stars_names|[playful, dreamy] See that bright one? I call it Biscuit. The tiny one's Crumb.
+L_d1_stars_before|[quiet, wondering] Ever feel like you've been somewhere before?
 L_d1_stars_hum|[humming softly, a gentle lullaby] Mm-mm, mm-mm-mm… mm-mm…
 L_d1_stars_glad|[sincere, almost a whisper] I'm glad you came.
 L_d1_stars_home|[soft, content] Let's go home.
@@ -182,9 +181,8 @@ L_d2_chat_birds|[soft, a little shy] The birds are loud today. I think they're h
 L_d2_wake_oh|[pleasantly surprised, bright] Oh! You're up already!
 L_d2_wake_morning|[warm, cheerful, a little sing-song] Good morning, Sunshine! Did you sleep well?
 L_d2_wake_clothes|[playful reminder, bright] Clothes!
-L_d2_free_intro_am|[bright, easygoing, trusting] Today I'll show you how to look after the sheep! I'll head over first — come find me whenever you like.
+L_d2_free_intro_am|[bright, easygoing, trusting] Today I'll show you the sheep! Come find me at the pen.
 L_d2_free_list|[light, gentle, no pressure] There are a few new things on the list today, if you feel like it.
-L_d2_wake_pen|[cheerful, trusting] Meet me at the sheep pen — you remember where it is!
 L_d2_free_found_am|[happy, warm, a little teasing] Oh, you came! The lambs were wondering where you were~
 L_d2_free_invite_am|[soft, gentle, inviting] There you are~ The lambs are so sweet this morning. Come and see them with me?
 L_d2_sheep_call|[calling cheerfully across the yard] Over here, Sunshine! By the sheep pen~
@@ -206,7 +204,6 @@ L_d2_cook_nudge_pot|[patient, gentle] Into the pot on the stove — both of them
 L_d2_cook_nudge_stir|[patient, gentle] Just a few slow circles with the ladle~
 L_d2_cook_nudge_stove|[patient, gentle] The knob on the front of the stove — to the right, like yesterday~
 L_d2_cook_nudge_wash|[patient, gentle] Two plates, by the sink. A quick rinse is plenty~
-L_d2_cook_nudge_serve|[soft, hopeful] One plate for you, one for me~
 L_d2_lunch_come|[soft, inviting] Come sit with me? The food's getting cold~
 L_d2_cook_fridge|[helpful, light] There's carrot and tomato in the fridge too~
 L_d2_cook_intro|[playful, warm] Lunch! I'll tell you each step — you do the cooking, and I'll be your assistant.
@@ -217,11 +214,9 @@ L_d2_cook_stove|[warm, remembering] Then the knob to the right, just like the te
 L_d2_cook_stir|[light, guiding] Give it a little stir? The ladle's hanging right by the pot.
 L_d2_cook_simmer|[cosy, happy] Now we let it bubble. Smells good already~
 L_d2_cook_wash|[gentle, asking a small favour] While it cooks — could you rinse two plates for us? They're by the sink.
-L_d2_cook_serve|[soft, quietly happy] And now… two plates. One for you, one for me.
 L_d2_cook_done|[delighted, proud of them] Look at that! You made a real lunch, Sunshine.
 L_d2_lunch_taste|[happy, mouth half full] Mm! The carrots are so sweet. I think they liked you.
-L_d2_lunch_two|[wistful, almost to herself] I haven't cooked for two in a long time.
-L_d2_lunch_while|[quiet, correcting herself, a small pause] …Well. Not in a while.
+L_d2_lunch_two|[wistful, almost to herself, a small pause before 'a while'] I haven't cooked for two in a while.
 L_d2_lunch_more|[bright again, quickly cheerful] Hehe. Eat up! There's plenty more in the pot.
 L_d2_free_intro_pm|[soft, a little sleepy, content] Mm… I'm a little tired. I think I'll rest in my study for a while. Make yourself at home~
 L_d2_free_found_pm|[sleepy, pleasantly surprised, warm] Oh — you came to get me? Hehe, I must have dozed off.
@@ -232,39 +227,27 @@ L_d2_fire_nudge_fire|[soft, patient] The fireplace too, if you don't mind? The l
 L_d2_fire_nudge_radio|[soft, patient] The radio, too? It's just over there on the shelf~
 L_d2_fire_evening|[soft, a little wistful] The sun's going down already. Where does the day go?
 L_d2_fire_ask|[hesitant, hopeful, a little shy] Could you light a candle? And the fireplace, too?
-L_d2_fire_candle|[soft, pleased] Mm. Lovely.
-L_d2_fire_cosy|[warm, settling in] There. Isn't that cosy?
-L_d2_fire_radio|[gentle, asking a small favour] One more thing — could you turn on the radio? I like a little music in the evening.
+L_d2_fire_radio|[warm, settling in, asking a small favour] There. Isn't that cosy? Could you turn on the radio too?
 L_d2_radio_notthis|[quiet, soft, a little tired] Oh, not this one…
-L_d2_radio_better|[soft, content] There. That's better.
-L_d2_talk_nice|[soft, a little nervous, sincere] Can I tell you something? These two days have been… really nice.
-L_d2_talk_mirror|[fond, gently amused] You found my mirror on your very first morning. I'd given up on it, you know.
-L_d2_talk_mirror_mantel|[warm, pleased] And there it is, right on the mantel where you put it.
-L_d2_talk_carrots|[delighted, a little wondering] We planted carrots together, and today we ate them. That's never happened so fast before.
-L_d2_talk_planted|[dreamy, happy] We planted carrots together. I keep thinking about them growing out there in the dark.
-L_d2_talk_tea|[tender, a little shy] And the tea you made me. I still remember the first sip.
-L_d2_talk_stars|[playful, fond] And Biscuit and Crumb. You actually looked up to find them.
-L_d2_talk_list|[soft, confiding] I keep a little list in my head. Of everything we've done.
-L_d2_talk_teatime|[remembering, slow, warm] When I was little, we had tea every afternoon. Right here, by this fire.
-L_d2_talk_honey|[smiling at the memory] Someone always put too much honey in mine. I never said a word. I liked that they remembered.
-L_d2_talk_lamb|[tender, storytelling] And the first lamb I ever looked after — she couldn't stand. Her legs kept folding like paper.
-L_d2_talk_lamb_night|[soft, quietly moved] I sat with her the whole night. And in the morning she just… stood up. Wobbly, but she stood.
-L_d2_talk_lamb_always|[thoughtful, gentle, certain] I think that's when I decided I'd always look after things. So they'd never be alone.
-L_d2_talk_winter|[quiet, wistful] It gets so quiet here in winter.
-L_d2_talk_snow|[soft, a little lonely] The snow covers the field, the sheep stay in, and the radio's the only one who talks.
-L_d2_talk_cups|[quiet, a small self-conscious laugh] Some days I'd set out two cups without thinking… and then put one back.
+L_d2_talk_nice|[soft, a little nervous, sincere] These two days have been… really nice.
+L_d2_talk_mirror|[fond, gently amused] You found my mirror on your first morning. I'd given up on it.
+L_d2_talk_mirror_mantel|[warm, pleased] And my mirror — right on the mantel where you put it.
+L_d2_talk_carrots|[delighted, a little wondering] We planted carrots, and today we ate them. It's never been so fast.
+L_d2_talk_planted|[dreamy, happy] We planted carrots together. I keep thinking of them growing in the dark.
+L_d2_talk_teatime|[remembering, slow, warm, smiling at the memory] When I was little, we had tea here every afternoon. Always too much honey.
+L_d2_talk_lamb|[tender, storytelling] My first lamb couldn't stand. I sat with her all night, and by morning she did.
+L_d2_talk_lamb_always|[thoughtful, gentle, certain] That's when I decided I'd always look after things. So no one's alone.
+L_d2_talk_cups|[quiet, a small self-conscious laugh] Some days I set out two cups without thinking… then put one back.
 L_d2_talk_used|[light on the surface, sad underneath] You get used to it. …Mostly.
 L_d2_talk_someone|[slow, careful, tender] Someone stayed with me once. For a very long time.
-L_d2_talk_radio_sleep|[fond, a soft laugh] We'd listen to this radio until one of us fell asleep. It was usually her.
 L_d2_talk_stayed|[quiet, proud, holding on to it] She could have gone anywhere, you know. But she stayed.
 L_d2_talk_hill|[very soft, calm, not crying] She's up on the hill now. With the flowers.
 L_d2_talk_then_you|[warm, the mood lifting] But then you came.
-L_d2_talk_careful|[sincere, admiring] You do the little things I ask, and you do them so carefully. Like they matter.
-L_d2_talk_smiled|[shy, sincere, almost whispered] I don't think I've smiled this much in a long time.
-L_d2_talk_strange|[embarrassed, a small laugh] …Sorry. That was a strange thing to say, wasn't it?
+L_d2_talk_careful|[sincere, admiring] You do the little things I ask so carefully. Like they matter.
+L_d2_talk_strange|[embarrassed, a small laugh] …Sorry. That was a strange thing to say.
 L_d2_talk_this|[slow, savouring each word] The fire. The radio. You, right here.
 L_d2_talk_forever|[soft, longing, completely sincere] If only it could stay like this forever.
-L_d2_talk_sentimental|[light again, a little embarrassed] …Hehe. Listen to me. The fire's making me sentimental.
+L_d2_talk_sentimental|[light again, a little embarrassed] …Hehe. The fire's making me sentimental.
 L_d2_talk_thanks|[warm, quiet, heartfelt] Thank you for tonight, Sunshine.
 L_d2_leave_graves|[sleepy, gentle, matter-of-fact] Mm… I'm going to visit the graves on the hill. You go on to bed, okay?
 L_d2_leave_goodnight|[soft, fond] I like to say goodnight to them. Don't wait up~
@@ -275,8 +258,14 @@ L_d2_caught_hall|[gentle, a little surprised, soft] Sunshine? It's so late. Off 
 L_d2_caught_watch|[soft but flat, watching closely] Go on. I'll wait.
 L_d2_goodnight_soft|[whispering, tender, careful not to wake them] Goodnight, Sunshine.
 L_d1_talk_graves_farm|[soft, content] The farm's quiet in the evenings. I never get tired of it.
-L_d1_talk_graves_land|[warm, a little shy] This land has been good to my family. I'd like to be good to it too.
 L_d1_talk_stars_night|[hushed, happy] The stars are best on a night like this. Clear and close.
-L_d1_talk_stars_like|[warm, hopeful] I hope you like it here. I like the farm most at night.
 L_d1_talk_home_thanks|[sincere, soft] Thank you for helping today. It meant a lot.
 L_d1_talk_home_tomorrow|[warm, drowsy, hopeful] I hope tomorrow we can do it all again, together.
+L_d2_cook_table|[gentle, inviting, a little proud of the setup] Now let's put it on the table — the placemat's all set~
+L_d2_cook_nudge_table|[soft, hopeful] The bowl by the stove — the placemat's just there on the table~
+L_d2_cook_table_skip|[easy, covering gracefully] No rush — I'll carry it over myself~
+L_d2_shear_ask|[shy, inviting] Would you like to shear one? Any of them will do~
+L_d2_shear_nudge|[patient, gentle] Take your time — just pick whichever one is closest~
+L_d2_shear_done|[delighted, warm] Oh, look how soft! Thank you~
+L_d2_shear_later|[easy, covering gracefully] Maybe later~
+L_d2_shear_already|[pleased, a little surprised] Oh, you've already sheared one? Look how soft that wool is~
