@@ -327,3 +327,36 @@
 **没有验证的**：①两个新 FBX 导入后是否真是左手版本、ReachOut 末帧是否自然、`IsMoving → Idle` 放手臂的 0.2 s 过渡；②左手偏移镜像兜底（现在全是 0）是否穿模；③`XRSimpleInteractable` 能否被 Starter Rig 的手部 Interactor 选中（交互层、射线是否打到她的胶囊）、选中后下一帧强制松开在 XRI 3.5.1 里是否有警告；④杯子被玩家真的抓走时的强制松手与 0.8 s 缩小；⑤B05 的真实根因（只有防护 + 日志 + 看门狗；请复现一次后把 Console 里 `[D3·B05]` 和 `[Chase]` 的行发我）和面板 `low poly` 是哪一行；⑥B06 在 VR 里是否真的从 Run/Jog 直接切到 Stabbing、0.35 s 宽限是否会让她贴着玩家原地跑、`caughtDelay 0.6` 是否对上刀刺中；⑦Chase1 重试后她到玩家的距离 / 时间只按点位坐标估算；⑧`react_click` 在 Day 1/2 普通时段是否打扰其他反应；⑨Day 3 外的 `receive tea_cup`（Day 1）改左手后的手感。
 
 **离线结果**：`cc.py all`：Core / KuriSubtitle / Assembly-CSharp / Story.Tests / 两个 Editor 程序集全部 0 错误；EditMode：600 PASS / 8 FAIL（SaveTests ×6、VoiceTests.ManifestJsonRoundTrip、ParserTests.FixtureTestScript…，与基线相同）。`Docs/SignalCatalog.md` 已用离线导出器重导。另：工作区里有个**不是我写的**未跟踪文件 `Docs/FinalProjectScoringAudit.md`（本会话期间 21:34 出现），我没碰。
+
+---
+
+## 会话 M · Menu 视觉（Fresh today 标签 / FarmSide 标题换糖果风）
+
+**M-0 追逐速度表对齐旧值**
+　· `ChaseSettings.tierSpeedRatio` / `ChaseGaitTable.DefaultRatio` 改回 `{0.75, 0.85, 0.95, 1.10}`，`playerRefSpeed` 改回 `2`；`NpcTuningMenus.ChaseTuning` 这两项同步；`D3BChaseTests.TierSpeedsAreShareOfThePlayersSpeed` 期望值改成 `{1.5, 1.7, 1.9, 2.2}`（ref 2）。巡逻 Jogging（B09 第 1 点）没动；`catchHoldSeconds / caughtDelay / catchMaxHeight` 三项没动；没有脚本碰 `.asset`。
+　· 菜单 **Apply Chase Tuning Defaults** 现在再点应该是 **0 项改动**——前提是你的 `NpcStatsConfig` 里那三项已经是 0.15 / 0.6 / 1.2（之前点过菜单）。这三项的当前资产值**未确认**；如果不是，会写入它们，属预期。
+
+**M-1 番茄上 "Fresh today" 只有字没有牌**
+　· 根因（**已确认**，读场景文件）：`Shicheng_Menu.unity` 里有 `Fresh Tag Text`（id `counter.tag.text`），但**没有** `counter.tag`（牌的网格物体）——场景保存于 03:57，`M7_FreshTag.asset` 是 04:13 才生成的，也就是 Builder 加上牌之后场景没有重新保存。不是材质 / 激活 / 被遮挡的问题。顺带：旧牌是浮在番茄上方 0.15 m 的一块平纸 + 一根竖线，不像吊牌。
+　· 改动（`MenuSceneBuilder.M7.cs` `BuildCounterTop`）：牛皮纸（Burlap 色）吊牌，上缘略窄（切角），朝玩家一侧挂在篮子前沿，下端略外摆 8°；一根细绳呈 V 形系到最前面那颗番茄的茎上，带一个小绳结；字挂在牌子的子物体上（牌前 2 mm，字在牌前面）。**不加动画**。Farm Life 木牌出现时随 `freshTag` 列表一起隐藏（原逻辑不变）。
+　· 幂等 / 只填空：`MeshPart` 新增 `keepPlacement`——牌只在**首次创建**时写位置；重建不覆盖你手调的摆放。字：旧场景里字是 counter 的直接子物体，首次重建会**一次性**挪到牌上并重设样式，之后不再动。网格资产 `M7_FreshTag` 每次重建会刷新（形状改了会跟着变）。
+　· **你要点**：菜单 `FarmSide/Tools/Build/Menu Scene (M7 Revamp)` → **保存 `Shicheng_Menu` 场景**（别忘了保存，上次就是漏了这一步）。
+
+**M-2 Revealed 标题：糖果风 FarmSide + 被划掉的 Sunshine Farm**
+　· **菜单顺序**（Fonts 目录里的 ttf 目前**还没有 .meta**，要先让 Unity 导入）：①切回 Unity 等字体导入；②`FarmSide/Tools/Build/Menu/Build Fredoka Title Font`；③`FarmSide/Tools/Build/Menu Scene (M7 Revamp)`；④保存 `Shicheng_Menu`。（没跑②就跑③：Revealed 保持旧的黄色粉笔标题，Console 有警告，不会报错。）
+　· ②做了什么：`Assets/Shicheng/Fonts/Generated/` 下 `Fredoka_Expanded-Bold SDF.asset`（2048×1024，ASCII 32–126，采样 72 / 边距 12）、`Fredoka-SemiBold SDF.asset`（1024²，副标题）、材质 `FarmSide_Title.mat`、`FarmSide_Subtitle.mat`。都是**已存在就复用、不覆盖**。同一个菜单顺手在 `CreditsConfig` 加了 `Fonts` section → `Fredoka — SIL Open Font License`（已有含 "Fredoka" 的条目就不重复；优先用 `MenuConfig.credits` 引用的那份，否则 `Menu/CreditsConfig.asset`）。
+　· 标题材质用的 TMP 属性（没写 shader）：**colorGradient**（`MenuRevealedProps` 在 Revealed 时开启，顶 `#FF9AD0` → 底 `#FF3D8F`，存在 `MenuConfig.revealedGradientTop/Bottom`）+ **Outline**（白，`_OutlineWidth 0.32`）+ **Underlay**（`#B0125E`，`OffsetY -0.55`，`Dilate 0.45`，`Softness 0.12`）+ **Bevel**（`_Bevel 0.30`，作"一点高光"）。副标题：白字 + `#FF3D8F` 细描边（0.16）。
+　· 逐字错落：`MenuTitleStyle.Candy` 把 "FarmSide" 的每个字母包成 `<rotate=±1.5–3°><voffset=±0.02–0.03em>`；只在 Revealed 且 layout 的 `candy` 为真时写进 `title.text`，回 Initial 会还原成纯文本，`config.revealedTitle` 本身不变（Credits 用的还是纯文本）。
+　· 星光：3 颗四角小星（`MenuTitleSparkle`），缩放 0.45↔1 慢速呼吸 + 摆 ±4°，周期 2.4 / 2.8 / 3.3 s、相位错开；是 `revealedOnly` 成员，Initial 下不激活。贴图 `M7_TitleStar` 由 Builder 生成。
+　· **行距核对**：旧值是固定下移 0.125 m。现在改成按字体行高算：`下移 = (上一行行高 + 本行行高)/2 + 0.008`，数值会在跑 ③ 时打印到 Console（`[Menu M7] Revealed rows: FarmSide … m below the crossed-out title (the old fixed drop was 0.125)…`）。我**没有**在 Unity 里量过旧布局，所以"旧的是不是真的不在下一行"我不能确认——新值是按字体度量算的，请你看一眼实际位置。
+　· **划线**：旧场景只有一团橡皮擦式的 Smudge（淡色横抹），没有明显划线。新增 `Erased Title Slash`：一道略斜的粉笔斜线（外加一道短的第二笔），贴图 `M7_ChalkStrike` 由 Builder 生成，宽度按 "Sunshine Farm" 字宽 ×1.14 取，保持粉笔质感；是 `revealedOnly`，只在 Revealed 显示。已有的粉笔 ghost / smudge 没动。
+　· Initial 完全不变（`initialTitle/Subtitle` 仍是 chalk 字体 + 原材质；layout 里额外记了 font/material，只是为了从 Revealed 切回时能还原）。`MenuMoveBounds` / 页面状态 / 按钮逻辑没碰。
+　· 只填空：Revealed 行布局**一旦由本 Builder 写过**（`revealedTitle.font` 非空）就保留，重建不会覆盖你在 `MenuRevealedProps` Inspector 里改的位置 / 字号；星光与划线的 Transform 同样首次创建后保留。想重新计算：把 Inspector 里 `Revealed Title > Font` 清空再重建。
+　· **可在 Inspector 里微调**：`MenuRevealedProps` 的 Revealed Title / Subtitle（position、size、box）；`MenuConfig` 的 `revealedTitleScale`（1.32）、`revealedSubtitleSize`（0.36）、`revealedGradientTop/Bottom`；`FarmSide_Title.mat` 的 Outline Thickness / Underlay Offset Y / Dilate / Bevel（想去掉高光把 Bevel 设 0）；星光的 `MenuTitleSparkle`（period / minScale / swing）。
+　· 字体署名：`CreditsConfig` 的 `Fonts` section，条目 `Fredoka — SIL Open Font License`（由菜单②写入）。许可文件 `OFL.txt` 在 `Assets/Shicheng/Fonts/Fredoka/OFL.txt`（项目里没有现成的第三方许可目录，我没移动你的字体目录）。
+
+**新增台词**：无（Menu 只用了 "Fresh today" / "A Tribute to MiSide" 等已有文字；`Fredoka — SIL Open Font License` 是致谢文字，不是语音），不需要重新导出 TTS。
+
+**没有验证的**：①所有视觉都没在 Unity 里看过（牌的位置 / 朝向 / 绳子是否穿番茄、字是否压在牌上、字号是否可读）；②Fredoka 图集 2048×1024 是否放得下 95 个字符（放不下 Console 会列出 missing）、采样 72 / 边距 12 是否够粗描边——描边 / 阴影 / 斜面的数值只是估计，渲染效果（尤其 Bevel 与渐变叠加）未知；③`<rotate>` / `<voffset>` 在这版 TMP 里逐字生效且不撑坏自动缩放；④Revealed 行距的新数值与 Report 的"行重叠 / 被柜台挡住"检查结果（跑 ③ 后看 Console / 报告）；⑤划线宽度与走向是否落在 "Sunshine Farm" 字上；⑥Quest 上 TMP Distance Field + Underlay + Bevel 的性能（只有三行字，预计可忽略）；⑦`Apply Chase Tuning Defaults` 的 "0 项" 取决于另外三项资产值；⑧没有改 `MenuM7Tests` / `MenuM7RevealedTests`，它们是 Unity EditMode 测试，离线只做了编译，没有运行。
+
+**离线结果**：`cc.py all`：Core / KuriSubtitle / Assembly-CSharp / Story.Tests / 两个 Editor 程序集全部 0 错误；EditMode：600 PASS / 8 FAIL（同基线，8 个 JsonUtility / Application 离线失败）。`D3BChaseTests.TierSpeedsAreShareOfThePlayersSpeed` 单独跑 PASS。没有新增测试文件。

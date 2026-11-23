@@ -66,9 +66,9 @@ namespace FarmSide.Story
         [Tooltip("Lowest Anxiety of tiers 2, 3 and 4.")]
         public float[] anxietyTierFrom = { 34f, 67f, 100f };
         [Tooltip("Target speed (m/s) per tier = this share of playerRefSpeed (not the Animator rate; ChaseSpeedTuner derives that, clamped 0.6-1.6). Tiers 1-3 jog, tier 4 runs. Patrol jogs too (B09).")]
-        public float[] tierSpeedRatio = { 0.85f, 0.92f, 1.00f, 1.10f };
-        [Tooltip("The player's continuous XR move speed (m/s). Main's XR Origin (Starter Assets DynamicMoveProvider) moves at 2.5 m/s; calibrate with the measured speed in F1.")]
-        public float playerRefSpeed = 2.5f;
+        public float[] tierSpeedRatio = { 0.75f, 0.85f, 0.95f, 1.10f };
+        [Tooltip("The player's continuous XR move speed (m/s). Reference value 2 m/s (tuned by hand in the NpcStatsConfig asset); calibrate with the measured speed in F1.")]
+        public float playerRefSpeed = 2f;
         [Tooltip("Start estimate of the Jog clip's speed at playback 1 (m/s); refined while she jogs.")]
         public float jogClipSpeed = 2.6f;
         [Tooltip("Start estimate of the Run clip's speed at playback 1 (m/s); refined while she runs.")]
@@ -128,7 +128,7 @@ namespace FarmSide.Story
     public static class ChaseGaitTable
     {
         public static readonly float[] DefaultTierFrom = { 34f, 67f, 100f };
-        public static readonly float[] DefaultRatio = { 0.85f, 0.92f, 1.00f, 1.10f };
+        public static readonly float[] DefaultRatio = { 0.75f, 0.85f, 0.95f, 1.10f };
 
         /// <summary>0-based tier: 0 (0-33), 1 (34-66), 2 (67-99), 3 (100).</summary>
         public static int Tier(float anxiety, float[] tierFrom = null)

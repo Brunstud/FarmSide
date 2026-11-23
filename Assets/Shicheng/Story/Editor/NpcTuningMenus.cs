@@ -38,8 +38,8 @@ namespace FarmSide.Story.EditorTools
         /// <summary>The list. Session 1 (B09): speeds. Session 2 appends the capture numbers here.</summary>
         public static readonly Field[] ChaseTuning =
         {
-            new Field("settings.chase.playerRefSpeed", "Main's XR Origin (Starter Assets DynamicMoveProvider) moves at 2.5 m/s", 2.5f),
-            new Field("settings.chase.tierSpeedRatio", "B09: share of the player's speed per Anxiety tier (jog tiers 1-3, run tier 4)", 0.85f, 0.92f, 1.00f, 1.10f),
+            new Field("settings.chase.playerRefSpeed", "player reference speed (hand-tuned back to the old value)", 2f),
+            new Field("settings.chase.tierSpeedRatio", "B09: share of the player's speed per Anxiety tier (jog tiers 1-3, run tier 4)", 0.75f, 0.85f, 0.95f, 1.10f),
             // Session 2 (B06): a crisp capture (old asset values 0.4 / 1.2; catchMaxHeight is new)
             new Field("settings.chase.catchHoldSeconds", "B06: within 1 m with a clear line for this long = caught (was 0.4)", 0.15f),
             new Field("settings.chase.caughtDelay", "B06: stab -> death transition about when the knife lands (was 1.2; Stabbing is ~2.7 s)", 0.6f),

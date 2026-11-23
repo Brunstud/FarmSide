@@ -52,8 +52,8 @@ namespace FarmSide.Menu
         }
 
         readonly MenuConfig config;
-        public Texture2D Wood, Slate, Chalk, Stripes, Palette, Doodles;
-        public Material StandWood, SignRest, SignHover, SignPressed, SignHighlight, SlateMat, Awning, Props, DoodleMat;
+        public Texture2D Wood, Slate, Chalk, Stripes, Palette, Doodles, Strike, TitleStar;
+        public Material StandWood, SignRest, SignHover, SignPressed, SignHighlight, SlateMat, Awning, Props, DoodleMat, StrikeMat, StarMat;
         public TMP_FontAsset ChalkFont;
         public Material ChalkText, InkText;
         public AudioClip WoodKnock;
@@ -111,6 +111,11 @@ namespace FarmSide.Menu
             Awning = MaterialAsset("M7_AwningCloth", simpleLit, Stripes, Color.white);
             Props = MaterialAsset("M7_Props", simpleLit, Palette, Color.white);
             DoodleMat = MaterialAsset("M7_ChalkDoodles", unlit, Doodles, config.chalk, transparent: true);
+            // Revealed title dressing: a chalk slash through the old title and the twinkling stars around FarmSide.
+            Strike = StrikeAtlas();
+            StrikeMat = MaterialAsset("M7_ChalkStrike", unlit, Strike, config.chalk, transparent: true);
+            TitleStar = TextureAsset("M7_TitleStar", 64, 64, StarPixel, TextureWrapMode.Clamp, false, true);
+            StarMat = MaterialAsset("M7_TitleStar", unlit, TitleStar, new Color(1f, 0.90f, 0.96f), transparent: true);
 
             ChalkFont = config.chalkFont != null ? config.chalkFont : CreateChalkFont();
             ChalkText = TextMaterial("M7_ChalkText", Chalk);
@@ -427,6 +432,33 @@ namespace FarmSide.Menu
                 WritePng(canvas.ToTexture(), path);
             }
             return ImportTexture(path, TextureWrapMode.Clamp, true, true, FilterMode.Bilinear);
+        }
+
+        // One bold chalk slash (plus a short second pass) across a 4:1 strip: the wiped-out title is crossed out.
+        Texture2D StrikeAtlas()
+        {
+            string path = $"{Root}/Textures/M7_ChalkStrike.png";
+            if (!File.Exists(path))
+            {
+                // The pen's cell is 128 px square, so the 512 x 128 strip spans x 0..4, y 0..1.
+                var canvas = new ChalkCanvas(512, 128);
+                var pen = new Pen(canvas, 0f, 0f, 128f) { Width = 0.085f };
+                pen.Line(V(0.12f, 0.27f), V(1.3f, 0.40f), V(2.5f, 0.57f), V(3.88f, 0.74f));
+                pen.Width = 0.06f;
+                pen.Strength = 0.8f;
+                pen.Line(V(0.55f, 0.20f), V(1.9f, 0.37f), V(3.4f, 0.60f));
+                WritePng(canvas.ToTexture(), path);
+            }
+            return ImportTexture(path, TextureWrapMode.Clamp, true, true, FilterMode.Bilinear);
+        }
+
+        // Four-point sparkle with a soft core.
+        static Color StarPixel(float u, float v)
+        {
+            float x = Mathf.Abs(u - 0.5f) * 2f, y = Mathf.Abs(v - 0.5f) * 2f;
+            float arms = Mathf.Clamp01((1f - (Mathf.Pow(x, 0.55f) + Mathf.Pow(y, 0.55f))) * 3f);
+            float core = Mathf.Exp(-(x * x + y * y) * 22f);
+            return new Color(1f, 1f, 1f, Mathf.Clamp01(Mathf.Max(arms, core)));
         }
 
         sealed class ChalkCanvas

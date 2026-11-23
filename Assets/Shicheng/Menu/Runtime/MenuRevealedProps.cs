@@ -19,6 +19,14 @@ namespace FarmSide.Menu
             public float size;
             public Color color;
             public Vector2 box;
+            [Tooltip("Optional: font and material for this layout (null = leave the text as it is).")]
+            public TMP_FontAsset font;
+            public Material material;
+            [Tooltip("Vertical gradient over the glyphs (top to bottom). The text colour is then ignored by TMP.")]
+            public bool gradient;
+            public Color gradientTop, gradientBottom;
+            [Tooltip("Candy-sticker jitter: every letter gets a small rotation and height offset.")]
+            public bool candy;
 
             public bool IsSet => size > 0f;
         }
@@ -98,6 +106,11 @@ namespace FarmSide.Menu
             if (erasedTitle != null && config != null && erasedTitle.text != config.initialTitle) erasedTitle.text = config.initialTitle;
             Layout(title, revealed ? revealedTitle : initialTitle);
             Layout(subtitle, revealed ? revealedSubtitle : initialSubtitle);
+            // The jittered title is rich text built from the plain config string; MenuController keeps writing the plain one.
+            if (title != null && config != null && revealed && revealedTitle.IsSet && revealedTitle.candy)
+                title.text = MenuTitleStyle.Candy(config.revealedTitle);
+            else if (title != null && config != null && !revealed && title.text != null && title.text.Contains("<rotate="))
+                title.text = config.initialTitle;
         }
 
         static void Layout(TMP_Text text, TextLayout layout)
@@ -110,6 +123,12 @@ namespace FarmSide.Menu
             text.fontSizeMin = layout.size * 0.55f;
             text.fontSize = layout.size;
             text.color = layout.color;
+            // Font first (it resets the material), then the material, then the gradient.
+            if (layout.font != null && text.font != layout.font) text.font = layout.font;
+            if (layout.material != null && text.fontSharedMaterial != layout.material) text.fontSharedMaterial = layout.material;
+            text.enableVertexGradient = layout.gradient;
+            if (layout.gradient)
+                text.colorGradient = new VertexGradient(layout.gradientTop, layout.gradientTop, layout.gradientBottom, layout.gradientBottom);
         }
     }
 }

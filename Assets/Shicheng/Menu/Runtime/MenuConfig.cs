@@ -78,6 +78,9 @@ namespace FarmSide.Menu
         public string revealedSubtitle = "A Tribute to MiSide";
         [Tooltip("Revealed: FarmSide in warm yellow chalk, one row below the wiped-out initial title.")]
         public Color revealedTitleColor = new(1f, 0.878f, 0.541f);
+        [Tooltip("Revealed FarmSide candy gradient: top (light) and bottom (deep) pink.")]
+        public Color revealedGradientTop = new(1f, 0.604f, 0.816f);       // #FF9AD0
+        public Color revealedGradientBottom = new(1f, 0.239f, 0.561f);    // #FF3D8F
         [Tooltip("Revealed title size relative to the initial title.")]
         [Min(1.3f)] public float revealedTitleScale = 1.32f;
         [Min(0.1f)] public float revealedSubtitleSize = 0.36f;

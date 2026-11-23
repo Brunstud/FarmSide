@@ -382,8 +382,8 @@ namespace FarmSide.Menu
             var rows = new (string name, Rect rect)[]
             {
                 ("erased Sunshine Farm", Row(font, config.initialTitle, props.InitialTitle)),
-                ("FarmSide", Row(font, config.revealedTitle, props.RevealedTitle)),
-                ("A Tribute to MiSide", Row(font, config.revealedSubtitle, props.RevealedSubtitle)),
+                ("FarmSide", Row(props.RevealedTitle.font != null ? props.RevealedTitle.font : font, config.revealedTitle, props.RevealedTitle)),
+                ("A Tribute to MiSide", Row(props.RevealedSubtitle.font != null ? props.RevealedSubtitle.font : font, config.revealedSubtitle, props.RevealedSubtitle)),
             };
             float innerBottom = -(config.signboardSize.y * 0.5f - config.signboardFrame);
             report.AppendLine("Revealed title rows (signboard space, m):");
