@@ -17,6 +17,8 @@ MonoBehaviour:
   sealHammer: {fileID: 0}
   sealTape: {fileID: 0}
   sealFinalHit: {fileID: 0}
+  endingBCreditsRig: {fileID: 8135231821351825824, guid: e5d49496640109f4681f2f6cc3ee15ac, type: 3}
+  endingBSealHold: 1
   roomWidth: 15
   roomLength: 27
   ceilingHeight: 2.6
@@ -498,6 +500,20 @@ MonoBehaviour:
   tagGlitchSeconds: 1
   tagGlitchCharacters: '#%&@$*+=?/<>[]{}01'
   tagRemoveSeconds: 1.2
+  wristBandShowsClock: 1
+  wristDialRadius: 0.011
+  wristNameMaxHeight: 0.005
+  wristNameWidth: 0.042
+  wristBandMargin: 0.002
+  wristCompensateRigScale: 1
+  wristNameScale: 1.4
+  wristNameColor: {r: 1, g: 0.7882353, b: 0.2901961, a: 1}
+  wristNameOutlineColor: {r: 0.22745098, g: 0.13333334, b: 0, a: 1}
+  wristNameOutlineWidth: 0.18
+  wristNameGlow: 0.25
+  wristNamePulseSeconds: 1.5
+  wristNamePulseScale: 1.15
+  wristNameFlashColor: {r: 1, g: 0.9254902, b: 0.6901961, a: 1}
   robotTagFontSize: 0.16
   robotTagTextColor: {r: 0.08, g: 0.07, b: 0.06, a: 1}
   nameWallSurfaceX: -7.35

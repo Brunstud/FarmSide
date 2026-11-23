@@ -273,3 +273,15 @@ L_d1_all_done|[surprised, delighted] Oh, you've already done all of that!
 L_d1_all_done_2|[impressed, warm] You've been busy! That's all done already.
 L_d2_all_done|[delighted, a little sheepish] Oh, you got ahead of me — that's all done!
 L_d2_all_done_2|[soft, pleasantly surprised] You've even got the room all cosy already.
+L_endb_welcome_1|[breathless, disbelieving, then soft] You came back.
+L_endb_welcome_2|[warm, relieved, a little shaky] I'm so glad.
+L_endb_welcome_3|[tender, quietly certain] Let's live like this, together.
+L_endb_cellar_1|[gentle, warm, but far too calm] It's late, Sunshine. You must be tired.
+L_endb_cellar_2|[soft, coaxing, too calm] Come. I made the bed warm for you.
+L_endb_cellar_3|[quiet, pleading, almost a whisper] Please… come home with me.
+L_endb_cellar_4|[content, gentle, final] Home is this way.
+L_endb_house_1|[bright, tender, perfectly normal] Good morning, Sunshine. Did you sleep well?
+L_endb_house_2|[playful, homely] I made breakfast. Come, it's getting cold~
+L_endb_house_3|[warm, serene, a promise] Let's live like this, together. Every day.
+L_endb_gate|[worried, soft, clinging] Where are you going? It's dangerous out there. Stay with me.
+L_endb_cellar_door|[quiet, sad, final] Nobody goes down there anymore, Sunshine.
