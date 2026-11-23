@@ -134,6 +134,10 @@ MonoBehaviour:
       catchDistance: 1
       catchHoldSeconds: 0.4
       caughtDelay: 1.2
+      catchHoldSeconds: 0.15
+      caughtDelay: 0.6
+      catchMaxHeight: 1.2
+      catchPathFactor: 1.6
       approachStop: 0.6
       prepareSeconds: 0.5
       lookAroundMin: 2
@@ -199,3 +203,5 @@ MonoBehaviour:
       trustSlowSeconds: 600
       controlReduction: 0
       boardClearHour: 8
+  alarmClip: {fileID: 8300000, guid: 37bf2452f6ae7b2409cb72cf76cc1e8c, type: 3}
+  alarmVolume: 0.35
