@@ -85,9 +85,23 @@ namespace FarmSide.Story.Runtime
             Click();
         }
 
+        /// <summary>
+        /// Session E: an exclusive click owner (Ending B cellar: "take her hand"). While set, a click goes here first and
+        /// nothing else sees it when it returns true. The owner must clear it.
+        /// </summary>
+        public static System.Func<bool> Interceptor;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() => Interceptor = null;
+
         /// <summary>One click (also callable from debug tools).</summary>
         public void Click()
         {
+            if (Interceptor != null && Interceptor())
+            {
+                Debug.Log("[Click] Kuri clicked: taken by the exclusive owner (Ending B cellar).", this);
+                return;
+            }
             var main = director != null ? director.MainLine : null;
             if (main != null && main.TryAcceptByClick())
             {

@@ -471,6 +471,16 @@ namespace FarmSide.Story.Runtime
             lookTargetName = t != null ? target : null;
         }
 
+        /// <summary>Session E (Ending B cellar): look at any transform (e.g. a spot on the floor in front of her).</summary>
+        public void LookAt(Transform target)
+        {
+            ReleaseFollow("story look");
+            if (gaze == null) return;
+            if (target != null) gaze.LookAt(target);
+            else gaze.Clear();
+            lookTargetName = target != null ? target.name : null;
+        }
+
         // ------------------------------------------------------------------ speech
 
         public bool Say(string lineId, out int handle)
@@ -921,6 +931,19 @@ namespace FarmSide.Story.Runtime
             foreach (var p in anim.parameters)
                 if (p.type == AnimatorControllerParameterType.Trigger && (p.name == "ReachOut" || p.name == "Drink")) anim.ResetTrigger(p.nameHash);
             if (InAnimState("ReachOut") || InAnimState("Drinking")) CrossFadeState("Idle", 0.3f);
+        }
+
+        /// <summary>
+        /// Session E: back to Idle from any performance state (Cry, ReachOut, Drinking, Stab ...): every pending trigger is
+        /// dropped first so none of them fires later. False when the controller has no Idle state.
+        /// </summary>
+        public bool ReturnToIdle(float seconds)
+        {
+            var anim = motor != null ? motor.animator : null;
+            if (anim == null || anim.runtimeAnimatorController == null || !anim.isActiveAndEnabled) return false;
+            foreach (var p in anim.parameters)
+                if (p.type == AnimatorControllerParameterType.Trigger) anim.ResetTrigger(p.nameHash);
+            return CrossFadeState("Idle", seconds);
         }
 
         /// <summary>

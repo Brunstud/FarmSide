@@ -360,3 +360,63 @@
 **没有验证的**：①所有视觉都没在 Unity 里看过（牌的位置 / 朝向 / 绳子是否穿番茄、字是否压在牌上、字号是否可读）；②Fredoka 图集 2048×1024 是否放得下 95 个字符（放不下 Console 会列出 missing）、采样 72 / 边距 12 是否够粗描边——描边 / 阴影 / 斜面的数值只是估计，渲染效果（尤其 Bevel 与渐变叠加）未知；③`<rotate>` / `<voffset>` 在这版 TMP 里逐字生效且不撑坏自动缩放；④Revealed 行距的新数值与 Report 的"行重叠 / 被柜台挡住"检查结果（跑 ③ 后看 Console / 报告）；⑤划线宽度与走向是否落在 "Sunshine Farm" 字上；⑥Quest 上 TMP Distance Field + Underlay + Bevel 的性能（只有三行字，预计可忽略）；⑦`Apply Chase Tuning Defaults` 的 "0 项" 取决于另外三项资产值；⑧没有改 `MenuM7Tests` / `MenuM7RevealedTests`，它们是 Unity EditMode 测试，离线只做了编译，没有运行。
 
 **离线结果**：`cc.py all`：Core / KuriSubtitle / Assembly-CSharp / Story.Tests / 两个 Editor 程序集全部 0 错误；EditMode：600 PASS / 8 FAIL（同基线，8 个 JsonUtility / Application 离线失败）。`D3BChaseTests.TierSpeedsAreShareOfThePlayersSpeed` 单独跑 PASS。没有新增测试文件。
+
+---
+
+## 会话 E · Ending B（全屏 Credits → 地窖一幕 → 回家早餐 → 囚禁版 Farm Life）——未开 Unity；离线 Roslyn 编译 0 错误（6 个程序集）；EditMode 600 过 / 8 败 = 基线（同一批 JsonUtility / Application 离线失败），FlowLint 6/6；没新增测试文件（临时行为测试跑完已删）
+
+**新流程**（`MenuSceneFlow.Endings.cs`）：封门（原样）→ `endingBSealHold`（1 s）→ 0.25 s 切黑 → **CreditsB**（全屏装置）→ **CellarB**（地窖一幕）→ 黑场里 **PostCreditsHandoff**（回家交接）→ **EpilogueB**（早餐任务）→ **FreeRoam**。`EndingStage` 新增 `CellarB`、`EpilogueB`。Ending A 分支、黑板 Credits、`HideEndingPages` 相关代码都没碰。
+
+**E-1 全屏 Credits**（做法已确认；画面 / 帧率 / 听感未验证）
+　· 新运行时：`Finale/Runtime/EndingBCreditsRig.cs`（四个阶段 + 跳过）、`CurvedCreditsText.cs`（把 TMP 3D 文字弯到半径 R 的圆柱上 + 顶点透明度渐隐），新 shader `Finale/Shaders/FinaleOverlayDust.shader`（花瓣 / 光尘，程序化软圆，Unlit，ZTest Always，支持 Quest 单通道立体）。
+　· 阶段：Phase 0 黑场 `endingBBlackSeconds` 4 s，心跳 60 bpm × `endingBHeartbeats`（4，剪辑为空就静音）→ Phase 1 糖果 `FarmSide`（Fredoka Expanded Bold，em 1.0 m @2.4 m）+ 下方带删除线的粉笔 `Sunshine Farm`（TMP `<s>`），共 6 s（淡入 1.5 / 停 / 淡出 1.5）→ Phase 2 圆柱滚动（半径 `endingBRadius` 2.4，弧 `endingBArcDegrees` 150°，**放好后固定在世界里，不跟头**），上下 0.38 m 软渐隐；花瓣 2.5 s 淡入 → Phase 3 终卡 `endingBClosing`，停 `endingBClosingHold` 4 s，再 2 s 淡入黑。
+　· 内容：`CreditsPlayer.BuildText` 改成静态 `BuildText(config, revealed, style)`，黑板仍用原来的包装（输出逐字不变）；Ending B 只换包装：段落标题粉色 `#FF7DB8` 加粗、名字白色加粗。**段落标题是 Fredoka SemiBold 的 `<b>`（假粗体），不是 Expanded Bold**：TMP 同一段文字混用字体需要把字体放进 Resources，按要求没做。
+　· 速度：`scrollSpeed` 的单位是黑板 UI 单位。换算成"每秒几行"不变：世界速度 = scrollSpeed / 黑板字号(33) × 正文 em(0.14 m) × `endingBScrollScale`(0.85) ≈ 0.12 m/s。现有名单约 30–40 s 滚完。
+　· **渲染顺序（已查清）**：遮罩是 `ScreenFader` 挂在相机前 0.1 m 的四边形，queue 5000（Unity 上限）且 ZTest Always。5000 之上没有空间，所以 **Credits 期间把遮罩临时降到 4990**（新 API `ScreenFader.SetCoverQueue / RestoreCoverQueue`；alpha 全程 1，看不到地窖）。装置的材质都是 ZTest Always：花瓣 4994、名单 4996、标题 / 终卡 4998，渲染器 sortingOrder 100。备用字体的子网格会被自动换成 Overlay 材质。Credits 结束立刻恢复 5000。**Game 视图里是否真看得见：未验证。**
+　· 舒适度：不移动、不旋转视角；所有亮度变化都是 ≥1.2 s 的渐变（远低于 3 Hz），粒子只有缓慢的寿命淡入淡出，不闪烁；正文 em 0.14 m（大写约 9.8 cm @2.4 m）；**没有用 Canvas**（0 个 ≤ 1 个），粒子系统 1 个，材质全 Unlit。72 fps **未实测**。Credits 期间锁玩家移动 / 转向（以前不锁）：装置固定在世界里，防止走进去；头仍可自由转。
+　· 跳过：`ISkippableCredits` 接口，`FinaleController` 的菜单键对黑板和新装置都生效；`allowEndingBSkip` 沿用；跳过和自然播完走同一个 `Finish` → 同一个回调。
+　· 新字段（`CreditsConfig`，标题 "Ending B · full-screen credits"；新字段读 C# 默认值，不需要菜单）：`endingBClosing`、`endingBScrollScale`、`endingBHeartbeat`、`endingBHeartbeats`、`endingBAmbience`、`endingBAmbienceVolume`、`endingBParticles`(40)、`endingBArcDegrees`、`endingBRadius`、`endingBBlackSeconds`、`endingBTitleSeconds`、`endingBClosingHold`。`FinaleConfig` 新增 `endingBCreditsRig`、`endingBSealHold`（1 s）。
+　· **行为变更**：封门后到名单之间原来有 6 s 停顿（看着封死的门），现在是 `endingBSealHold` 1 s 后切黑（按"最后一击之后画面全黑"）。嫌短就在 FinaleConfig 里调。
+　· 菜单 **`FarmSide/Tools/Build/Finale/Setup Ending B Credits Rig`**（`Finale/Editor/EndingBCreditsRigBuilder.cs`，幂等 / Undo / 只填空）：在 `Finale/Materials/` 建 `EndingB_Title / _Erased / _Body / _Closing / _Dust.mat`（已存在就跳过）；建 `Finale/Prefabs/EndingB_CreditsRig.prefab`（已存在就保留；想重建先删掉）；`FinaleConfig.endingBCreditsRig` 为空才赋值。前提是已跑过会话 M 的 `Build Fredoka Title Font`，没跑会弹窗提示并退出。`StartEnding` 的检查：原来的 "Setup Ending B Presentation" 仍有效，另外加了 Credits Rig、`ending_b.story` 注册、`bed_side`、`WakeSpawn` 四项。
+　· 文件：`CreditsConfig.cs`、`CreditsPlayer.cs`、`ScreenFader.cs`、`FinaleController.cs`、`FinaleConfig.cs`、`EndingBCreditsRig.cs`（新）、`CurvedCreditsText.cs`（新）、`FinaleOverlayDust.shader`（新）、`EndingBCreditsRigBuilder.cs`（新）。
+
+**E-2 地窖一幕**（做法已确认；动画与时序未实机）
+　· `RunCellarB` 协程，不走 `ResumeAfterEnding`，她全程不动 NavMesh、不走路。黑场中依次：`StopSpeaking`、`ResetBody`、新 `NpcActor.ReturnToIdle`（清掉所有 Animator 触发器后 CrossFade 到 Idle，Cry 就没了）、表情 `joy 0.3`；在她面前 0.9 m 地面放一个临时注视点（新 `NpcActor.LookAt(Transform)`），让她低头看地。**只恢复玩家移动和转向**（`SetPlayerLocomotion(true)`；时钟 / 天空 / TimeRules 等回家再开）→ 淡入。
+　· 10 s 完全静默（没有字幕或台词）→ 抬头看玩家 → 0.8 s → `L_endb_cellar_1` → 1.2 s → `L_endb_cellar_2` → `ReachOut`（左手，停在末帧；没有这个状态只警告一次，照常继续）。
+　· 接受：点击她（新的 `KuriClickTarget.Interceptor`，独占这次点击，优先于接茶和 npc:click），或走到 1.3 m 以内。**距离要在伸手 1.5 s 之后才算**，因为回归点可能本来就离她不到 1.3 m，否则会立刻判定接受。20 s 没反应 → `L_endb_cellar_3` → 再等 20 s → 自动继续。之后 `L_endb_cellar_4` → 锁移动 → 1.5 s 淡出到黑。每句台词有 20 s 超时保护；台词 ID 缺失只停 1.5 s 并记日志，不会卡死。
+　· 三句欢迎台词（"You came back." 等）已改为 `ending_b.story` 里的声明行 `L_endb_welcome_1..3`，文字不变；现在会尝试播放 TTS（以前一直没有语音）。
+
+**E-3 回家 + 早餐**（做法已确认；未实机）
+　· `RunHomeB`（全程黑场；这是 Ending B 唯一的一次传送）：`SetFarmSystems(true, 不能移动, 不开 TimeRules)` → `clock.JumpTo(08:30, 0)` → 玩家 `TeleportPlayer(WakeSpawn)`（和睡醒用同一个 `MenuFarmSpawn.FindDay1Marker`）→ 栗子：停说话、`ReturnToIdle`、两只手都 `Release`、表情 neutral、`WarpToPoint(bed_side, 面向玩家)`、`motor.ResumeAtCurrentPose()`（Agent 开、motor 开；失败就 `motor.enabled = true`，让它自己找 NavMesh）→ **`CompleteEnding(true)` 在这里才执行**：`ResumeAfterEnding`，进度只记一次，`story:ending_b_complete` 现在在这一刻发出（全仓库没有订阅者），`Mode = EndingBFreeRoam`，`Ending = EpilogueB` → 新的 `NpcDirector.BeginEndingBMorning()`：day + 1，并发一次 `day_tick:<n>`（导演退役期间 DayService 丢失了时间点，所以显式设置）→ 开放移动 → 用同一个遮罩 1.6 s 淡入（和 SleepController 的 openSeconds 一样）。
+　· **VrEyeTransition 没有直接调用**：它的 `TryPlay` 在任何 ScreenFader alpha > 0 时会拒绝，而这时 Finale 遮罩已经是全黑。它本身也只是同一个 ScreenFader 的淡出淡入，所以视觉效果相同。
+　· `SleepBlocked` 在 `ResumeAfterEnding` 里显式设为 false。主线封锁：Tea / Chase1 / 警报都已被 `MainLineLogic.Blocked` 挡住（`story:finale_enter` 置 `Released`，交接后导演阶段为 `EndingB` → `EndingBDone`）。代码里**没有 `did.ending_b` 这个键**，真正的开关就是上面这两项，核对无误，没有新加键。`ObserveDay` 在 EndingB 阶段也计数了，以前 Ending B 之后日子永远不会前进。
+　· 光线：没改场景灯，只靠 08:30 的时钟（SkyController 由 `SetFarmSystems` 打开）。
+　· 早餐：新文件 `Story/Data/Scripts/ending_b.story`，任务 `ending_b_house`（`priority=story`，`when endb.manual`，按 ID 启动）：面向 / 看玩家 → `think L_endb_wake_think` → `L_endb_house_1` → `_2` → `lead dining_table timeout=90 else=L_d1_lead_wait catchup=L_d1_lead_back`（复用 Day 1 的 lead 台词；跟随距离用全局默认）→ `hold tea_cup`（左手，普通杯子，不 Arm，不发 tea:*）→ `anim drink` → 等 2.5 s → `L_endb_house_3` → `think L_endb_house_think2` → `release`（杯子放到她手下方的桌面 / 地面）→ `emit story:farm_life_begin`（**新信号**，之前没有现成的；已登记到 SignalCatalog，没有订阅者）→ `set endb.done true`。**她站着喝**：B04 的结论是坐着 + 左手喝需要上半身 Animator 层，那层没有建。
+　· 不卡死：临时测试确认任务能跑到底；玩家一直不跟时 lead 在 90 s 放弃，约 102 s 结束。协程另有 300 s 保底，超时就 Abort 任务并强制 `endb.done`。之后 `Ending = FreeRoam`，Routine + Reaction 接管。
+
+**E-4 囚禁版 Farm Life**（两条都做了）
+　· `react_endb_gate`：`on=gate_open:front when endb.done cooldown=120`，`seek player timeout=20` → `L_endb_gate`。Ending B 之后开前门不再触发警报或追逐（Blocked）。
+　· `react_endb_cellar_door`：`on=enter:basement when endb.done cooldown=120` → `L_endb_cellar_door`。**不需要队友加信号**：Shicheng_NPC 里已有 StoryZone `basement`，它自己会发 `enter:basement`。注意原有的 `react_forbidden`（basement 是禁区）也可能同时触发，没动它。
+
+**E-5 收尾检查**（读码 + 离线测试；没有跑完整流程）
+　· 顺序：封门 → 切黑 → 标题卡 → 名单 → 终卡 → 地窖（10 s 静默）→ 台词 → 接受 / 40 s 超时 → 黑场 → 卧室醒来 → 早餐 → Farm Life。每个等待都有超时：Credits 由装置计时，可跳过；地窖最多 40 s；台词各 20 s；lead 90 s；早餐保底 300 s。装置在 Play 失败或中途被卸载时，协程会直接进入地窖一幕。
+　· `endingBCompleted`：`CompleteEnding` 由阶段（CellarB）把关，只进一次，记录一次。**Restart**：Ending B 之后游戏内没有回菜单的路（`ReturnToMenu` 没有调用者，这一点没改）；下一次从菜单 Restart 会重新加载农场场景（Director 唯一、时钟 `JumpTo(Day1)`、`endb.*` 回到 var 默认值；Ending B 之后 `autoSave = false`，不会存档）。装置在 Credits 结束时 Destroy，临时注视点在 finally 里 Destroy，`Interceptor` 在 finally 里清空，并在 SubsystemRegistration 时重置，遮罩 queue 已恢复。
+　· Ending A：只有共用的 `BuildText` 被重构（输出不变）、`CompleteEnding` 加了 `returned` 判断；A 的阶段 / 回调 / Home 恢复都没变。
+　· 栗子：地窖里的表情和姿态是上面设置的；回家后 neutral + Idle，早餐结束后交给 Routine + Reaction。没有任何对玩家的强制位移；唯一的传送在黑场里。
+
+**新增台词（14 条；12 条要重新导出 TTS）**：`L_endb_welcome_1/2/3`（迁移，文字不变）、`L_endb_cellar_1/2/3/4`、`L_endb_house_1/2/3`、`L_endb_gate`、`L_endb_cellar_door`；不进 TTS 的心声：`L_endb_wake_think`、`L_endb_house_think2`（player_voice）。全部写在 `ending_b.story`，带 tone 和中文对照，并已同步进 `lines.csv`（CRLF，跳过已有 ID）。
+
+**★我必须手动做的**
+1. 打开 Unity，等它导入新文件（2 个 runtime、1 个 editor、1 个 shader、`ending_b.story`）。
+2. 如果还没做：`FarmSide/Tools/Build/Menu/Build Fredoka Title Font`（会话 M）。
+3. **`FarmSide/Tools/Build/Finale/Setup Ending B Credits Rig`**。
+4. **`FarmSide/Tools/Build/Story/Register Day 3 Scripts`**（现在也会注册 `ending_b.story`）→ 如果 Console 提示场景里的 NpcDirector 有改动，**保存 Shicheng_NPC**。
+5. 如果 B04 还没做：`FarmSide/Tools/Build/NPC/Add Poses To Locomotion Animator`（需要 ReachOut / Drinking 状态）。
+6. `FarmSide/Tools/Build/Story/Export TTS Script` → 重新生成上面 12 条语音。
+7. 可选音频（`Menu/CreditsConfig.asset`，Ending B 组）：`endingBHeartbeat`（单下心跳）、`endingBAmbience`（循环氛围）。**温馨早晨 BGM 我没加字段**：没找到现成的"早晨音乐"接口。要的话可以订阅 `story:farm_life_begin`，或告诉我放在哪儿。
+8. 没有缺失的点位：用到 `ending_return_spawn`、`ending_b_kuri_wait`、`WakeSpawn`、`bed_side`、`dining_table`，都已存在。不需要保存别的场景；菜单会自己保存 FinaleConfig。
+9. 需要队友配合：**无**。
+
+**没有验证的**：①遮罩降到 4990 之后 Credits 是否真的画在黑色之上（Game 视图 + 头显），以及 TMP Overlay shader 在 Quest 单通道下的表现；②圆柱弯曲后的观感、标题 em 1 m 是否超出 120° 被缩小、`<s>` 删除线在粉笔字体上是否出现（需要字体里有 `_` 字形）、渐隐带宽度、花瓣密度和亮度；③72 fps；④心跳 / 氛围的接入（字段为空时静音）；⑤ReturnToIdle 能否真的切断 Cry、地面注视点的低头幅度（受 NPCGaze 限制）、ReachOut 末帧；⑥XR 点击她时 Interceptor 是否生效（交互层的问题同 B04）；⑦`ResumeAtCurrentPose` 在 bed_side 的 1.5 cm 吸附是否成功（失败时会走"motor 自己找 NavMesh"的兜底）；⑧08:30 晨光的实际效果；⑨`day_tick` 有没有被队友的 FarmCare 收到；⑩站着喝 + 杯子放下的位置；⑪`seek player timeout=20` 在玩家已经出门时的表现。
+
+**离线结果**：`cc.py all`：Core / KuriSubtitle / Assembly-CSharp / Story.Tests / 两个 Editor 程序集全部 0 错误；EditMode **600 PASS / 8 FAIL**（与基线相同）；FlowLint 6/6（`ending_b.story` 的解析、信号、点位、物品都通过）。临时行为测试（`ending_b_house` 跑完 + 门的反应只在 `endb.done` 之后出现 + 玩家不跟随时约 102 s 结束 + 7 条声明台词都能查到）跑过后已删除。`Docs/SignalCatalog.md` 已用离线导出器重新生成。另外：`FinaleController.cs` 第一次被我的脚本误转成 LF，已经改回原来的 CRLF。

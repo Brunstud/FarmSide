@@ -20,6 +20,25 @@ namespace FarmSide.Finale
         public float Alpha { get; private set; }
         public bool IsFading { get; private set; }
 
+        /// <summary>The quad's normal render queue (the last thing drawn).</summary>
+        public const int CoverQueue = 5000;
+        /// <summary>
+        /// Session E: the queue the cover drops to while Ending B's full-screen credits play. 5000 is Unity's maximum, so the
+        /// credits (ZTest Always, queues 4991-5000) can only be drawn over the opaque cover when the cover moves down; its
+        /// alpha stays 1 the whole time, so the cellar is never visible. Restore with <see cref="RestoreCoverQueue"/>.
+        /// </summary>
+        public const int UnderOverlayQueue = 4990;
+        int coverQueue = CoverQueue;
+
+        /// <summary>Session E: draw the cover at this queue (overlays above it stay visible). Kept across quad rebuilds.</summary>
+        public void SetCoverQueue(int queue)
+        {
+            coverQueue = Mathf.Clamp(queue, 2501, CoverQueue);
+            if (instance != null) instance.renderQueue = coverQueue;
+        }
+
+        public void RestoreCoverQueue() => SetCoverQueue(CoverQueue);
+
         GameObject quad;
         Material instance;
         Camera attachedTo;
@@ -80,7 +99,7 @@ namespace FarmSide.Finale
                     MakeTransparent(instance);
                     Debug.LogWarning("[Finale] ScreenFader has no fade material; using a runtime URP Unlit copy (assign Finale_Fade.mat).", this);
                 }
-                instance.renderQueue = 5000;
+                instance.renderQueue = coverQueue;
             }
 
             quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
@@ -129,6 +148,7 @@ namespace FarmSide.Finale
             color = source.color;
             attachedTo = source.attachedTo;
             Alpha = source.Alpha;
+            coverQueue = source.coverQueue;
             source.quad = null;
             source.instance = null;
             source.Alpha = 0f;

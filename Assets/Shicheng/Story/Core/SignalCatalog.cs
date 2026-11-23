@@ -447,6 +447,7 @@ namespace FarmSide.Story
             ["tea:offer"] = "D3-C：她左手把杯子递出（reaching out；10 s 计时开始，点击栗子或杯子 = 接茶）",
             ["tea:accepted"] = "D3-C / V0.2 B04：玩家点击栗子或杯子 = 接茶喝下（面板也可发）；杯子 0.8 s 缩小消失后 drank:tea 与 DeathCoordinator.Die(Tea)",
             ["tea:expired"] = "D3-C：递杯 10 s 未接（面板发也按同一次结算）；之后加糖台词、杯子放在原地、取刀、Tea 追逐",
+            ["story:farm_life_begin"] = "会话 E：结局 B 早餐结束（ending_b_house 最后一步），囚禁版 Farm Life 开始；目前无人订阅，供队友 / 音乐接入",
             ["alarm:on"] = "B01：正门警报开始（AlarmPlayer 循环播放，旧门解锁后停止）",
             ["d3:face_angry"] = "D3-C：凶狠表情（NpcFaceDriver.Override；红光暂缺）",
             ["social:arrived"] = "D3-D：找人 / 查看走到位（d3_social_find / d3_social_check 发出，SocialCoordinator 接着说话）",

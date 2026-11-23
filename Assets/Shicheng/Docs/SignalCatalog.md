@@ -1,7 +1,7 @@
 # 信号清单（Signal Catalog）
 
-> 自动生成：**FarmSide → Tools → Story → Export Signal Catalog**（2026-11-22 21:50）。不要手改；改了 .story 以后重新导出。
-> 扫描：d3_main.story、d3_social.story、d3_tea.story、day1.story、day2.story、reactions.story。信号一律通过 `GameEvents.Raise("…")` 发出（区分大小写）。
+> 自动生成：**FarmSide → Tools → Story → Export Signal Catalog**（2026-11-22 23:47）。不要手改；改了 .story 以后重新导出。
+> 扫描：d3_main.story、d3_social.story、d3_tea.story、day1.story、day2.story、ending_b.story、reactions.story。信号一律通过 `GameEvents.Raise("…")` 发出（区分大小写）。
 > 「怎么等」：`wait_signal` 只认**开始等待之后**发出的信号（G：写了 `seen` 的 `wait_signal … seen` 也认之前发过的）；`条件读 seen/held` 表示剧情读黑板键 `seen.<信号>` / `held.<物品>`，信号早发晚发都算。
 > 调试：Play 模式下 **FarmSide → Debug → Story Signal Panel** 可以一键发出这里的每一个信号。
 
@@ -47,6 +47,7 @@
 | `sowed:plot_*:*` | sowed:plot_<n>:<crop>（crop = carrot / tomato） | day1.story · d1_field · L224 `teach intro=L_d1_sow nudge=L_d1_sow_nudge wait=sowed:plot_*:* timeout…` | D1-05 | wait_signal | Zijian |
 | `fertilized:plot_*` | fertilized:plot_<n> | day1.story · d1_field · L225 `teach intro=L_d1_fert nudge=L_d1_fert_nudge wait=fertilized:plot_* ti…` | D1-05 | wait_signal | Zijian |
 | `watered:plot_*` | watered:plot_<n> | day1.story · d1_field · L226 `teach intro=L_d1_water nudge=L_d1_water_nudge wait=watered:plot_* tim…` | D1-05 | wait_signal | Zijian |
+| `gate_open:front` | gate_open:front | ending_b.story · react_endb_gate · L60 `on=gate_open:front` | Farm Life (captive): two small reactions, Ending B only | on= 触发 | Zijian（FarmGateLock.cs:34，真实） |
 | `sowed:plot_1:carrot` | sowed:plot_<n>:<crop>（crop = carrot / tomato） | day1.story · d1_field · L230 `if seen.sowed.carrot and seen.sowed.tomato`<br>day2.story · d2_fireside · L359 `if seen.sowed.carrot` | D1-05、D2-05 | 条件读 seen/held | Zijian |
 | `sowed:plot_1:tomato` | sowed:plot_<n>:<crop>（crop = carrot / tomato） | day1.story · d1_field · L230 `if seen.sowed.carrot and seen.sowed.tomato` | D1-05 | 条件读 seen/held | Zijian |
 | `sheared:sheep` | sheared:sheep | day2.story · d2_sheep · L140 `if seen.sheared.sheep`<br>day2.story · d2_sheep · L145 `wait_until seen.sheared.sheep timeout=30 else=L_d2_shear_nudge nudges…`<br>day2.story · d2_sheep · L146 `if seen.sheared.sheep` | D2-02 | 条件读 seen/held | Zijian |
@@ -68,6 +69,7 @@
 | `item_pickup:kettle` | item_pickup:kettle | day1.story · d1_tea · L303 `teach intro=L_d1_tea_kettle nudge=L_d1_tea_nudge_kettle wait=item_pic…` | D1-06 | wait_signal | Shicheng（XR 选中物自动识别） |
 | `player:look_up` | player:look_up | day1.story · d1_stars · L373 `wait_signal player:look_up timeout=45 else=L_d1_stars_look nudges=2` | D1-08 | wait_signal | Shicheng |
 | `player_awake` | （无参数） | day1.story · d1_bedtime · L436 `wait_signal player_awake timeout=90`<br>reactions.story · react_good_morning · L112 `on=player_awake` | D1-09、P0: daily morning / night (StoryMasterOutline 0.3, 0.4) | wait_signal、on= 触发 | Shicheng |
+| `enter:basement` | enter:basement | ending_b.story · react_endb_cellar_door · L69 `on=enter:basement` | Farm Life (captive): two small reactions, Ending B only | on= 触发 | Shicheng（StoryZone 自动发出） |
 | `gift:*` | gift:<id> | reactions.story · react_gift · L53 `on=gift:*` | 反应（日常） | on= 触发 | Shicheng（receive 接物） |
 | `story:caught` | story:caught | reactions.story · react_caught · L67 `on=story:caught` | 反应（日常） | on= 触发 | Shicheng |
 | `bed_refused` | （无参数） | reactions.story · react_bed_refused · L152 `on=bed_refused` | P0: daily morning / night (StoryMasterOutline 0.3, 0.4) | on= 触发 | Shicheng |
@@ -106,6 +108,7 @@
 | `bed:locked` | day2.story · d2_leave · L436 `emit bed:locked`<br>day2.story · d2_investigate · L463 `emit bed:locked` | D2-06、D2-07 | emit（剧情发出） | Yunfan（床订阅） |
 | `sfx:front_door` **新增** | day2.story · d2_return · L529 `emit sfx:front_door` | D2-08 | emit（剧情发出） | 待定（音效播放方） |
 | `bed:unlocked` | day2.story · d2_return · L533 `emit bed:unlocked` | D2-08 | emit（剧情发出） | Yunfan（床订阅） |
+| `story:farm_life_begin` **新增** | ending_b.story · ending_b_house · L53 `emit story:farm_life_begin` | the morning after: breakfast, then Farm Life | emit（剧情发出） | Shicheng |
 | `bedtime:start` **新增** | reactions.story · bedtime_drowsy · L172 `emit bedtime:start` | P0: daily morning / night (StoryMasterOutline 0.3, 0.4) | emit（剧情发出） | Shicheng |
 | `vision:drowsy` | reactions.story · bedtime_drowsy · L176 `emit vision:drowsy` | P0: daily morning / night (StoryMasterOutline 0.3, 0.4) | emit（剧情发出） | Shicheng |
 | `sleep:request` | reactions.story · bedtime_drowsy · L180 `emit sleep:request` | P0: daily morning / night (StoryMasterOutline 0.3, 0.4) | emit（剧情发出） | Shicheng |
@@ -117,7 +120,7 @@
 - `gift:<itemId>` 由栗子的接物（`receive`）自动发出，队友不需要发。
 - 床：玩家**每次**抓枕头 Yunfan 发 `player_in_bed:<n>`（n = 当天剧情天数；不带天数的写法也认；连抓连发，Shicheng 1 s 去抖；**没有** `player_out_of_bed`，被拒绝的一次和醒来时由 Shicheng 复位）；能不能睡由 Shicheng 判断；`bed_refused` / `bed_too_early` 由 Shicheng 的 SleepController 发出。
 - `task_done:<剧情任务 id>`、`lesson_done:*` 由剧情系统自己发出；室内家务完成用 Yunfan 已在发的名字（`task_done:sweep_dust` 等，见 SignalAliases；我们旧用的 `task_done:indoor_*` 等仍被接受）。
-- **新增**（总脉络里还没有的信号，见进度文件的决策记录）：`sfx:front_door`: P1-b：D2-08 远处的开门声（占位音效；总脉络只写了「一个音效」，没有信号名）; `day_start:2`: R1 #008：Day 2 早上剧情发出；由 Yunfan 决定重置哪些环境物品（剧情自己不重置任何物品）; `task_done:harvest`: R1：D2-03 收获的汇总信号（Zijian 的农田，收完即发；可以在自由时间里提前发）; `task_done:cook_soup`: R1 / F2b：D2-04 菜做好了（Yunfan 的 SoupPot 搅拌完成时 TaskTracker 自己发；旧名 cooked:dish 仍被接受）; `served:dish`: R1：D2-04 菜盛好上桌的汇总信号（Yunfan 的厨房；替代 served:plate_1 / plate_2）; `npc:click`: R1 / V0.2 B04：玩家点击栗子（KuriClickTarget；面板也可发），自由时间里算「找到她」，其余时候 react_click 转身看玩家；递茶时点击改发 tea:accepted; `bedtime:start`: R2-P1：Day 1–2 晚安后开始睡前计时（剧情内部，Director 的 BedtimeCurfew 订阅；不需要队友）; `chase:end`: D3-B：追逐结束（抓到、chase stop 或导演中止）; `tea:offer`: D3-C：她左手把杯子递出（reaching out；10 s 计时开始，点击栗子或杯子 = 接茶）; `tea:accepted`: D3-C / V0.2 B04：玩家点击栗子或杯子 = 接茶喝下（面板也可发）；杯子 0.8 s 缩小消失后 drank:tea 与 DeathCoordinator.Die(Tea); `tea:expired`: D3-C：递杯 10 s 未接（面板发也按同一次结算）；之后加糖台词、杯子放在原地、取刀、Tea 追逐; `d3:face_angry`: D3-C：凶狠表情（NpcFaceDriver.Override；红光暂缺）; `social:arrived`: D3-D：找人 / 查看走到位（d3_social_find / d3_social_check 发出，SocialCoordinator 接着说话）; `kuri:hm`: D3-D：detection 到 50，她「Hm?」（d3_hm 反应；只在 Day 3+ 正式自由模式由 NpcState 发出）; `social:done`: D3-D：这次找人 / 查看 / 尾随结束（SocialCoordinator 发出，d3_social_* 任务随之结束）
+- **新增**（总脉络里还没有的信号，见进度文件的决策记录）：`sfx:front_door`: P1-b：D2-08 远处的开门声（占位音效；总脉络只写了「一个音效」，没有信号名）; `day_start:2`: R1 #008：Day 2 早上剧情发出；由 Yunfan 决定重置哪些环境物品（剧情自己不重置任何物品）; `task_done:harvest`: R1：D2-03 收获的汇总信号（Zijian 的农田，收完即发；可以在自由时间里提前发）; `task_done:cook_soup`: R1 / F2b：D2-04 菜做好了（Yunfan 的 SoupPot 搅拌完成时 TaskTracker 自己发；旧名 cooked:dish 仍被接受）; `served:dish`: R1：D2-04 菜盛好上桌的汇总信号（Yunfan 的厨房；替代 served:plate_1 / plate_2）; `npc:click`: R1 / V0.2 B04：玩家点击栗子（KuriClickTarget；面板也可发），自由时间里算「找到她」，其余时候 react_click 转身看玩家；递茶时点击改发 tea:accepted; `bedtime:start`: R2-P1：Day 1–2 晚安后开始睡前计时（剧情内部，Director 的 BedtimeCurfew 订阅；不需要队友）; `chase:end`: D3-B：追逐结束（抓到、chase stop 或导演中止）; `tea:offer`: D3-C：她左手把杯子递出（reaching out；10 s 计时开始，点击栗子或杯子 = 接茶）; `tea:accepted`: D3-C / V0.2 B04：玩家点击栗子或杯子 = 接茶喝下（面板也可发）；杯子 0.8 s 缩小消失后 drank:tea 与 DeathCoordinator.Die(Tea); `tea:expired`: D3-C：递杯 10 s 未接（面板发也按同一次结算）；之后加糖台词、杯子放在原地、取刀、Tea 追逐; `story:farm_life_begin`: 会话 E：结局 B 早餐结束（ending_b_house 最后一步），囚禁版 Farm Life 开始；目前无人订阅，供队友 / 音乐接入; `d3:face_angry`: D3-C：凶狠表情（NpcFaceDriver.Override；红光暂缺）; `social:arrived`: D3-D：找人 / 查看走到位（d3_social_find / d3_social_check 发出，SocialCoordinator 接着说话）; `kuri:hm`: D3-D：detection 到 50，她「Hm?」（d3_hm 反应；只在 Day 3+ 正式自由模式由 NpcState 发出）; `social:done`: D3-D：这次找人 / 查看 / 尾随结束（SocialCoordinator 发出，d3_social_* 任务随之结束）
 
 ## 4. 队友真实发出的信号（G，发出者 · 真实）
 

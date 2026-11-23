@@ -426,9 +426,27 @@ namespace FarmSide.Story.Runtime
             Clock.ControlClock = false;
             Core.AutoRunStory = false;
             actor.SetPostEndingControl();
+            SleepBlocked = false;   // Session E: nothing of the tea / chase sleep block survives into the Ending B life
             StoryBus.Signal += OnSignal;
             GameClock.OnHourPassed += OnHourPassed;
             enabled = true;
+        }
+
+        /// <summary>
+        /// Session E: Ending B wakes up "the next morning" (MenuSceneFlow put the clock at 08:30 while black). The day service
+        /// lost track while the director was retired (the jump may or may not have crossed 08:00 from its point of view), so
+        /// the day is set explicitly to day + 1 and announced once (day_tick:&lt;n&gt; for the teammates). Call after
+        /// <see cref="ResumeAfterEnding"/>.
+        /// </summary>
+        internal int BeginEndingBMorning()
+        {
+            if (Board == null) return 0;
+            Days.Resync();
+            int day = SleepRules.NextDay(Board);
+            Board.Set(SleepRules.DayKey, day);
+            ObserveDay();
+            Debug.Log($"[Finale] Ending B morning: day {day} ({(GameClock.I != null ? StoryClock.Format(GameClock.I.hour) : "no clock")}).", this);
+            return day;
         }
 
         void OnDestroy()
@@ -537,7 +555,8 @@ namespace FarmSide.Story.Runtime
             if (Board == null || GameClock.I == null) return;
             var sleep = GetComponent<SleepController>();
             // G: Farm Life / Sandbox (Settled) count every 08:00 like Day 3+, so the teammates' day never stalls there.
-            bool count = Phase == StatPhase.Free || Phase == StatPhase.Settled || (sleep != null && sleep.IsSleeping);
+            // Session E: the Ending B Farm Life (phase EndingB) counts every 08:00 too: its clock keeps running.
+            bool count = Phase == StatPhase.Free || Phase == StatPhase.Settled || Phase == StatPhase.EndingB || (sleep != null && sleep.IsSleeping);
             int day = Days.Observe(GameClock.I.hour, Board.GetInt(SleepRules.DayKey, 1), count);
             if (day > 0)
             {

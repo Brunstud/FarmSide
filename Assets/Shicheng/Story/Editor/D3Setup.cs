@@ -8,7 +8,7 @@ namespace FarmSide.Story.EditorTools
 {
     /// <summary>
     /// D3-C / D3-D setup commands (d3_social.story is registered together with the C scripts). Both are idempotent and only add what is missing (nothing is removed or moved):
-    ///   FarmSide/Tools/Build/Story/Register Day 3 Scripts   - d3_main.story / d3_tea.story into FarmNpcContent (the default
+    ///   FarmSide/Tools/Build/Story/Register Day 3 Scripts   - d3_main.story / d3_tea.story / d3_social.story / ending_b.story (session E) into FarmNpcContent (the default
     ///        content of the farm NPC) and into any open-scene NpcDirector that already lists day2.story.
     ///   FarmSide/Tools/Build/Story/Add Day 3 Props          - Prefabs/D3_Knife (placeholder blade) and the ItemCatalog knife prefab.
     ///        The danger tea uses the one scene cup (tea_cup); an old Prefabs/D3_DangerousTea is only reported, never touched.
@@ -19,7 +19,8 @@ namespace FarmSide.Story.EditorTools
         const string ContentAsset = "Assets/Shicheng/Story/Resources/FarmNpcContent.asset";
         const string CatalogAsset = "Assets/Shicheng/Story/Resources/FarmSideItemCatalog.asset";
         const string PrefabFolder = "Assets/Shicheng/Prefabs";
-        static readonly string[] D3Scripts = { "d3_main.story", "d3_tea.story", "d3_social.story" };
+        // Session E: ending_b.story (Ending B lines, ending_b_house, the Farm Life reactions) rides along with the Day 3 scripts.
+        static readonly string[] D3Scripts = { "d3_main.story", "d3_tea.story", "d3_social.story", "ending_b.story" };
 
         // ------------------------------------------------------------------ scripts
 

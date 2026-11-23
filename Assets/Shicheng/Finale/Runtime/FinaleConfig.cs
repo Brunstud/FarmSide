@@ -21,6 +21,10 @@ namespace FarmSide.Finale
         [Header("Ending B presentation")]
         public GameObject endingBSet;
         public AudioClip sealDoorClose, sealHammer, sealTape, sealFinalHit;
+        [Tooltip("Session E: full-screen Ending B credits (FarmSide/Tools/Build/Finale/Setup Ending B Credits Rig).")]
+        public EndingBCreditsRig endingBCreditsRig;
+        [Tooltip("Session E: seconds the sealed door stays in view after the last sealing sound, before the cut to black.")]
+        [Min(0f)] public float endingBSealHold = 1f;
 
         /// <summary>Hard limit of robots alive at once (Finale.md M7.3 totalCap = 12).</summary>
         public const int RobotLimit = 12;

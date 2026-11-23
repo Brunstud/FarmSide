@@ -7,7 +7,23 @@ namespace FarmSide.Menu
 {
     public enum CreditsMode { Manual, EndingA, EndingB }
 
-    public sealed class CreditsPlayer : MonoBehaviour
+    /// <summary>Session E: anything FinaleController may skip with the menu button (the board player, the Ending B rig).</summary>
+    public interface ISkippableCredits
+    {
+        bool IsPlaying { get; }
+        bool TrySkip();
+    }
+
+    /// <summary>Session E: rich-text wrappers for the credits text; the defaults are the board's original output.</summary>
+    public sealed class CreditsTextStyle
+    {
+        public string titleOpen = "<size=128%><b>", titleClose = "</b></size>";
+        public string sectionOpen = "<b>", sectionClose = "</b>";
+        public string nameOpen = "<b>", nameClose = "</b>";
+        public static readonly CreditsTextStyle Board = new CreditsTextStyle();
+    }
+
+    public sealed class CreditsPlayer : MonoBehaviour, ISkippableCredits
     {
         [SerializeField] CreditsConfig config;
         [SerializeField] RectTransform viewport;
@@ -114,20 +130,29 @@ namespace FarmSide.Menu
             callback?.Invoke();
         }
 
-        string BuildText(bool revealed)
+        /// <summary>Session E: the content this player shows (the Ending B rig reads the same asset).</summary>
+        public CreditsConfig Config => config;
+        /// <summary>Session E: the board's font size, so the Ending B rig can keep "scrollSpeed" in lines per second.</summary>
+        public float ReferenceFontSize => text != null && text.fontSize > 0f ? text.fontSize : 33f;
+
+        string BuildText(bool revealed) => BuildText(config, revealed, CreditsTextStyle.Board);
+
+        /// <summary>The credits text (same content for every presentation; only the rich-text wrappers differ).</summary>
+        public static string BuildText(CreditsConfig config, bool revealed, CreditsTextStyle style)
         {
+            style ??= CreditsTextStyle.Board;
             var content = new StringBuilder();
-            content.Append("<size=128%><b>").Append(revealed ? config.revealedTitle : config.initialTitle).AppendLine("</b></size>");
+            content.Append(style.titleOpen).Append(revealed ? config.revealedTitle : config.initialTitle).AppendLine(style.titleClose);
             if (revealed) content.AppendLine(config.tribute);
             content.AppendLine(config.course).AppendLine(config.project);
             foreach (var section in config.sections)
             {
                 if (section == null || section.entries == null) continue;
-                content.AppendLine().Append("<b>").Append(section.title).AppendLine("</b>");
+                content.AppendLine().Append(style.sectionOpen).Append(section.title).AppendLine(style.sectionClose);
                 foreach (var entry in section.entries)
                 {
                     if (entry == null || string.IsNullOrWhiteSpace(entry.name)) continue;
-                    content.AppendLine().Append("<b>").Append(entry.name).AppendLine("</b>");
+                    content.AppendLine().Append(style.nameOpen).Append(entry.name).AppendLine(style.nameClose);
                     if (!string.IsNullOrWhiteSpace(entry.contribution)) content.AppendLine(entry.contribution);
                     if (!string.IsNullOrWhiteSpace(entry.description)) content.AppendLine(entry.description);
                 }

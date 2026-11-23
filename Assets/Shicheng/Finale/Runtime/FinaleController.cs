@@ -99,12 +99,13 @@ namespace FarmSide.Finale
             restartKeyboard?.Dispose();
         }
 
-        FarmSide.Menu.CreditsPlayer endingCredits;
-        internal void SetEndingCredits(FarmSide.Menu.CreditsPlayer credits) => endingCredits = credits;
+        // Session E: the board player (Ending A) or the full-screen Ending B rig; the menu button skips either.
+        FarmSide.Menu.ISkippableCredits endingCredits;
+        internal void SetEndingCredits(FarmSide.Menu.ISkippableCredits credits) => endingCredits = credits;
 
         void Update()
         {
-            if (State == FinaleState.Returned && endingCredits != null && endingCredits.IsPlaying &&
+            if (State == FinaleState.Returned && endingCredits is Object alive && alive != null && endingCredits.IsPlaying &&
                 (restartMenu.WasPressedThisFrame() || restartKeyboard?.WasPressedThisFrame() == true))
                 endingCredits.TrySkip();
             var cam = FinalePlayer.Camera;

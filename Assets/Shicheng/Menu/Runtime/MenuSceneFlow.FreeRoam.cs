@@ -26,7 +26,8 @@ namespace FarmSide.Menu
 
         void CompleteEnding(bool returned, EndingEntry entry, MenuController menu)
         {
-            if (Ending != (returned ? EndingStage.CreditsB : EndingStage.CreditsA)) return;
+            // Session E: Ending B hands over at home (RunHomeB, black, after the cellar scene), not when its credits end.
+            if (Ending != (returned ? EndingStage.CellarB : EndingStage.CreditsA)) return;
             Ending = EndingStage.PostCreditsHandoff;
             var actor = returned && director != null ? director.actor : null;
             var npc = returned ? actor?.transform : menu.KuriTransform;
@@ -37,12 +38,8 @@ namespace FarmSide.Menu
             // Natural completion and permitted skip share this handoff. It changes ownership, not poses.
             if (returned)
             {
-                if (actor != null)
-                {
-                    if (!actor.motor.ResumeAtCurrentPose())
-                        Debug.LogWarning("[Finale] Kuri's standing mark is off its NavMesh. Reactions and stationary routines remain available.", actor);
-                    director.ResumeAfterEnding();
-                }
+                // Session E: RunHomeB already put her on the NavMesh at bed_side (motor and agent on) while black.
+                if (actor != null) director.ResumeAfterEnding();
                 else Debug.LogError("[Finale] Kuri's director is unavailable. Player locomotion will still be restored.", this);
             }
             else
@@ -56,12 +53,12 @@ namespace FarmSide.Menu
                 Debug.Log("[Finale] Ending A returns to the revealed Menu Home in the courtyard (Restart available).", this);
             }
 
-            var screen = returned ? FindInScene<FinaleController>(SceneManager.GetSceneByPath(FinalePath))?.fader
-                : menu.GetComponent<ScreenFader>();
+            // Session E: Ending B stays black here; RunHomeB opens the eyes after the handoff.
+            var screen = returned ? null : menu.GetComponent<ScreenFader>();
             if (screen != null && screen.Alpha > 0.001f) screen.FadeIn(0f).MoveNext();
             if (returned)
             {
-                SetFarmSystems(true, allowTimeRules: false);
+                SetFarmSystems(true, allowLocomotion: false, allowTimeRules: false);
                 if (clock != null) clock.StartFlow(sandboxFlowSpeed);
                 else Debug.LogError("[Finale] Main's GameClock is unavailable.", this);
             }
@@ -69,7 +66,7 @@ namespace FarmSide.Menu
 
             CompletedEnding = returned ? CreditsMode.EndingB : CreditsMode.EndingA;
             Mode = returned ? FarmRunMode.EndingBFreeRoam : FarmRunMode.Menu;
-            Ending = EndingStage.FreeRoam;
+            Ending = returned ? EndingStage.EpilogueB : EndingStage.FreeRoam;   // B: FreeRoam once ending_b_house is over
             var after = CaptureHandoffPose(npc, animator, expression);
             after.locked = before.locked;
             if (before != after)
