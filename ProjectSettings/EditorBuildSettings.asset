@@ -6,11 +6,11 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
-    path: Assets/Shicheng/Scenes/Shicheng_Menu.unity
-    guid: 85818d35d6015a34aa9c61b35c7a3cb7
-  - enabled: 1
     path: Assets/Scenes/Main.unity
     guid: 99c9720ab356a0642a771bea13969a05
+  - enabled: 1
+    path: Assets/Shicheng/Scenes/Shicheng_Menu.unity
+    guid: 85818d35d6015a34aa9c61b35c7a3cb7
   - enabled: 1
     path: Assets/Shicheng/Scenes/Shicheng_NPC.unity
     guid: 64e1cf5fd5c24a344af655cd58872016
