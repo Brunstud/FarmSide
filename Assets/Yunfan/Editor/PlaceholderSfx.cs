@@ -38,6 +38,8 @@ namespace Yunfan.EditorTools
         {
             switch (name)
             {
+                case "sfx_knock": return Mix(Tone(0.09f, 190f, 40f, 0.9f), Noise(0.04f, 80f, 0.5f, 0.6f));
+                case "sfx_page": return Noise(0.18f, 16f, 0.3f, 0.5f);
                 case "sfx_click": return Mix(Tone(0.05f, 1400f, 60f, 0.5f), Noise(0.03f, 90f, 0.5f, 1f));
                 case "sfx_switch": return Mix(Tone(0.06f, 700f, 50f, 0.6f), Noise(0.04f, 70f, 0.6f, 0.6f));
                 case "sfx_ding": return Mix(Tone(0.7f, 880f, 6f, 0.45f), Tone(0.7f, 1320f, 8f, 0.25f));

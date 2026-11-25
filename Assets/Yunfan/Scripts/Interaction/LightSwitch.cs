@@ -14,6 +14,16 @@ namespace Yunfan
         public string onSignal;     // raised every time it's switched on
 
         bool on;
+        static readonly System.Collections.Generic.List<LightSwitch> all = new System.Collections.Generic.List<LightSwitch>();
+
+        void OnEnable() { all.Add(this); }
+        void OnDisable() { all.Remove(this); }
+
+        // every switched lamp in the house goes dark (power cut, bedtime)
+        public static void TurnOffAll()
+        {
+            foreach (var s in all) s.Set(false);
+        }
 
         void Awake()
         {

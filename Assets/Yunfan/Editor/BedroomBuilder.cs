@@ -135,6 +135,13 @@ namespace Yunfan.EditorTools
             sleep.sleepFeedback = Feedback(pillow.transform, "SleepFeedback", Vector3.zero, "sfx_done");
             Tutorial(pillow, "bed_sleep", "When the day's work is done and it is dark outside, grip the pillow to go to sleep.", new Vector3(0.3f, 0.35f, -0.2f));
 
+            // bed, pillow and the spot beside it travel together
+            var bedRoot = Root("Bed_Player", bedroom, new Vector3(bx, 0f, NorthZ - 1.05f), 0f);
+            bedModel.transform.SetParent(bedRoot.transform, true);
+            pillow.transform.SetParent(bedRoot.transform, true);
+            Marker(bedRoot.transform, "BedSide", new Vector3(0.95f, 0f, 0f)).localRotation = Quaternion.Euler(0f, -90f, 0f);
+            Prop(bedRoot);
+
             // carved on the west wall above the bed at standing eye height: readable only from straight in front
             float wz = NorthZ - 1.05f;
             var view = Marker(g, "ReadingViewpoint", Vector3.zero);
@@ -496,6 +503,7 @@ namespace Yunfan.EditorTools
             grab.throwOnDetach = false;
             grab.useDynamicAttach = true;
             door.AddComponent<NPCDoorSensor>();
+            Prop(door);
             Tutorial(door, "room_door", "Grab the door and pull or push it open.", new Vector3(-0.2f, 1.45f, width - 0.1f), true);
         }
 

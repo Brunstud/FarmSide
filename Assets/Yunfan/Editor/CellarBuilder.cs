@@ -70,7 +70,15 @@ namespace Yunfan.EditorTools
             var gc = grip.AddComponent<BoxCollider>();
             gc.size = new Vector3(0.06f, 0.05f, 0.2f);
 
+            // Rail along the hinge. It also lifts the middle of the hatch's bounds above the hinge line,
+            // which is what makes the door sensor swing it up and not down.
+            Prim(PrimitiveType.Cube, "HingeRail", t, new Vector3(-0.02f, 0.03f, 0f), new Vector3(0.03f, 0.06f, length), matWoodDark, 0);
+
             HingedDoor(hatch, Vector3.zero, Vector3.back, 0f, 90f, 15f, false, slab.GetComponent<Collider>(), gc);
+            var sensor = hatch.AddComponent<NPCDoorSensor>();
+            sensor.hingeAxis = Vector3.back;
+            sensor.openAngle = 88f;
+            Prop(hatch);
             Tutorial(hatch, "trapdoor", "A cellar hatch. Grab the ring and lift it up towards the wall.", new Vector3(hx, 0.7f, hz), true);
             hatch.GetComponent<TutorialPopup>().distance = 2.5f;
         }
@@ -175,6 +183,10 @@ namespace Yunfan.EditorTools
                 Block(box, "Clip", new Vector3(bx + side - 0.008f, by - 0.025f, wz - 0.05f), new Vector3(bx + side + 0.008f, by + 0.025f, wz - 0.02f), matBrass, false);
             Label(box, "Sign", new Vector3(0f, 0f, 0f), Quaternion.identity, new Vector2(0.3f, 0.06f), 0.35f, new Color(0.9f, 0.8f, 0.2f), "FUSE", TMPro.TextAlignmentOptions.Center)
                 .transform.position = new Vector3(bx, by + 0.15f, wz - 0.022f);
+            // maintenance plate under the box
+            Note(g, "Plate_Maintenance", new Vector3(bx + 0.2f, by - 0.32f, wz - 0.004f), Quaternion.LookRotation(Vector3.up, Vector3.back),
+                new Vector2(0.5f, 0.07f), 0.085f, "Cellar lights: replace the fuse, then reset the breaker. \u2014 Maintenance",
+                new Color(0.78f, 0.78f, 0.74f), new Color(0.08f, 0.08f, 0.08f), false);
             // plate behind the breaker
             Block(box, "BreakerPlate", new Vector3(bx + 0.42f, by - 0.16f, wz - 0.02f), new Vector3(bx + 0.58f, by + 0.16f, wz), matSteel, false);
             SetStatic(box.gameObject);

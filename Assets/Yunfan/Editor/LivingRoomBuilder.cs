@@ -117,8 +117,9 @@ namespace Yunfan.EditorTools
             var g = Group("Furniture");
             // seating around the fireplace; the low bookcase behind the sofa is cover at night
             FurnitureSized(g, "Rug", "rugRectangle", new Vector3(-6.35f, 0f, -4.0f), new Vector3(1.9f, 0f, 2.1f));
-            FurnitureSized(g, "CoffeeTable", "tableCoffee", new Vector3(-5.6f, 0f, -3.5f), new Vector3(0.6f, 0.42f, 1.1f));
-            FurnitureSized(g, "Sofa", "loungeSofa", new Vector3(-4.4f, 0f, -4.0f), new Vector3(2.1f, 0.85f, 0.9f), 90f);
+            // the table is left out of the NavMesh so the NPC can reach the front of the sofa
+            NavIgnore(FurnitureSized(g, "CoffeeTable", "tableCoffee", new Vector3(-5.6f, 0f, -3.5f), new Vector3(0.6f, 0.42f, 1.1f)), true);
+            Prop(FurnitureSized(g, "Sofa_Fireplace", "loungeSofa", new Vector3(-4.4f, 0f, -4.0f), new Vector3(2.1f, 0.85f, 0.9f), 90f));
             FurnitureSized(g, "LowBookcase", "bookcaseOpenLow", new Vector3(-3.45f, 0f, -3.9f), new Vector3(1.9f, 0.9f, 0.35f), -90f);
 
             FurnitureSized(g, "Armchair", "loungeChair", new Vector3(-7.25f, 0f, -0.95f), new Vector3(0.8f, 0.85f, 0.8f));
@@ -137,7 +138,34 @@ namespace Yunfan.EditorTools
             y = SurfaceY("low bookcase", -3.28f, -2.5f);
             FurnitureSized(g, "SmallPlant", "plantSmall1", new Vector3(-3.38f, y, -2.6f), new Vector3(0.2f, 0f, 0.2f));
             y = SurfaceY("coffee table", -5.3f, -3.1f);
-            FurnitureSized(g, "TableBooks", "books", new Vector3(-5.45f, y, -3.2f), new Vector3(0.28f, 0f, 0.2f));
+            NavIgnore(FurnitureSized(g, "TableBooks", "books", new Vector3(-5.45f, y, -3.2f), new Vector3(0.28f, 0f, 0.2f)), true);
+
+            // two cups kept out on the low bookcase behind the sofa, with her note
+            y = SurfaceY("cup shelf", -3.28f, -3.4f);
+            foreach (float z in new[] { -3.55f, -3.35f })
+            {
+                var china = Root("China", g, new Vector3(-3.28f, y, z), 0f);
+                Visual(china, Food, "cup-saucer", 0.35f, Vector3.zero, Vector3.zero, 0).name = "Saucer";
+                VisualFitHeight(china, Food, "cup", 0.075f, 0).name = "Bowl";
+                china.transform.Find("Bowl").localPosition = new Vector3(0f, 0.018f, 0f);
+                SetStatic(china);
+            }
+            Note(g, "Note_SecondCup", new Vector3(-3.26f, y + 0.002f, -3.12f), Quaternion.Euler(0f, -90f, 0f), new Vector2(0.22f, 0.07f), 0.075f,
+                "Please leave the second cup out. I like having one ready. \u2014 Kuri",
+                new Color(0.97f, 0.94f, 0.82f), new Color(0.15f, 0.10f, 0.08f), false);
+
+            // a cushion mended many times, on the armchair
+            float sy = SurfaceY("armchair seat", -6.85f, -0.7f);
+            var cushion = Root("Cushion_Patched", g, new Vector3(-6.85f, sy, -0.68f), 12f);
+            var ct = cushion.transform;
+            Prim(PrimitiveType.Cube, "Pad", ct, new Vector3(0f, 0.035f, 0f), new Vector3(0.38f, 0.07f, 0.36f), Lit("Living_CushionOld", new Color(0.62f, 0.44f, 0.42f), 0.05f, 0f), 0);
+            var patchA = Lit("Living_CushionPatchA", new Color(0.42f, 0.52f, 0.60f), 0.05f, 0f);
+            var patchB = Lit("Living_CushionPatchB", new Color(0.72f, 0.66f, 0.48f), 0.05f, 0f);
+            Prim(PrimitiveType.Cube, "Patch", ct, new Vector3(-0.08f, 0.071f, 0.06f), new Vector3(0.11f, 0.002f, 0.09f), patchA, 0, Quaternion.Euler(0f, 14f, 0f));
+            Prim(PrimitiveType.Cube, "Patch", ct, new Vector3(0.09f, 0.071f, -0.07f), new Vector3(0.09f, 0.002f, 0.12f), patchB, 0, Quaternion.Euler(0f, -9f, 0f));
+            Prim(PrimitiveType.Cube, "Patch", ct, new Vector3(0.1f, 0.071f, 0.1f), new Vector3(0.07f, 0.002f, 0.06f), patchA, 0, Quaternion.Euler(0f, 30f, 0f));
+            foreach (float s in new[] { -0.03f, 0f, 0.03f })
+                Prim(PrimitiveType.Cube, "Stitch", ct, new Vector3(-0.08f + s, 0.0725f, 0.108f), new Vector3(0.004f, 0.001f, 0.016f), matIron, 0);
         }
 
         // ------------------------------------------------------------ fireplace
@@ -297,6 +325,7 @@ namespace Yunfan.EditorTools
             f.taskGroup = DayGroup;
             f.taskId = "light_candle";
             f.litSignal = signal;
+            f.daily = true;
         }
 
         // ------------------------------------------------------------- portrait
@@ -388,6 +417,7 @@ namespace Yunfan.EditorTools
             spot.signal = "item_placed:hand_mirror@fireplace";
             spot.taskGroup = "";
             spot.taskId = "";
+            Prop(mirror);
             mirror.SetActive(false);
 
             Dust("Dust_Clock", new Vector3(-2.0f, 0f, -1.3f), null);
@@ -575,6 +605,7 @@ namespace Yunfan.EditorTools
             radio.dial = Prim(PrimitiveType.Sphere, "DialLight", g, new Vector3(b.max.x + 0.002f, b.max.y - 0.03f, b.center.z), Vector3.one * 0.018f, matBulb, 0).GetComponent<Renderer>();
             radio.taskGroup = DayGroup;
             radio.taskId = "tune_radio";
+            Prop(g.gameObject);
             Tutorial(radio.power.gameObject, "radio", "Push the red button to switch the radio on. The white one changes the station.", new Vector3(0.15f, 0.3f, 0f));
         }
 
@@ -692,7 +723,7 @@ namespace Yunfan.EditorTools
 
         static void BuildClock()
         {
-            var g = Group("GrandfatherClock");
+            var g = Group("WallClock");
             const float cx = -3.3f, zf = -0.5f, zb = NorthZ - 0.01f;
             var body = new GameObject("Body").transform;
             body.SetParent(g, false);
@@ -702,8 +733,11 @@ namespace Yunfan.EditorTools
             Block(body, "TrunkR", new Vector3(cx + 0.22f, 0.5f, zf + 0.05f), new Vector3(cx + 0.25f, 1.6f, zb), matWoodDark, false);
             Block(body, "Head", new Vector3(cx - 0.32f, 1.6f, zf), new Vector3(cx + 0.32f, 2.15f, zb), matWoodDark);
             Prim(PrimitiveType.Cylinder, "Face", body, new Vector3(cx, 1.88f, zf - 0.004f), new Vector3(0.42f, 0.004f, 0.42f), matWhite, 0, Quaternion.Euler(90f, 0f, 0f));
-            Prim(PrimitiveType.Cube, "HourHand", body, new Vector3(cx + 0.04f, 1.91f, zf - 0.01f), new Vector3(0.1f, 0.016f, 0.004f), matIron, 0, Quaternion.Euler(0f, 0f, 35f));
-            Prim(PrimitiveType.Cube, "MinuteHand", body, new Vector3(cx, 1.95f, zf - 0.012f), new Vector3(0.012f, 0.16f, 0.004f), matIron, 0);
+            // hands turn on pivots at the centre of the face
+            var hour = Marker(g, "HourHand", new Vector3(cx, 1.88f, zf - 0.01f));
+            Prim(PrimitiveType.Cube, "Bar", hour, new Vector3(0f, 0.045f, 0f), new Vector3(0.016f, 0.1f, 0.004f), matIron, 0);
+            var minute = Marker(g, "MinuteHand", new Vector3(cx, 1.88f, zf - 0.015f));
+            Prim(PrimitiveType.Cube, "Bar", minute, new Vector3(0f, 0.075f, 0f), new Vector3(0.01f, 0.16f, 0.004f), matIron, 0);
             var trunk = new GameObject("TrunkCollider");
             trunk.transform.SetParent(body, false);
             trunk.transform.position = new Vector3(cx, 1.05f, (zf + 0.05f + zb) * 0.5f);
@@ -716,6 +750,9 @@ namespace Yunfan.EditorTools
 
             var clock = g.gameObject.AddComponent<ClockChime>();
             clock.pendulum = pendulum;
+            clock.hourHand = hour;
+            clock.minuteHand = minute;
+            Prop(g.gameObject);
             var bell = Marker(g, "Bell", new Vector3(cx, 1.88f, zf));
             clock.chime = Feedback(bell, "ChimeFeedback", Vector3.zero, "sfx_chime");
             clock.chime.source.maxDistance = 16f;
