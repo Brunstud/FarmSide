@@ -235,6 +235,7 @@ namespace Yunfan.EditorTools
             NavIgnore(door, true);
             door.AddComponent<NPCDoorSensor>();
             Tutorial(door, "room_door", "Grab the door and pull or push it open.", new Vector3(width - 0.1f, 1.45f, 0.2f), true);
+            SaveProp(door);
         }
 
         // ---------------------------------------------------------------- helper

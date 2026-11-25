@@ -68,6 +68,7 @@ namespace Yunfan.EditorTools
             Physics.SyncTransforms();
             BuildDeskItems();
             var secretDoor = BuildBookcases();
+            BuildKeepsakes(secretDoor.transform);
             BuildReveal(secretDoor);
 
             Finish(study.gameObject);
@@ -193,6 +194,11 @@ namespace Yunfan.EditorTools
             keyLock.tamperEvent = "door_tamper:study_door";
             // she lets herself in even while it's locked for the player
             door.AddComponent<NPCDoorSensor>();
+            var knock = door.AddComponent<DoorKnock>();
+            knock.centre = new Vector3(0f, height * 0.5f, -width * 0.5f);
+            knock.size = new Vector3(0.16f, height, width);
+            knock.knock = Feedback(t, "KnockFeedback", new Vector3(0f, 1.2f, -width * 0.5f), "sfx_knock");
+            Prop(door);
             keyLock.insertFeedback = Feedback(keyhole.transform, "KeyFeedback", Vector3.zero, "sfx_click");
             keyLock.openFeedback = Feedback(keyhole.transform, "UnlockFeedback", Vector3.zero, "sfx_unlock");
             Tutorial(keyhole, "study_lock", "Locked. Touch the keyhole with the key, then push the handle down.", new Vector3(-0.25f, 0.35f, 0f));
@@ -256,6 +262,11 @@ namespace Yunfan.EditorTools
             var light = torch.GetComponent<HandLight>();
             light.taskGroup = EscapeGroup;
             light.taskId = "get_flashlight";
+            // a folded page at the back of the drawer
+            Note(study, "Note_LastCup", new Vector3(cx, 0.596f, zf + 0.33f), Quaternion.identity, new Vector2(0.22f, 0.1f), 0.075f,
+                "<i>I told her I wanted to leave. She didn't argue. She just asked if I'd have one last cup of tea with her.</i>",
+                new Color(0.90f, 0.86f, 0.70f), new Color(0.30f, 0.18f, 0.10f), true);
+
             Tutorial(torch, "flashlight", "A torch. Hold it and pull the trigger to switch it on.", new Vector3(0f, 0.3f, 0f));
         }
 
@@ -427,6 +438,12 @@ namespace Yunfan.EditorTools
             };
             foreach (var (text, x, z, colour) in names)
                 Label(t, "Name_" + text, OnMap(x, z), flat, new Vector2(0.06f, 0.012f), 0.055f, colour, text, TextAlignmentOptions.Center);
+            // written on the back
+            var backText = Label(t, "BackNote", new Vector3(0f, -0.0026f, 0f), Quaternion.LookRotation(Vector3.up, Vector3.forward), new Vector2(0.26f, 0.1f), 0.09f,
+                new Color(0.35f, 0.08f, 0.06f), "<b>She said the gate should stay shut. Tonight, I'm opening it.</b>", TextAlignmentOptions.Center);
+            backText.enableAutoSizing = true;
+            backText.fontSizeMax = 0.09f;
+            backText.fontSizeMin = 0.06f;
             var print = Label(t, "SmallPrint", OnMap(-13f, 23.5f), flat, new Vector2(0.11f, 0.02f), 0.03f, new Color(0.15f, 0.08f, 0.05f),
                 "The front gate is locked. Its key lies in the cellar.\nNo light down there. Take the spare fuse.", TextAlignmentOptions.Center);
             smallPrint = print.transform;
@@ -657,14 +674,139 @@ namespace Yunfan.EditorTools
             var c2 = ColliderBox(t, new Vector3(x0, 0.02f, kz), new Vector3(px1, 2.08f, kz + 0.02f));
 
             var rb = HingedDoor(door, Vector3.zero, Vector3.up, -175f, 0f, 20f, true, c1, c2);
+            Prop(door);
             Tutorial(door, "secret_door", "The bookcase has come loose. Grab it and pull it open.", new Vector3(0.55f, 1.5f, 0.25f), true);
             door.GetComponent<TutorialPopup>().enabled = false;
             door.GetComponent<TutorialPopup>().distance = 2.5f;
 
             // strip that closes the gap beside the cupboard front on the kitchen side
-            var trim = Block(g, "KitchenTrim", new Vector3(px1, 0f, kz - 0.035f), new Vector3(EastX, 2.1f, kz - 0.005f), matCabinet);
+            // (no collider: with one the doorway is too narrow for the NavMesh)
+            var trim = Block(g, "KitchenTrim", new Vector3(px1, 0f, kz - 0.035f), new Vector3(EastX, 2.1f, kz - 0.005f), matCabinet, false);
             trim.isStatic = true;
             return rb;
+        }
+
+        // ------------------------------- fable books, old pages, gramophone, crown
+
+        static void BuildKeepsakes(Transform secretDoor)
+        {
+            var g = Group(study, "Keepsakes");
+            Color cream = new Color(0.97f, 0.94f, 0.82f), old = new Color(0.86f, 0.80f, 0.62f), ink = new Color(0.15f, 0.10f, 0.08f);
+
+            // sideboard on the west wall: the three books and the gramophone
+            var board = Block(g, "Sideboard", new Vector3(WestX + 0.02f, 0f, 2.5f), new Vector3(WestX + 0.44f, 0.75f, 4.2f), matWood);
+            Block(g, "SideboardTop", new Vector3(WestX + 0.01f, 0.75f, 2.48f), new Vector3(WestX + 0.46f, 0.78f, 4.22f), matWoodDark, false);
+            board.isStatic = true;
+            float bx = WestX + 0.235f, by = 0.782f;
+            string h1 = "<b><size=85%>The Little Deer's Two Bowls</size></b>\n", h2 = "<b><size=85%>The Door at the Forest's Edge</size></b>\n",
+                h3 = "<b><size=85%>The Next Friend</size></b>\n";
+            Prop(BookProp(study, "Book_Up", new Vector3(bx, by, 2.72f), -90f, new[]
+            {
+                h1 + "In a forest that smelled of chestnuts lived a little deer. She loved the morning sunlight, the wildflowers by her door, and making friends. The forest paths twisted and turned, and she worried that a first-time visitor might get lost. So she kept two little bowls beside her door: one for herself, and one for whoever might come along.",
+                h1 + "One day, a rabbit arrived, hopping along in search of sweet carrots. The deer showed her where the tenderest leaves grew and left a little light burning after dark. When the forest grew quiet, the rabbit fell asleep in the soft grass. The deer gently put away the bowl her friend had used.",
+                h1 + "Later came a hedgehog. She was shy and often curled herself into a little ball. The deer told her stories each day until she dared to uncurl. In time, the hedgehog stopped coming out to play on the forest path. The deer kept her favorite little pebble by the window.",
+            }, bookMats[0], "book_read:up").gameObject);
+            Prop(BookProp(study, "Book_Mid", new Vector3(bx, by, 2.98f), -90f, new[]
+            {
+                h2 + "After that, a fox followed the evening wind into the woods. He loved distant mountains and often asked what lay beyond the trees. The deer knew every path and remembered the song he liked best. Then, on a moonless night, hurried footsteps echoed through the forest. By morning, the path had fallen silent again.",
+                h2 + "Then one day, a white cat arrived. She crossed the thick mist and found an old door at the edge of the forest. A wind from somewhere far away blew through it. The cat stood there a long while. At last, she turned back and followed the path to the little deer. The deer asked no questions. She simply washed the second bowl until it shone.",
+                h2 + "Spring followed winter, and blossoms came and went. The white cat's steps grew slower, and her fur lost some of its shine. At last, she rested on a hill covered in flowers. The deer planted her favorite blooms there. Seasons passed through the forest again and again, yet the deer looked much as she always had.",
+            }, bookMats[1 % bookMats.Length], "book_read:mid").gameObject);
+            Prop(BookProp(study, "Book_Down", new Vector3(bx, by, 3.24f), -90f, new[]
+            {
+                h3 + "Each morning, the deer polished the two little bowls and sat by her door, looking down the winding path. Who might come today? Sometimes the wind carried an old song back through the trees, and she hummed along.",
+                h3 + "What a beautiful forest it was. Every friend who came seemed to leave something behind. The deer remembered what each one loved, and she always set a bowl for the next visitor. Friends came to the forest, one after another. Yet somehow, not one of them had ever truly left.",
+                h3 + "Shh. Listen. The leaves are rustling again. At the far end of the path, a little lamb peeks out from behind the trees, curious about the cottage with the light still on.",
+            }, bookMats[2 % bookMats.Length], "book_read:down").gameObject);
+
+            // the farm book on the desk: her page first, then three older ones in another hand
+            float top = SurfaceY("farm book", 5.27f, 5.62f);
+            var farm = BookProp(study, "FarmBook", new Vector3(5.27f, top, 5.62f), 0f, new[]
+            {
+                "The harvest keeps the stall stocked. But I think I keep planting because it's nice to have something to care for tomorrow. \u2014 Kuri",
+                "<i>We fixed the sheep fence again today. I can't even remember how many times we've done it together.</i>",
+                "<i>I can't carry the heavy baskets anymore. Kuri noticed before I said a word. She carries them for me now.</i>",
+                "<i>There was a day when I could have left. I chose to come back. I wonder if she knows how much that meant to me, too.</i>",
+            }, Lit("Study_FarmBook", new Color(0.36f, 0.25f, 0.14f), 0.3f, 0f), "");
+            Color sora = new Color(0.20f, 0.20f, 0.32f);
+            farm.inks = new[] { ink, sora, sora, sora };
+            farm.papers = new[] { new Color(0.93f, 0.89f, 0.76f), new Color(0.84f, 0.77f, 0.58f), new Color(0.80f, 0.72f, 0.52f), new Color(0.76f, 0.67f, 0.47f) };
+            // a pressed flower kept between two of the old pages
+            var pressed = new GameObject("PressedFlower");
+            pressed.transform.SetParent(farm.transform, false);
+            pressed.transform.localPosition = new Vector3(0.05f, 0.0162f, -0.085f);
+            var petal = Unlit("Study_PressedPetal", new Color(0.60f, 0.52f, 0.66f), null);
+            for (int i = 0; i < 5; i++)
+                Prim(PrimitiveType.Cylinder, "Petal", pressed.transform, Quaternion.Euler(0f, i * 72f, 0f) * new Vector3(0f, 0f, 0.011f), new Vector3(0.013f, 0.0002f, 0.02f), petal, 0, Quaternion.Euler(0f, i * 72f, 0f));
+            Prim(PrimitiveType.Cylinder, "Heart", pressed.transform, new Vector3(0f, 0.0002f, 0f), new Vector3(0.008f, 0.0002f, 0.008f), Unlit("Study_PressedHeart", new Color(0.70f, 0.60f, 0.30f), null), 0);
+            Prim(PrimitiveType.Cube, "Stem", pressed.transform, new Vector3(0.004f, 0f, -0.03f), new Vector3(0.002f, 0.0003f, 0.04f), Unlit("Study_PressedStem", new Color(0.42f, 0.44f, 0.26f), null), 0, Quaternion.Euler(0f, -8f, 0f));
+            farm.extras = new GameObject[] { null, null, pressed, null };
+
+            // an old clipboard on the north wall, east of the desk
+            Block(g, "Clipboard", new Vector3(5.63f, 1.24f, NorthZ - 0.012f), new Vector3(5.87f, 1.56f, NorthZ), matWoodDark, false);
+            Block(g, "ClipboardClip", new Vector3(5.71f, 1.52f, NorthZ - 0.022f), new Vector3(5.79f, 1.55f, NorthZ - 0.012f), matSteel, false);
+            Note(g, "Note_TeaAgain", new Vector3(5.75f, 1.40f, NorthZ - 0.014f), Quaternion.LookRotation(Vector3.up, Vector3.back), new Vector2(0.21f, 0.13f), 0.085f,
+                "Kuri made me tea again. She's always so thoughtful. I think I'll turn in early tonight.", cream, new Color(0.10f, 0.14f, 0.26f), false);
+
+            // gramophone at the north end of the sideboard; the story starts and stops it
+            var gram = Root("Gramophone", study, new Vector3(bx, by, 3.9f), 90f);
+            var gt = gram.transform;
+            Prim(PrimitiveType.Cube, "Case", gt, new Vector3(0f, 0.05f, 0f), new Vector3(0.3f, 0.1f, 0.3f), matWoodDark, 0);
+            Prim(PrimitiveType.Cylinder, "Platter", gt, new Vector3(0f, 0.104f, 0f), new Vector3(0.24f, 0.004f, 0.24f), matSteel, 0);
+            var record = Prim(PrimitiveType.Cylinder, "Record", gt, new Vector3(0f, 0.11f, 0f), new Vector3(0.22f, 0.002f, 0.22f), matSoot, 0);
+            Prim(PrimitiveType.Cylinder, "RecordLabel", record.transform, new Vector3(0.12f, 0.6f, 0f), new Vector3(0.18f, 0.5f, 0.18f), matRed, 0);
+            // horn: a neck and widening rings, rising from the back corner and opening forwards
+            var horn = Marker(gt, "Horn", new Vector3(-0.11f, 0.1f, 0.11f));
+            horn.localRotation = Quaternion.Euler(-55f, 135f, 0f);
+            Prim(PrimitiveType.Cylinder, "Neck", horn, new Vector3(0f, 0.09f, 0f), new Vector3(0.02f, 0.09f, 0.02f), matBrass, 0);
+            float[] radius = { 0.04f, 0.07f, 0.11f, 0.16f, 0.22f };
+            for (int i = 0; i < radius.Length; i++)
+                Prim(PrimitiveType.Cylinder, "Ring", horn, new Vector3(0f, 0.19f + i * 0.035f, 0f), new Vector3(radius[i], 0.018f, radius[i]), matBrass, 0);
+            gram.AddComponent<BoxCollider>().center = new Vector3(0f, 0.05f, 0f);
+            gram.GetComponent<BoxCollider>().size = new Vector3(0.3f, 0.1f, 0.3f);
+            var speaker = Source(gram);
+            speaker.loop = true;
+            speaker.maxDistance = 14f;
+            gram.AddComponent<AudioLowPassFilter>().cutoffFrequency = 22000f;
+            var player = gram.AddComponent<Gramophone>();
+            player.doors = new[] { study.Find("StudyDoor"), secretDoor };
+            player.roomCentre = new Vector3((WestX + EastX) * 0.5f, 1.5f, (SouthZ + NorthZ) * 0.5f);
+            player.roomSize = new Vector3(EastX - WestX + 0.2f, 3.4f, NorthZ - SouthZ + 0.2f);
+            player.record = record.transform;
+            Prop(gram);
+
+            // memorial crown on a stand in the north-east corner; nothing written on it
+            var stand = Block(g, "CrownStand", new Vector3(6.82f, 0f, 5.32f), new Vector3(7.2f, 0.9f, 5.7f), matWoodDark);
+            stand.isStatic = true;
+            Block(g, "CrownCloth", new Vector3(6.85f, 0.9f, 5.35f), new Vector3(7.17f, 0.92f, 5.67f), Lit("Study_CrownCloth", new Color(0.16f, 0.18f, 0.30f), 0.1f, 0f), false);
+            var crown = Root("Crown_Memorial", study, new Vector3(7.01f, 0.925f, 5.51f), -35f);
+            var cr = crown.transform;
+            var gold = Lit("Study_CrownGold", new Color(0.70f, 0.60f, 0.34f), 0.5f, 0.7f);
+            var blue = Lit("Study_CrownBlue", new Color(0.60f, 0.74f, 0.80f), 0.2f, 0f);
+            var white = Lit("Study_CrownWhite", new Color(0.88f, 0.87f, 0.80f), 0.2f, 0f);
+            var tassel = Lit("Study_CrownTassel", new Color(0.40f, 0.52f, 0.68f), 0.2f, 0f);
+            const float ring = 0.085f;
+            for (int i = 0; i < 28; i++)
+            {
+                float a = i / 28f * Mathf.PI * 2f;
+                var p = new Vector3(Mathf.Sin(a) * ring, 0.012f, Mathf.Cos(a) * ring);
+                Prim(PrimitiveType.Cube, "Twig", cr, p, new Vector3(0.021f, 0.004f, 0.004f), gold, 0, Quaternion.Euler(0f, a * Mathf.Rad2Deg, i % 2 == 0 ? 8f : -8f));
+            }
+            // blossoms: thick over the front right, thinning out round the back
+            var rng = new System.Random(417);
+            for (int i = 0; i < 26; i++)
+            {
+                float a = (float)(rng.NextDouble() * rng.NextDouble()) * Mathf.PI * 1.7f - 0.5f;
+                float r = ring + (float)rng.NextDouble() * 0.012f - 0.004f;
+                float s = 0.012f + (float)rng.NextDouble() * 0.012f;
+                Prim(PrimitiveType.Sphere, "Blossom", cr, new Vector3(Mathf.Sin(a) * r, 0.014f + (float)rng.NextDouble() * 0.014f, Mathf.Cos(a) * r),
+                    new Vector3(s, s * 0.7f, s), rng.NextDouble() < 0.55 ? blue : white, 0);
+            }
+            foreach (float side in new[] { -1f, 1f })
+            {
+                Prim(PrimitiveType.Cube, "Tassel", cr, new Vector3(side * (ring + 0.03f), 0.004f, -0.01f), new Vector3(0.07f, 0.003f, 0.004f), tassel, 0, Quaternion.Euler(0f, side * 20f, 0f));
+                Prim(PrimitiveType.Sphere, "TasselEnd", cr, new Vector3(side * (ring + 0.066f), 0.005f, -0.022f), Vector3.one * 0.01f, tassel, 0);
+            }
         }
 
         // Open bookcase facing +Z. Boxes only; the caller adds the collider.

@@ -3,10 +3,12 @@ using UnityEngine;
 
 namespace Yunfan
 {
-    // Grandfather clock. The pendulum always swings; it strikes when day turns to night or back.
+    // Grandfather clock. The pendulum always swings, the hands follow the game clock,
+    // and it strikes when day turns to night or back.
     public class ClockChime : MonoBehaviour
     {
         public Transform pendulum;
+        public Transform hourHand, minuteHand;  // turn around their local Z, 12 o'clock is up
         public float swing = 7f;
         public int strikes = 3;
         public FeedbackPlayer chime;
@@ -45,6 +47,10 @@ namespace Yunfan
         void Update()
         {
             pendulum.localRotation = Quaternion.Euler(0f, 0f, swing * Mathf.Sin(Time.time * Mathf.PI));
+            if (GameClock.I == null || hourHand == null) return;
+            float h = GameClock.I.hour;
+            hourHand.localRotation = Quaternion.Euler(0f, 0f, -(h % 12f) * 30f);
+            minuteHand.localRotation = Quaternion.Euler(0f, 0f, -(h - Mathf.Floor(h)) * 360f);
         }
     }
 }
