@@ -427,10 +427,11 @@ namespace FarmSide.Menu
             }
 
             MeshRenderer MeshPart(Transform parent, string id, string name, Mesh mesh, Material material,
-                bool castShadows, Vector3 position = default, Quaternion rotation = default)
+                bool castShadows, Vector3 position = default, Quaternion rotation = default, bool keepPlacement = false)
             {
-                var node = Part(parent, id, name, out _);
-                SetLocal(node, position, MenuMeshKit.OrIdentity(rotation));
+                var node = Part(parent, id, name, out bool created);
+                // keepPlacement: only a newly created part gets the computed placement (hand-tuned ones are kept).
+                if (created || !keepPlacement) SetLocal(node, position, MenuMeshKit.OrIdentity(rotation));
                 var filter = node.GetComponent<MeshFilter>();
                 if (filter == null) filter = Undo.AddComponent<MeshFilter>(node.gameObject);
                 var renderer = node.GetComponent<MeshRenderer>();
@@ -626,22 +627,54 @@ namespace FarmSide.Menu
                     MeshPart(counter, "counter.teacup", "Teacup", SaveMesh("M7_Teacup", cup), art.Props, false, cupAt, Facing(40f));
                 }
 
-                // "Fresh today" price tag on the tomato basket: decoration, replaced by the Farm Life plank when unlocked.
+                // "Fresh today": a kraft-paper tag on twine, tied to the front tomato's stalk and lying against the basket's
+                // player side (decoration, hidden with the Farm Life plank). Placement is written only when the part is first
+                // created (or when the old floating tag is migrated), so a hand-tuned position survives a rebuild.
                 float basketAngle = config.farmLifeAngle;
                 var basketAt = Polar(basketAngle, config.basketRadius);
+                var hangAt = new Vector3(0f, 0.072f, -0.092f);          // top edge of the tag, basket-local (-Z = towards the player)
+                var hangTilt = Quaternion.Euler(8f, 0f, 0f);            // the bottom swings out a little
+                var toTag = Quaternion.Inverse(hangTilt);
+                Vector3 TagLocal(Vector3 basketLocal) => toTag * (basketLocal - hangAt);
+
+                const float wide = 0.052f, narrow = 0.034f, chamfer = 0.014f, bodyHeight = 0.046f;
                 var tagKit = new MenuMeshKit();
-                tagKit.Paint(MenuM7Art.Cell(MenuM7Art.Paint.Twine)).Cylinder(new Vector3(0f, 0.06f, 0.052f), 0.004f, 0.004f, 0.10f, 5);
-                tagKit.Paint(MenuM7Art.Cell(MenuM7Art.Paint.Paper)).Panel(new Vector3(-0.055f, 0.15f, 0.05f), new Vector3(-0.055f, 0.21f, 0.05f),
-                    new Vector3(0.055f, 0.21f, 0.05f), new Vector3(0.055f, 0.15f, 0.05f));
+                tagKit.Paint(MenuM7Art.Cell(MenuM7Art.Paint.Burlap));
+                tagKit.Panel(new Vector3(-wide, -chamfer - bodyHeight, 0f), new Vector3(-wide, -chamfer, 0f),
+                    new Vector3(wide, -chamfer, 0f), new Vector3(wide, -chamfer - bodyHeight, 0f));
+                tagKit.Panel(new Vector3(-wide, -chamfer, 0f), new Vector3(-narrow, 0f, 0f),
+                    new Vector3(narrow, 0f, 0f), new Vector3(wide, -chamfer, 0f));
+                // Twine: a V from the tag's top edge to a knot on the stalk of the front tomato.
+                var knot = TagLocal(new Vector3(0f, 0.109f, -0.04f));
+                tagKit.Paint(MenuM7Art.Cell(MenuM7Art.Paint.BurlapDark));
+                foreach (float side in new[] { -0.014f, 0.014f })
+                    TwineSegment(tagKit, new Vector3(side, -0.002f, 0f), knot);
+                tagKit.Ellipsoid(knot, new Vector3(0.006f, 0.005f, 0.006f), 4, 6);
+
                 var tagBoard = MeshPart(counter, "counter.tag", "Fresh Tag", SaveMesh("M7_FreshTag", tagKit), art.Props, false,
-                    basketAt, Facing(basketAngle));
-                var tag = TextPart(counter, "counter.tag.text", "Fresh Tag Text");
-                SetLocal(tag.transform, basketAt + Facing(basketAngle) * new Vector3(0f, 0.18f, 0.0485f), Facing(basketAngle));
-                StyleText(tag, art.ChalkFont, art.InkText, config.signInk, 0.24f, new Vector2(0.10f, 0.05f), true);
+                    basketAt + Facing(basketAngle) * hangAt, Facing(basketAngle) * hangTilt, keepPlacement: true);
+
+                // The first builds had the text as a direct child of the counter: it is moved onto the tag once.
+                bool textKnown = parts.TryGetValue("counter.tag.text", out var oldText) && oldText != null &&
+                    oldText.transform.parent == tagBoard.transform;
+                var tag = TextPart(tagBoard.transform, "counter.tag.text", "Fresh Tag Text");
+                if (!textKnown)
+                {
+                    SetLocal(tag.transform, new Vector3(0f, -0.036f, -0.002f), Quaternion.identity);
+                    StyleText(tag, art.ChalkFont, art.InkText, config.signInk, 0.2f, new Vector2(0.095f, 0.04f), true);
+                }
                 SetText(tag, "Fresh today");
                 freshTag.Clear();
                 freshTag.Add(tagBoard.gameObject);
                 freshTag.Add(tag.gameObject);
+            }
+
+            // A thin twine cylinder between two points (kit-local coordinates).
+            static void TwineSegment(MenuMeshKit kit, Vector3 from, Vector3 to)
+            {
+                var delta = to - from;
+                kit.Cylinder(from, 0.0024f, 0.0024f, delta.magnitude, 4, Quaternion.FromToRotation(Vector3.up, delta.normalized),
+                    capBottom: false, capTop: false);
             }
 
             readonly List<GameObject> freshTag = new();
@@ -1219,29 +1252,71 @@ namespace FarmSide.Menu
                 var subtitleInitial = props != null && props.InitialSubtitle.IsSet && !props.ShowsInitialLayout ? props.InitialSubtitle : Capture(subtitle);
                 titleInitial.color = config.chalk;
                 subtitleInitial.color = config.chalk;
+                // Initial keeps the chalk look; remembered so Apply can switch back after a Revealed preview.
+                titleInitial.font = subtitleInitial.font = art.ChalkFont;
+                titleInitial.material = subtitleInitial.material = art.ChalkText;
 
-                // Revealed: FarmSide one row below, larger, warm yellow chalk; the tribute one row below that.
+                // Revealed: FarmSide on the row below the crossed-out title, larger, in the candy-sticker look
+                // (Fredoka, pink gradient, white outline, magenta shadow); the tribute one row below that.
+                // Without the Fredoka assets (menu "Build Fredoka Title Font" not run yet) it stays warm yellow chalk.
+                var candyFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(MenuFredokaTitleTools.TitleFontPath);
+                var candyMaterial = AssetDatabase.LoadAssetAtPath<Material>(MenuFredokaTitleTools.TitleMaterialPath);
+                var tributeFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(MenuFredokaTitleTools.SubtitleFontPath);
+                var tributeMaterial = AssetDatabase.LoadAssetAtPath<Material>(MenuFredokaTitleTools.SubtitleMaterialPath);
+                bool candy = candyFont != null && candyMaterial != null;
+                bool tribute = tributeFont != null && tributeMaterial != null;
+                if (!candy || !tribute)
+                    Debug.LogWarning("[Menu M7] The Fredoka title assets are missing: run FarmSide/Tools/Build/Menu/Build Fredoka Title Font, then rebuild. " +
+                        "Revealed keeps the chalk title until then.", config);
+
                 float titleSize = titleInitial.size * config.revealedTitleScale;
+                var titleFace = candy ? candyFont : art.ChalkFont;
+                var tributeFace = tribute ? tributeFont : art.ChalkFont;
+                // One row = half of each line's height, so the rows touch like consecutive lines of text (plus room for the outline).
+                float titleDrop = candy ? RowPitch(art.ChalkFont, titleInitial.size, titleFace, titleSize) : RevealedTitleDrop;
+                float tributeDrop = candy || tribute ? RowPitch(titleFace, titleSize, tributeFace, config.revealedSubtitleSize) : RevealedSubtitleDrop;
+                Debug.Log($"[Menu M7] Revealed rows: FarmSide {titleDrop:F3} m below the crossed-out title (the old fixed drop was {RevealedTitleDrop:F3}), " +
+                    $"tribute {tributeDrop:F3} m below FarmSide (old {RevealedSubtitleDrop:F3}).", config);
+
                 var titleRevealed = new MenuRevealedProps.TextLayout
                 {
-                    position = titleInitial.position + Vector3.down * RevealedTitleDrop,
+                    position = titleInitial.position + Vector3.down * titleDrop,
                     size = titleSize,
-                    color = config.revealedTitleColor,
+                    color = candy ? Color.white : config.revealedTitleColor,
                     box = new Vector2(0.72f, titleInitial.box.y * config.revealedTitleScale),
+                    font = titleFace,
+                    material = candy ? candyMaterial : art.ChalkText,
+                    gradient = candy,
+                    gradientTop = config.revealedGradientTop,
+                    gradientBottom = config.revealedGradientBottom,
+                    candy = candy,
                 };
                 var subtitleRevealed = new MenuRevealedProps.TextLayout
                 {
-                    position = titleRevealed.position + Vector3.down * RevealedSubtitleDrop,
+                    position = titleRevealed.position + Vector3.down * tributeDrop,
                     size = config.revealedSubtitleSize,
-                    color = config.chalk,
+                    color = tribute ? Color.white : config.chalk,
                     box = new Vector2(0.60f, 0.05f),
+                    font = tributeFace,
+                    material = tribute ? tributeMaterial : art.ChalkText,
                 };
+                // Hand-tuned Revealed rows survive a rebuild: once this builder has written them (the font is set), they are kept.
+                if (props != null && props.RevealedTitle.IsSet && props.RevealedTitle.font != null && props.RevealedTitle.candy == candy)
+                {
+                    titleRevealed = props.RevealedTitle;
+                    subtitleRevealed = props.RevealedSubtitle;
+                    Debug.Log("[Menu M7] Kept the existing Revealed title rows (edit MenuRevealedProps in the Inspector; clear its Revealed Title font to recompute).", config);
+                }
 
-                // The wiped-out "Sunshine Farm" stays in the original title row, pale and smeared sideways.
+                // The wiped-out "Sunshine Farm" stays in the original title row, pale, with a chalk slash through it.
                 var erased = TextPart(homeFace, "home.title.erased", "Erased Title");
                 SetLocal(erased.transform, titleInitial.position + new Vector3(0f, 0f, 0.0006f), Quaternion.identity);
                 StyleText(erased, art.ChalkFont, art.ChalkText, config.erasedTitleColor, titleInitial.size, titleInitial.box, true);
                 SetText(erased, config.initialTitle);
+                float erasedWidth = Mathf.Clamp(TextWidth(art.ChalkFont, config.initialTitle, titleInitial.size) * 1.14f, 0.3f, titleInitial.box.x);
+                var strike = MeshPart(homeFace, "home.revealed.strike", "Erased Title Slash",
+                    SaveQuad("M7_ChalkStrikeQuad", new Vector2(erasedWidth, erasedWidth * 0.25f)), art.StrikeMat, false,
+                    titleInitial.position + new Vector3(0f, 0f, 0.0003f), Quaternion.identity, keepPlacement: true);
 
                 var smudgeAt = new Vector2(titleInitial.position.x, titleInitial.position.y);
                 var chalk = MeshPart(homeFace, "home.revealed.chalk", "Revealed Chalk", SaveDoodles("M7_RevealedChalk", new[]
@@ -1250,6 +1325,38 @@ namespace FarmSide.Menu
                     (MenuM7Art.Doodle.Flower, new Vector2(0.415f, 0.09f), new Vector2(0.07f, 0.07f), new Rect(0f, 0f, 1f, 1f)),
                     (MenuM7Art.Doodle.Circle, new Vector2(0.30f, -0.205f), new Vector2(0.21f, 0.20f), new Rect(0f, 0f, 1f, 1f)),
                 }), art.DoodleMat, false, new Vector3(0f, 0f, 0.0008f));
+
+                // Two or three slowly twinkling stars around FarmSide (Revealed only; hand-tuned ones are kept).
+                var stars = new List<GameObject>();
+                var starQuad = SaveQuad("M7_TitleStarQuad", Vector2.one);
+                var starSpots = new[]
+                {
+                    (offset: new Vector2(0.335f, 0.035f), size: 0.055f, phase: 0.0f, period: 2.8f),
+                    (offset: new Vector2(-0.340f, -0.020f), size: 0.040f, phase: 1.1f, period: 3.3f),
+                    (offset: new Vector2(0.290f, -0.050f), size: 0.030f, phase: 2.0f, period: 2.4f),
+                };
+                for (int i = 0; i < starSpots.Length; i++)
+                {
+                    var spot = starSpots[i];
+                    string starId = $"home.revealed.star.{i}";
+                    bool known = parts.TryGetValue(starId, out var oldStar) && oldStar != null;
+                    var star = MeshPart(homeFace, starId, $"Title Star {i + 1}", starQuad, art.StarMat, false,
+                        titleRevealed.position + new Vector3(spot.offset.x, spot.offset.y, -0.001f), Quaternion.identity, keepPlacement: true);
+                    if (!known)
+                    {
+                        Undo.RecordObject(star.transform, M7Undo);
+                        star.transform.localScale = Vector3.one * spot.size;
+                    }
+                    var sparkle = star.GetComponent<MenuTitleSparkle>();
+                    if (sparkle == null)
+                    {
+                        sparkle = Undo.AddComponent<MenuTitleSparkle>(star.gameObject);
+                        Undo.RecordObject(sparkle, M7Undo);
+                        sparkle.phase = spot.phase;
+                        sparkle.period = spot.period;
+                    }
+                    stars.Add(star.gameObject);
+                }
 
                 // The second teacup: there is always a cup waiting for someone.
                 var cupAt = Polar(49f, 0.88f);
@@ -1263,7 +1370,7 @@ namespace FarmSide.Menu
                     cup = MeshPart(counter, "counter.teacup2", "Second Teacup", SaveMesh("M7_Teacup", kit), art.Props, false, cupAt, Facing(49f)).gameObject;
                 }
 
-                var revealedOnly = new[] { erased.gameObject, chalk.gameObject, cup };
+                var revealedOnly = new[] { erased.gameObject, chalk.gameObject, strike.gameObject, cup }.Concat(stars).ToArray();
                 foreach (var item in revealedOnly) SetActive(item, false);
                 if (props == null) props = Undo.AddComponent<MenuRevealedProps>(stand.gameObject);
                 Undo.RecordObject(props, M7Undo);
@@ -1287,6 +1394,36 @@ namespace FarmSide.Menu
                     color = text.color,
                     box = text.rectTransform.sizeDelta,
                 };
+            }
+
+            // Height of one line of the font at this size (TextMeshPro: 0.1 world units per point at scale 1).
+            static float LineHeight(TMP_FontAsset font, float size) =>
+                font == null || font.faceInfo.pointSize <= 0 ? 0f : (font.faceInfo.ascentLine - font.faceInfo.descentLine) * size / font.faceInfo.pointSize * font.faceInfo.scale * 0.1f;
+
+            static float RowPitch(TMP_FontAsset upper, float upperSize, TMP_FontAsset lower, float lowerSize) =>
+                0.5f * (LineHeight(upper, upperSize) + LineHeight(lower, lowerSize)) + 0.008f;
+
+            static float TextWidth(TMP_FontAsset font, string text, float size)
+            {
+                if (font == null || font.faceInfo.pointSize <= 0) return 0.4f;
+                float scale = size / font.faceInfo.pointSize * font.faceInfo.scale * 0.1f, width = 0f;
+                foreach (char c in text)
+                    if (font.characterLookupTable.TryGetValue(c, out var character) && character.glyph != null)
+                        width += character.glyph.metrics.horizontalAdvance * character.glyph.scale * scale;
+                return width;
+            }
+
+            // One camera-facing (-Z) quad centred on the origin, stored as an asset.
+            static Mesh SaveQuad(string name, Vector2 size)
+            {
+                var mesh = new Mesh();
+                float hx = size.x * 0.5f, hy = size.y * 0.5f;
+                mesh.SetVertices(new List<Vector3> { new(-hx, -hy, 0f), new(-hx, hy, 0f), new(hx, hy, 0f), new(hx, -hy, 0f) });
+                mesh.SetUVs(0, new List<Vector2> { new(0f, 0f), new(0f, 1f), new(1f, 1f), new(1f, 0f) });
+                mesh.SetTriangles(new[] { 0, 1, 2, 0, 2, 3 }, 0);
+                mesh.SetNormals(new List<Vector3> { Vector3.back, Vector3.back, Vector3.back, Vector3.back });
+                mesh.RecalculateBounds();
+                return StoreMesh(name, mesh);
             }
 
             void ConfigureKuriNightFill(MenuKuriPresenter kuri)

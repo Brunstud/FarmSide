@@ -73,6 +73,7 @@ namespace FarmSide.Story.Runtime
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         bool fast;
+        DeskSide.Avatar.LipSyncDriver lipSync;
         bool savedFlowing;
         float savedSpeed;
         GUIStyle style, header;
@@ -239,6 +240,12 @@ namespace FarmSide.Story.Runtime
                       .Append(" · player ").Append(float.IsInfinity(d) ? "-" : d.ToString("0.0") + " m");
                     if (actor.CurrentActivity != null) sb.Append(" · act ").Append(actor.CurrentActivity);
                     sb.Append('\n');
+                    // Patch J: global lead wait distance and the one in force for the running lead step.
+                    sb.Append("Lead wait: global ").Append(actor is ILeadTuningActor lt ? lt.LeadWaitDistance.ToString("0.0") : "-").Append(" m");
+                    if (step is FarmSide.Story.Steps.LeadStep leadStep)
+                        sb.Append(" · this lead ").Append(leadStep.EffectiveWait(actor).ToString("0.0")).Append(" m")
+                          .Append(leadStep.HasWaitOverride ? " (wait=)" : " (default)");
+                    sb.Append('\n');
                 }
                 GUILayout.Label(sb.ToString(), style);
 
@@ -318,6 +325,18 @@ namespace FarmSide.Story.Runtime
                     if (r.BufferedSignalCount > 0) sb.Append("\n      <color=#fc6>buffered signals: ").Append(r.BufferedSignalCount).Append("</color>");
                 }
                 sb.Append('\n');
+            }
+
+            // H: voice — current line, clip length, subtitle speed, mouth opening, pacing multiplier.
+            var lp = d.actor != null ? d.actor.linePlayer : null;
+            if (lp != null)
+            {
+                if (lipSync == null && d.actor != null) lipSync = d.actor.GetComponentInChildren<DeskSide.Avatar.LipSyncDriver>(true);
+                float mouth = lipSync != null ? Mathf.Max(lipSync.GetWeight(0), lipSync.GetWeight(4)) : 0f;
+                sb.Append("Voice: ").Append(lp.IsPlaying ? "<b>" + lp.CurrentLineId + "</b>" : "<color=#888>idle</color>")
+                  .Append("  clip ").Append(lp.CurrentAudioSeconds.ToString("0.0")).Append(" s  subs ")
+                  .Append(lp.CurrentCharsPerSecond.ToString("0.0")).Append(" c/s  mouth ").Append(mouth.ToString("0.00"))
+                  .Append("  pace x").Append(DialoguePacing.Current.speed.ToString("0.0#")).Append('\n');
             }
 
             // P3a: clock rules
@@ -442,7 +461,7 @@ namespace FarmSide.Story.Runtime
             sb.Append("\nSocial: ").Append(d.Social.Describe());
         }
 
-        /// <summary>D3-C: danger tea stage and the 30 s offer countdown, did.alarm / did.chase1_done, pending Chase 1 restart.</summary>
+        /// <summary>D3-C: danger tea stage and the 10 s offer countdown, did.alarm / did.chase1_done, pending Chase 1 restart.</summary>
         void AppendMainLine(NpcDirector d)
         {
             if (d.MainLine == null) return;

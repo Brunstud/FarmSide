@@ -363,7 +363,7 @@ namespace FarmSide.Story.Tests
             Assert.AreEqual(21f, est.StartHour);
             Assert.AreEqual(StoryClock.FlowMinutesPerSecond, est.MinutesPerSecond, 1e-4f);
             Assert.AreEqual(3f, est.UntilHour, 1e-4f);
-            Assert.AreEqual(39, est.Words);
+            Assert.AreEqual(34, est.Words);   // I-A: the stargazing talk was compressed (39 -> 34 words)
             Assert.AreEqual(est.Seconds > TalkEstimate.WarnSeconds, est.TooLong);
             // Content warning, not a failure: the lines / pauses are the author's to shorten.
             if (est.TooLong)

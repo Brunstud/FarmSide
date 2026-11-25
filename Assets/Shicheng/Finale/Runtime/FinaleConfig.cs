@@ -21,6 +21,10 @@ namespace FarmSide.Finale
         [Header("Ending B presentation")]
         public GameObject endingBSet;
         public AudioClip sealDoorClose, sealHammer, sealTape, sealFinalHit;
+        [Tooltip("Session E: full-screen Ending B credits (FarmSide/Tools/Build/Finale/Setup Ending B Credits Rig).")]
+        public EndingBCreditsRig endingBCreditsRig;
+        [Tooltip("Session E: seconds the sealed door stays in view after the last sealing sound, before the cut to black.")]
+        [Min(0f)] public float endingBSealHold = 1f;
 
         /// <summary>Hard limit of robots alive at once (Finale.md M7.3 totalCap = 12).</summary>
         public const int RobotLimit = 12;
@@ -557,6 +561,25 @@ namespace FarmSide.Finale
         [Range(0f, 0.006f)] public float wristBandMargin = 0.002f;
         [Tooltip("Cancel the XR rig scale (1 / the controller's lossy scale) so the band keeps its size in metres.")]
         public bool wristCompensateRigScale = true;
+
+        // V0.2 B11: the name must be easy to see when it changes after a death. New fields: an existing FinaleConfig asset takes
+        // these defaults (a field that is missing in the asset keeps its initializer), tune them in the Inspector.
+        [Header("Wrist name highlight (V0.2 B11, player only)")]
+        [Tooltip("Size of the name line relative to the R2-P1 layout (height and width; the plate grows with it). 1 = the old size.")]
+        [Range(1f, 2.5f)] public float wristNameScale = 1.4f;
+        [Tooltip("Colour of the name (the dial keeps wristTagTextColor). Warm amber: readable on the near-black plate, not white, not red.")]
+        public Color wristNameColor = new Color32(0xFF, 0xC9, 0x4A, 0xFF);
+        [Tooltip("Outline of the name (TMP outline; 0 = none).")]
+        public Color wristNameOutlineColor = new Color32(0x3A, 0x22, 0x00, 0xFF);
+        [Range(0f, 0.5f)] public float wristNameOutlineWidth = 0.18f;
+        [Tooltip("Soft glow behind the name, only when the text shader has a glow (the default mobile SDF shader has not; then the outline and the pulse carry it). 0 = off.")]
+        [Range(0f, 1f)] public float wristNameGlow = 0.25f;
+        [Tooltip("When the name changes after a death (after the scramble): seconds of colour flash + size pulse. 0 = no highlight.")]
+        [Min(0f)] public float wristNamePulseSeconds = 1.5f;
+        [Tooltip("Peak size of the pulse relative to the name.")]
+        [Range(1f, 1.6f)] public float wristNamePulseScale = 1.15f;
+        [Tooltip("Colour the name flashes to during the pulse (a brighter amber, not pure white).")]
+        public Color wristNameFlashColor = new Color32(0xFF, 0xEC, 0xB0, 0xFF);
 
         [Header("Robot tags (not lit; readable under the flashlight within ~3 m)")]
         public float robotTagFontSize = 0.16f;

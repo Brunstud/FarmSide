@@ -52,6 +52,10 @@ namespace FarmSide.Story
         public float followDistance = 3.0f;
         [Tooltip("Extra distance (m) beyond the stop clip before she starts walking again (replaces NPCMotor.restartMargin while following).")]
         public float followResumeMargin = 0.75f;
+        [Tooltip("lead 领路时玩家落后超过这个距离她就停下等，不是 follow 的 3 m；单条 lead 的 wait= 优先 " +
+                 "(Patch J; global default for 'lead', a script's wait= wins).")]
+        [Min(1f)]
+        public float leadWaitDistance = 5.0f;
     }
 
     /// <summary>Pure movement logic (no scene dependency), unit-tested by M1LiteMoveTests.</summary>

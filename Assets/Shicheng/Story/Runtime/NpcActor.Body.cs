@@ -255,6 +255,8 @@ namespace FarmSide.Story.Runtime
             if (go == null) go = GameObject.Find(prop);
             if (go == null) return false;
             Attach(go, entry != null ? entry.id : prop, hand, spawned, entry);
+            // G: the danger tea uses the scene's one TeaCup (Yunfan's Kitchen.prefab): show it full while she holds it
+            if (entry != null && entry.id == DangerousTeaCup.ItemId) TeammateBridge.SetCupFull(go, true);
             return true;
         }
 
@@ -295,7 +297,10 @@ namespace FarmSide.Story.Runtime
                 if (i.enabled) { i.enabled = false; h.Interactables.Add(i); }
             go.transform.SetParent(point, true);
             if (entry != null)
-                go.transform.SetLocalPositionAndRotation(entry.holdPosition, Quaternion.Euler(entry.holdEuler));
+            {
+                entry.HoldPose(hand, out var position, out var rotation);   // V0.2 B04: per-hand offsets (left = mirrored until tuned)
+                go.transform.SetLocalPositionAndRotation(position, rotation);
+            }
             else
                 go.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
             held[hand] = h;
@@ -313,7 +318,14 @@ namespace FarmSide.Story.Runtime
             }
             else
             {
+                // V0.2 B07: a danger cup that is set down is an ordinary scene cup again (not armed, not grabbable as tea)
+                var danger = h.Go.GetComponent<DangerousTeaCup>();
+                if (danger != null && danger.Armed) danger.Arm(false);
                 h.Go.transform.SetParent(h.OldParent, true);
+                // G: a scene item (the one TeaCup) is set down upright on what is below her hand, not dropped; the tea is
+                // drunk / poured away (empty again, so it can be filled for the next time)
+                SettleOnSurface(h.Go);
+                if (h.Id == DangerousTeaCup.ItemId) TeammateBridge.SetCupFull(h.Go, false);
                 foreach (var c in h.Colliders) if (c != null) c.enabled = true;
                 foreach (var i in h.Interactables) if (i != null) i.enabled = true;
                 if (h.Body != null)
@@ -324,6 +336,51 @@ namespace FarmSide.Story.Runtime
             }
             StoryLog.Info($"[Story] {name}: lets go of '{h.Id}'.");
             return true;
+        }
+
+        /// <summary>
+        /// V0.2 B07: set the item in that hand down where she stands now: straight down from her hand onto the floor / table
+        /// (upright, yaw kept), colliders / interactables / Rigidbody back to their state before "hold", a danger cup disarmed
+        /// and emptied. A spawned prop (knife, placeholder cup) is removed instead. Same as <see cref="Release"/> (which does
+        /// exactly this); returns the placed object (null when nothing was held or it was removed).
+        /// </summary>
+        public GameObject PlaceHeldProp(NpcHand hand)
+        {
+            if (!held.TryGetValue(hand, out var h) || h.Go == null) { held.Remove(hand); return null; }
+            var go = h.Spawned ? null : h.Go;
+            Release(hand);
+            if (go != null) StoryLog.Info($"[Story] {name}: set '{h.Id}' down at {go.transform.position.ToString("F2")}.");
+            return go;
+        }
+
+        /// <summary>
+        /// G: put a released scene item upright (yaw kept) on the nearest surface up to 2.5 m below it (her body and the item
+        /// itself ignored), its lowest renderer point on the surface. Nothing found = it stays where it is.
+        /// </summary>
+        void SettleOnSurface(GameObject go)
+        {
+            if (go == null) return;
+            var t = go.transform;
+            t.rotation = Quaternion.Euler(0f, t.eulerAngles.y, 0f);
+            Vector3 origin = t.position + Vector3.up * 0.05f;
+            float best = float.MaxValue;
+            float surfaceY = 0f;
+            foreach (var hit in Physics.RaycastAll(origin, Vector3.down, 2.5f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (hit.collider == null || hit.collider.transform.IsChildOf(t) || hit.collider.transform.IsChildOf(transform)) continue;
+                if (hit.distance < best) { best = hit.distance; surfaceY = hit.point.y; }
+            }
+            if (best == float.MaxValue) return;
+            bool any = false;
+            Bounds bounds = default;
+            foreach (var r in go.GetComponentsInChildren<Renderer>())
+            {
+                if (r == null || !r.enabled || !r.gameObject.activeInHierarchy) continue;
+                if (!any) { bounds = r.bounds; any = true; }
+                else bounds.Encapsulate(r.bounds);
+            }
+            float pivotAboveBottom = any ? t.position.y - bounds.min.y : 0f;
+            t.position = new Vector3(t.position.x, surfaceY + pivotAboveBottom + 0.005f, t.position.z);
         }
 
         // ------------------------------------------------------------------ receive

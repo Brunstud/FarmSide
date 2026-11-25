@@ -70,6 +70,15 @@ task react_caught priority=reaction interrupt=story cooldown=20 on=story:caught
   say L_r_caught
 end
 
+# 6b. V0.2 B04: the player clicked her (KuriClickTarget raises npc:click; during the tea offer a click is the tea instead).
+#     Non-verbal acknowledgement only: she turns to the player and looks at them. A story task that owns her body (free time,
+#     Day 2 chopping, the tea, a chase) takes npc:click itself, so this ordinary reaction never interrupts one.
+task react_click priority=reaction cooldown=4 on=npc:click
+  face player
+  look player
+  wait 1.5
+end
+
 # 7. Someone tampered with a door.
 task react_door priority=reaction cooldown=60 when door_tampered
   face player
@@ -108,6 +117,10 @@ task react_good_morning priority=reaction interrupt=story cooldown=60 on=player_
     face player
     look player
     wait 1.5
+    # B10: eyes are open now (the eye fade-in is 1.2 s after player_awake). The player's inner voice comes first, her greeting after it.
+    # wake.after_death is only set by a Tea death, so ordinary mornings and Chase 1 deaths never get this line.
+    think L_d3_wake_dream "…Was that a dream? What time is it…"   # 心声：……是梦吗？现在几点了…… tone: quiet, a little dazed
+    wait 0.6
     say L_r_morning_after "[joy]Good morning, Sunshine." tone="warm, perfectly calm"   # 早上好，Sunshine。
     set wake.after_death false
   else
@@ -196,7 +209,7 @@ end
 # no body. Day 2 afternoon (free time d2_afternoon) she rests in there: a different thought, and a player who stays in
 # for 3 s is gently walked out (study_walk_out); the free time then goes on.
 
-task react_study_private priority=reaction interrupt=story cooldown=60 on=enter:study when !mode.free and !d2.fireside_done and free.active != "d2_afternoon"
+task react_study_private priority=reaction interrupt=story cooldown=60 on=enter:study when !mode.free and !d2.fireside_done and !d2.study_blocked and free.active != "d2_afternoon"
   think L_r_think_study_private "Walking into someone else's room doesn't feel right."   # 心声：随便进别人的房间，好像不太好。
 end
 

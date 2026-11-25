@@ -311,6 +311,7 @@ namespace FarmSide.Story.Runtime
             if (config == null) Debug.LogWarning("[Story] NpcDirector: no NpcStatsConfig assigned, using defaults.", this);
             // D3-A (D-02): the one flow speed (free_time, stargazing, clock flow, Day 3+ free mode).
             if (Settings.freeClockMinPerSec > 0f) StoryClock.FlowMinutesPerSecond = Settings.freeClockMinPerSec;
+            DialoguePacing.Current = Settings.dialoguePacing ?? new DialoguePacing();
 
             // Scripts, lines, routine tables, rewards
             var content = BuildContent(false);
@@ -425,9 +426,27 @@ namespace FarmSide.Story.Runtime
             Clock.ControlClock = false;
             Core.AutoRunStory = false;
             actor.SetPostEndingControl();
+            SleepBlocked = false;   // Session E: nothing of the tea / chase sleep block survives into the Ending B life
             StoryBus.Signal += OnSignal;
             GameClock.OnHourPassed += OnHourPassed;
             enabled = true;
+        }
+
+        /// <summary>
+        /// Session E: Ending B wakes up "the next morning" (MenuSceneFlow put the clock at 08:30 while black). The day service
+        /// lost track while the director was retired (the jump may or may not have crossed 08:00 from its point of view), so
+        /// the day is set explicitly to day + 1 and announced once (day_tick:&lt;n&gt; for the teammates). Call after
+        /// <see cref="ResumeAfterEnding"/>.
+        /// </summary>
+        internal int BeginEndingBMorning()
+        {
+            if (Board == null) return 0;
+            Days.Resync();
+            int day = SleepRules.NextDay(Board);
+            Board.Set(SleepRules.DayKey, day);
+            ObserveDay();
+            Debug.Log($"[Finale] Ending B morning: day {day} ({(GameClock.I != null ? StoryClock.Format(GameClock.I.hour) : "no clock")}).", this);
+            return day;
         }
 
         void OnDestroy()
@@ -535,12 +554,23 @@ namespace FarmSide.Story.Runtime
         {
             if (Board == null || GameClock.I == null) return;
             var sleep = GetComponent<SleepController>();
-            bool count = Phase == StatPhase.Free || (sleep != null && sleep.IsSleeping);
+            // G: Farm Life / Sandbox (Settled) count every 08:00 like Day 3+, so the teammates' day never stalls there.
+            // Session E: the Ending B Farm Life (phase EndingB) counts every 08:00 too: its clock keeps running.
+            bool count = Phase == StatPhase.Free || Phase == StatPhase.Settled || Phase == StatPhase.EndingB || (sleep != null && sleep.IsSleeping);
             int day = Days.Observe(GameClock.I.hour, Board.GetInt(SleepRules.DayKey, 1), count);
-            if (day <= 0) return;
-            Board.Set(SleepRules.DayKey, day);
-            Debug.Log($"[Story] day {day} begins ({StoryClock.Format(GameClock.I.hour)}).", this);
-            StorySignalLog.RaiseSystem(DayService.SignalPrefix + day);
+            if (day > 0)
+            {
+                Board.Set(SleepRules.DayKey, day);
+                Debug.Log($"[Story] day {day} begins ({StoryClock.Format(GameClock.I.hour)}).", this);
+                Days.NoteAnnounced(day);
+                StorySignalLog.RaiseSystem(DayService.SignalPrefix + day);
+                return;
+            }
+            // G: the day moved without a tick (script fallback "set day", jump into a later beat, loaded save): tell the teammates once.
+            int behind = Days.Announce(Board.GetInt(SleepRules.DayKey, 1));
+            if (behind <= 0) return;
+            Debug.Log($"[Story] day {behind} announced to the teammates (the day changed without passing 08:00 here).", this);
+            StorySignalLog.RaiseSystem(DayService.SignalPrefix + behind);
         }
 
         /// <summary>D3-A (D-02): entering the Day 3+ free mode starts the shared flow (freeClockMinPerSec).</summary>
@@ -857,6 +887,7 @@ namespace FarmSide.Story.Runtime
             bool speaking = actor.IsSpeakingNow || (actor.linePlayer != null && actor.linePlayer.IsPlaying);
             Face.Tick(State, speaking, Time.time);
 
+            if (Settings.dialoguePacing != null) DialoguePacing.Current = Settings.dialoguePacing;   // H: live Inspector edits
             Core.Bedtime.DrowsySeconds = Settings.bedtimeDrowsySeconds;   // R2-P1: tunable in NpcStatsConfig > Bedtime
             Core.Bedtime.SleepSeconds = Settings.bedtimeSleepSeconds;
             Core.AutoRunStory = autoRunStory && (!managedFarmSession || farmStoryStarted);

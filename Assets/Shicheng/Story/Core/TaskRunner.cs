@@ -109,6 +109,18 @@ namespace FarmSide.Story
         public INpcActor Actor => ctx.Actor;
         public Blackboard Board => ctx.Board;
 
+        /// <summary>
+        /// I-A: ids of the "lead ... chat=" lines already spoken during this task run. It lives here (not in the lead step) so a
+        /// line is not repeated after a pause / resume (the step is re-entered) or by the next leg of the same walk (each leg
+        /// is its own lead step with the same chat prefix). Cleared by <see cref="Start"/>.
+        /// </summary>
+        public readonly HashSet<string> LeadChatPlayed = new HashSet<string>(StringComparer.Ordinal);
+
+        /// <summary>K-B: teach steps already passed by an earlier step's merged praise (see TeachStep). Cleared by <see cref="Start"/>.</summary>
+        public readonly HashSet<Step> TeachSkip = new HashSet<Step>();
+        /// <summary>K-B: teach steps whose intro was said during this run, so a pause / resume does not say it again. Cleared by <see cref="Start"/>.</summary>
+        public readonly HashSet<Step> TeachIntroDone = new HashSet<Step>();
+
         /// <summary>Signals emitted by the script (emit / unlock / hint). The Runtime forwards them to GameEvents.</summary>
         public event Action<string> Emitted;
         /// <summary>Raised when a run ends: Finished (normally) or Aborted.</summary>
@@ -146,6 +158,9 @@ namespace FarmSide.Story
             stack.Clear();
             pendingSignals.Clear();
             ClearBuffer();
+            LeadChatPlayed.Clear();
+            TeachSkip.Clear();
+            TeachIntroDone.Clear();
             stack.Add(new Frame { Task = task, Index = 0 });
             Task = task;
             State = RunnerState.Running;

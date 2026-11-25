@@ -28,9 +28,13 @@ namespace FarmSide.Story
         [Tooltip("Horizontal distance to the player's head (m).")]
         public float catchDistance = 1f;
         [Tooltip("Continuous seconds within catchDistance with a clear line before she catches the player.")]
-        public float catchHoldSeconds = 0.4f;
-        [Tooltip("Seconds of the stab before DeathCoordinator.Die (the stab plays first).")]
-        public float caughtDelay = 1.2f;
+        public float catchHoldSeconds = 0.15f;
+        [Tooltip("Seconds of the stab before DeathCoordinator.Die: about when the knife lands in the Stabbing clip (80 frames ≈ 2.7 s; the exact hit frame is not measured yet).")]
+        public float caughtDelay = 0.6f;
+        [Tooltip("V0.2 B06: no catch when the player's feet are more than this far above / below hers (m): never through a floor.")]
+        public float catchMaxHeight = 1.2f;
+        [Tooltip("V0.2 B06: no catch unless the NavMesh path to the player is at most catchDistance x this (no path = no catch): never through a wall.")]
+        public float catchPathFactor = 1.6f;
         [Tooltip("Stop distance of the chase walk toward the player (m). Keep it below catchDistance.")]
         public float approachStop = 0.6f;
 
@@ -61,10 +65,10 @@ namespace FarmSide.Story
         [Header("Gait (D-08): Anxiety tiers 0-33 / 34-66 / 67-99 / 100")]
         [Tooltip("Lowest Anxiety of tiers 2, 3 and 4.")]
         public float[] anxietyTierFrom = { 34f, 67f, 100f };
-        [Tooltip("Target speed per tier as a share of playerRefSpeed. Tiers 1-3 jog, tier 4 runs.")]
+        [Tooltip("Target speed (m/s) per tier = this share of playerRefSpeed (not the Animator rate; ChaseSpeedTuner derives that, clamped 0.6-1.6). Tiers 1-3 jog, tier 4 runs. Patrol jogs too (B09).")]
         public float[] tierSpeedRatio = { 0.75f, 0.85f, 0.95f, 1.10f };
-        [Tooltip("The player's continuous XR move speed (m/s). Calibrate with the measured speed in F1.")]
-        public float playerRefSpeed = 2.0f;
+        [Tooltip("The player's continuous XR move speed (m/s). Reference value 2 m/s (tuned by hand in the NpcStatsConfig asset); calibrate with the measured speed in F1.")]
+        public float playerRefSpeed = 2f;
         [Tooltip("Start estimate of the Jog clip's speed at playback 1 (m/s); refined while she jogs.")]
         public float jogClipSpeed = 2.6f;
         [Tooltip("Start estimate of the Run clip's speed at playback 1 (m/s); refined while she runs.")]

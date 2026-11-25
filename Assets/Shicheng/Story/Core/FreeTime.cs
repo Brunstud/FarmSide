@@ -228,8 +228,8 @@ namespace FarmSide.Story.Steps
                 gaitSaved = true;
                 savedGait = body.Gait;
                 savedSpeed = body.GaitSpeed;
-                // TODO jog: NpcGait.Jog once it exists (R1-A #010); walk until then.
-                if (body.Gait != NpcGait.Walk) body.SetGait(NpcGait.Walk, body.GaitSpeed);
+                // P1-05: actively looking for the player = Jog (the motor warns once and falls back if it has no Jog state).
+                if (body.Gait != NpcGait.Jog) body.SetGait(NpcGait.Jog, -1f);
             }
             Stop = ResolveStop(c.Actor, requested);
             c.Actor.Approach(TargetNames.Player, Stop);

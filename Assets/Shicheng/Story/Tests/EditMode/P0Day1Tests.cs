@@ -15,7 +15,7 @@ namespace FarmSide.Story.Tests
         static readonly string[] NavigationPoints =
         {
             "bedroom_door", "bed_side", "living_room", "fireplace", "farmhouse_door", "sheep_pen", "sheep_fence", "farm_junction", "farm_field", "stargaze_return",
-            "kitchen_stove", "kitchen_counter", "dining_table", "house_back", "stargazing_kuri", "cemetery", "study_room",
+            "kitchen_stove", "kitchen_counter", "dining_table", "house_back", "house_rear_right", "house_rear_left", "stargazing_kuri", "cemetery", "study_room",
             "knife_rack", "task_board_kuri", "basement_entrance", "maze_entrance", "maze_return_gate",
         };
 

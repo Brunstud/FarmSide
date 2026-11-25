@@ -17,8 +17,11 @@ namespace FarmSide.Story.Runtime
     [DisallowMultipleComponent]
     [RequireComponent(typeof(NPCMotor))]
     public partial class NpcActor : MonoBehaviour, INpcActor, IGaitActor, ILeadActor, IInnerVoice, IWarpActor, IWaypointActor,
-        ITalkDistanceActor, IPointQuery, IViaGoalActor, IDebugBodyActor
+        ITalkDistanceActor, IPointQuery, IViaGoalActor, IDebugBodyActor, ILeadTuningActor
     {
+        /// <summary>Patch J: global lead wait distance (NPCMotor.tuning.leadWaitDistance); 0 = field not initialised in an old instance.</summary>
+        public float LeadWaitDistance => motor != null ? motor.tuning.leadWaitDistance : 0f;
+
         [Header("Wiring (auto-filled from this GameObject when empty)")]
         public NPCMotor motor;
         public NPCGaze gaze;
@@ -35,24 +38,20 @@ namespace FarmSide.Story.Runtime
         public float arriveTolerance = 0.6f;
         [Tooltip("Not moving and not arrived for this long = stuck (reported as unreachable).")]
         public float stuckSeconds = 4f;
-        [Tooltip("After reaching a point, wait at most this long for the turn toward the point's forward.")]
+        [Tooltip("After reaching a point, wait at most this long for the turn toward the point's forward (capped by NpcStatsConfig > Dialogue Pacing > turnWait).")]
         public float faceSettleSeconds = 2.5f;
         [Tooltip("Re-plan interval (s) while approaching the (moving) player.")]
         public float approachRepath = 0.3f;
-
-        [Header("Lines")]
-        [Tooltip("Duration per character when there is no NpcLinePlayer (log-only fallback).")]
-        public float fallbackSecondsPerChar = 0.12f;
 
         [Header("Activity label")]
         public float labelHeight = 2.05f;
         [Tooltip("Activity name -> label text. Unknown names show the name itself.")]
         public List<ActivityName> activityNames = new List<ActivityName>
         {
-            new ActivityName("water", "浇水"), new ActivityName("cook", "做饭"), new ActivityName("sweep", "扫地"),
-            new ActivityName("feed", "喂食"), new ActivityName("harvest", "收获"), new ActivityName("eat", "吃饭"),
-            new ActivityName("sleep", "睡觉"), new ActivityName("read", "看书"), new ActivityName("wash", "洗衣"),
-            new ActivityName("rest", "休息"), new ActivityName("plant", "播种"), new ActivityName("clean", "打扫"),
+            new ActivityName("water", "Watering"), new ActivityName("cook", "Cooking"), new ActivityName("sweep", "Sweeping"),
+            new ActivityName("feed", "Feeding"), new ActivityName("harvest", "Harvesting"), new ActivityName("eat", "Eating"),
+            new ActivityName("sleep", "Sleeping"), new ActivityName("read", "Reading"), new ActivityName("wash", "Washing"),
+            new ActivityName("rest", "Resting"), new ActivityName("plant", "Planting"), new ActivityName("clean", "Cleaning"),
         };
 
         [Serializable]
@@ -292,7 +291,7 @@ namespace FarmSide.Story.Runtime
             switch (goal)
             {
                 case GoalKind.Point: ok = motor.GoTo(goalPoint, goalVia); break;
-                case GoalKind.Position: ok = motor.GoTo(goalPosition, goalStop, !goalMoving); break;
+                case GoalKind.Position: ok = goalMoving ? motor.GoToMoving(goalPosition, goalStop) : motor.GoTo(goalPosition, goalStop, true); break;
                 case GoalKind.Player:
                     if (!FindPlayer()) { status = MoveStatus.Unreachable; return; }
                     frontalIssued = approachFrontal > 0.01f && FrontalSpot(out frontalSpot);
@@ -345,7 +344,7 @@ namespace FarmSide.Story.Runtime
                 if (goal == GoalKind.Point && !FacingPoint())
                 {
                     if (reachedAt < 0f) reachedAt = Time.time;
-                    if (Time.time - reachedAt < faceSettleSeconds) { status = MoveStatus.Moving; return; }
+                    if (Time.time - reachedAt < Mathf.Min(faceSettleSeconds, DialoguePacing.Current.turnWait)) { status = MoveStatus.Moving; return; }
                 }
                 Arrive();
                 return;
@@ -472,6 +471,16 @@ namespace FarmSide.Story.Runtime
             lookTargetName = t != null ? target : null;
         }
 
+        /// <summary>Session E (Ending B cellar): look at any transform (e.g. a spot on the floor in front of her).</summary>
+        public void LookAt(Transform target)
+        {
+            ReleaseFollow("story look");
+            if (gaze == null) return;
+            if (target != null) gaze.LookAt(target);
+            else gaze.Clear();
+            lookTargetName = target != null ? target.name : null;
+        }
+
         // ------------------------------------------------------------------ speech
 
         public bool Say(string lineId, out int handle)
@@ -503,8 +512,8 @@ namespace FarmSide.Story.Runtime
             }
             else
             {
-                int chars = Mathf.Max(1, TagRegex.Replace(line.Text ?? "", "").Length);
-                fallbackSpeechEnd = Time.time + (clip != null ? clip.length : chars * fallbackSecondsPerChar);
+                string plain = TagRegex.Replace(line.Text ?? "", "");
+                fallbackSpeechEnd = Time.time + (clip != null ? clip.length + DialoguePacing.Current.AudioTail : DialoguePacing.Current.TextSeconds(plain));
             }
             return true;
         }
@@ -881,6 +890,60 @@ namespace FarmSide.Story.Runtime
         void RefreshLabel()
         {
             if (activityLabel != null && labelText != null && activityLabel.Visible) activityLabel.SetText(LabelWithHumming());
+        }
+
+        /// <summary>
+        /// V0.2 B06: cut straight into a base-layer state (no Any State trigger, so no Idle / Walk Stop in between).
+        /// The state's trigger is reset so it cannot fire again later. False when the controller has no such state.
+        /// </summary>
+        public bool CrossFadeState(string state, float seconds)
+        {
+            if (string.IsNullOrEmpty(state) || motor == null) return false;
+            var anim = motor.animator;
+            if (anim == null || anim.runtimeAnimatorController == null || !anim.isActiveAndEnabled) return false;
+            int full = Animator.StringToHash(anim.GetLayerName(0) + "." + state);
+            if (!anim.HasState(0, full)) return false;
+            foreach (var p in anim.parameters)
+                if (p.type == AnimatorControllerParameterType.Trigger && string.Equals(p.name, state, StringComparison.OrdinalIgnoreCase))
+                    anim.ResetTrigger(p.nameHash);
+            anim.CrossFadeInFixedTime(full, Mathf.Max(0f, seconds), 0);
+            return true;
+        }
+
+        /// <summary>V0.2 B04: the base layer is in (or blending into) this state.</summary>
+        public bool InAnimState(string state)
+        {
+            var anim = motor != null ? motor.animator : null;
+            if (anim == null || anim.runtimeAnimatorController == null || !anim.isActiveAndEnabled) return false;
+            int full = Animator.StringToHash(anim.GetLayerName(0) + "." + state);
+            if (anim.GetCurrentAnimatorStateInfo(0).fullPathHash == full) return true;
+            return anim.IsInTransition(0) && anim.GetNextAnimatorStateInfo(0).fullPathHash == full;
+        }
+
+        /// <summary>
+        /// V0.2 B04: end the held-out arm (ReachOut, holds its last frame) or a drink: back to Idle now, pending triggers
+        /// dropped. Nothing happens in any other state (walking ends ReachOut by itself through IsMoving).
+        /// </summary>
+        public void EndHoldOut()
+        {
+            var anim = motor != null ? motor.animator : null;
+            if (anim == null || anim.runtimeAnimatorController == null || !anim.isActiveAndEnabled) return;
+            foreach (var p in anim.parameters)
+                if (p.type == AnimatorControllerParameterType.Trigger && (p.name == "ReachOut" || p.name == "Drink")) anim.ResetTrigger(p.nameHash);
+            if (InAnimState("ReachOut") || InAnimState("Drinking")) CrossFadeState("Idle", 0.3f);
+        }
+
+        /// <summary>
+        /// Session E: back to Idle from any performance state (Cry, ReachOut, Drinking, Stab ...): every pending trigger is
+        /// dropped first so none of them fires later. False when the controller has no Idle state.
+        /// </summary>
+        public bool ReturnToIdle(float seconds)
+        {
+            var anim = motor != null ? motor.animator : null;
+            if (anim == null || anim.runtimeAnimatorController == null || !anim.isActiveAndEnabled) return false;
+            foreach (var p in anim.parameters)
+                if (p.type == AnimatorControllerParameterType.Trigger) anim.ResetTrigger(p.nameHash);
+            return CrossFadeState("Idle", seconds);
         }
 
         /// <summary>

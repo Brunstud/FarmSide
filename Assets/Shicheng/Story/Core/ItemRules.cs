@@ -28,9 +28,12 @@ namespace FarmSide.Story
                 foreach (var t in tags)
                     if (!string.IsNullOrEmpty(t) && string.Equals(t, tag, StringComparison.Ordinal)) return true;
             if (nameContains == null || names == null) return false;
+            bool first = true;
             foreach (var raw in names)
             {
                 string name = Normalize(raw);
+                bool own = first;
+                first = false;
                 if (name.Length == 0) continue;
                 bool excluded = false;
                 if (excludeContains != null)
@@ -39,6 +42,9 @@ namespace FarmSide.Story
                         string nx = Normalize(x);
                         if (nx.Length > 0 && name.Contains(nx)) { excluded = true; break; }
                     }
+                // G: an object whose OWN name is excluded never matches, not even through a parent's name
+                // (GateKey_StandIn under the parent "GateKey", OldDoorKeySpot under OldDoorKeyPedestal).
+                if (excluded && own) return false;
                 if (excluded) continue;
                 foreach (var fragment in nameContains)
                 {

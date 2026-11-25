@@ -11,9 +11,12 @@ using UnityEngine;
 /// baked, root XZ baked so a pose never slides).
 ///   Clips (found by name under Assets/Shicheng/Animations): "Sitting Idle" -> Sit (loop), "Laying Idle" -> Lie (loop),
 ///   "Stabbing" -> Stab (once), "Crying" -> Crying (loop).
-///   Triggers: Sit, Lie, Stab, Cry, Stand.
-///   Any State --Sit--> Sit, --Lie--> Lie, --Stab--> Stab, --Cry--> Crying (no transition to self);
-///   Sit / Lie / Crying --Stand--> Idle; Stab --exit time--> Idle.
+///   V0.2 B04 (Kuri is left-handed; the clips are left-hand versions): "Reaching Out" -> ReachOut (once, HOLDS ITS LAST FRAME:
+///   no exit time; it ends only when she walks: IsMoving -> Idle, or by script / NpcActor.EndHoldOut),
+///   "Drinking" -> Drinking (once, exit time -> Idle, IsMoving -> Idle).
+///   Triggers: Sit, Lie, Stab, Cry, Stand, ReachOut, Drink. DSL: "anim reachout", "anim drink", "anim stab", "anim cry", "pose sit".
+///   Any State --Sit--> Sit, --Lie--> Lie, --Stab--> Stab, --Cry--> Crying, --ReachOut--> ReachOut, --Drink--> Drinking
+///   (no transition to self); Sit / Lie / Crying --Stand--> Idle; Stab --exit time--> Idle.
 /// NpcActor drives Sit / Lie / Stand through "pose"; "anim stab" / "anim cry" fire Stab / Cry (P3 uses them).
 /// Idempotent (the pose transitions are rebuilt each time) and undoable in one step (clip reimports are not undone).
 /// Build Locomotion Animator calls <see cref="Apply"/> too.
@@ -27,6 +30,8 @@ public static class NPCPoseSetup
     {
         public string State, ClipName, Trigger;
         public bool Loop, ExitByStand;
+        /// <summary>V0.2 B04: also leave to Idle as soon as she walks (IsMoving); without exit time a non-loop clip holds its last frame.</summary>
+        public bool ExitOnMove, HoldLastFrame;
         public float EnterDuration;
     }
 
@@ -36,6 +41,8 @@ public static class NPCPoseSetup
         new PoseDef { State = "Lie", ClipName = "Laying Idle", Trigger = "Lie", Loop = true, ExitByStand = true, EnterDuration = 0.5f },
         new PoseDef { State = "Stab", ClipName = "Stabbing", Trigger = "Stab", Loop = false, ExitByStand = false, EnterDuration = 0.1f },
         new PoseDef { State = "Crying", ClipName = "Crying", Trigger = "Cry", Loop = true, ExitByStand = true, EnterDuration = 0.3f },
+        new PoseDef { State = "ReachOut", ClipName = "Reaching Out", Trigger = "ReachOut", Loop = false, ExitByStand = false, ExitOnMove = true, HoldLastFrame = true, EnterDuration = 0.25f },
+        new PoseDef { State = "Drinking", ClipName = "Drinking", Trigger = "Drink", Loop = false, ExitByStand = false, ExitOnMove = true, EnterDuration = 0.25f },
     };
 
     internal const string StandTrigger = "Stand";
@@ -131,10 +138,11 @@ public static class NPCPoseSetup
                 var exit = NPCSetup.Link(state, idle, 0.45f, null, null);
                 exit.AddCondition(AnimatorConditionMode.If, 0f, StandTrigger);
             }
-            else
+            else if (!def.HoldLastFrame)
             {
                 NPCSetup.Link(state, idle, 0.2f, 0.92f, null);
             }
+            if (def.ExitOnMove) NPCSetup.Link(state, idle, 0.2f, null, true);   // she starts walking: arm down, Idle hands over to the walk
             report.Add($"{def.State} = {Path.GetFileName(path)}");
         }
         return $"Poses: {string.Join("; ", report)}" + (added > 0 ? $" ({added} new state(s))" : "") + (missing > 0 ? $"; {missing} clip(s) missing" : "") + ".";

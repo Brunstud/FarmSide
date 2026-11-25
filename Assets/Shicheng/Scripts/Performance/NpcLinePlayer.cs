@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using DeskSide.Avatar;
 using DeskSide.Dialogue;
 using DeskSide.Voice;
+using FarmSide.Story;
 using KuriSubtitle;
 using UnityEngine;
 using UnityEngine.Events;
@@ -15,7 +16,8 @@ using UnityEngine.Events;
 /// The text uses the DeskSide tag protocol, e.g. "[joy][wave]你醒啦！[think]……你还记得自己的名字吗？"
 ///   emotion tags: [neutral][joy][fun][sad][angry][surprised][shy][think]
 ///   action tags:  [wave][nod][shake][bow][clap][think_pose]  (sent to onAction; hook them to the Animator later)
-/// Sentences are timed in proportion to their length over the clip duration (no clip = secondsPerChar each).
+/// Sentences are timed in proportion to their length over the clip duration; no clip = DialoguePacing (text speed, pauses).
+/// All pacing numbers live in DialoguePacing (NpcStatsConfig > Dialogue Pacing).
 ///
 /// Usage: GetComponent&lt;NpcLinePlayer&gt;().Play(clip, "[joy]text", "farm_001");
 /// Test: right-click the component header -> Play Test Line (in Play mode).
@@ -30,13 +32,9 @@ public class NpcLinePlayer : MonoBehaviour
              "where it was while the next one appears at a new spot facing the player.")]
     public SubtitlePlayer subtitlesAlt;
 
-    [Header("Timing")]
+    [Header("Subtitles")]
     [Tooltip("Speaker id for the subtitle colour (Style assets: speakerColors).")]
     public string speakerId = "kuri";
-    [Tooltip("Seconds per character when a line has no audio clip.")]
-    public float secondsPerChar = 0.12f;
-    [Tooltip("Keep the last sentence on screen this long after the voice ends, then let the letters fall.")]
-    public float holdAfterLine = 1.0f;
 
     [Serializable] public class ActionEvent : UnityEvent<string> { }
     [Tooltip("Called with each action tag (wave, nod, ...) when its sentence starts.")]
@@ -51,6 +49,14 @@ public class NpcLinePlayer : MonoBehaviour
     public string testText = "[joy][wave]你醒啦！[fun]今天先跟我去浇花吧。[think]……你还记得自己的名字吗？";
 
     public bool IsPlaying => routine != null;
+
+    // Debug panel (F1): what is playing now.
+    /// <summary>Id of the current line ("" when idle).</summary>
+    public string CurrentLineId => routine != null ? currentId ?? "" : "";
+    /// <summary>Voice clip length of the current line in seconds (0 = no clip).</summary>
+    public float CurrentAudioSeconds { get; private set; }
+    /// <summary>Subtitle typing speed of the current sentence in characters per second.</summary>
+    public float CurrentCharsPerSecond { get; private set; }
 
     readonly ResponseParser parser = new ResponseParser();
     Coroutine routine;
@@ -91,6 +97,7 @@ public class NpcLinePlayer : MonoBehaviour
 
     IEnumerator Run(AudioClip clip, string text)
     {
+        var pace = DialoguePacing.Current;
         parser.Reset();
         var segments = new List<ResponseSegment>(parser.Feed(text));
         segments.AddRange(parser.Flush());
@@ -98,32 +105,67 @@ public class NpcLinePlayer : MonoBehaviour
         int total = 0;
         foreach (var s in segments) total += Mathf.Max(1, s.Text.Length);
         total = Mathf.Max(1, total);
-        float length = clip != null ? clip.length : total * secondsPerChar;
 
-        if (clip != null && speech != null)
+        // Per sentence: when it starts, and how long its letters take. Voiced: share of the clip by length, typing speed
+        // follows chars / audio length (clamped). Text only: DialoguePacing speed and punctuation pauses.
+        var starts = new float[segments.Count];
+        var typing = new float[segments.Count];
+        float length;
+        if (clip != null)
         {
-            speech.Source.clip = clip;
-            speech.Source.Play();
+            length = clip.length;
+            int before = 0;
+            for (int i = 0; i < segments.Count; i++)
+            {
+                int n = Mathf.Max(1, segments[i].Text.Length);
+                starts[i] = length * before / total;
+                typing[i] = pace.SubtitleSeconds(n, length * n / total);
+                before += n;
+            }
+        }
+        else
+        {
+            float t = 0f;
+            for (int i = 0; i < segments.Count; i++)
+            {
+                starts[i] = t;
+                typing[i] = Mathf.Max(0.05f, pace.TextSeconds(segments[i].Text));
+                t += typing[i] + pace.Gap;
+            }
+            length = Mathf.Max(0f, t - pace.Gap);
+        }
+        CurrentAudioSeconds = clip != null ? clip.length : 0f;
+
+        AudioSource src = speech != null ? speech.Source : null;
+        if (expressions != null) expressions.MouthWeightScale = pace.maxMouthOpen;   // LipSyncDriver (on her voice) does the rest
+        if (clip != null && src != null)
+        {
+            src.Stop();                       // never stack the same / a previous line
+            src.clip = clip;
+            src.volume = pace.voiceVolume;
+            src.Play();
         }
 
         float start = Time.time;
-        int charsBefore = 0;
-        foreach (var seg in segments)
+        for (int i = 0; i < segments.Count; i++)
         {
-            int n = Mathf.Max(1, seg.Text.Length);
-            float segStart = length * charsBefore / total;
-            float segDuration = length * n / total;
-            charsBefore += n;
-
-            while (Time.time - start < segStart) yield return null;
+            var seg = segments[i];
+            while (Time.time - start < starts[i]) yield return null;
 
             if (expressions != null) expressions.SetExpression(seg.Emotion);
             foreach (var action in seg.Actions) onAction.Invoke(action);
-            if (subtitles != null && !string.IsNullOrWhiteSpace(seg.Text)) NextRig().Show(seg.Text, speakerId, segDuration);
+            if (subtitles != null && !string.IsNullOrWhiteSpace(seg.Text))
+            {
+                CurrentCharsPerSecond = Mathf.Max(1, seg.Text.Length) / Mathf.Max(0.05f, typing[i]);
+                NextRig().Show(seg.Text, speakerId, typing[i]);
+            }
         }
 
         while (Time.time - start < length) yield return null;
-        yield return new WaitForSeconds(holdAfterLine);
+        // Voiced: the line ends when the voice has finished (+ tail), not when the estimate says so.
+        if (clip != null && src != null)
+            while (src.isPlaying && Time.time - start < length + 0.5f) yield return null;
+        yield return new WaitForSeconds(clip != null ? pace.AudioTail : pace.HoldFor(total));
 
         if (lastRig != null) lastRig.FinishCurrent();
         if (expressions != null) expressions.SetExpression("neutral");

@@ -660,10 +660,56 @@ namespace FarmSide.Story
 
                 case "wait_signal":
                 {
-                    if (!Args(1, 1, "wait_signal <signal pattern>[|<pattern>...] [timeout=s] [else=lineId] [nudges=n]")) return null;
+                    // G: a bare "seen" after the pattern = a signal recorded before the step counts too
+                    bool acceptSeen = false;
+                    for (int i = args.Count - 1; i >= 1; i--)
+                        if (args[i].Text == "seen" && !args[i].Quoted) { acceptSeen = true; args.RemoveAt(i); }
+                    if (!Args(1, 1, "wait_signal <signal pattern>[|<pattern>...] [seen] [timeout=s] [else=lineId] [nudges=n]")) return null;
                     if (SignalPattern.Alternatives(args[0].Text).Length == 0) { error("wait_signal needs a signal pattern"); return null; }
-                    var step = new WaitSignalStep { Pattern = args[0].Text };
+                    var step = new WaitSignalStep { Pattern = args[0].Text, AcceptSeen = acceptSeen };
                     return ReadNudgeAttrs(step, attrs, error) ? step : null;
+                }
+
+                case "teach":
+                {
+                    // K-B: a teaching beat that skips itself (and its nudges) when the player already did it; see TeachStep.
+                    const string usage = "teach intro=<lineId>[|<lineId>...] nudge=<lineId>[|...] wait=<signal>[&<signal>...] praise=<lineId> [timeout=s] [nudges=n] [must] [act=name:seconds] [all=<lineId>]";
+                    bool must = false;
+                    for (int i = args.Count - 1; i >= 0; i--)
+                        if (args[i].Text == "must" && !args[i].Quoted) { must = true; args.RemoveAt(i); }
+                    if (!Args(0, 0, usage)) return null;
+                    var step = new TeachStep { Must = must };
+                    foreach (var kv in attrs)
+                    {
+                        switch (kv.Key)
+                        {
+                            case "intro": step.Intro = TeachStep.SplitLines(kv.Value); break;
+                            case "nudge": step.Nudge = TeachStep.SplitLines(kv.Value); break;
+                            case "wait": step.Needs = TeachStep.SplitNeeds(kv.Value); break;
+                            case "praise": step.Praise = kv.Value.Length > 0 ? kv.Value : null; break;
+                            case "all": step.Group = kv.Value.Length > 0 ? kv.Value : null; break;
+                            case "timeout":
+                                if (TryFloat(kv.Value, out float t) && t >= 0) step.Timeout = t;
+                                else { error($"bad timeout '{kv.Value}'"); return null; }
+                                break;
+                            case "nudges":
+                                if (int.TryParse(kv.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) && n >= 0) step.MaxNudges = n;
+                                else { error($"bad nudges '{kv.Value}'"); return null; }
+                                break;
+                            case "act":
+                                if (!TeachStep.TryParseAct(kv.Value, out string actName, out float actSeconds)) { error($"bad act '{kv.Value}' (name:seconds)"); return null; }
+                                step.ActName = actName;
+                                step.ActSeconds = actSeconds;
+                                break;
+                            default:
+                                error($"unknown option '{kv.Key}=' — usage: {usage}");
+                                return null;
+                        }
+                    }
+                    if (step.Needs.Length == 0) { error("teach needs wait=<signal> — usage: " + usage); return null; }
+                    foreach (var need in step.Needs)
+                        if (SignalPattern.Alternatives(need).Length == 0) { error("teach needs a signal pattern in wait="); return null; }
+                    return step;
                 }
 
                 case "wait_until":
@@ -863,7 +909,7 @@ namespace FarmSide.Story
 
         // ------------------------------------------------------------------ P0: lead
 
-        const string LeadUsage = "lead <pointId> [near=3] [wait=6] [back=12] [chat=<lineId prefix | id,id,...>] " +
+        const string LeadUsage = "lead <pointId> [near=3] [wait=5] [back=12] [chat=<lineId prefix | id,id,...>] " +
                                  "[require=\"<condition>\"] [else=lineId] [missing=lineId] [catchup=lineId] [run] [via] [timeout=s]";
 
         static Step ParseLead(List<Token> args, Dictionary<string, string> attrs, Action<string> error)

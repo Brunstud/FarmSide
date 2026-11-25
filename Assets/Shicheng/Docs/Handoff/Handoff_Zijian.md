@@ -112,3 +112,18 @@ Play 后每个信号都会在 Console 打 `[Event] <信号名>`，看名字对�
 ## I. 完成后请留给我们的回传文档
 
 做完后复制 [Handoff_Return_Template.md](Handoff_Return_Template.md)，填好，命名 **`Return_Zijian.md`**，放在 `Docs/Handoff/`，然后通知我。重点：实际发出的信号（文件:行号、一次还是可重复）、**`OldDoorKeyPedestal` / `OldDoorKeySpot` 的场景路径**、`GateKey` 改名、NavMesh 变更与连通测试、日更新（是否订阅了 `day_tick`、调用了什么）、对 Q1–Q8 的回答。先答 Q4、Q5 对我最有用（它们会影响 Day 3 的重来流程）。谢谢！
+
+## J. 木头与石头（P1，I-C 任务板）
+
+Day 1–2 的任务板（门边 `task_board`）要显示 `Wood 0/5`、`Stone 0/3` 两条带计数的可选任务。你的回传里没有这两个信号，我这边 grep 了 `FarmCare` / `FarmCareSite`：`CollectWood()`（FarmCare.cs:153，由 `FarmCareSite.HarvestLog` 调用）和 `CollectStone()`（FarmCare.cs:154，由石头 `Kind.Rock` 的挖取分支调用）只改库存、**不发事件**；木头 / 石头也不是可抓取物品（原木是 `selectEntered` 的 XRSimpleInteractable），所以 `item_pickup:` 通道认不出来。请在这两处各加一行 `GameEvents.Raise`：
+
+| 信号（逐字） | 时机 | 频率 |
+|---|---|---|
+| `collected:wood` | 每收集 1 根木头（`HarvestLog` 成功的那一次，和 `farm.CollectWood()` 同时） | 每根一条，可重复 |
+| `mined:stone` | 每挖到 1 块石头（`Kind.Rock` 分支里 `remaining--` 成功的那一次，和 `farm.CollectStone()` 同时） | 每块一条，可重复 |
+
+板子按"收到 1 条 +1"计数（木头满 5、石头满 3 打勾；每天 08:00 `day_tick` 归零，Day 1 的两条在 Day 2 继续出现），**不看库存**，所以你不需要保证每天的可用量刚好够：只要原木 / 石头每天加起来至少有 5 / 3 个可拿即可（上限由你定，板上的目标数在我这边可改）。新增信号请在回传里补一行（文件:行号、一次还是可重复）。
+
+## K. 篮子 / 收获包（说明，无需动作）
+
+我们 grep 过：场景和代码里**没有**名字含 `Basket` 的物体，但有你的可抓取 **`Harvest bag`**（`Prefabs/Harvest bag stand.prefab`、`FarmHarvestBag`，提示牌 `HARVEST BAG`），作物放进去会随包带走。所以 Day 2 收获时她只弹一句心声"…I could carry these back in the bag."，**不需要你另做篮子**。放入包里没有信号，我们不做反馈；若你想要，可以在 `FarmHarvestBag.OnTriggerStay` 把作物收入包时发一条 `packed:<crop>`，我们再接。

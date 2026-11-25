@@ -104,6 +104,23 @@ MonoBehaviour:
     - tea
     - stargaze
     clearSkyKey: weather.clear
+    dialoguePacing:
+      speed: 1
+      charsPerSecond: 11.7
+      holdMin: 0.2
+      holdPerChar: 0.004
+      holdMax: 0.3
+      sentenceGap: 0.15
+      commaPause: 0.06
+      periodPause: 0.12
+      ellipsisPause: 0.3
+      ellipsisCap: 0.35
+      audioTailGap: 0.25
+      minCharsPerSecond: 6
+      maxCharsPerSecond: 24
+      voiceVolume: 1
+      maxMouthOpen: 0.7
+      turnWait: 1.5
     freeClockMinPerSec: 3
     bedtimeDrowsySeconds: 60
     bedtimeSleepSeconds: 60
@@ -117,14 +134,16 @@ MonoBehaviour:
       catchDistance: 1
       catchHoldSeconds: 0.4
       caughtDelay: 1.2
+      catchHoldSeconds: 0.15
+      caughtDelay: 0.6
+      catchMaxHeight: 1.2
+      catchPathFactor: 1.6
       approachStop: 0.6
       prepareSeconds: 0.5
       lookAroundMin: 2
       lookAroundMax: 3
-      searchRadius: 5
-      searchPointsMin: 2
-      searchPointsMax: 3
-      searchSeconds: 10
+      spinWaitSeconds: 3
+      spinSecondsPerTurn: 2
       legTimeout: 25
       patrolPoints:
       - farmhouse_door
@@ -156,3 +175,33 @@ MonoBehaviour:
       runClipSpeed: 3.72
       chaseTurnSpeedScale: 0.7
       chaseFastToWalkDistance: 0.6
+    social:
+      findMaxSeconds: 240
+      findMinSeconds: 90
+      checkMaxSeconds: 150
+      checkMinSeconds: 30
+      jitter: 0.25
+      closeAffection: 67
+      findGiveUpSeconds: 60
+      checkDistance: 5
+      checkRemarkChance: 0.6
+      stalkChance60: 0.3
+      stalkChance80: 0.6
+      stalkMinDistance: 3
+      stalkMaxDistance: 5
+      stalkSeenSeconds: 1
+      stalkNoticeRange: 12
+      stalkMaxSeconds: 25
+      stalkRetargetSeconds: 0.7
+      stalkAngleMargin: 25
+      boardCapacity: 5
+      maxActive: 3
+      postChance: 1
+      affectionMin: 2
+      affectionMax: 4
+      trustFastSeconds: 180
+      trustSlowSeconds: 600
+      controlReduction: 0
+      boardClearHour: 8
+  alarmClip: {fileID: 8300000, guid: 37bf2452f6ae7b2409cb72cf76cc1e8c, type: 3}
+  alarmVolume: 0.35

@@ -411,7 +411,7 @@ namespace FarmSide.Story.Tests
         static readonly string[] NavigationPoints =
         {
             "bedroom_door", "bed_side", "living_room", "fireplace", "farmhouse_door", "sheep_pen", "sheep_fence", "farm_junction", "farm_field", "stargaze_return",
-            "kitchen_stove", "kitchen_counter", "dining_table", "house_back", "stargazing_kuri", "cemetery", "study_room",
+            "kitchen_stove", "kitchen_counter", "dining_table", "house_back", "house_rear_right", "house_rear_left", "stargazing_kuri", "cemetery", "study_room",
             "knife_rack", "task_board_kuri", "basement_entrance", "maze_entrance", "maze_return_gate",
         };
 
@@ -462,7 +462,10 @@ namespace FarmSide.Story.Tests
                 Assert.IsFalse(clean.Any(c => c >= 0x4E00 && c <= 0x9FFF), line.Id + ": English only");
             }
             int fireside = lib.Find("d2_fireside").Steps.OfType<SayStep>().Count();
-            Assert.GreaterOrEqual(fireside, 25, "the fireside talk is the longest scene");
+            // I-A: the fireside talk was compressed (about 35 -> 22 spoken lines); it is still the longest scene of the day
+            Assert.GreaterOrEqual(fireside, 20, "the fireside talk is the longest scene");
+            foreach (var other in lib.Tasks.Where(t => t.Id.StartsWith("d2_") && t.Id != "d2_fireside"))
+                Assert.LessOrEqual(other.Steps.OfType<SayStep>().Count(), fireside, other.Id);
             Assert.IsTrue(voiced.Any(l => l.Text.Contains("If only it could stay like this forever.")));
             Assert.AreEqual(6, lib.Find("d2_fireside").Steps.OfType<WaitGazeStep>().Count(), "six answered silences");
         }

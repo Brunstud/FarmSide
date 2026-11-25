@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using TMPro;
+using FarmSide.Comfort;
 using UnityEngine;
 using UnityEngine.Audio;
 using UnityEngine.UI;
@@ -28,7 +29,7 @@ namespace FarmSide.Menu
         MenuController menu;
         MenuConfig config;
         SettingsBoard board;
-        Slider master;
+        Slider master, fov;
         TMP_Text masterValue, preview;
         bool initialized;
 
@@ -66,6 +67,8 @@ namespace FarmSide.Menu
             float column = (width - 48f) * 0.5f;
             float x = (column + 16f) * 0.5f;
             float row = (height - 62f) / 4f;
+            // I-B: the Accessibility column has five rows now (FOV Restriction); the Audio column keeps its four.
+            float rowA = (height - 62f) / 5f;
             float top = height * 0.5f - 50f;
             var background = Image(area, "Panel", Vector2.zero, area.sizeDelta, PanelColor);
             Label(area, "Audio", new Vector2(-x, top + 24f), new Vector2(column, 34f), 32f);
@@ -82,10 +85,13 @@ namespace FarmSide.Menu
             board.sfx = AddSlider(area, "Sound Effects", -x, top - row, column, row, 0f, 1f, 1f);
             board.ambience = AddSlider(area, "Ambience", -x, top - row * 2f, column, row, 0f, 1f, 1f);
             master = AddSlider(area, "Master Volume", -x, top - row * 3f, column, row, 0f, 1f, 1f, true);
-            board.plainFont = AddToggle(area, "Plain Font", x, top, column, row);
-            board.textSize = AddSlider(area, "Text Size", x, top - row, column, row, 0.8f, 1.5f, 1f);
-            board.height = AddSlider(area, "Player Height", x, top - row * 2f, column, row, -0.5f, 0.5f, 0f);
-            board.highContrast = AddToggle(area, "High Contrast", x, top - row * 3f, column, row);
+            board.plainFont = AddToggle(area, "Plain Font", x, top, column, rowA);
+            board.textSize = AddSlider(area, "Text Size", x, top - rowA, column, rowA, 0.8f, 1.5f, 1f);
+            board.height = AddSlider(area, "Player Height", x, top - rowA * 2f, column, rowA, -0.5f, 0.5f, 0f);
+            // Same slider class, drag handling, styling and High Contrast colouring as Player Height; stored in PlayerPrefs.
+            fov = AddSlider(area, "FOV Restriction", x, top - rowA * 3f, column, rowA, 0f, 1f,
+                ComfortSettings.FovRestriction, false, ComfortSettings.Label);
+            board.highContrast = AddToggle(area, "High Contrast", x, top - rowA * 4f, column, rowA);
 
             float footerY = -height * 0.5f - 32f;
             preview = Label(area, "Text Preview", new Vector2(-x, footerY), new Vector2(column, 54f), 29f);
@@ -113,14 +119,18 @@ namespace FarmSide.Menu
         void Start()
         {
             master.onValueChanged.AddListener(SetMaster);
+            fov.onValueChanged.AddListener(v => ComfortSettings.FovRestriction = v);   // applies live; saved when the page closes
             board.plainFont.onValueChanged.AddListener(_ => UpdatePreview());
             board.textSize.onValueChanged.AddListener(_ => UpdatePreview());
             initialized = true;
             Refresh();
         }
 
+        void OnDisable() => ComfortSettings.Save();
+
         void Refresh()
         {
+            fov.SetValueWithoutNotify(ComfortSettings.FovRestriction);
             // SettingsBoard initializes with SetValueWithoutNotify, so update the display from its controls.
             foreach (var refresh in refreshValues) refresh();
             ReadMaster();
@@ -149,7 +159,7 @@ namespace FarmSide.Menu
         }
 
         Slider AddSlider(RectTransform area, string name, float x, float top, float width, float row,
-            float min, float max, float initial, bool isMaster = false)
+            float min, float max, float initial, bool isMaster = false, Func<float, string> format = null)
         {
             const float ValueWidth = 102f;
             const float HandleWidth = 30f;
@@ -178,7 +188,7 @@ namespace FarmSide.Menu
             else
             {
                 void Display(float v) =>
-                    value.text = min < 0f ? FormattableString.Invariant($"{v:+0.00;-0.00;0.00} m") : Percent(v);
+                    value.text = format != null ? format(v) : min < 0f ? FormattableString.Invariant($"{v:+0.00;-0.00;0.00} m") : Percent(v);
                 slider.onValueChanged.AddListener(Display);
                 refreshValues.Add(() => Display(slider.value));
             }

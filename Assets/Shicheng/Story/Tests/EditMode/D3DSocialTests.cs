@@ -121,7 +121,9 @@ namespace FarmSide.Story.Tests
             board.OnSignal("task_done:sweep_dust", 4);   // one done: two open
             Assert.IsTrue(board.CanPost(CommissionKind.Dish), "room for one more open");
             Assert.IsFalse(board.CanPost(CommissionKind.Sweep), "a done line still counts as on the board: no repeat before 08:00");
-            CollectionAssert.AreEquivalent(new[] { CommissionKind.Dish, CommissionKind.Harvest, CommissionKind.FeedSheep }, board.Postable());
+            // G: the pool grew (milk / till / shear / house plant, all real teammate signals)
+            CollectionAssert.AreEquivalent(new[] { CommissionKind.Dish, CommissionKind.Harvest, CommissionKind.FeedSheep,
+                CommissionKind.MilkCow, CommissionKind.Till, CommissionKind.ShearSheep, CommissionKind.Houseplant }, board.Postable());
         }
 
         [Test]

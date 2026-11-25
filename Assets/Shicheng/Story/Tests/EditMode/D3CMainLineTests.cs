@@ -28,16 +28,16 @@ namespace FarmSide.Story.Tests
         // ------------------------------------------------------------------ danger tea
 
         [Test]
-        public void ThePlayerMovingNeverRestartsTheThirtySeconds()
+        public void ThePlayerMovingNeverRestartsTheTenSeconds()
         {
             var logic = Offering();
             var tea = logic.Tea;
             // a second tea:offer (or anything else that looks like a new offer) does not move the start
-            Assert.IsFalse(tea.BeginOffer(T0 + 10), "already offering");
+            Assert.IsFalse(tea.BeginOffer(T0 + 4), "already offering");
             Assert.AreEqual(T0, tea.OfferStart, 1e-9);
-            Assert.AreEqual(20.0, tea.OfferLeft(T0 + 10), 1e-9);
-            Assert.AreEqual(TeaEvent.None, tea.Poll(T0 + 29.9));
-            Assert.AreEqual(TeaEvent.Expired, tea.Poll(T0 + 30.0), "30 real seconds after the cup was held out");
+            Assert.AreEqual(6.0, tea.OfferLeft(T0 + 4), 1e-9);
+            Assert.AreEqual(TeaEvent.None, tea.Poll(T0 + 9.9));
+            Assert.AreEqual(TeaEvent.Expired, tea.Poll(T0 + 10.0), "10 real seconds after the cup was held out (V0.2 B07)");
         }
 
         [Test]
@@ -45,10 +45,11 @@ namespace FarmSide.Story.Tests
         {
             var logic = Offering();
             var tea = logic.Tea;
-            Assert.IsTrue(tea.Accept(T0 + 12));
-            Assert.IsFalse(tea.Accept(T0 + 12), "same frame again");
-            Assert.IsFalse(tea.Accept(T0 + 13));
-            Assert.AreEqual(TeaEvent.None, tea.Poll(T0 + 31), "no expiry after the cup was taken");
+            Assert.IsTrue(tea.Accept(T0 + 4));
+            Assert.IsFalse(tea.Accept(T0 + 4), "same frame again");
+            Assert.IsFalse(tea.Accept(T0 + 5));
+            Assert.AreEqual(TeaEvent.None, tea.Poll(T0 + 11), "no expiry after the cup was taken");
+            Assert.AreEqual(TeaEvent.None, tea.ForceExpire(), "V0.2 B07: the panel's tea:expired never settles after an accept");
             Assert.AreEqual(1, tea.Settled);
             Assert.AreEqual(TeaStage.Accepted, tea.Stage);
         }

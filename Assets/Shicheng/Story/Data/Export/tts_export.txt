@@ -1,0 +1,287 @@
+L_r_idle_warm|[warm, cheerful] Spacing out? I've got fresh-baked cookies. Want one?
+L_r_forbid_gentle|[gentle, worried] You can't go over there… the cellar's dangerous. Come back, okay?
+L_r_forbid_again|[soft, firm, a little hurt] I told you. You can't go in there.
+L_r_forbid_cold|[flat, controlled] …What are you doing in there. Come out.
+L_r_noise|[startled, alert] What was that sound?
+L_r_longing|[shy, soft] It's nothing… I just wanted to see what you were up to.
+L_r_gift|[delighted] For me? Thank you!
+L_r_gift_close|[shy, touched] You always remember what I like… I'll keep it safe.
+L_r_caught|[cold, sharp] …What are you doing here?
+L_r_door|[uneasy, probing] Why is the door open… did you touch it?
+L_r_exit|[soft, worried] Don't go too far, okay? It gets dark out there fast.
+L_seek_call|[calling out from a distance, warm, light] Sunshine~? Over here!
+L_r_morning_after|[warm, perfectly calm] Good morning, Sunshine.
+L_r_morning|[bright, cheerful] Good morning, Sunshine!
+L_r_goodnight|[soft, sleepy, fond] Good night, Sunshine. Don't stay up too late.
+L_r_invite_tea|[warm, hopeful] I'm making tea by the fire, Sunshine. Want to sit with me for a bit?
+L_r_invite_stargaze|[soft, a little shy] The sky's so clear tonight… Want to look at the stars with me?
+L_r_study_this_way|[soft, gently guiding] Come on, this way~
+L_r_study_need|[mildly surprised, gentle, not annoyed] Hm? Did you need something?
+L_r_study_back|[soft, mild, a little wistful, not upset] Well… I'll go back to my book.
+L_r_study_rest|[soft, a little sleepy, warm] I'll rest a little longer. Make yourself at home.
+L_d3_base_0|[tearful, pleading, voice choked] Please… it's dangerous out there. Don't go.
+L_d3_base_1|[crying, begging] Please… it's dangerous out there. Don't go. I'm begging you.
+L_d3_base_2|[breaking down, sobbing, hoarse] Please… it's dangerous out there. Don't go… don't go… I can't lose you…
+L_d3_shout_0_1|[pleading, controlled] Sunshine, come back. Please.
+L_d3_shout_0_2|[soft, pleading, trying to stay calm] I only want to talk. Please, don't run.
+L_d3_shout_0_3|[gentle, worried, controlled] You'll get hurt out there. Come back to me.
+L_d3_shout_1_1|[frantic, shouting] Where are you going?! SUNSHINE!
+L_d3_shout_1_2|[frantic, voice breaking] Stop! Why do you keep running from me?!
+L_d3_shout_1_3|[desperate, shouting] Don't leave me again! Don't you dare!
+L_d3_shout_2_1|[sobbing, voice breaking] Please… please don't go… I can't lose you again…
+L_d3_shout_2_2|[sobbing, screaming, hoarse] Sunshine! SUNSHINE! Why won't you listen to me?!
+L_d3_shout_2_3|[sobbing, hysterical] I'll do anything! Just stop, stop running!
+L_d3_hm|[curious, wary] Hm?
+L_d3_chat_c_1|[warm, soft] I was just thinking about you, Sunshine.
+L_d3_chat_c_2|[shy, soft laugh] Is it silly that I walked all this way just to say hi?
+L_d3_chat_c_3|[tender, quiet] The house feels warmer when you're around, you know.
+L_d3_chat_c_4|[playful, bashful] I made a little list of things I want to do with you. Don't laugh.
+L_d3_chat_c_5|[soft, a little needy] Stay close for a bit, okay? Just a little while.
+L_d3_chat_c_6|[content, gentle] Good days are the best days. And today is one of them.
+L_d3_chat_f_1|[friendly, casual] Oh, hi there. Enjoying the farm?
+L_d3_chat_f_2|[easy, chatty] The air smells like rain, doesn't it?
+L_d3_chat_f_3|[polite, easy] I was passing by. Need anything, Sunshine?
+L_d3_chat_f_4|[cheerful, light] The sheep are in a good mood today. You could visit them.
+L_d3_chat_f_5|[light, teasing] Just checking you're still in one piece!
+L_d3_chat_f_6|[warm, easygoing] Work hard, rest well. That's the farm way.
+L_d3_check_req_1|[soft, pleading, trying to smile] Could you not...? For me?
+L_d3_check_req_2|[gentle, worried] I'd feel better if you stayed away from there. Please?
+L_d3_check_req_3|[soft, uneasy] Hey... could you put that down? It makes me nervous.
+L_d3_check_rem_1|[calm, firm, an edge underneath] Sunshine. I asked you nicely. Don't make me ask again.
+L_d3_check_rem_2|[low, hurt, tight] Why do you keep doing that? You know it hurts me.
+L_d3_check_rem_3|[flat, controlled] That isn't yours to touch. Come away from there.
+L_d3_check_ok_1|[light, easy] Just making sure you're alright. Carry on!
+L_d3_check_ok_2|[playful, relaxed] Don't mind me. I'm only looking.
+L_d3_check_ok_3|[relaxed, pleased] All good here? Good.
+L_d3_cover_1|[bright, covering, a little too quick] Oh! There you are, Sunshine.
+L_d3_cover_2|[bright, flustered, covering] Oh! I was just looking for you!
+L_d3_cover_3|[cheerful, overly casual, covering] Ah, Sunshine! There you are. I've been all over.
+L_d3_post_water_1|[warm, asking] Could you water the field today? The plants look thirsty.
+L_d3_post_water_2|[soft, hopeful] If you have a moment, the crops could use some water.
+L_d3_post_sweep_1|[light, asking] The floors could use a sweep, if you feel like it.
+L_d3_post_sweep_2|[playful, asking] Dust everywhere! Would you mind sweeping up a little?
+L_d3_post_tea_1|[shy, sweet] Would you make me a cup of tea sometime? I'd love that.
+L_d3_post_tea_2|[warm, hopeful] I've been craving tea. Maybe you could make me some?
+L_d3_post_dish_1|[warm, curious] Maybe you could cook something for us? I'd love to taste it.
+L_d3_post_dish_2|[playful, curious] I'm curious what you'd make for dinner. Care to try a dish?
+L_d3_post_harvest_1|[warm, asking] The vegetables look ready. Could you bring in the harvest?
+L_d3_post_harvest_2|[cheerful, light] The field is full of ripe things. Harvest day, maybe?
+L_d3_post_sheep_1|[warm, asking] The sheep might be hungry. Would you feed them for me?
+L_d3_post_sheep_2|[soft, fond] The little ones would love some food from you.
+L_d3_post_milk_1|[warm, asking] The cow's ready for milking. Would you give it a try?
+L_d3_post_milk_2|[playful, hopeful] Fresh milk would be lovely today, if you have a moment~
+L_d3_post_till_1|[warm, asking] Could you till a bed in the field? The soil's gone hard again.
+L_d3_post_till_2|[playful, light] The hoe misses you. Maybe turn over a bed or two?
+L_d3_post_shear_1|[fond, asking] One of the sheep is getting so woolly. Would you shear her?
+L_d3_post_shear_2|[soft, no pressure] A little trim would keep them cool. Only if you like~
+L_d3_post_houseplant_1|[soft, asking] The plant by the window looks thirsty again. Could you water it?
+L_d3_post_houseplant_2|[warm, light] Would you give the house plant a drink? It perks up for you.
+L_d3_done_water|[bright, grateful] The field looks so green. Thank you, Sunshine!
+L_d3_done_sweep|[warm, pleased] It's so clean in here now. Thank you!
+L_d3_done_tea|[shy, touched] Oh, tea for me? You're so sweet.
+L_d3_done_dish|[delighted, warm] That smells wonderful. Thank you for cooking!
+L_d3_done_harvest|[cheerful, proud] What a haul! You did great.
+L_d3_done_sheep|[soft, content] The sheep are happy. So am I.
+L_d3_done_milk|[delighted, warm] Fresh milk! You're a natural, Sunshine.
+L_d3_done_till|[pleased, grateful] Nice and soft again. Thank you for the hard work!
+L_d3_done_shear|[playful, fond] She looks so light now. I think she's smiling.
+L_d3_done_houseplant|[soft, touched] Look at it perk up. Thank you for remembering.
+L_d3_tea_offer|[sweet, soft] You look tired, Sunshine. I made you some tea.
+L_d3_tea_sugar|[playful, sweet] Hmm? Not sweet enough? Let me add some sugar~
+L_d1_lead_wait|[cheerful, calling softly] Over here, Sunshine! Take your time~
+L_d1_lead_back|[relieved, warm] There you are! Let's go together.
+L_d1_chat_weather|[light, chatty] Isn't the weather lovely today?
+L_d1_chat_step|[playful, caring] Watch your step! The path gets a little bumpy here.
+L_d1_chat_lambs|[fond, a little proud] The lambs were born this spring. You'll love them.
+L_d1_wake_oh|[pleasantly surprised, bright] Oh! You're awake!
+L_d1_wake_morning|[warm, cheerful] Good morning, Sunshine!
+L_d1_wake_blank|[gentle, reassuring] Don't remember much? That's alright.
+L_d1_wake_name|[soft, a little shy] I'll call you Sunshine — is that okay?
+L_d1_wake_intro|[warm, calm] I'm Kuri. This is my farm. You're safe here.
+L_d1_dress_nudge|[patient, light] Your work clothes are in the wardrobe, whenever you're ready~
+L_d1_dress_nudge_wardrobe|[encouraging, playful] Your work clothes are waiting in the wardrobe!
+L_d1_dress_light|[light, conversational] It's still dim in here… maybe turn on a light?
+L_d1_dress_clothes|[bright, inviting] And your work clothes are in the wardrobe. Want to change? We've got a fun day ahead!
+L_d1_dress_found|[delighted, surprised] Oh, you found them already!
+L_d1_dress_better|[pleased, playful] Much better! Now, the wardrobe~
+L_d1_dress_follow|[cheerful, upbeat] Perfect! Follow me~
+L_d1_light_thanks|[light, grateful] Thanks!
+L_d1_sweep_nudge|[easygoing, warm] Take your time! The broom's leaning by the door, whenever you're ready.
+L_d1_windows_nudge|[light, helpful] A spray of cleaner first, then the sponge~
+L_d1_echo_light|[cheerful, appreciative] You got the lights on first thing — I love a bright start to the day.
+L_d1_sweep_intro|[cheerful, energetic] Let's start with the floor! The broom's leaning by the door. I'll take this side.
+L_d1_sweep_good|[impressed, happy] The floor's spotless! Not a speck left.
+L_d1_windows_intro|[light, encouraging] The windows next? Give them a spray of cleaner first, then wipe them with the sponge.
+L_d1_windows_good|[impressed, delighted] Look how clear they are!
+L_d1_plants_hint|[casual, light, no pressure] Oh, and the plants look a little thirsty… the watering can's by the window, if you feel like it.
+L_d1_plants_good|[pleased, warm] Look at them perk up! Thank you.
+L_d1_plants_talk|[musing, half-joking, the last part quiet and slow] I talk to them sometimes. They never talk back… but they never leave either.
+L_d1_chores_done|[bright, quickly cheerful again] Hehe. The field's waiting for us!
+L_d1_list_board|[light, a little shy, matter-of-fact] Oh, and I keep a little list on the board by the door — collecting some wood, mining a few rocks, and watering the plant in the living room.
+L_d1_list_help|[warm, gentle, no pressure at all] If you ever have some free time, you could help with one or two. Only if you feel like it~
+L_d1_mirror_found|[delighted, breathless] My mirror! I've been looking everywhere for it! Thank you, Sunshine!
+L_d1_mirror_there|[warm, pleased, a little touched] And there it is on the mantel already. Thank you.
+L_d1_mirror_place|[sweet, asking a small favour] Could you put it on the fireplace for now? We'll find it a proper home later.
+L_d1_mirror_later|[easygoing, light] I'll do it later.
+L_d1_walk_go|[excited, inviting] Come on, I'll show you the way!
+L_d1_sheep|[proud, affectionate] And these are my sheep!
+L_d1_sheep_cute|[delighted, affectionate, a little giddy] The sheep are so cute!
+L_d1_sheep_oops|[sheepish, giggling] …Oh wait, the field's the other way. Hehe.
+L_d1_till_nudge|[encouraging, light] The hoe's by the seed table. Just a few swings is plenty!
+L_d1_fert_nudge|[helpful, light] The fertilizer's on the other side of the seed table~
+L_d1_fert_untilled|[playful, gentle correction] Till it first~
+L_d1_sow_nudge|[sweet, hopeful] Carrots and tomatoes, both on the seed table. I'd love to have both!
+L_d1_water_nudge|[playful, conspiratorial] Just toss some water onto the soil — that counts!
+L_d1_till|[inviting, warm] The hoe's right next to the seed table. Want to try tilling? It makes the soil nice and soft.
+L_d1_till_good|[pleased] Look at that, nice and soft!
+L_d1_sow|[excited, fond] Seeds are on the seed table — carrots and tomatoes. Let's plant both! I love both.
+L_d1_fert|[light, cheerful] The fertilizer's on the other side. A little goes a long way!
+L_d1_water|[playful, matter-of-fact] The watering can's by the seed table too. Just toss it onto the soil — that counts!
+L_d1_field_done|[proud, beaming] Look! We did it. They'll be ready by tomorrow.
+L_d1_free_intro|[light, content, easygoing] That's the main work done! I'm going to look after the sheep for a while. Have a wander — and if you get bored, come find me~
+L_d1_free_list|[light, offhand, easygoing] The list on the board has a few small things, if you get bored.
+L_d1_free_found|[pleasantly surprised, happy] Oh! You came to find me~
+L_d1_free_invite|[warm, cheerful, inviting] There you are! The sheep are all settled for the evening. Shall we head in for some tea?
+L_d1_tea_nudge_kettle|[patient, gentle] The kettle's sitting on the stove~
+L_d1_tea_nudge_fill|[patient, gentle] The tap's just by the stove. Hold the kettle under it~
+L_d1_tea_nudge_stove|[patient, gentle] The knob's on the front of the stove — turn it to the right~
+L_d1_tea_nudge_pour|[patient, gentle] The cups are on the table, right here with me~
+L_d1_tea_nudge_give|[soft, hopeful] I'm right here at the table~
+L_d1_echo_found|[soft, quietly happy] I'm glad you came looking for me.
+L_d1_tea_home|[calm, content] The sun's getting low. Let's head back inside.
+L_d1_echo_plants|[fond, light] The plants by the window look so perky since you watered them.
+L_d1_tea_ask|[hesitant, hopeful, a little shy] Would you… make me some tea? I'd really like that.
+L_d1_tea_kettle|[gentle, guiding] The kettle's on the stove.
+L_d1_tea_fill|[gentle, guiding] Now let's fill it — the tap's right by the stove.
+L_d1_tea_stove|[gentle, guiding] Lovely. Back on the stove, then turn the knob to the right.
+L_d1_tea_boil|[cosy, playful] Now we wait for it to boil. It sings when it's ready~
+L_d1_tea_pour|[caring, soft] Could you pour it into a cup? Careful, it's hot.
+L_d1_tea_bring|[shy, happy] Is that for me?
+L_d1_tea_taste|[genuinely moved, soft] …Oh! This is lovely.
+L_d1_tea_honey|[tender, smiling] Honey would make it perfect — but this is perfect too.
+L_d1_tea_somewhere|[warm, a little mysterious] There's somewhere I'd like to show you.
+L_d1_graves_friends|[quiet, a little evasive] …Friends. Good friends.
+L_d1_graves_sora|[warm, quietly grieving] She stayed till the very end. She was the kindest person I ever knew.
+L_d1_graves_family|[steady, quietly proud] My family farmed here for ages. Now it's just me.
+L_d1_graves_alone|[soft, wistful] I like coming here. I feel less alone.
+L_d1_graves_today|[gentle, warm, sincere] But not today. I'm glad you're here, Sunshine.
+L_d1_stars_come|[soft, inviting] There's room right here next to me~
+L_d1_stars_look|[soft, inviting, hushed] Look up… the sky's lovely tonight~
+L_d1_stars_follow|[hushed, excited] One more place. It's my favourite.
+L_d1_stars_lie|[soft, inviting, a little shy] Lie down with me?
+L_d1_stars_names|[playful, dreamy] See that bright one? I call it Biscuit. The tiny one's Crumb.
+L_d1_stars_before|[quiet, wondering] Ever feel like you've been somewhere before?
+L_d1_stars_hum|[humming softly, a gentle lullaby] Mm-mm, mm-mm-mm… mm-mm…
+L_d1_stars_glad|[sincere, almost a whisper] I'm glad you came.
+L_d1_stars_home|[soft, content] Let's go home.
+L_d1_goodnight|[warm, a little sleepy] Sleep well, Sunshine. See you in the morning~
+L_d2_chat_morning|[light, breathing in the morning air] Smell that? The grass is still wet with dew.
+L_d2_chat_basket|[playful, teasing] I'd carry the basket, but I think you'd beat me there anyway~
+L_d2_chat_birds|[soft, a little shy] The birds are loud today. I think they're happy you're here too.
+L_d2_wake_oh|[pleasantly surprised, bright] Oh! You're up already!
+L_d2_wake_morning|[warm, cheerful, a little sing-song] Good morning, Sunshine! Did you sleep well?
+L_d2_wake_clothes|[playful reminder, bright] Clothes!
+L_d2_free_intro_am|[bright, easygoing, trusting] Today I'll show you the sheep! Come find me at the pen.
+L_d2_free_list|[light, gentle, no pressure] There are a few new things on the list today, if you feel like it.
+L_d2_free_found_am|[happy, warm, a little teasing] Oh, you came! The lambs were wondering where you were~
+L_d2_free_invite_am|[soft, gentle, inviting] There you are~ The lambs are so sweet this morning. Come and see them with me?
+L_d2_sheep_call|[calling cheerfully across the yard] Over here, Sunshine! By the sheep pen~
+L_d2_sheep_fetch|[relieved, warm] There you are! Come on, they're waiting for you.
+L_d2_echo_found|[soft, pleased] I hoped you'd come early. The lambs did too~
+L_d2_sheep_fav|[fond, beaming] This one's my favorite. She follows me everywhere.
+L_d2_sheep_easy|[soft, content, almost dreamy] Sheep are easy to love. They never wander off.
+L_d2_sheep_field|[excited, eager] Now — our field! I bet the carrots are ready.
+L_d2_harvest_nudge|[encouraging, light] Just grab them by the leaves and give a little tug~ Carrots and tomatoes!
+L_d2_harvest_already|[delighted, impressed, a little proud] You've already brought the harvest in? Look at you, Sunshine!
+L_d2_harvest_first|[excited, proud, a little breathless] Our first harvest!
+L_d2_echo_both|[excited, specific, eager] Carrots and tomatoes, side by side… I've been dreaming about both since yesterday!
+L_d2_harvest_water|[encouraging, hopeful] Give them a little water first, then see if they're ready to come up~
+L_d2_harvest_good|[delighted, genuinely impressed] Look at the size of them! You grew these, Sunshine.
+L_d2_harvest_later|[light, reassuring] Hmm, they need another night. Let's cook with what's in the pantry.
+L_d2_harvest_kitchen|[bright, eager] Let's take them to the kitchen!
+L_d2_cook_nudge_chop|[patient, gentle] The knife's right beside the board~
+L_d2_cook_nudge_pot|[patient, gentle] Into the pot on the stove — both of them~
+L_d2_cook_nudge_stir|[patient, gentle] Just a few slow circles with the ladle~
+L_d2_cook_nudge_stove|[patient, gentle] The knob on the front of the stove — to the right, like yesterday~
+L_d2_cook_nudge_wash|[patient, gentle] Two plates, by the sink. A quick rinse is plenty~
+L_d2_lunch_come|[soft, inviting] Come sit with me? The food's getting cold~
+L_d2_cook_fridge|[helpful, light] There's carrot and tomato in the fridge too~
+L_d2_cook_intro|[playful, warm] Lunch! I'll tell you each step — you do the cooking, and I'll be your assistant.
+L_d2_cook_chop|[gentle, guiding] Let's start by chopping them on the board here. Little pieces, so they cook fast.
+L_d2_cook_chop_good|[pleased] Oh, nice and even!
+L_d2_cook_pot|[gentle, guiding] Now into the pot — it's on the stove.
+L_d2_cook_stove|[warm, remembering] Then the knob to the right, just like the tea yesterday.
+L_d2_cook_stir|[light, guiding] Give it a little stir? The ladle's hanging right by the pot.
+L_d2_cook_simmer|[cosy, happy] Now we let it bubble. Smells good already~
+L_d2_cook_wash|[gentle, asking a small favour] While it cooks — could you rinse two plates for us? They're by the sink.
+L_d2_cook_done|[delighted, proud of them] Look at that! You made a real lunch, Sunshine.
+L_d2_lunch_taste|[happy, mouth half full] Mm! The carrots are so sweet. I think they liked you.
+L_d2_lunch_two|[wistful, almost to herself, a small pause before 'a while'] I haven't cooked for two in a while.
+L_d2_lunch_more|[bright again, quickly cheerful] Hehe. Eat up! There's plenty more in the pot.
+L_d2_free_intro_pm|[soft, a little sleepy, content] Mm… I'm a little tired. I think I'll rest in my study for a while. Make yourself at home~
+L_d2_free_found_pm|[sleepy, pleasantly surprised, warm] Oh — you came to get me? Hehe, I must have dozed off.
+L_d2_free_invite_pm|[soft, warm, gently inviting] There you are~ I rested longer than I meant to. Will you sit by the fire with me for a while?
+L_d2_fire_come|[soft, inviting] Come sit by the fire with me?
+L_d2_fire_nudge_candle|[soft, patient] There's a candle on the mantel, and matches right beside it~
+L_d2_fire_nudge_fire|[soft, patient] The fireplace too, if you don't mind? The logs are already in~
+L_d2_fire_nudge_radio|[soft, patient] The radio, too? It's just over there on the shelf~
+L_d2_fire_evening|[soft, a little wistful] The sun's going down already. Where does the day go?
+L_d2_fire_ask|[hesitant, hopeful, a little shy] Could you light a candle? And the fireplace, too?
+L_d2_fire_radio|[warm, settling in, asking a small favour] There. Isn't that cosy? Could you turn on the radio too?
+L_d2_radio_notthis|[quiet, soft, a little tired] Oh, not this one…
+L_d2_talk_nice|[soft, a little nervous, sincere] These two days have been… really nice.
+L_d2_talk_mirror|[fond, gently amused] You found my mirror on your first morning. I'd given up on it.
+L_d2_talk_mirror_mantel|[warm, pleased] And my mirror — right on the mantel where you put it.
+L_d2_talk_carrots|[delighted, a little wondering] We planted carrots, and today we ate them. It's never been so fast.
+L_d2_talk_planted|[dreamy, happy] We planted carrots together. I keep thinking of them growing in the dark.
+L_d2_talk_teatime|[remembering, slow, warm, smiling at the memory] When I was little, we had tea here every afternoon. Always too much honey.
+L_d2_talk_lamb|[tender, storytelling] My first lamb couldn't stand. I sat with her all night, and by morning she did.
+L_d2_talk_lamb_always|[thoughtful, gentle, certain] That's when I decided I'd always look after things. So no one's alone.
+L_d2_talk_cups|[quiet, a small self-conscious laugh] Some days I set out two cups without thinking… then put one back.
+L_d2_talk_used|[light on the surface, sad underneath] You get used to it. …Mostly.
+L_d2_talk_someone|[slow, careful, tender] Someone stayed with me once. For a very long time.
+L_d2_talk_stayed|[quiet, proud, holding on to it] She could have gone anywhere, you know. But she stayed.
+L_d2_talk_hill|[very soft, calm, not crying] She's up on the hill now. With the flowers.
+L_d2_talk_then_you|[warm, the mood lifting] But then you came.
+L_d2_talk_careful|[sincere, admiring] You do the little things I ask so carefully. Like they matter.
+L_d2_talk_strange|[embarrassed, a small laugh] …Sorry. That was a strange thing to say.
+L_d2_talk_this|[slow, savouring each word] The fire. The radio. You, right here.
+L_d2_talk_forever|[soft, longing, completely sincere] If only it could stay like this forever.
+L_d2_talk_sentimental|[light again, a little embarrassed] …Hehe. The fire's making me sentimental.
+L_d2_talk_thanks|[warm, quiet, heartfelt] Thank you for tonight, Sunshine.
+L_d2_leave_graves|[sleepy, gentle, matter-of-fact] Mm… I'm going to visit the graves on the hill. You go on to bed, okay?
+L_d2_leave_goodnight|[soft, fond] I like to say goodnight to them. Don't wait up~
+L_d2_caught_what|[very quiet, flat, completely still] …What are you doing in here?
+L_d2_caught_late|[calm, serious, no smile at all] It's late. You should be asleep.
+L_d2_return_room|[soft, sleepy, teasing] Oh — still up? Into bed with you, sleepyhead~
+L_d2_caught_hall|[gentle, a little surprised, soft] Sunshine? It's so late. Off to bed, okay?
+L_d2_caught_watch|[soft but flat, watching closely] Go on. I'll wait.
+L_d2_goodnight_soft|[whispering, tender, careful not to wake them] Goodnight, Sunshine.
+L_d1_talk_graves_farm|[soft, content] The farm's quiet in the evenings. I never get tired of it.
+L_d1_talk_stars_night|[hushed, happy] The stars are best on a night like this. Clear and close.
+L_d1_talk_home_thanks|[sincere, soft] Thank you for helping today. It meant a lot.
+L_d1_talk_home_tomorrow|[warm, drowsy, hopeful] I hope tomorrow we can do it all again, together.
+L_d2_cook_table|[gentle, inviting, a little proud of the setup] Now let's put it on the table — the placemat's all set~
+L_d2_cook_nudge_table|[soft, hopeful] The bowl by the stove — the placemat's just there on the table~
+L_d2_cook_table_skip|[easy, covering gracefully] No rush — I'll carry it over myself~
+L_d2_shear_ask|[shy, inviting] Would you like to shear one? Any of them will do~
+L_d2_shear_nudge|[patient, gentle] Take your time — just pick whichever one is closest~
+L_d2_shear_done|[delighted, warm] Oh, look how soft! Thank you~
+L_d2_shear_later|[easy, covering gracefully] Maybe later~
+L_d2_shear_already|[pleased, a little surprised] Oh, you've already sheared one? Look how soft that wool is~
+L_d1_all_done|[surprised, delighted] Oh, you've already done all of that!
+L_d1_all_done_2|[impressed, warm] You've been busy! That's all done already.
+L_d2_all_done|[delighted, a little sheepish] Oh, you got ahead of me — that's all done!
+L_d2_all_done_2|[soft, pleasantly surprised] You've even got the room all cosy already.
+L_endb_welcome_1|[breathless, disbelieving, then soft] You came back.
+L_endb_welcome_2|[warm, relieved, a little shaky] I'm so glad.
+L_endb_welcome_3|[tender, quietly certain] Let's live like this, together.
+L_endb_cellar_1|[gentle, warm, but far too calm] It's late, Sunshine. You must be tired.
+L_endb_cellar_2|[soft, coaxing, too calm] Come. I made the bed warm for you.
+L_endb_cellar_3|[quiet, pleading, almost a whisper] Please… come home with me.
+L_endb_cellar_4|[content, gentle, final] Home is this way.
+L_endb_house_1|[bright, tender, perfectly normal] Good morning, Sunshine. Did you sleep well?
+L_endb_house_2|[playful, homely] I made breakfast. Come, it's getting cold~
+L_endb_house_3|[warm, serene, a promise] Let's live like this, together. Every day.
+L_endb_gate|[worried, soft, clinging] Where are you going? It's dangerous out there. Stay with me.
+L_endb_cellar_door|[quiet, sad, final] Nobody goes down there anymore, Sunshine.

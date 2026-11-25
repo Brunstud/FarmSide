@@ -398,6 +398,40 @@ public class NPCMotor : MonoBehaviour
     /// <summary>Walk to a world position (a moving goal such as the player). Returns false if the point is not reachable.</summary>
     public bool GoTo(Vector3 worldPos, float stopDistance = 0.1f) => GoTo(worldPos, stopDistance, false);
 
+    [Header("Chase target (V0.2 B06)")]
+    [Tooltip("Chase target only: she keeps running this long inside the overrun / blocked zone before the walk cycle stops, " +
+             "so a valid capture (catchHoldSeconds) comes first and Run / Jog goes straight into Stabbing.")]
+    public float chaseOverrunGrace = 0.35f;
+
+    // B06: the current goal is the chase target (GoToMoving) — only honoured while NPCDoorSensor.ChaseMode is on
+    bool forceMovingGoal;
+    float overrunSince = -1f;
+
+    /// <summary>V0.2 B06: true while the goal is the chase target (moving goal, no early brake, Run / Jog kept to the end).</summary>
+    public bool ChaseMovingGoal => forceMovingGoal && NPCDoorSensor.ChaseMode;
+
+    /// <summary>
+    /// V0.2 B06: the chase target (the player's last-seen position, re-issued often). In chase mode it is always a moving goal:
+    /// no brake-to-point (no Walk Stop), Run / Jog is kept up to the player. Other goals keep the normal stopping.
+    /// </summary>
+    public bool GoToMoving(Vector3 worldPos, float stopDistance)
+    {
+        bool ok = GoTo(worldPos, stopDistance, false);
+        forceMovingGoal = true;
+        return ok;
+    }
+
+    /// <summary>
+    /// V0.2 B06: stop dead for the capture: the goal is dropped like <see cref="Stop"/>, but no stop clip carries her on (root
+    /// motion is zeroed until she walks again), so the Animator can cut straight to the stab.
+    /// </summary>
+    public void HardStop()
+    {
+        Stop();
+        hardStop = true;
+        smoothedRootSpeed = 0f;
+    }
+
     /// <summary>
     /// Walk to a world position. <paramref name="behaviourPoint"/> = she stops there for good (final turn, StopAtPoint);
     /// false = a moving goal or a pass-through, no final turn.
@@ -405,6 +439,7 @@ public class NPCMotor : MonoBehaviour
     public bool GoTo(Vector3 worldPos, float stopDistance, bool behaviourPoint)
     {
         if (behaviourPoint) hasFaceDirection = false;   // no point arrow: face only an explicit Face target
+        forceMovingGoal = false;   // B06: GoToMoving sets it again after this call
         goalLabel = worldPos.ToString("F1");
         return GoToCore(worldPos, stopDistance, behaviourPoint, false);
     }
@@ -447,6 +482,7 @@ public class NPCMotor : MonoBehaviour
             return false;
         }
         faceTarget = null;
+        forceMovingGoal = false;
         faceDirection = point.transform.forward;
         hasFaceDirection = true;
         goalLabel = pointId;
@@ -484,6 +520,8 @@ public class NPCMotor : MonoBehaviour
     {
         AnimMoving = false;
         hasRequestedGoal = false;
+        forceMovingGoal = false;
+        overrunSince = -1f;
         arrivalArmed = viaGoal = false;
         ResetArrival();
         doorGate.Reset();
@@ -813,9 +851,11 @@ public class NPCMotor : MonoBehaviour
         bool blockedAhead = ahead.sqrMagnitude > 0.0001f &&
                             BlockedByPlayer(transform.position, transform.position + ahead.normalized * 0.2f);
         blockedTime = blockedAhead ? blockedTime + dt : 0f;
-        IsBlockedByPlayer = blockedTime > blockedPause;
+        bool chaseTarget = ChaseMovingGoal;
+        IsBlockedByPlayer = blockedTime > (chaseTarget ? Mathf.Max(blockedPause, chaseOverrunGrace) : blockedPause);
         if (IsBlockedByPlayer)
         {
+            if (chaseTarget && AnimMoving) hardStop = true;   // B06: no stop-clip slide into the player
             AnimMoving = false;
             turningInPlace = false;
             return;
@@ -825,7 +865,8 @@ public class NPCMotor : MonoBehaviour
         // A via point (waypoint) is passed, not stopped at: treat it like a moving goal (no early brake).
         // A static behaviour point is never a moving goal (its destination may jitter); follow / seek keep the speed test.
         bool staticPoint = arrivalArmed && !viaGoal;
-        bool goalMoving = !staticPoint && (GoalSpeed > movingGoalSpeed || viaGoal);
+        // B06: the chase target is always a moving goal (no early brake -> no Walk Stop before the stab)
+        bool goalMoving = !staticPoint && (GoalSpeed > movingGoalSpeed || viaGoal || chaseTarget);
         bool latchGoal = arrivalArmed && !viaGoal && brakedOnce;   // moving goals / via points / chase keep the plain rule
         bool walkNext;
         if (latchGoal && !AnimMoving)
@@ -841,6 +882,15 @@ public class NPCMotor : MonoBehaviour
         {
             walkNext = NpcMoveMath.NextWalking(AnimMoving, remaining, brakeDistance, RestartMargin, goalMoving, overrunGuard);
             ArrivalLatched = false;
+            // B06: at the chase target, run on for chaseOverrunGrace inside the overrun zone (personal space still stops
+            // the body) so the capture can cut Run / Jog straight into the stab; then stop dead (no stop-clip slide).
+            if (chaseTarget && AnimMoving && !walkNext)
+            {
+                if (overrunSince < 0f) overrunSince = Time.time;
+                if (Time.time - overrunSince < chaseOverrunGrace) walkNext = true;
+                else hardStop = true;
+            }
+            else overrunSince = -1f;
         }
 
         if (AnimMoving)
@@ -1040,8 +1090,9 @@ public class NPCMotor : MonoBehaviour
         // P0: run while the gait asks for it and the goal is not close (the walk stop lands on the goal).
         // D3-B: Jog the same way; the chase may keep running / jogging closer to the goal (fastToWalkOverride).
         float fastToWalk = fastToWalkOverride >= 0f ? fastToWalkOverride : runToWalkDistance;
+        // B06: at the chase target Run / Jog is kept to the end (straight into the stab, no Walk in between)
         bool fast = AnimMoving && !traversingLink &&
-                    (!Agent.hasPath || Agent.pathPending || RemainingToStop() > fastToWalk);
+                    (ChaseMovingGoal || !Agent.hasPath || Agent.pathPending || RemainingToStop() > fastToWalk);
         bool wantRun = CurrentGait == Gait.Run && fast;
         bool wantJog = CurrentGait == Gait.Jog && fast;
         bool jogAsRun = wantJog && !hasIsJoggingParam;   // no Jog state yet: Run at the jog rate

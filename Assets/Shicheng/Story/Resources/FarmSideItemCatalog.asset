@@ -25,6 +25,9 @@ MonoBehaviour:
     tags: []
     holdPosition: {x: 0, y: 0, z: 0}
     holdEuler: {x: 0, y: 0, z: 0}
+    leftHoldSet: 1
+    holdPositionLeft: {x: -0, y: 0, z: 0}
+    holdEulerLeft: {x: 0, y: -0, z: -0}
     prefab: {fileID: 0}
   - id: kettle
     displayName: Kettle
@@ -34,6 +37,9 @@ MonoBehaviour:
     tags: []
     holdPosition: {x: 0, y: 0, z: 0}
     holdEuler: {x: 0, y: 0, z: 0}
+    leftHoldSet: 1
+    holdPositionLeft: {x: -0, y: 0, z: 0}
+    holdEulerLeft: {x: 0, y: -0, z: -0}
     prefab: {fileID: 0}
   - id: hand_mirror
     displayName: Hand mirror
@@ -44,6 +50,9 @@ MonoBehaviour:
     tags: []
     holdPosition: {x: 0, y: 0, z: 0}
     holdEuler: {x: 0, y: 0, z: 0}
+    leftHoldSet: 1
+    holdPositionLeft: {x: -0, y: 0, z: 0}
+    holdEulerLeft: {x: 0, y: -0, z: -0}
     prefab: {fileID: 0}
   - id: carrot
     displayName: Carrot
@@ -53,6 +62,9 @@ MonoBehaviour:
     tags: []
     holdPosition: {x: 0, y: 0, z: 0}
     holdEuler: {x: 0, y: 0, z: 0}
+    leftHoldSet: 1
+    holdPositionLeft: {x: -0, y: 0, z: 0}
+    holdEulerLeft: {x: 0, y: -0, z: -0}
     prefab: {fileID: 0}
   - id: tomato
     displayName: Tomato
@@ -62,6 +74,9 @@ MonoBehaviour:
     tags: []
     holdPosition: {x: 0, y: 0, z: 0}
     holdEuler: {x: 0, y: 0, z: 0}
+    leftHoldSet: 1
+    holdPositionLeft: {x: -0, y: 0, z: 0}
+    holdEulerLeft: {x: 0, y: -0, z: -0}
     prefab: {fileID: 0}
   - id: flower
     displayName: Flower
@@ -71,6 +86,9 @@ MonoBehaviour:
     tags: []
     holdPosition: {x: 0, y: 0, z: 0}
     holdEuler: {x: 0, y: 0, z: 0}
+    leftHoldSet: 1
+    holdPositionLeft: {x: -0, y: 0, z: 0}
+    holdEulerLeft: {x: 0, y: -0, z: -0}
     prefab: {fileID: 0}
   - id: knife
     displayName: Knife
@@ -80,6 +98,9 @@ MonoBehaviour:
     tags: []
     holdPosition: {x: 0, y: 0, z: 0}
     holdEuler: {x: 0, y: 0, z: 0}
+    leftHoldSet: 1
+    holdPositionLeft: {x: -0, y: 0, z: 0}
+    holdEulerLeft: {x: 0, y: -0, z: -0}
     prefab: {fileID: 4718526984417674673, guid: f2069684b343e634894daa6fc64beea2, type: 3}
   - id: fuse
     displayName: Fuse
@@ -94,6 +115,9 @@ MonoBehaviour:
     tags: []
     holdPosition: {x: 0, y: 0, z: 0}
     holdEuler: {x: 0, y: 0, z: 0}
+    leftHoldSet: 1
+    holdPositionLeft: {x: -0, y: 0, z: 0}
+    holdEulerLeft: {x: 0, y: -0, z: -0}
     prefab: {fileID: 0}
   - id: study_key
     displayName: Study key
@@ -104,6 +128,9 @@ MonoBehaviour:
     tags: []
     holdPosition: {x: 0, y: 0, z: 0}
     holdEuler: {x: 0, y: 0, z: 0}
+    leftHoldSet: 1
+    holdPositionLeft: {x: -0, y: 0, z: 0}
+    holdEulerLeft: {x: 0, y: -0, z: -0}
     prefab: {fileID: 0}
   - id: gate_key
     displayName: Gate key
@@ -113,6 +140,9 @@ MonoBehaviour:
     tags: []
     holdPosition: {x: 0, y: 0, z: 0}
     holdEuler: {x: 0, y: 0, z: 0}
+    leftHoldSet: 1
+    holdPositionLeft: {x: -0, y: 0, z: 0}
+    holdEulerLeft: {x: 0, y: -0, z: -0}
     prefab: {fileID: 0}
   - id: old_door_key
     displayName: Old door key
@@ -122,4 +152,7 @@ MonoBehaviour:
     tags: []
     holdPosition: {x: 0, y: 0, z: 0}
     holdEuler: {x: 0, y: 0, z: 0}
+    leftHoldSet: 1
+    holdPositionLeft: {x: -0, y: 0, z: 0}
+    holdEulerLeft: {x: 0, y: -0, z: -0}
     prefab: {fileID: 0}

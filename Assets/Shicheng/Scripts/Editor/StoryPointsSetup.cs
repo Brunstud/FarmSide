@@ -64,6 +64,9 @@ static class StoryPointsSetup
     {
         (Navigation, "guard_maze_exit", "chase guard: outside the maze exit, with room for the player to run"),
         (Navigation, "barn", "chase patrol: the barn (cow shed)"),
+        // P1-06: waypoints (lead ... via) for cemetery -> stargazing, so she walks round the back of the house, not along the wall.
+        (Navigation, "house_rear_right", "waypoint, back-right of the house; passed without stopping (cemetery -> stargazing)"),
+        (Navigation, "house_rear_left", "waypoint, back-left of the house; passed without stopping (cemetery -> stargazing)"),
     };
 
     /// <summary>R2-P1: new points whose (0,0,0) position only warns "place it" (no NavMesh check until placed).</summary>

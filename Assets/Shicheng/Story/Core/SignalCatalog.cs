@@ -327,6 +327,15 @@ namespace FarmSide.Story
                     return "kitchen";
                 case "player":
                     return "look_up";
+                // G: the teammates' real arguments, so panel buttons send what the scene sends
+                case "candle_lit": return "candle_1";
+                case "chopped": return "carrot";
+                case "washed": return "plate_1";
+                case "fed": return "sheep";
+                case "milked": return "cow";
+                case "sheared": return "sheep";
+                case "door_tamper": return "study_door";
+                case "light_on": return "bedroom";
                 default:
                     return "test";
             }
@@ -370,6 +379,9 @@ namespace FarmSide.Story
                     return "Shicheng（StoryZone 自动发出）";
             foreach (var (prefix, owner) in OwnerRules)
                 if (signal.StartsWith(prefix, StringComparison.Ordinal)) return owner;
+            // G: anything else a teammate really raises (TeammateSignals: milked:cow, sheared:sheep, anomaly:*, ...)
+            string real = TeammateSignals.OwnerOf(signal);
+            if (real != null) return real;
             return "?（待定）";
         }
 
@@ -386,10 +398,17 @@ namespace FarmSide.Story
             ("social:", "Shicheng（找人 / 查看 / 尾随 D3-D 内部）"),
             // F1: registered so the flow lint finds an owner (NpcState emits kuri:hm; NpcDirector.ObserveDay emits day_tick:<n>)
             ("kuri:", "Shicheng（NpcState：detection 到 50）"), ("day_tick:", "Shicheng（A：每天经过 08:00 一次）"),
+            // I-B: day1 d1_stars emits stargaze:start / stargaze:end; StargazeTwinkle (stronger star twinkle) subscribes
+            ("stargaze:", "Shicheng（StargazeTwinkle 订阅）"),
+            // I-C: day2 d2_fireside emits fireside:start / fireside:end (StoryBgmController cue "fireside")
+            ("fireside:", "Shicheng（StoryBgmController 订阅）"),
+            // I-C: Day 1-2 task board counters; Zijian has not sent these two yet (Handoff_Zijian "木头与石头")
+            ("collected:", "Zijian（待实现：collected:wood，见 Handoff_Zijian）"), ("mined:", "Zijian（待实现：mined:stone，见 Handoff_Zijian）"),
+            ("board_done:", "Shicheng（I-C：任务板固定清单完成，只喂奖励表）"),
             ("alarm:", "Shicheng（警报占位；音频待补）"), ("chase1:", "Shicheng（A：追逐战 1 被抓后复位）"),
-            ("gate_open:", "待定（正门警报，队友未交付；暂用面板）"), ("fuse_installed", "待定（保险丝，队友未交付；暂用面板）"), ("control_max", "Shicheng（A：Control 达到 100）"),
-            // R1: clicking her (#005 click entry, not built yet: the debug panel raises it)
-            ("npc:click", "Shicheng（#005 点击入口，待实现）"),
+            ("gate_open:", "Zijian（FarmGateLock.cs:34，真实）"), ("fuse_installed", "待定（保险丝，队友未交付；暂用面板）"), ("control_max", "Shicheng（A：Control 达到 100）"),
+            // R1: clicking her; V0.2 B04: KuriClickTarget (XR select on her body capsule) raises it; during the tea offer a click is tea:accepted instead
+            ("npc:click", "Shicheng（KuriClickTarget：XR 点击栗子；递茶时点击 = 接茶喝下）"),
             // indoor interactions (Yunfan)
             ("light_on:", "Yunfan"), ("light_off:", "Yunfan"), ("outfit:", "Yunfan（旧名，已改认 task_done:get_dressed）"), ("item_found:", "Yunfan"),
             ("item_placed:", "Yunfan"),
@@ -403,7 +422,7 @@ namespace FarmSide.Story
             ("clue:", "Yunfan"), ("safe_open", "Yunfan"),
             // outdoor (Zijian)
             ("tilled:", "Zijian"), ("fertilized:", "Zijian"), ("sowed:", "Zijian"), ("watered:", "Zijian"),
-            ("harvested:", "Zijian"), ("fed:", "Zijian"), ("grave:", "Zijian"), ("enter:cemetery", "Zijian"),
+            ("harvested:", "Zijian"), ("fed:", "Zijian"), ("milked:", "Zijian"), ("sheared:", "Zijian"), ("grave:", "Zijian"), ("enter:cemetery", "Zijian"),
             ("gate:", "Zijian"), ("enter:", "场景作者（AreaTrigger）"), ("exit:", "场景作者（AreaTrigger）"),
             ("noise", "交互 / 物理"),
         };
@@ -419,16 +438,17 @@ namespace FarmSide.Story
             ["task_done:harvest"] = "R1：D2-03 收获的汇总信号（Zijian 的农田，收完即发；可以在自由时间里提前发）",
             ["task_done:cook_soup"] = "R1 / F2b：D2-04 菜做好了（Yunfan 的 SoupPot 搅拌完成时 TaskTracker 自己发；旧名 cooked:dish 仍被接受）",
             ["served:dish"] = "R1：D2-04 菜盛好上桌的汇总信号（Yunfan 的厨房；替代 served:plate_1 / plate_2）",
-            [FreeTime.ClickSignal] = "R1：玩家点击栗子（#005 点击入口待实现；现在用调试面板发），自由时间里算「找到她」",
+            [FreeTime.ClickSignal] = "R1 / V0.2 B04：玩家点击栗子（KuriClickTarget；面板也可发），自由时间里算「找到她」，其余时候 react_click 转身看玩家；递茶时点击改发 tea:accepted",
             [BedtimeCurfew.SignalStart] = "R2-P1：Day 1–2 晚安后开始睡前计时（剧情内部，Director 的 BedtimeCurfew 订阅；不需要队友）",
             [ChaseTask.SignalStart] = "D3-B：追逐开始（chase start；危险茶 / 追逐战 1 共用）",
             [ChaseTask.SignalLost] = "D3-B：连续 6 s 看不见玩家，转入局部搜索",
             [ChaseTask.SignalCaught] = "D3-B：抓到玩家（1 m 内连续 0.4 s 且无遮挡），之后调 DeathCoordinator.Die(cause)",
             [ChaseTask.SignalEnd] = "D3-B：追逐结束（抓到、chase stop 或导演中止）",
-            ["tea:offer"] = "D3-C：她把杯子递出（30 s 计时开始，杯子可抓）",
-            ["tea:accepted"] = "D3-C：玩家抓住杯子 = 喝下（面板也可发）；之后 drank:tea 与 DeathCoordinator.Die(Tea)",
-            ["tea:expired"] = "D3-C：递杯 30 s 未接（之后加糖台词、取刀、Tea 追逐）",
-            ["alarm:on"] = "D3-C：正门警报（无音频资源，占位信号）",
+            ["tea:offer"] = "D3-C：她左手把杯子递出（reaching out；10 s 计时开始，点击栗子或杯子 = 接茶）",
+            ["tea:accepted"] = "D3-C / V0.2 B04：玩家点击栗子或杯子 = 接茶喝下（面板也可发）；杯子 0.8 s 缩小消失后 drank:tea 与 DeathCoordinator.Die(Tea)",
+            ["tea:expired"] = "D3-C：递杯 10 s 未接（面板发也按同一次结算）；之后加糖台词、杯子放在原地、取刀、Tea 追逐",
+            ["story:farm_life_begin"] = "会话 E：结局 B 早餐结束（ending_b_house 最后一步），囚禁版 Farm Life 开始；目前无人订阅，供队友 / 音乐接入",
+            ["alarm:on"] = "B01：正门警报开始（AlarmPlayer 循环播放，旧门解锁后停止）",
             ["d3:face_angry"] = "D3-C：凶狠表情（NpcFaceDriver.Override；红光暂缺）",
             ["social:arrived"] = "D3-D：找人 / 查看走到位（d3_social_find / d3_social_check 发出，SocialCoordinator 接着说话）",
             ["kuri:hm"] = "D3-D：detection 到 50，她「Hm?」（d3_hm 反应；只在 Day 3+ 正式自由模式由 NpcState 发出）",

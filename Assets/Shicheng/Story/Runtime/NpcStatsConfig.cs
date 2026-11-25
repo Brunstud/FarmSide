@@ -11,5 +11,10 @@ namespace FarmSide.Story.Runtime
     public class NpcStatsConfig : ScriptableObject
     {
         public NpcStatsSettings settings = new NpcStatsSettings();
+
+        [Header("Alarm (B01)")]
+        [Tooltip("Front-gate alarm loop (AlarmPlayer). Filled by FarmSide/Tools/Build/NPC/Fill Alarm Clip (only when empty). Not under Resources, so it is referenced here.")]
+        public AudioClip alarmClip;
+        [Range(0f, 1f)] public float alarmVolume = 0.35f;
     }
 }

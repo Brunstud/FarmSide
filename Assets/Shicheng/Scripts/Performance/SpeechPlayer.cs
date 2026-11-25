@@ -21,9 +21,18 @@ namespace DeskSide.Voice
             }
         }
 
-        void Reset()
+        void Reset() => Configure3D(GetComponent<AudioSource>());
+
+        // A voice that is not 3D yet (a source added by hand) becomes the spatial voice; a configured one is left alone.
+        void Awake()
         {
-            var s = GetComponent<AudioSource>();
+            var s = Source;
+            s.playOnAwake = false;
+            if (s.spatialBlend < 1f) Configure3D(s);
+        }
+
+        static void Configure3D(AudioSource s)
+        {
             s.playOnAwake = false;
             s.spatialBlend = 1f;          // 3D voice coming from her mouth
             s.minDistance = 1f;

@@ -37,6 +37,8 @@ namespace FarmSide.Story.Runtime
         public NpcDirector director;
         /// <summary>The task board (rules + lines). Read by the panel / F1.</summary>
         public readonly CommissionBoard Board = new CommissionBoard();
+        /// <summary>I-C: the board in the formal Day 1-2 story (fixed optional list with counters; no commissions are handed out then).</summary>
+        public readonly FixedTaskBoard Fixed = new FixedTaskBoard();
         public readonly SocialTimers Timers = new SocialTimers();
 
         /// <summary>Panel switch "Day3 Social": lets Sandbox / Farm Life (Settled) sessions run it. Formal Day 3+ ignores it.</summary>
@@ -134,8 +136,10 @@ namespace FarmSide.Story.Runtime
             var s = S;
             Board.Capacity = Mathf.Clamp(s.boardCapacity, 1, 5);
             Board.MaxActive = Mathf.Max(1, s.maxActive);
+            SyncFixedMode();
             EnsureView();
             if (!Timers.Armed) ArmTimers();
+            WatchTeaHandOver();
 
             if (Current != Mode.None)
             {
@@ -169,16 +173,16 @@ namespace FarmSide.Story.Runtime
             Timers.ScheduleFind(S, director.State.Get(NpcStat.Affection), Rand());
             float control = director.State.Get(NpcStat.Control);
             bool stalk = forceStalk || StalkRules.ShouldStalk(S, control, rng.NextDouble());
-            Start(stalk ? Mode.Stalk : Mode.Find);
+            StartSession(stalk ? Mode.Stalk : Mode.Find);
         }
 
         void BeginCheck()
         {
             Timers.ScheduleCheck(S, director.State.CheckP, Rand());
-            Start(Mode.Check);
+            StartSession(Mode.Check);
         }
 
-        bool Start(Mode mode)
+        bool StartSession(Mode mode)
         {
             string id = mode == Mode.Find ? FindTask : mode == Mode.Check ? CheckTask : HoldTask;
             if (director.Library.Find(id) == null)
@@ -445,9 +449,53 @@ namespace FarmSide.Story.Runtime
         {
             if (!Ready || string.IsNullOrEmpty(signal)) return;
             if (signal == SignalArrived) { if (Current == Mode.Find || Current == Mode.Check) arrived = true; return; }
-            if (signal.StartsWith(DayTickPrefix, StringComparison.Ordinal)) { ClearDoneNow(); return; }
+            if (signal.StartsWith(DayTickPrefix, StringComparison.Ordinal)) { OnDayTick(signal); return; }
+            if (Fixed.Active) OnFixedSignal(signal);
             var entry = Board.OnSignal(signal, RealNow);
             if (entry != null) OnCompleted(entry);
+        }
+
+        // ------------------------------------------------------------------ I-C: Day 1-2 fixed list
+
+        /// <summary>Fixed-list mode: the formal story on Day 1-2 (phase Story, blackboard day 1-2). Else 0 = the commission pool (Day 3+, Sandbox, Farm Life).</summary>
+        int WantedFixedDay()
+        {
+            if (director.Phase != StatPhase.Story) return 0;
+            int day = Mathf.Max(1, director.Board.GetInt("day", 1));
+            return day <= BoardTaskCatalog.LastFixedDay ? day : 0;
+        }
+
+        void SyncFixedMode()
+        {
+            int want = WantedFixedDay();
+            if (want == Fixed.Day) return;
+            if (want == 0) Fixed.Off(); else Fixed.Reset(want);
+            RefreshView();
+            Debug.Log(want == 0 ? "[Social] board: fixed Day 1-2 list off (commission mode)." : $"[Social] board: fixed list for Day {want}.", this);
+        }
+
+        /// <summary>08:00: done lines go and every counter starts from 0 again (Day 1's lines stay on Day 2; Day 2 adds milking and sweeping).</summary>
+        void OnDayTick(string signal)
+        {
+            ClearDoneNow();
+            if (!Fixed.Active) return;
+            if (int.TryParse(signal.Substring(DayTickPrefix.Length), out int day) && day >= 1 && day <= BoardTaskCatalog.LastFixedDay) Fixed.Reset(day);
+            RefreshView();
+        }
+
+        readonly List<BoardTaskEntry> fixedDone = new List<BoardTaskEntry>();
+
+        void OnFixedSignal(string signal)
+        {
+            fixedDone.Clear();
+            if (!Fixed.OnSignal(signal, fixedDone)) return;
+            foreach (var e in fixedDone)
+            {
+                // affection +2 from the reward table (rewards.csv row board_done:*); no new line, the board only ticks the line off
+                director.Rewards?.OnSignal(BoardTaskCatalog.RewardPrefix + e.Def.Id, Time.timeAsDouble);
+                Debug.Log($"[Social] fixed board: {BoardTaskText.Line(e)} done.", this);
+            }
+            RefreshView();
         }
 
         public bool PostCommission(CommissionKind kind)
@@ -474,6 +522,29 @@ namespace FarmSide.Story.Runtime
         }
 
         static string DoneLine(CommissionKind kind) => "L_d3_done_" + CommissionCatalog.Of(kind).Id;
+
+        /// <summary>G: hand-over distance for the tea commission (player's head to her, m).</summary>
+        const float TeaHandOverDistance = 1.5f;
+        float nextTeaCheck;
+
+        /// <summary>
+        /// G: in free mode no "receive" step runs, so gift:tea_cup would never come. While a tea commission is open, the
+        /// player bringing the scene's tea cup (held.tea_cup, from the XR selection) to within 1.5 m of her counts as giving
+        /// it to her: gift:tea_cup once (the line is then done). Whether the cup is full is not checked (Yunfan's TeaCup has
+        /// no signal for it; simplest rule, see Handoff G).
+        /// </summary>
+        void WatchTeaHandOver()
+        {
+            if (Time.unscaledTime < nextTeaCheck) return;
+            nextTeaCheck = Time.unscaledTime + 0.25f;
+            bool open = false;
+            foreach (var e in Board.Entries) if (e.Kind == CommissionKind.Tea && !e.Done) { open = true; break; }
+            if (!open || Actor == null || Actor.IsOffstage) return;
+            string heldKey = SignalMemory.HeldKey(DangerousTeaCup.ItemId);
+            if (heldKey == null || !director.Board.GetBool(heldKey) || Actor.PlayerDistance > TeaHandOverDistance) return;
+            Debug.Log("[Social] the player brought her the tea cup: gift:tea_cup.", this);
+            StorySignalLog.RaiseSystem(Steps.ReceiveStep.GiftPrefix + DangerousTeaCup.ItemId);
+        }
 
         /// <summary>A completed commission is answered at once when she is free and the player is near, else at the next find.</summary>
         void FlushReply()
@@ -509,7 +580,9 @@ namespace FarmSide.Story.Runtime
 
         void RefreshView()
         {
-            if (View != null) View.Show(Board.Entries, Board.Capacity);
+            if (View == null) return;
+            if (Fixed.Active) View.ShowText(BoardTaskText.Format(Fixed.Entries));
+            else View.Show(Board.Entries, Board.Capacity);
         }
 
         // ------------------------------------------------------------------ debug entries (panel)
@@ -526,9 +599,9 @@ namespace FarmSide.Story.Runtime
             return why == null;
         }
 
-        public void ForceFind() { if (CanForce(out var why)) { Timers.ScheduleFind(S, director.State.Get(NpcStat.Affection), Rand()); Start(Mode.Find); } else Debug.Log($"[Social] force find ignored: {why}.", this); }
-        public void ForceCheck() { if (CanForce(out var why)) { Timers.ScheduleCheck(S, director.State.CheckP, Rand()); Start(Mode.Check); } else Debug.Log($"[Social] force check ignored: {why}.", this); }
-        public void ForceStalk() { if (CanForce(out var why)) { Timers.ScheduleFind(S, director.State.Get(NpcStat.Affection), Rand()); Start(Mode.Stalk); } else Debug.Log($"[Social] force stalk ignored: {why}.", this); }
+        public void ForceFind() { if (CanForce(out var why)) { Timers.ScheduleFind(S, director.State.Get(NpcStat.Affection), Rand()); StartSession(Mode.Find); } else Debug.Log($"[Social] force find ignored: {why}.", this); }
+        public void ForceCheck() { if (CanForce(out var why)) { Timers.ScheduleCheck(S, director.State.CheckP, Rand()); StartSession(Mode.Check); } else Debug.Log($"[Social] force check ignored: {why}.", this); }
+        public void ForceStalk() { if (CanForce(out var why)) { Timers.ScheduleFind(S, director.State.Get(NpcStat.Affection), Rand()); StartSession(Mode.Stalk); } else Debug.Log($"[Social] force stalk ignored: {why}.", this); }
 
         // ------------------------------------------------------------------ debug text (F1 overlay / panel)
 
@@ -540,6 +613,12 @@ namespace FarmSide.Story.Runtime
             if (Current == Mode.Stalk && Stalk != null)
                 sb.Append(" · seen ").Append(Stalk.SeenFor.ToString("0.0")).Append('/').Append(S.stalkSeenSeconds.ToString("0.0")).Append(" s · ")
                   .Append(Stalk.Elapsed.ToString("0")).Append('/').Append(S.stalkMaxSeconds.ToString("0")).Append(" s");
+            if (Fixed.Active)
+            {
+                sb.Append("\nfixed board (Day ").Append(Fixed.Day).Append(')');
+                foreach (var e in Fixed.Entries) sb.Append(" · ").Append(e.Done ? "<color=#8f8>" + CommissionBoardText.Check + "</color> " : "").Append(BoardTaskText.Line(e));
+                return sb.ToString();
+            }
             sb.Append("\nboard ").Append(Board.Entries.Count).Append('/').Append(Board.Capacity).Append(" (").Append(Board.ActiveCount).Append(" open)");
             foreach (var e in Board.Entries) sb.Append(" · ").Append(e.Done ? "<color=#8f8>" + CommissionBoardText.Check + "</color> " : "").Append(e.Def.Label);
             return sb.ToString();

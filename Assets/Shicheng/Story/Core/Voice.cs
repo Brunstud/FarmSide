@@ -111,6 +111,16 @@ namespace FarmSide.Story
             return SpaceRegex.Replace(s, " ").Trim();
         }
 
+        /// <summary>True when the text has Chinese / Japanese / Korean characters or CJK / full-width punctuation (H Part 0).</summary>
+        public static bool HasCjk(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return false;
+            foreach (char c in s)
+                if ((c >= '一' && c <= '鿿') || (c >= '　' && c <= '〿') || (c >= '＀' && c <= '￯') ||
+                    (c >= '぀' && c <= 'ヿ') || (c >= '가' && c <= '힯')) return true;
+            return false;
+        }
+
         public static string FirstEmotion(string tagged)
         {
             foreach (Match m in TagRegex.Matches(tagged ?? ""))

@@ -6,6 +6,15 @@ namespace FarmSide.Story
     public enum NpcHand { Right, Left }
 
     /// <summary>
+    /// V0.2 B04: Kuri is left-handed (every clip was edited to left-hand actions). The one place that says which hand
+    /// "hold" / "receive" use by default and which hand the danger tea, the knife and the clean-up look at.
+    /// </summary>
+    public static class NpcHands
+    {
+        public const NpcHand Dominant = NpcHand.Left;
+    }
+
+    /// <summary>
     /// B2: optional body capability for "pose" (NpcActor; tests: FakeActor). While sitting / lying she cannot walk:
     /// the next movement command stands her up first.
     /// </summary>
@@ -119,11 +128,11 @@ namespace FarmSide.Story.Steps
         }
     }
 
-    /// <summary>B2: hold &lt;propPrefabOrId&gt; [hand=right|left].</summary>
+    /// <summary>B2: hold &lt;propPrefabOrId&gt; [hand=right|left] (default: her dominant hand, <see cref="NpcHands.Dominant"/>).</summary>
     public sealed class HoldStep : Step
     {
         public string Prop;
-        public NpcHand Hand = NpcHand.Right;
+        public NpcHand Hand = NpcHands.Dominant;
         static bool warned;
 
         public override StepStatus Enter(StepContext c)
@@ -167,7 +176,7 @@ namespace FarmSide.Story.Steps
     public sealed class ReceiveStep : NudgeWaitStep, ISignalWait
     {
         public string ItemId;
-        public NpcHand Hand = NpcHand.Right;
+        public NpcHand Hand = NpcHands.Dominant;
         public bool Must;
 
         public const string GiftPrefix = "gift:";

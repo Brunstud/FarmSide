@@ -10,7 +10,7 @@
 #   (first grab of the gate key); both count as the real sources next to the draft names.
 # Tasks with "when d3.manual" are started BY ID from the coordinator (d3.manual is never true, so the director never auto-starts
 # them): d3_chase1_go (alarm + restart after a capture), d3_basement (after the old door took its key).
-# Parameters: restart wait in the kitchen 3 s (d3_chase1_go, "wait 3"); chase shouts every 8-15 s (ChaseShoutRules).
+# Parameters: restart wait in the kitchen 1.8 s (d3_chase1_go, "wait 1.8"); MainLineCoordinator restarts a stalled loop after 2 s; chase shouts every 8-15 s (ChaseShoutRules).
 # Lines: English, tone="..." is the Fish Audio S2 prompt, Chinese reference after '#'.
 
 var d3.manual false
@@ -44,15 +44,20 @@ end
 # capture (chase1:reset: A put her at the kitchen stove and the player at Chase1_Checkpoint).
 
 task d3_chase1_go priority=story cooldown=1 when d3.manual
+  # d3.knife = the coordinator's live mirror of "the knife is in her left hand" (V0.2 B05), not a remembered flag
   if d3.restart
-    # caught: she stands in the kitchen for a moment, then goes out again
-    wait 3
+    # caught (or the watchdog): she stands in the kitchen for a moment, then goes out again; no knife-rack walk on a retry
+    wait 1.8
     set d3.restart false
-  end
-  if !d3.knife
-    goto knife_rack
-    hold knife
-    set d3.knife true
+    if !d3.knife
+      hold knife
+    end
+  else
+    # first alarm: she fetches the knife from the rack
+    if !d3.knife
+      goto knife_rack
+      hold knife
+    end
   end
   emit d3:face_angry
   # she heads for the front gate first (Chase1_Checkpoint counts as the last-seen position); whoever she sees she chases

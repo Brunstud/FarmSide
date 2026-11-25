@@ -16,10 +16,13 @@ namespace FarmSide.Story.Runtime
 
         public TMP_Text Text { get => text; set => text = value; }
 
-        public void Show(IReadOnlyList<CommissionEntry> entries, int maxLines)
+        public void Show(IReadOnlyList<CommissionEntry> entries, int maxLines) => ShowText(CommissionBoardText.Format(entries, maxLines));
+
+        /// <summary>I-C: the board text as it is (Day 1-2 fixed list: BoardTaskText).</summary>
+        public void ShowText(string value)
         {
             if (text == null) text = GetComponentInChildren<TMP_Text>(true);
-            if (text != null) text.text = CommissionBoardText.Format(entries, maxLines);
+            if (text != null) text.text = value;
         }
     }
 }

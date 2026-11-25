@@ -49,16 +49,33 @@ namespace FarmSide.Menu
         internal Animator KuriAnimator => kuri.GetComponentInChildren<Animator>();
         internal string KuriExpression => kuri.Reaction.ToString();
 
-        internal void HideEndingPages()
-        {
-            CurrentPage = Page.Hidden;
-            pendingButton = null;
-            hovered.Clear();
-            home.SetActive(false);
-            settings.SetActive(false);
-            credits.SetActive(false);
-        }
         internal void RestoreHome() => ShowPage(Page.Home);
+
+        /// <summary>
+        /// B03: the Ending A credits are over (natural end or skip; both end in CreditsPlayer.Finish). The revealed Home is shown in full:
+        /// Home page on (ShowPage handles Credits / Hidden -> Home and the same-page case), buttons interactive, no stale hover or click.
+        /// </summary>
+        internal void RestoreHomeAfterEnding()
+        {
+            pendingButton = null;
+            automaticCredits = false;
+            if (CurrentPage == Page.Home)
+            {
+                // ShowPage returns early for the same page: make sure the other pages are off and Home is on
+                settings.SetActive(false);
+                credits.SetActive(false);
+                home.SetActive(true);
+            }
+            else ShowPage(Page.Home);
+            hovered.Clear();
+            SetHomeInput(!kuri.IsEndingWelcomePlaying && !transitioning);
+            RefreshCreditsControls();
+            ApplyHover();
+        }
+
+        /// <summary>K-B: the player may walk around (MenuMoveBounds) on Home / Settings, outside any transition or welcome.</summary>
+        internal bool AllowsRoaming => isActiveAndEnabled && !transitioning && !endingArrival && !kuri.IsEndingWelcomePlaying &&
+            (CurrentPage == Page.Home || CurrentPage == Page.Settings);
         readonly List<MenuButton> hovered = new(4);
         MenuButton pendingButton;
         float executeAt, nextClickAt;
