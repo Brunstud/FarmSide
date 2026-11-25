@@ -162,13 +162,14 @@ R1（#006）：路线 屋内 → `sheep_fence` → `farm_junction` → `farm_fie
 7. 她起身："There's somewhere I'd like to show you."
 
 ### D1-07 扫墓（19:30）【墓地待补充】 📍`cemetery` `grave_memory`
+- O2（C01）：领路前她先说 "Just a moment. I'd like to get changed before we go."，进 `study_room` 关门换上**观星服**（`outfit stargazing`，玩家看不到），出来走回玩家身边再 `lead cemetery`；之后不再换。
 - 🆕领路到 `cemetery`，她面向 `grave_memory`，🆕跪下【跪姿动画待补充，先站着】，整理花。
 - **这一段的目的**：让玩家对她产生**亲近、一点点同情，更多的是欣赏**。她坚强、有爱、温暖。话说得半真半假。
 - 台词方向，允许长时间沉默：
   - "My family's been on this farm for a long, long time. I'm the only one left to look after it."（坚强）
   - "I like coming here. It makes me feel less alone."（圣经 11.2）
   - 玩家看向 #1–#3 的墓时："…Friends. Good friends." 不再多说。（半真半假）
-  - 对 Sora 的墓："She stayed till the very end. She was the kindest person I ever knew."（温暖，也是重要伏笔）
+  - 对 Sora 的墓（O2 已接入：`L_d1_graves_family` 之后、`L_d1_graves_alone` 之前，视线转向点位 `grave_sora_focus`；可选的前一句 "She loved these little blue flowers. I still bring her fresh ones."，开关 `use_grave_flowers_line`）："She stayed till the very end. She was the kindest person I ever knew."（温暖，也是重要伏笔）
   - *"But tonight feels different."* / *"I'm glad you're here… Sunshine."*（第一次叫 Sunshine）→ 心声 "Sunshine… that's me?"
 - affection +10。
 
@@ -223,6 +224,7 @@ R1（#006）：路线 屋内 → `sheep_fence` → `farm_junction` → `farm_fie
 ### 下午自由时间（R1：12:00 → 18:00，Flow，3 分钟/秒 = 现实 2 分钟） 📍`study_room`
 - 她说有点累，想自己休息一会儿，去**书房**坐着休息。玩家独处：整理房屋、浇花、探索农舍，有机会注意到异常。
 - 进书房 → 心声 "She's resting in the study. I'd better let her have some quiet."（16:00 起改为提示可以敲门，`knock:study` = 找到她）；硬闯（还待在里面）→ 她坐在书桌前 "Hm? Did you need something?"，把玩家领到客厅："I'll rest a little longer. Make yourself at home."，自由时间继续（不加 suspicion，detection 略抬）。
+- O2（C03）：她进书房坐下休息、门关好之后立刻换上**睡衣**（`free_time … outfit=sleepwear`，玩家看不到），所以敲门 / 到点 / 提前接触三个出口出来时都已经是睡衣；接触发生在她进书房之前就不换。
 - 在门口找到她 / 点击她 → "Oh! You came to get me? Hehe… I must have lost track of time."；18:00 她走出书房找玩家（不传送），温柔邀请到壁炉旁坐坐 → D2-05。
 - 书房心声在 Day 1 全天和 Day 2 晚上之前都有（"Walking into someone else's room doesn't feel right."），只提示不阻挡；D2-06 起关闭。
 
@@ -423,7 +425,7 @@ Control 满 100，她醒着便结束普通活动，去灶台制茶、持杯找�
 
 **B1 补丁审计（2026-11-21）**：逐个核对了 `StoryPointsSetup.Points`、StoryPoints.md 和 Shicheng_NPC 场景里 `StoryPoints` 根节点下的所有点位。保留标准：当前代码 / 脚本 / 配置在用，或本总脉络 v0.3 有明确节拍会用到；删除标准：没有使用方、总脉络里也没有对应节拍。26 个正式点位全部保留（下表）；旧 ID 见「已废弃 ID」，执行 Setup Story Points 时会从场景里直接删除。下面两张表与 StoryPoints.md 里的同名表逐字一致（有测试检查）。
 
-### 正式点位（29 个）
+### 正式点位（30 个）
 
 <!-- POINTS:BEGIN -->
 | ID | 分组 | 使用者 | 用在哪（总脉络节拍） | 谁在用（代码 / 脚本 / 配置 / 表） | 结论 |
@@ -454,6 +456,7 @@ Control 满 100，她醒着便结束普通活动，去灶台制茶、持杯找�
 | `maze_entrance` | NPCNavigation | 栗子 | 正门外的迷宫入口；正门落点候选，迷宫内部不巡航 | 暂无（P3） | 保留 |
 | `maze_return_gate` | NPCNavigation | 栗子 | 迷宫返回门；出口巡航与守候位置由负责人核对 | 暂无（P3） | 保留 |
 | `grave_memory` | StoryAnchors | 双方 | D1-07 扫墓时她面向的墓碑（cemetery 的朝向也对着它） | 暂无（墓碑做好后接入） | 保留 |
+| `grave_sora_focus` | StoryAnchors | 栗子 | O2：D1-07 扫墓时她说 Sora 的话前，视线（NPCGaze）转向的 Sora 主墓；没摆放 / 没确认就不转头、直接说 | 脚本：day1.story d1_graves（`look obj:grave_sora_focus`） | 保留 |
 | `stargazing_player` | StoryAnchors | 玩家 | D1-08 看星星时玩家的站位提示 | 暂无（抬头检测不依赖它，只作摆放提示） | 保留 |
 | `task_board` | StoryAnchors | 道具 | 自由模式任务板放置位置与朝向（工程 D3-11） | 暂无（P2） | 保留 |
 | `ending_b_kuri_wait` | EndingAnchors | 栗子 | 终局入口的哭戏、结局 B 重逢（第 6、7 节） | 代码：MenuSceneFlow.Endings | 保留 |

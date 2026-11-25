@@ -15,6 +15,7 @@
 - **等待写法**：玩家可能提前完成的事用 `wait_until seen.<信号>`（R1：收获、烹饪、上桌都用汇总信号）。必须完成的步骤：带提醒的等待后再接一个不带超时的等待。
 - **深夜她不在场**：D2-07 的提示全部是玩家心声（`think`），不用她的提醒台词（测试 `TheNightNeedsNoHerVoiceWhileSheIsAway` 检查）。
 - **走流程**：队友信号接好之前，用 **FarmSide → Debug → Story Signal Panel**「正在等待」一键满足；见第 3 节。
+- **换装（O2，Docs/Systems/Outfit.md）**：C02 Day 1 晚 → Day 2 晨（厨房服）、C04 Day 2 夜 → Day 3 晨（农活服）都在睡眠黑屏里由 O1 的阶段默认服装完成，脚本里没有 `outfit` 命令；Day 3 起不再每日换装。C03 下午睡衣见下午自由时间。
 
 ## 1. 节拍
 
@@ -74,7 +75,7 @@
 | 项 | 内容 |
 |---|---|
 | 触发 | `d2.harvest_done and !d2.lunch_done`（D3-A：名义时刻 11:30，开头 `clock jump 11.5 3`，结束 `clock jump 12 3`） |
-| 点位 | `kitchen_counter`（切菜板旁）→ `dining_table`（坐） |
+| 点位 | `kitchen_counter`（切菜板旁）→ `dining_table`（坐；N2：`Seat_Lunch_Kuri`，先拉玩家的椅子再拉自己的椅子坐下） |
 | 她的行为 | 站在切菜板旁**口头**一步一步指导，不示范；做完一起在餐桌坐下（`pose sit at=dining_table`），`act eat`，聊天；**午餐结束 `clock jump 12 3`** |
 | 步骤（R1，等待） | ① 切菜 `seen.chopped.carrot and seen.chopped.tomato` → ② 烹饪：她口头说放进锅里、开火、搅拌（`L_d2_cook_pot` → `L_d2_cook_stove` → `L_d2_cook_stir`），**只等 `seen.task_done.cook_soup`**（新汇总信号，Yunfan 的厨房；不再等 `pot_added:*`、`stove_on`、`stirred:pot`，真实的烹饪互动照旧由厨房提供）→ ③ 洗两只盘子 `seen.washed.plate_1 and seen.washed.plate_2` → ④ 盛菜上桌 **只等 `seen.served.dish`**（新汇总信号，不再分别等 `served:plate_1/2`）→ ⑤ 玩家到餐桌 2.5 m 内，共进午餐（原样） |
 | 提示 / 超时 | 切菜：第一次 45 s 提示冰箱 `L_d2_cook_fridge`（"There's carrot and tomato in the fridge too~"），第二次 45 s 提示刀 `L_d2_cook_nudge_chop`；切菜期间玩家点击她（`npc:click`）也说冰箱这句（`d2_fridge_hint`）。烹饪：45 s 一次，依次 `L_d2_cook_nudge_pot` / `_stove` / `_stir`；洗盘、上桌 45 s × 2 次；以上之后都继续等（必须）。餐桌 30 s × 2 次 `L_d2_lunch_come` |
@@ -89,7 +90,7 @@
 |---|---|
 | 触发 | `d2.lunch_done and !d2.afternoon_done` |
 | 点位 | `study_room`（她在书房坐着休息） |
-| 她的行为 | 午饭后说去书房休息一会儿、中午很开心（`L_d2_free_intro_pm`，S5 L09；厨房始终开放）；`free_time d2_afternoon from=12 to=18 at=study_room act=rest pose=sit no_contact_in=study`：她去书房坐下，头顶 "Resting…"。玩家可以整理房屋、浇花、探索农舍，有机会注意到异常 |
+| 她的行为 | 午饭后说去书房休息一会儿、中午很开心（`L_d2_free_intro_pm`，S5 L09；厨房始终开放）；`free_time d2_afternoon from=12 to=18 at=study_room act=rest pose=sit no_contact_in=study outfit=sleepwear`：她去书房坐下，头顶 "Resting…"；**O2（C03）：到了书房、坐下之后立刻请求换睡衣**（`outfit=` 只在她真的到达后才请求、不阻塞；O1 等书房门关好、玩家视线被挡才换，超时就保持厨房服）。所以敲门 / 到点 / 提前接触三个出口出来时都已是睡衣，不另处理出口；接触发生在她进书房之前就不换（下一次黑屏按阶段表补）。玩家可以整理房屋、浇花、探索农舍，有机会注意到异常 |
 | 出口 | **接触**（在书房门口等处、书房区域外被她看见；点击她；或 16:00 起敲书房门 `knock:study`，S5 B21，Yunfan 待回传）→ 她走出来 → `d2_afternoon_found`：`L_d2_free_found_pm`、affection +1、`did.found_d2_pm`；**到点 18:00** → 她走出书房找玩家（`seek`，不传送）→ `d2_afternoon_invite`：`L_d2_free_invite_pm`（温柔邀请到壁炉旁坐坐）。两个出口都接 D2-05 |
 | 书房 | 走进书房（StoryZone `study`）= 心声：16:00 前 "She's resting in the study. I'd better let her have some quiet."（B20），16:00 起 "She might be awake by now. I could knock."（`P_d2_study_knock`）；3 s 后还在里面 = **硬闯**：她坐在书桌前 "Hm? Did you need something?" → 把玩家领到 `living_room` → "I'll rest a little longer. Make yourself at home." → 回书房，自由时间继续；不加 suspicion，detection +10（reactions.story：`react_study_resting` / `react_study_intrude` / `study_walk_out`）。在书房里不算「找到她」（`no_contact_in=study`） |
 | 写入 | `d2.afternoon_done` |
@@ -99,7 +100,7 @@
 | 项 | 内容 |
 |---|---|
 | 触发 | `d2.afternoon_done and !d2.fireside_done`（R1：下午自由时间之后；S5：长谈按 V0.2 F05–F25 重写） |
-| 点位 | 领路到 `fireplace`，她坐下（`pose sit at=fireplace`） |
+| 点位 | 领路到 `fireplace`，她坐下（`pose sit at=fireplace`；N2：坐 `Seat_Sofa`，没摆时用点位） |
 | 准备 | 歪头请求（`anim head_tilt` 占位）："Could you light the candle? And the fire, too?" → `wait_signal candle_lit:*`（40 s × 2 次，之后继续，蜡烛只是气氛）→ `seen.task_done.light_fire`（必须）→ "There. That's much better. Shall we have the radio on?" → `seen.radio_on`（必须）→ `emit bgm:fireside`（占位） |
 | VR 定点（S6） | 点灯 / 点火 / 开收音机要走动，所以收音机之后才 `emit anchor:enter:fireside` + `wait_signal anchor:ready:fireside`（玩家的头落到 `PlayerAnchor_Fireside`，锁移动 / 传送）；谈话结束 `emit anchor:release`。午餐同理：`wait_player` 之后吸附到 `PlayerAnchor_Lunch`，说完谢谢后释放。点位没摆时跳过 |
 | 新闻插播 | 收音机开机后自己播出 "…still no word on the missing—"（收音机的音频，Yunfan）；4 s 后她轻声 "Oh… not this one." → `emit radio:switch`（收音机订阅、自己换台；**她不走过去**） |

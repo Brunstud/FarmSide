@@ -125,7 +125,7 @@ task react_good_morning priority=reaction interrupt=story cooldown=60 on=player_
   set night.greeted false
   if wake.after_death
     # 死后的早晨：她已经站在床边看着你。玩家还在黑屏时直接瞬移到 bed_side（不检查视野），朝向玩家
-    warp bed_side face=player onlyUnseen=false
+    warp bed_side face=player onlyUnseen=false reason=DeathReset
     face player
     look player
     wait 1.5

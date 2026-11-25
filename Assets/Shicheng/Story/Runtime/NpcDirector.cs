@@ -533,7 +533,7 @@ namespace FarmSide.Story.Runtime
                 case DeathCause.Chase1:
                     if (!SleepController.TeleportPlayerToPoint(Chase1CheckpointId))
                         Debug.LogWarning($"[Story] Chase1 death: StoryPoint '{Chase1CheckpointId}' not found; the player stays.", this);
-                    actor.WarpToPoint(Settings.cookPoint, false);   // B/C: she waits there a moment before going out again
+                    actor.WarpToPoint(Settings.cookPoint, false, WarpReason.DeathReset);   // B/C: she waits there a moment before going out again
                     StorySignalLog.RaiseSystem(SignalChase1Reset);
                     break;
             }
@@ -702,8 +702,9 @@ namespace FarmSide.Story.Runtime
                 });
                 Daily.Reset();
                 heldTracker.Clear();   // P1-a patch: held.* is not saved; items still in hand are announced again next frame
-                if (data.hasNpc) actor.WarpTo(data.npcPosition, data.npcYaw);
+                if (data.hasNpc) actor.WarpTo(data.npcPosition, data.npcYaw, WarpReason.SaveLoad);
                 MirrorClock();
+                if (actor.TryGetComponent<NpcOutfit>(out var outfit)) outfit.SyncToStageNow();   // O1
             }
             finally
             {

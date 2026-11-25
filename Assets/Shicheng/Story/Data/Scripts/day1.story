@@ -45,6 +45,8 @@ var d1.done false
 # R1: optional-task echoes
 var did.sow_both false
 var did.found_d1 false
+# O2: constant switch for the optional flowers line before the Sora line at the graves (set false to drop L_d1_graves_flowers)
+var use_grave_flowers_line true
 
 # ---------------------------------------------------------------- shared lines (else= / chat= / catchup=)
 
@@ -60,7 +62,7 @@ task intro_wake once when !d1.wake
   emit wake:start
   clock jump 8.5 0
   # 开场前把她瞬移到 bedroom_door 门外（只在她和门口都不在玩家视野里时；5 秒后还看得到就改成走过去），再走进房间
-  warp bedroom_door
+  warp bedroom_door reason=Day1Morning
   look player
   say L_d1_wake_oh "[surprised]Oh! You're awake!" tone="pleasantly surprised, bright"   # 噢！你醒啦！
   goto bed_side
@@ -344,9 +346,14 @@ end
 
 # ---------------------------------------------------------------- D1-07 扫墓 19:30【墓地待补充】（允许长时间沉默）
 
-# 玩家看向某些墓时的台词：待墓碑与注视信号（尚未定义），先只定义不播放
+# 玩家看向某些墓时的台词：待墓碑与注视信号（尚未定义），先只定义不播放（L_d1_graves_sora 已在 d1_graves 里播放，O2）
 line L_d1_graves_friends "[sad]…Friends. Good friends." tone="quiet, a little evasive"   # ……朋友。很好的朋友。（看向 #1–#3 的墓）
 line L_d1_graves_sora "[sad]She stayed till the very end. She was the kindest person I ever knew." tone="warm, quietly grieving"   # 她一直陪到了最后。她是我认识的最善良的人。（Sora 的墓，重要伏笔）
+
+# O2 (C01): she changes into the stargazing outfit before the walk; the English is waiting for the author's review (no audio yet)
+line L_d1_change "[think]Just a moment. I'd like to get changed before we go." tone="gentle, a little shy, casual"   # 稍等一下，出发前我想换件衣服。
+# O2: optional line before the Sora line (switch: var use_grave_flowers_line above; blackboard keys must be lowercase, so not camelCase); English waiting for review, no audio yet
+line L_d1_graves_flowers "[sad]She loved these little blue flowers. I still bring her fresh ones." tone="soft, fond remembrance, steady and unforced; a small breath, no overt sobbing"   # 她很喜欢这些浅蓝色的小花。我现在还会给她带新鲜的花。
 
 # P2-09: short walking lines per long route (lead chat=<prefix>); the lead step pauses them while the player lags and speaks each line once per task run (I-A)
 line L_d1_talk_graves_farm "[think]It gets so peaceful out here after sunset." tone="easy, almost incidental walking chatter, no melancholy"   # 太阳下山以后，这里真安静呀。（B26）
@@ -354,6 +361,16 @@ line L_d1_talk_graves_farm "[think]It gets so peaceful out here after sunset." t
 # S5 (V0.2 G01-G05): the only player thought left here is the one about the name (P_*, never voiced / not in the TTS export)
 task d1_graves once when d1.tea_done and !d1.graves_done
   clock jump 19.5
+  # O2 (C01): before the walk she changes into the stargazing outfit in her study (window A of Docs/Systems/Outfit.md: door shut, player
+  # cannot see her). The clock is fixed in this task and no nudge / bedtime timer runs; the longest she is away is the walk plus the
+  # outfit request's own time-out (20 s), then the story goes on in whatever she wears. Never changed after "lead cemetery" starts.
+  say L_d1_change
+  goto study_room
+  if !goto.failed
+    outfit stargazing
+  end
+  approach player
+  face player
   lead cemetery chat=L_d1_talk_graves_ else=L_d1_lead_wait catchup=L_d1_lead_back
   # cemetery 的蓝轴朝向 grave_memory（face 只支持 NPCPoint）
   goto cemetery
@@ -361,6 +378,14 @@ task d1_graves once when d1.tea_done and !d1.graves_done
   emit cemetery_talk:start
   # P1-03: no extra "look at the grave" state in Day 1 (the generic tend_graves activity stays for the Day 3+ routine); straight to the talk
   say L_d1_graves_family "[think]My family farmed here for ages. Now it's just me." tone="steady, quietly proud"   # 我的家人在这里种了很多很多年。现在只剩我了。
+  wait 1.2
+  # O2: she turns to Sora's main grave (gaze target = story point grave_sora_focus; not placed / confirmed yet = no head turn, she just speaks)
+  look obj:grave_sora_focus
+  if use_grave_flowers_line
+    say L_d1_graves_flowers
+    wait 0.8
+  end
+  say L_d1_graves_sora
   wait 1.2
   say L_d1_graves_alone "[sad]I like coming here. I feel less alone." tone="soft, wistful"   # 我喜欢来这里。我觉得没那么孤单。
   wait 1.8

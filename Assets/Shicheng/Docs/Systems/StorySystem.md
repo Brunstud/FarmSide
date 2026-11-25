@@ -158,7 +158,8 @@ GameEvents ►│ NpcStateModel.OnSignal / Tick  → 镜像到 Blackboard  │�
 | `wait_signal <模式> [timeout=秒] [else=lineId] [nudges=n]` | 等信号，支持通配 `*` `?`。只计步骤开始之后到达的信号（P3a：加上暂停期间缓冲的信号）。P0：`A\|B` 多选一，命中的信号写进 `wait.matched`。 |
 | `offstage` / `onstage <pointId> [face=player\|point] [onlyUnseen=true\|false]` | （P1-b）离场 / 回场，见 18.1。 |
 | `wait_gaze [angle=20] [hold=0.5] [timeout=秒] [else=lineId] [nudges=n]` | （P1-b）等玩家看向她（她的头在玩家视线中心 angle° 内持续 hold 秒），见 18.3。 |
-| `warp <pointId> [face=player\|point] [onlyUnseen=true\|false]` | （B1 补丁）把她瞬移到点位（`NavMeshAgent.Warp`）。`face=point`（默认）取点位的蓝轴朝向，`face=player` 朝向玩家。`onlyUnseen=true`（默认）：只有她当前位置**和**目标点都不在玩家视野里（视锥 ±55°，视线无遮挡）才执行；不满足每 0.25 s 重试，最长 5 s，超时后 warning 并改为走过去。`onlyUnseen=false` 立刻瞬移（用在黑屏中）。身体没有 `IWarpActor` 时直接走过去（警告一次）。 |
+| `warp <pointId> [face=player\|point] [onlyUnseen=true\|false] [reason=Day1Morning\|…]` | （B1 补丁；N1：`reason=` 是 `NpcTeleport` 白名单里的原因，缺省或不在白名单时开发构建 LogError、仍照常执行）把她瞬移到点位（`NavMeshAgent.Warp`）。`face=point`（默认）取点位的蓝轴朝向，`face=player` 朝向玩家。`onlyUnseen=true`（默认）：只有她当前位置**和**目标点都不在玩家视野里（视锥 ±55°，视线无遮挡）才执行；不满足每 0.25 s 重试，最长 5 s，超时后 warning 并改为走过去。`onlyUnseen=false` 立刻瞬移（用在黑屏中）。身体没有 `IWarpActor` 时直接走过去（警告一次）。 |
+| `outfit <work\|stargazing\|kitchen\|sleepwear>` | （O1）栗子换衣服，阻塞到换好；只在玩家看不见时换，最长等 20 s，超时警告、保持原服装、继续；已穿着立刻过。换好发 `outfit:changed:<key>`。见 [Outfit.md](Outfit.md)。 |
 | `wait_until <条件> [timeout=秒] [else=lineId] [nudges=n]` | （P0）等条件成立（每帧判断）。条件是自由文本，只有末尾的 `timeout=` / `else=` / `nudges=` 是选项。常配合 `seen.*` / `held.*`。 |
 | `anim <tag>`                                               | 动作标签，转发给 `NpcLinePlayer.onAction`；P2：Animator 有同名 Trigger / 状态时也会播放（B2 起 Trigger 名不区分大小写：`anim stab` → Stab，`anim cry` → Cry）。`anim sit/lie/stand` 等同于 `pose`。 |
 | `pose sit\|lie\|stand [at=<pointId>]`                        | （B2）姿态。带 `at=`：先走到点位（坐着时先站起来），按点位位置和蓝轴对齐后坐下 / 躺下；`pose stand` 原地站起。姿态中不能移动，下一个移动指令会先自动站起。见 17.2。 |
@@ -810,6 +811,7 @@ think L_d2_mirror nowait
 
 - 菜单 **FarmSide → Tools → Build → NPC → Add Poses To Locomotion Animator**（幂等、一步 Undo；Build Locomotion Animator 也会调用）：在 `Animations/` 按名字找 Sitting Idle / Laying Idle / Stabbing / Crying，按 Walk 管线改成 Humanoid（旋转、高度、XZ 都烘焙），加状态 Sit / Lie / Stab / Crying 和 Trigger `Sit` `Lie` `Stab` `Cry` `Stand`：Any State --Trigger--> 状态；Sit / Lie / Crying --Stand--> Idle；Stab 播完回 Idle。
 - `pose sit at=dining_table`：走到点位 → `NPCMotor.SetPoseLock(true)`（不走、不转、不吃根运动）→ 0.5 s 滑到点位位置、朝向 = 蓝轴 + `sitYawOffset` / `lieYawOffset`（NpcActor 上可调，另有 `sitOffset` / `lieOffset`）→ 触发 Sit / Lie → 等 `poseEnterSeconds`。`pose stand`：触发 Stand → 等 `poseExitSeconds` → 滑回坐下前的站立点 → 解锁（重新贴到 NavMesh）。
+- **N2 座位**：点位 id 出现在已摆好的 `SeatPoint.storyPointIds` 里时改走 `NpcSeatController`（不再先走到点位）：走到 approach → 背对座位 → 锁 motor → `StandToSit` + `Animator.MatchTarget` 到 seat（seat = 脚底高度的根位置，蓝轴 = 坐姿朝向 / 躺下后**脚**的方向）→ Sit 循环；起身 `SitToStand` 回 approach 再贴 NavMesh。躺 = `LieDown`（Standing Up 状态 speed −1）再融到 Lie 循环，起身 `LieUp`。椅子按名字找（`Chair_Kuri` / `Chair_Player`），没有就直接坐。追逐开始 / 瞬移 / 离场 = 立即起身。走向座位途中来了别的移动指令 = 取消入座。`PoseStep` 的超时在有座位时为 45 s。菜单 `Create Seat Points`；新动画状态由 `Add Poses To Locomotion Animator` 补。
 - 姿态中任何移动指令（goto / approach / lead / 跟随）先自动站起再走；`warp` / 读档瞬移直接结束姿态。到不了点位（15 s）就原地坐下并警告。身体快照记录姿态：被反应打断后恢复，只有她还在点位 1 m 内才重新坐下。
 - `anim stab` / `anim cry` 只接好 Animator（P3 用）。旧脚本的 `anim sit/lie/stand` 等同 `pose`。
 
@@ -845,6 +847,8 @@ NpcDirector 的 `wristWatch`（默认开）生成。挂在左手控制器上（�
 - 她进入范围 → 门朝**离她远的一侧**打开（比较两个方向开门后门扇中心离她的距离）；她离开范围 + 0.4 m 满 `closeDelay` 后关上，**只关自己打开的门**。玩家抓着门（门上任何 `XRBaseInteractable.isSelected`）时不动画，玩家动过的门以后也不会被自动关。门扇有非运动学刚体时，动画期间临时设为 kinematic。
 - **追逐模式**：`NPCDoorSensor.ChaseMode = true`（追逐逻辑设置）→ 门先等 `ChaseOpenDelay`（0.8 s）再开；`NPCDoorSensor.ShouldWait(位置, 方向, out door)` 在门前（范围 + 0.3 m 内、朝门走）且门还没开到 60% 时为 true。`NPCMotor` 每帧读它（`WaitingAtDoor`），为 true 时停下脚步，所以 goto / lead / approach 都会在门前停顿。事件 `NPCDoorSensor.Opening(door, npc)` 可用来放开门音效。
 - 门扇不能用 NavMeshObstacle 挖掉门洞的 NavMesh。给 Yunfan 的配置步骤见 TODO_Shicheng.md。
+- **她过门（N1，普通模式，`Scripts/NPC/NpcDoorGate.cs` + `NpcDoorOpener.cs`，不改 _Shared）**：路径经过门（0.8 m 内、在她前方）且路径剩余距离 ≤ D_open（`max(tuning.doorPreOpenDistance 2 m, 速度×(开门时间+0.1)+0.5)`）时，`NpcDoorOpener` 把该门 `NPCDoorSensor.range` 临时抬到 D_open（公开字段），传感器自己开门，她**不刹车**；门到身后或路径变了就还原 range。起步闸门：要出发时路径上第一扇门（≤ `doorStartGateDistance` 2.5 m）还没开始开，站着等，最多 `doorStartGateSeconds` 1 s，超时照走。旧的"门前刹停—停顿—等门—nudge / 超时"只作兜底，用于锁着的门（门扇刚体为 kinematic 且关着）和玩家抓着的门；追逐模式仍是 `ShouldWait`。开发构建每个事件一行 `[NpcDoorGate] 门名: …`。
+- **瞬移统一入口（N1）**：所有 NPC 瞬移走 `NpcTeleport.Warp(pos, rot, WarpReason)`。白名单 Day1Morning、Day2Morning、EndingB、BeforeFinalRoom、DeathReset、OldDoorFlash、FinaleReset；另有四个机械原因 SaveLoad、Onstage、AppearBehind、Rebind 不报错。其他原因开发构建 LogError 但照常执行。NPCMotor 在开发构建里会对"一帧位移 > 1 m 且没走 NpcTeleport"打 warning，NavMesh 吸附把一步推得比步长多 0.4 m 以上时拒绝（防穿墙闪现）。
 
 ### 17.7 兼容性
 

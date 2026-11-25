@@ -308,7 +308,7 @@ namespace FarmSide.Story.Steps
 
     /// <summary>
     /// R1: free_time &lt;id&gt; from=&lt;h&gt; to=&lt;h&gt; at=&lt;point&gt; act=&lt;activity&gt; [pose=sit|lie] [on_contact=&lt;task&gt;]
-    /// [on_timeout=&lt;task&gt;] [contact=2.5] [seen=1] [no_contact_in=&lt;zoneId&gt;] [contact_on=&lt;signal&gt; [contact_from=&lt;h&gt;]] [blend=3]
+    /// [on_timeout=&lt;task&gt;] [contact=2.5] [seen=1] [no_contact_in=&lt;zoneId&gt;] [contact_on=&lt;signal&gt; [contact_from=&lt;h&gt;]] [blend=3] [outfit=&lt;key&gt;]
     ///
     /// A free-time block inside a story task (Pacing_Plan 1 / 6.2). Entering: the clock jumps to from (smooth blend, only
     /// when it is not there yet) and flows at the game's one flow speed (D3-A: StoryClock.FlowMinutesPerSecond, 3 game min/s) (<see cref="ClockWindow"/>); she walks to at and
@@ -326,6 +326,8 @@ namespace FarmSide.Story.Steps
     ///            wait in place when unreachable), faces them, then call on_timeout.
     /// A pause (reaction) re-enters the step: the block resumes (no second jump) and she walks back to at.
     /// Blackboard: free.active = id while it runs (system key).
+    /// O2 outfit=: once she has ARRIVED at her spot she asks for that outfit (non-blocking; NpcOutfit waits for the shut study door and
+    /// keeps the old outfit after its time-out). Asked again after every resume. A contact before she arrives never changes clothes.
     /// </summary>
     public sealed class FreeTimeStep : Step, ISignalWait
     {
@@ -346,6 +348,8 @@ namespace FarmSide.Story.Steps
         public string ContactOn;
         public float? ContactFrom;
         public float Blend = DefaultBlend;
+        /// <summary>O2: outfit requested when she arrives at <see cref="At"/> (see the class summary), or null.</summary>
+        public string OutfitKey;
 
         public string WaitPattern => ContactOn != null ? FreeTime.ClickSignal + "|" + ContactOn : FreeTime.ClickSignal;
         public override bool WantsSignals => true;
@@ -490,6 +494,7 @@ namespace FarmSide.Story.Steps
             if (Pose.HasValue && c.Actor is IPoseActor body && !body.SetPose(Pose.Value, arrived ? At : null))
                 StoryLog.Warn($"[Story] {Location} free time: pose {PoseStep.Tag(Pose.Value)} refused, standing.");
             c.Actor.BeginActivity(Activity, 0f);
+            if (arrived && OutfitKey != null && c.Actor is IOutfitActor outfits) outfits.RequestOutfit(OutfitKey);
         }
 
         bool Contact(StepContext c, Run r)
@@ -567,6 +572,7 @@ namespace FarmSide.Story.Steps
             if (OnTimeout != null) refs.Call(OnTimeout, this);
             refs.WaitSignal(FreeTime.ClickSignal, this);
             if (ContactOn != null) refs.WaitSignal(ContactOn, this);
+            if (OutfitKey != null) refs.EmitSignal(OutfitKeys.SignalChangedPrefix + OutfitKey, this);
         }
     }
 }

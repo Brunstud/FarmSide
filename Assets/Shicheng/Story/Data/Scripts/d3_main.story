@@ -83,7 +83,7 @@ line L_d3_base_anx_low "[sad]I thought we were happy together…" tone="hurt and
 
 task d3_basement priority=story cooldown=1 when d3.manual
   emit d3:face_sad
-  warp basement_entrance onlyUnseen=true
+  warp basement_entrance onlyUnseen=true reason=OldDoorFlash
   release
   set d3.knife false
   goto ending_b_kuri_wait

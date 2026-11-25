@@ -108,7 +108,7 @@
 | 项 | 内容 |
 |---|---|
 | 触发 | `d1.afternoon_done and !d1.tea_done`（R1：自由时间之后；开头 `clock jump 17.5 3`，到点出口时已是 17:30 就跳过） |
-| 点位 | 领路到 `kitchen_stove`，她坐在 `dining_table`（`pose sit at=dining_table`：按蓝轴对齐后坐下） |
+| 点位 | 领路到 `kitchen_stove`，她坐在 `dining_table`（`pose sit at=dining_table`：N2 起走 `Seat_Lunch_Kuri`——拉椅子、坐下、推回；座位没摆时仍按蓝轴对齐后坐下） |
 | 她的行为 | 坐下、歪头请求（圣经 7.1 习惯一）；一步一步教，每完成一步才说下一步；伸手接茶（`receive tea_cup … must`：玩家把茶杯递到她手边时自动松手、杯子挂到她手上）→ 停顿 → 表情；把杯子放下（`release`）、起身（`pose stand`） |
 | 等待信号（全部必须） | `seen.item_pickup.kettle` → `seen.kettle_filled` →（放回灶台无信号，与开火合并为一句）→ `seen.stove_on` → `seen.kettle_boiled` → `seen.task_done.make_tea` → 接物 `gift:tea_cup`（由 receive 自动发出） |
 | 提示 / 超时 | 每步 40 s × 2 次提醒（`L_d1_tea_nudge_*`），之后继续等；烧水无提醒 |
@@ -123,11 +123,12 @@
 | 项 | 内容 |
 |---|---|
 | 触发 | `d1.tea_done and !d1.graves_done` |
+| 换观星服（O2，C01） | `clock jump 19.5` 之后、`lead cemetery` 之前：`L_d1_change`（"Just a moment. I'd like to get changed before we go."，待审）→ `goto study_room` → `outfit stargazing`（窗口 A：书房门关好、玩家看不到；最长等 20 s，超时只记日志、保持原服装、故事继续）→ `approach player` → `lead cemetery`。她不在场期间没有催促台词、时钟保持 Fixed、睡前计时未开始；`goto` 失败（点没摆 / 走不通）就跳过 `outfit`。`lead cemetery` 开始之后不再换 |
 | 点位 | 领路到 `cemetery`；她面向 `grave_memory`（通过 `cemetery` 的蓝轴，`face` 只支持 NPCPoint） |
 | 她的行为 | 跪下（占位，先站着）整理花（`act tend_graves 6`），长时间沉默（3–6 s 的 `wait`），最后转向玩家 |
 | 等待信号 | 无 |
-| 台词 | S5（G01–G05）：`L_d1_graves_family`、`L_d1_graves_alone`（圣经 11.2）、`L_d1_graves_tonight`、`L_d1_graves_today`（"I'm glad you're here… Sunshine."，**全庄园第一次叫 Sunshine**），心声只留 `P_d1_graves_name` |
-| 已定义未播放 | `L_d1_graves_friends`（看向 #1–#3）、`L_d1_graves_sora`（Sora 的墓）——**需要墓碑与"玩家注视某块墓"的信号**，总脉络没有定义，待墓地做好后接 |
+| 台词 | S5（G01–G05）：`L_d1_graves_family`、（O2）`look obj:grave_sora_focus` →（O2，可选）`L_d1_graves_flowers`（"She loved these little blue flowers. I still bring her fresh ones."，待审，无语音；开关 `var use_grave_flowers_line`，默认 true）→（O2）`L_d1_graves_sora`、`L_d1_graves_alone`（圣经 11.2）、`L_d1_graves_tonight`、`L_d1_graves_today`（"I'm glad you're here… Sunshine."，**全庄园第一次叫 Sunshine**，位置不变），心声只留 `P_d1_graves_name`。`grave_sora_focus` 没摆放 / 没 Confirm 时她不转头、直接说 |
+| 已定义未播放 | `L_d1_graves_friends`（看向 #1–#3）——需要"玩家注视某块墓"的信号，总脉络没有定义，待墓地做好后接 |
 | affection | +10；写 `d1.graves_done` |
 | 队友信号 | 无（墓地待 Zijian） |
 | 待补充 | 跪姿 `anim kneel`（P4） |
@@ -137,7 +138,7 @@
 | 项 | 内容 |
 |---|---|
 | 触发 | `d1.graves_done and !d1.stars_done` |
-| 点位 | 领路 `house_back` → `stargazing_kuri`；玩家站位 `stargazing_player` |
+| 点位 | 领路 `house_rear_right` → `house_rear_left`（途经）→ `stargazing_kuri`，躺在 `Seat_Stargaze`（N2；没摆时用点位）；玩家站位 `stargazing_player` |
 | 她的行为 | 躺下 "Lie down with me?"；等玩家到身边；起名逗趣 → 星光来自过去 → 今晚抵达这里 → 音乐高潮留白 → "…Sunshine." → "Let's go home."（S5：不哼童谣、没有玩家回应心声） |
 | 等待信号 | `wait_player 2.5 … must`（30 s × 2 次 `L_d1_stars_come`，之后安静等：玩家不到位不开音乐，S5）；然后 `wait_signal player:look_up timeout=45 else=L_d1_stars_look nudges=2`（B1 补丁：PlayerGazeProbe 在相机俯仰角 ≥ 45° 持续 3 s 时发出；超时提醒两次后照常继续） |
 | 时间（D3-A 取代 R2-P1 / R1 #007） | `clock jump 21` 不变；玩家抬头、对话开始时 `clock flow until=3`（**不写速度** = 全游戏统一流速 **3 游戏分钟 / 秒**），星空由 Main 的 `StarField` 按时钟旋转（15°/小时）。**以她把话说完为准**（最后是心声 "…I'm getting sleepy."），说完 `clock fixed`；**硬上限 03:00**（21:00 → 03:00 约 120 真实秒；越过 24:00 不改 `day`），到了就停住，对话照常说完。S5：107 s ≈ 321 游戏分 → 约 02:24 结束，`until=3` 就是上限 |
@@ -148,6 +149,8 @@
 | 玩家躺下视角 | 躺姿已改为 `pose lie at=stargazing_kuri`（B2）；S6 已做：`wait_player` 之后 `emit anchor:enter:stargaze` + `wait_signal anchor:ready:stargaze`（先淡黑、头落到 `PlayerAnchor_Stargaze`、锁移动 / 传送，`stargaze:end` 放人）再开音乐；星星此时更亮更大（`StargazeTwinkle.stargazeStarBoost` 1.8）。点位没摆时跳过。字幕在头顶仍未做 |
 
 ### D1-09 晚安 `d1_goodnight` + 睡前约束 `d1_bedtime`
+
+> O2（C02）：睡眠黑屏里她换成厨房服由 O1 的阶段默认服装完成（`day 2` 行 → `kitchen`，`SleepController` 在 `sleep:start` 预加载、最多多黑 3 s），脚本里没有 `outfit` 命令。
 
 | 项 | 内容 |
 |---|---|

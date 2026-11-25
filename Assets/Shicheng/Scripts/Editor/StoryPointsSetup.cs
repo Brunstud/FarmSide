@@ -18,7 +18,8 @@ static class StoryPointsSetup
     const string AnchorCommand = "FarmSide/Tools/Build/NPC/Add Player Anchors (fill missing)";
     const string Navigation = "NPCNavigation";
 
-    // Mirrors StoryPoints.md and StoryMasterOutline section 13 (29 points). Change the docs first.
+    // Mirrors StoryPoints.md and StoryMasterOutline section 13 (30 points). Change the docs first.
+    // O2: grave_sora_focus (StoryAnchors: where her eyes go while she speaks about Sora; created at (0,0,0), placed by hand, no NPCPoint).
     // R2-P1 (Playtest_R2 #3): stargaze_return (waypoint on the way home from the stargazing spot, so she does not hug the
     // house corner) was added; created at (0,0,0) like every new point, placed by hand; existing points are never moved.
     // R1 (Playtest #006): sheep_fence (action point: she stops at the fence) and farm_junction (waypoint, passed without
@@ -51,6 +52,7 @@ static class StoryPointsSetup
         (Navigation, "maze_entrance"),
         (Navigation, "maze_return_gate"),
         ("StoryAnchors", "grave_memory"),
+        ("StoryAnchors", GraveFocusId),
         ("StoryAnchors", "stargazing_player"),
         ("StoryAnchors", "task_board"),
         ("EndingAnchors", "ending_b_kuri_wait"),
@@ -84,7 +86,11 @@ static class StoryPointsSetup
     };
 
     /// <summary>R2-P1: new points whose (0,0,0) position only warns "place it" (no NavMesh check until placed).</summary>
-    internal static readonly string[] Unplaced = { "stargaze_return" };
+    internal static readonly string[] Unplaced = { "stargaze_return", GraveFocusId };
+
+    /// <summary>O2: look target for the Sora lines; Validate warns when it is not within <see cref="GraveFocusMaxDistance"/> m of 'cemetery'.</summary>
+    internal const string GraveFocusId = "grave_sora_focus";
+    internal const float GraveFocusMaxDistance = 6f;
 
     /// <summary>Player spawns merged into WakeSpawn (StoryPoints.md, "相对 M4.8 的变化").</summary>
     internal static readonly string[] MergedSpawnIds =
@@ -485,6 +491,12 @@ static class StoryPointsSetup
                 // R2-P1: a new point still at the origin is a reminder, not an error.
                 Debug.LogWarning($"[Story Points] '{id}' is still at (0,0,0): place it (see StoryPoints.md), then Confirm Selected Story Points.", item);
                 continue;
+            }
+            if (id == GraveFocusId)
+            {
+                var cemetery = FindCandidates(all, "cemetery").FirstOrDefault();
+                if (cemetery != null && Vector3.Distance(cemetery.position, item.position) > GraveFocusMaxDistance)
+                    Debug.LogWarning($"[Story Points] '{id}' is {Vector3.Distance(cemetery.position, item.position):0.#} m from 'cemetery' (expected within {GraveFocusMaxDistance:0} m): put it on Sora's main grave.", item);
             }
             if (state == null || state.PointId != id || !state.Configured || !item.gameObject.activeInHierarchy)
             {

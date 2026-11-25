@@ -544,3 +544,57 @@
 **语音**：`voice` 空 → `Resources/StoryAudio/<id>` 自动取（`voice` 非空优先），`speech.Play(clip, text, id)` → 字幕 / 口型 / `DuckForVoice` 全沿用；TTS 导出自动含 menu.story（`LoadLibraryFromDisk` 扫全部 .story；去标签 + tone，adopt-existing 不变）。`Assign Menu Voices`（只补空）并给旧 Menu 场景补 uLipSync + LipSyncDriver；Builder 在已有任一菜单语音文件时也会生成口型。
 **Farm Life**：`EndingProgress.farmLifeHinted`（同 json，旧文件读 false）；`CompleteEnding`（Credits 播完、Revealed Home 回来）后 `MenuController.RequestFarmLifeHint`：等对话间隙（不在表演 / 说话、在 Home 页、无待执行点击，再等 welcomeDelay）→ 头眼转向木牌说 `L_menu_farmlife_unlock`，每存档一次，仅 Revealed。悬停木牌 0.6 s（`farmLifeHoverDelay`）说 `L_menu_hover_revealed_farmlife`，同次悬停一次、8 s 冷却；其他按钮悬停仍静音。测试 `P2MenuTests`（选曲 / 一次性提示 / 间隙 / menu.story 形状）。
 **★手动**：1. 打开 Main 与 Menu 场景，`Register Day 3 Scripts`（登记 menu.story）→ 保存 Shicheng_NPC 无需；跑 `FarmSide/Tools/Build/Menu/Assign Menu Music`，保存资产。2. `Export TTS Script` → 生成菜单语音放进 StoryAudio（`L_menu_*`）→ 跑 `Assign Menu Voices`（可选，补口型），保存 Menu 场景。3. Play 听：①启动先是菜单曲、无默认曲闪现；②Initial 是 MakenCat；③通关一次后每次进菜单是米塔（Ending A 回菜单不重启）；④Credits 后一次 Farm Life 提示（看向木牌）；⑤悬停 Farm Life 木牌有声音。**缺口**：全部未实机；`menuMusicVolume` 0.5 与 BGM 滑条 / 环境音的相对响度要耳朵调。
+
+
+## N1 · 栗子过门 + 瞬移收口（2026-11-25，离线编译 0 错、测试 669 通过 / 8 失败（同旧 8 个）、未开 Unity）
+1. **文档核对**：Design/、Systems/（StorySystem 只 grep）里门 / warp 的描述与旧代码一致，无需改错；新行为已补进 StorySystem 17.6 与 warp 指令表。
+2. **最可能卡住原因（代码推断，未跑日志）**：旧流程在离门 2.86 m 就刹停、停到 hold 1.0 m，而 `NPCDoorSensor.range` 默认只有 1.2 m；停步剪辑实际滑行距离随播放速率（0.85–1.05）和被玩家 / 拐弯打断而变，她很容易停在 1.3–1.6 m 即 range 之外，门不开，只能等 nudge（站定 1.7 s）；来回走时门正在 Closing（只有 Closed 才会重开）又叠加一次。次要：门关着时门碰撞体若压到 NavMesh，路径会断。
+3. **新流程**（`NpcDoorGate` 重写 + 新 `NpcDoorOpener` + 新 `NpcTeleport`）：路径经过门（0.8 m、在前方）且路径距离 ≤ D_open（`max(2 m, 速度×(开门时间+0.1)+0.5)`）→ **运行时把该门 sensor.range 抬到 D_open（公开字段，不改 _Shared），过门后还原**，不刹车；起步闸门最多 1 s；旧刹停只兜底锁门（门扇刚体 kinematic 且关着，是猜的判据）/ 被抓 / 追逐。新增 tuning 三项：doorPreOpenDistance 2、doorStartGateDistance 2.5、doorStartGateSeconds 1。**改了 range（仅运行时、可还原）。**
+4. **诊断日志**（开发构建，一行一事件，带门名）：`[NpcDoorGate] 门名: preopen requested / hold engaged / start gate hold / released: opened|timedOut|skipped(…)`，含她离门叶 Center 的距离、range、门状态、等待秒数。
+5. **Warp 调用表**（Shicheng NPC 相关）→ 全部走 `NpcTeleport.Warp(pos,rot,WarpReason)`：NpcActor.WarpTo / WarpToPoint（旧签名保留，另加带 reason 的重载）← WarpStep（day1=Day1Morning、day2=Day2Morning、d3_main 旧门=OldDoorFlash、reactions 死后=DeathReset，`.story` 加了 `reason=`）、OnstageStep=Onstage（机械）、NpcDirector Chase1 死亡=DeathReset、SleepController Tea 死亡=DeathReset、MenuSceneFlow.Endings bed_side 与地窖站位（原 SetPositionAndRotation）=EndingB；NpcDirector 读档=SaveLoad、AppearBehindPlayer=AppearBehind；NPCMotor 出生吸附 / 姿势结束 / ComeOnstage 贴回 NavMesh=Rebind。**不走（不是瞬移）**：根运动、ResolveOverlap 推开、Link 终点、姿势 SitOrLie / StandUp 的 0.5 s 滑动；Finale 机器人 Chaser 的出生 / 走出龛（不是栗子）。BeforeFinalRoom、FinaleReset 目前没有栗子调用点，只在白名单里。
+6. **白名单**：题目的 7 个 + 我加的 4 个机械原因（SaveLoad / Onstage / AppearBehind / Rebind，不报错；不要可在 `WarpRules.IsMechanical` 里删）。非白名单（含没写 reason）开发构建 LogError 仍执行，发布静默。
+7. **客厅→农场房间"闪现"**：没有找到唯一确证来源。三个候选里：开始任务时的位置 snap 只有 `warp` 步骤（Day1/Day2 早晨在卧室门、与客厅无关）；warp 超时回退是走路；朝向 snap（FinalTurn）只改 yaw、不动位置，都排除。最可疑的是 NavMesh 吸附：`Agent.nextPosition` 把一步夹到"最近的 NavMesh 点"，隔着薄墙 / 关着的门会被甩进隔壁房间（根运动与 ResolveOverlap 两处）。**已加保护**：夹出的位移比步长多 0.4 m 以上就拒绝这一步并打 warning；另在 NPCMotor 加开发期探测：一帧位移 > 1 m 且没走 NpcTeleport 就打 `[NpcTeleport] … moved … without NpcTeleport`，下次复现看 Console 即可定位。
+8. **手动步骤**：不需要拖任何东西，也没新增场景 / prefab 组件（NpcDoorOpener 是纯 C# 对象，tuning 新字段旧 prefab 自动取默认值）。保存场景：无需保存。试玩：①卧室来回走 10 次不卡；②关着的门前起步（应 ≤ 1 s 内走）；③锁门 / 抓着门仍会门前等；④客厅→农场房间不再闪现（若还有，贴 Console 里 `[NpcTeleport]` 行）；⑤Day1 / Day2 早晨仍在卧室门瞬移（日志 `Day1Morning` / `Day2Morning`）。
+9. 测试：新增 `N1DoorTeleportTests`（10 个纯逻辑：预开距离、路径距离、起步闸门 ≤ 1 s、白名单、`reason=` 解析与已发布脚本）。已知限制：门锁判据是猜的；二次进门时门正在 Closing 最多多等 ~1 s；未实机。
+
+
+## N2 · NPC 坐下 / 躺下 / 拉椅子（2026-11-25；未开 Unity；离线 6 程序集 0 错；EditMode 676 过 / 8 败＝同基线 8 败；全部未实机）
+1. **文档核对**：改错 1 处（Day1 观星领路点 `house_back` → `house_rear_right/left`）；Day1 / Day2 BeatSheet、StorySystem 17.2 补座位说明。未改：StoryPoints.md 与 day1.story 注释说 `stargazing_kuri` 蓝轴 = 头的方向，按 Laying Idle 剪辑实测（偏移 0）蓝轴其实是**脚**的方向，请你定。
+2. **新文件**：`Scripts/NPC/SeatPoint.cs`、`NpcSeatController.cs`、`NpcChair.cs`、`Story/Core/SeatLogic.cs`（纯逻辑）、`Scripts/Editor/SeatPointsSetup.cs`、测试 `N2SeatTests`（7 个）。改：NPCMotor（锁定期把根运动交给座位）、NPCGaze（躺姿只动头、看天微动）、NpcActor(.Body)、BodySteps（有座位时不先走到点位、超时 45 s）、NPCPoseSetup（4 个状态）。没改 .story，时序 / 信号不变。
+3. **关 agent 的方式**：沿用现有 `SetPoseLock`（agent 保持 enabled，updatePosition=false），解锁时贴 NavMesh。不依赖新的瞬移；打断时用 N1 的 `NpcTeleport.Warp(Rebind)`。
+4. **MatchTarget 窗口**（离线解析 FBX 臀部曲线得到，字段在 NpcSeatController）：StandToSit 0.30–0.70 · SitToStand 0.35–0.75 · LieUp 0.20–0.55；LieDown 倒放 0.60→0.20。窗口外的残差由收敛插值补平，结束必在目标上；Console `[Seat] … after MatchTarget x m` 可看真实残差。
+5. **躺下用 speed = −1**（状态 LieDown），没有生成 clip，所以没做 `Create Reversed Lie Clip` 菜单。MatchTarget 的窗口只支持时间向前，倒放段改用收敛插值对位。从 0.85 开始倒放（0.85–1 她只是站着）。
+6. **★与题目不同，请确认**：`Standing Up` 第 0 帧**不是仰躺**，是伸直腿**坐在地上**（臀高 14 cm、头高 62 cm）。若停在最后一帧就是坐着。所以默认倒放结束后 1.2 s 融到已有的 `Laying Idle`（真仰躺），起身先融回再正放；要按原题停帧：NpcSeatController 取消勾 `restInLayingIdle`。眨眼沿用 BlinkController。
+7. **椅子**：走近 1.5 m 内拉出 0.35 m / 0.6 s → 坐下动画 0.45 处推回；起身 0.30 处拉出，人离开 0.7 m 后推回（20 s 兜底）。离位期间带 carve 障碍，并对玩家 CharacterController 忽略碰撞（不挡、不推）。玩家椅子只在 Day 2 起拉（Day 1 泡茶同一座位不拉），玩家在 0.9 m 内不拉，等她起身后才推回。
+8. **兜底（代码已有，是否触发要看实机）**：椅子找不到 / 背后无 NavMesh → 直接坐；approach 不在 NavMesh → 最近点 + 警告；走不到（> 2.5 m）→ 不坐、站着继续；动画状态没补 → 滑入 + 循环姿态；躺偏 > 0.3 m → 坐着看天（静态估算臀部偏差约 0.06 m，预计不触发）；座位没摆 → 旧 pose。
+9. **★手动**：① `Add Poses To Locomotion Animator`（把 3 个新 FBX 从 Generic 改成 Humanoid，加 4 个状态）。② `Create Seat Points`，在 Shicheng_NPC 摆 `Seat_Lunch_Kuri` / `Seat_Sofa` / `Seat_Stargaze` 的 approach 与 seat（绿圈 = 站位，青球 = 臀部，蓝 = 朝向；坐姿 approach 在 seat 前约 0.3 m，躺姿两点重合；seat 的 Y = 地面，按坐面高低微调），保存场景。③ 椅子名不同：改 `Seat_Lunch_Kuri` 的 `Furniture Name` / `Player Chair Name`；关玩家椅子：同处 `pullPlayerChair`；挡人改 `playerPullDistance` 0.25（按 KitchenBuilder 里 Chair_N2 的坐标粗估，拉出 0.35 m 会到 `PlayerAnchor_Lunch` 附近；坐标系未核实，以场景为准）。
+10. **测试清单**：①午餐拉椅 / 坐 / 起 / 推回；②走向座位、坐下中、坐着、起身中各打断一次（死亡重置 / 追逐），不卡坐姿；③壁炉沙发坐起；④观星躺 / 起与位置偏差；⑤椅子不挡入座、NavMesh 正常；⑥坐着时眼神仍跟玩家。
+11. **限制**：approach 若被拉开的椅子 carve 掉，最后一段是原地滑步；Kuri 坐高与椅面差靠你摆 seat 的 Y；书房坐姿（study_room）没有座位，仍是旧方式。
+
+
+## O1 · NPC 换装系统（2026-11-25；未开 Unity；离线 6 程序集 0 错；EditMode 680 过 / 8 败＝同基线 8 败；FlowLint 6/6；全部未实机）
+1. **文档核对**：Design / Systems 里外观 / 表情 / 口型 / 视线的描述与代码一致；V041_Plan 改 3 处（Baker 核对结果、哪些组件不走 AvatarChanged、睡眠转场加了一处等待）。
+2. **审计·结构**：VRM 实例是 NPC 根下第一层子物体，Animator / Avatar 在它身上（换模型＝换整个 Animator）。**重绑清单**：NPCMotor.animator + RootMotionRelay；NPCGaze 的 animator / relay 回调 / Vrm10Instance；NpcActor 左右手 HoldPoint（茶杯 / 刀 / 危险茶都挂在它下面）、坐躺状态、离场隐藏的 Renderer；Expression / Blink / LipSync（AvatarChanged）。不用重绑：NpcEyeGlow（自己重找）、字幕锚点、Voice、点击 Collider、NavMeshAgent（都跟根走）。
+3. **审计·一致性**（离线解析 4 个 .vrm）：同为 VRM 1.0、54 个 Humanoid 骨、骨名与 14 个表情预设全一致，视线都是 bone 型。差异只有身高（头骨 1.453 / 1.455 / 1.456 / 观星 1.473 m，脚踝高 2 cm＝鞋跟）和裙发摆动链（17 / 41 / 14 / 32 条）。
+4. **NPC_Baker**：贴图是黄色蕾丝围裙 + 巧克力糕点裙，是厨房服，请目视确认。
+5. **⚠ 内存**：UniVRM 导入的贴图是未压缩 RGBA32 + mip。估算每套贴图：work 199 MB · kitchen 223 · sleepwear 236 · stargazing 251（合计约 909 MB，含每套 21 MB 缩略图）；导入时可读，打包后可能还有一份 CPU 副本（最坏 ×2，要 Profiler 实测）。网格估约 15 MB / 套（含 57 个脸部形变）。
+6. **内存做法**：只留当前一套，`Resources.LoadAsync` 按需加载 `Story/Resources/NpcOutfits/<key>`，换完销毁旧模型 + `UnloadUnusedAssets`；没用"四套全挂"兜底。换的那一刻新旧两套并存（峰值约 450 MB 贴图，最坏 ×2）。建议以后把贴图压成 ASTC / 降到 1K，本批没做。
+7. **与题目不同**：没有搬 VRM 进 Resources（MenuSceneBuilder / NPCSetup 按路径找 NPC_Farm），改成 Editor 工具生成引用 VRM 的薄 prefab，不动 meta。坐 / 躺时换不强制回 Idle，保持坐躺状态（站着才从 Idle 开始），否则姿势锁与动画会不一致。
+8. **SetScreenBlack：没做，调用处 0**。全工程黑屏都走 ScreenFader，所以在它上面加了 `IsCovering` / 静态 `AnyCovering`（完全不透明且盖在玩家当前相机上；结局的白幕也算盖住）。Chase1 死亡没有黑屏，但 Day 3 前后都是 work，不受影响。
+9. **窗口 A**：StoryZone `study` + `Indoor_Root/House/Study/StudyDoor` 的 NPCDoorSensor（只读）+ 头 / 髋 / 左脚三射线。她和房子同在 Default 层，层掩码排除不了她，所以按层级排除她 / 玩家 rig / 玩家手里的物品。按 prefab 坐标粗算，study_room 离门约 2.8 m，门会关（> 1.6 m 才关）。窗玻璃若有 Collider 会被当成遮挡（Yunfan m 项）。
+10. **阶段**：只读 `day`、`d1.tea_done`、`d2.lunch_done`，没有新存档字段（`outfit:changed:*` 不记入 seen）。**动了转场**：SleepController 黑屏里最多多等 3 s（只在服装没加载完时）；NpcDirector.LoadGame 读档后直接按阶段换（F9 调试读档可能在玩家面前换，正式流程不走这里）。
+11. **给 O2**：`outfit <key>` 要写在走到 study_room 之后、坐下之前。Day 2 若 20 s 内没换成，她会穿厨房服出来；下一次黑屏才补换。
+12. **已知限制**：UnloadUnusedAssets 与实例化会有一次性卡顿（窗口 A 时玩家醒着）；Resources 会把 4 套 VRM 打进包；猜不到的只有真机内存和观感。
+13. **★手动步骤**：① 跑 `FarmSide/Tools/Build/NPC/Setup Outfits`，保存 Shicheng_NPC；跑 `Validate Outfits` 看表格。② Play 里选中栗子，NpcOutfit 右键 Preview 逐套看：走路 / 站立 · 眼神与眨眼 · 说话口型 · 左手递茶杯 / 持刀 · 字幕位置 · 确认 NPC_Baker 是厨房服。③ Day 1 睡一觉：醒来第一眼是厨房服、不闪；Console 有 `[Outfit] … -> kitchen`。④ 头显 Profiler 看换装前后的贴图内存。
+
+## O2 · 换装接线 + 墓地 Sora（2026-11-25；未开 Unity；离线 6 程序集 0 错；EditMode 686 过 / 8 败＝同基线 8 败；FlowLint 6/6；全部未实机）
+
+1. **文档核对**：V041_Plan / Outfit / Day1·Day2 BeatSheet / StoryPoints 与磁盘上的 day1 / day2.story 一致；只补了 O2 相关的几行（beat sheet、StoryMasterOutline、StoryPoints、Outfit.md），SignalCatalog 已重新导出。
+2. **C01（Day 1 茶后）**：在 `d1_graves` 开头（`clock jump 19.5` 之后、`lead cemetery` 之前）：`say L_d1_change` → `goto study_room` → `outfit stargazing` → `approach player` → `lead cemetery`。`d1_tea` 与 `L_d1_tea_somewhere` 没动。她不在场时没有 nudge、时钟 Fixed、睡前计时未开始；`goto.failed`（study_room 没摆 / 走不通）就跳过 `outfit`，免得站在玩家面前干等；最长 20 s 超时后保持原服装、故事继续、只记 Warning。
+3. **墓地**：`family → [look obj:grave_sora_focus] → (可选 flowers) → sora → alone → tonight → today`，`L_d1_graves_today`（Sunshine 首次）一字没动。点没摆 / 没 Confirm 时 `look` 当作"没有这个物体"，不转头、直接说。新台词只多一句（flowers），开关 `var use_grave_flowers_line true`（**与题目不同**：黑板键必须小写，不能叫 `useGraveFlowersLine`）。
+4. **新台词**：`L_d1_change`、`L_d1_graves_flowers` 已进 `lines.csv`（音频列留空、无 mp3），下次跑 **Export TTS Script** 会自动带上；我没手改 tts_export。
+5. **点位**：`grave_sora_focus`（StoryAnchors，Points 29 → 30；Setup Story Points 补缺，初始 (0,0,0)，不动现有点）；Validate 检查它在 `cemetery` 6 m 内（没摆放只警告）；StoryPoints.md / StoryMasterOutline 表同步。不挂 NPCPoint（不是导航点），所以用 `look obj:` 而不是 `look <pointId>`。
+6. **C02 / C04**：用的是 **O1 的阶段默认服装**（day 2 → 厨房、day 3 → 农活），没有加 `outfit` 命令；`SleepController` 在 `sleep:start` 预加载。Day 3 起 Routine 不换装（测试断言全部脚本只有两处换装请求）。死亡 / 重来 / 读档同样靠阶段表。
+7. **C03（Day 2 下午）**：给 `free_time` 加了 `outfit=<key>` 选项（Parser 校验 key）：她**到达**书房之后才请求（不阻塞，每次从 reaction 恢复都再请求一次），所以三个出口出来都是睡衣。接触发生在她到达之前不换。**已知缺口**：那种情况下她会穿厨房服进壁炉长谈，直到下一次黑屏（壁炉的 `anchor:enter` 淡黑会按阶段表补换；PlayerAnchor_Fireside 没摆放就要等到睡觉）。
+8. **代码**：`NpcActor.ResolveTarget` 的 `obj:` 把"没摆放 / 没 Confirm 的 StoryPoint"当缺失；`FakeActor` 实现了 `IOutfitActor`；新测试 `O2OutfitWiringTests`（6 个）。StoryPointsSetupTests（Editor 程序集）离线跑不了，已改成 30 并核对了两张文档表。
+9. **★手动步骤**：① 跑 `Setup Story Points`，把 `grave_sora_focus` 摆到 Sora 主墓（等 Zijian 回传 `Grave_Sora`，没回传也能先跑）→ Confirm → Validate → 保存 Shicheng_NPC。② 审 `L_d1_change` 与 `L_d1_graves_flowers` 的英文。③ 测试顺序：Day 1 茶后换衣（玩家站书房门外怎么转头都看不到）→ 墓地 Sora 台词与 Sunshine 首次出现 → Day 2 早晨厨房服 → Day 2 下午三个出口都是睡衣 → Day 3 清晨农活服 → 死亡重来后服装正确。

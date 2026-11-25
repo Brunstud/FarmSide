@@ -181,7 +181,7 @@ namespace FarmSide.Menu
                     if (parameter.name == actor.motor.turnParam && parameter.type == AnimatorControllerParameterType.Int)
                         animator.SetInteger(parameter.nameHash, 0);
                 }
-            actor.transform.SetPositionAndRotation(kuri.position, Quaternion.LookRotation(-Vector3.ProjectOnPlane(toward, Vector3.up)));
+            NpcTeleport.Warp(actor.transform, null, kuri.position, Quaternion.LookRotation(-Vector3.ProjectOnPlane(toward, Vector3.up)), FarmSide.Story.WarpReason.EndingB);   // N1: Agent is off here
             actor.Look("player");
             actor.linePlayer.expressions?.SetExpression("sad", 0.4f);
             var gate = finale.entryGate;
@@ -378,7 +378,7 @@ namespace FarmSide.Menu
             actor.Release(NpcHand.Left);
             actor.Release(NpcHand.Right);
             actor.linePlayer.expressions?.SetExpression("neutral", 1f);
-            if (!actor.WarpToPoint("bed_side", true))
+            if (!actor.WarpToPoint("bed_side", true, FarmSide.Story.WarpReason.EndingB))
                 Debug.LogError("[Finale] Kuri could not be placed at bed_side (point or NavMesh missing).", actor);
             if (!actor.motor.ResumeAtCurrentPose())
             {

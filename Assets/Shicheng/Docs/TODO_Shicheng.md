@@ -21,6 +21,8 @@
 - [ ] **Zijian R2**（[Handoff/Handoff_Zijian.md](Handoff/Handoff_Zijian.md)）：`collected:wood` / `mined:stone`（P1）、`Sheep_Clover` / `Sheep_Mallow` 命名（P1）。
 - [ ] 回传后用 [Handoff/Handoff_Return_Template.md](Handoff/Handoff_Return_Template.md) 核对；R1 已完成并归档（[_Archive/Handoff_R1/](_Archive/Handoff_R1/)）。
 
+- [ ] **V0.4.1 新增**：Yunfan k)–m)（前任手记 / 食谱 / 花冠 / 书房遮挡检查）；Zijian f)–g)（Sora 主墓 + 花环 P0、羊圈 / 迷宫纸条）。计划见 [D3/V041_Plan.md](D3/V041_Plan.md)。
+
 ## 2b. S2–S8 手动步骤（待各会话报告后补）
 
 - [ ] S2 Ending B + 音乐核心 + 标题同步：待补（导入《夢灯籠》→ 标记 `firstVocalSample` → 头显看一遍）
@@ -30,6 +32,11 @@
 - [ ] S6 Menu + VR 锚点 + 星星：代码与脚本已接（见 D3/Handoff.md「S6」）；待你：跑两个菜单工具、摆 3 个 PlayerAnchor、Quest 测晕动
 - [ ] S7 TTS：待补（先听样例再批量）
 - [ ] S8 回归 + 文档同步：待补
+
+## 2c. V0.4.1 我方（O1 → O2）
+
+- [ ] O1 NPC 换装系统（Opus 5.5 / high）；手动：跑 Setup Outfits、逐套看、确认 NPC_Baker = 厨房服
+- [ ] O2 剧情接线（Sonnet 5.5 / high）；手动：审 `L_d1_change` / `L_d1_graves_flowers`、摆 `grave_sora_focus`
 
 ## 3. 整局试玩
 

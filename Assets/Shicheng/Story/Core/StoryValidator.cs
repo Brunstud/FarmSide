@@ -26,6 +26,10 @@ namespace FarmSide.Story
 
                 if (task.Steps.Count == 0)
                     issues.Add(new StoryError(task.File, task.Line, $"task '{task.Id}' has no steps", StorySeverity.Warning));
+                // O1
+                foreach (var step in task.Steps)
+                    if (step is Steps.OutfitStep outfit && !OutfitKeys.IsKnown(outfit.Key))
+                        issues.Add(new StoryError(step.File, step.Line, $"unknown outfit '{outfit.Key}' ({string.Join(" / ", OutfitKeys.All)})"));
                 // P0: lead chat=<prefix> must find lines.
                 foreach (var step in task.Steps)
                     if (step is Steps.LeadStep lead && !string.IsNullOrEmpty(lead.ChatPrefix))

@@ -416,6 +416,8 @@ namespace FarmSide.Story
             // R1: clicking her; V0.2 B04: KuriClickTarget (XR select on her body capsule) raises it; during the tea offer a click is tea:accepted instead
             ("npc:click", "Shicheng（KuriClickTarget：XR 点击栗子；递茶时点击 = 接茶喝下）"),
             // indoor interactions (Yunfan)
+            // O1: NpcOutfit, after a swap that really happened (before the old "outfit:" rule)
+            (OutfitKeys.SignalChangedPrefix, "Shicheng（NpcOutfit 换装完成）"),
             ("light_on:", "Yunfan"), ("light_off:", "Yunfan"), ("outfit:", "Yunfan（旧名，已改认 task_done:get_dressed）"), ("item_found:", "Yunfan"),
             ("item_placed:", "Yunfan"),
             // P1-a patch: the NPC director reads the XR selection itself (ItemCatalog); a teammate's signal is de-duplicated.

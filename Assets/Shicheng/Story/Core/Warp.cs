@@ -109,6 +109,8 @@ namespace FarmSide.Story.Steps
         public string PointId;
         public bool FacePlayer;
         public bool OnlyUnseen = true;
+        /// <summary>N1: why she teleports (reason=Day1Morning ...). Unspecified is reported as an error in development builds.</summary>
+        public WarpReason Reason = WarpReason.Unspecified;
 
         static bool warned;
 
@@ -139,7 +141,11 @@ namespace FarmSide.Story.Steps
             double waited = c.Now - c.TimerStart;
             if (!OnlyUnseen || body.IsOutOfPlayerView(PointId))
             {
-                if (body.WarpToPoint(PointId, FacePlayer)) return StepStatus.Done;
+                WarpContext.Begin(Reason);
+                bool placed;
+                try { placed = body.WarpToPoint(PointId, FacePlayer); }
+                finally { WarpContext.End(); }
+                if (placed) return StepStatus.Done;
                 StoryLog.Warn($"[Story] {Location} warp to '{PointId}' failed; walking there instead.");
                 return StartWalking(c);
             }

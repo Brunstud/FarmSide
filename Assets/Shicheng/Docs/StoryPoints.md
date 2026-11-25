@@ -58,6 +58,7 @@
 | `grave_memory` | 已序列化，configured=1 | 扫墓时她面向的墓碑 | 放在要讲的那块墓碑前 |
 | `stargazing_player` | 已序列化，configured=1 | 看星星时玩家的站位提示 | `stargazing_kuri` 旁 1–2 m，视野开阔 |
 | `task_board` | 已序列化，configured=1 | 任务板放置的位置和朝向 | 室内墙边，蓝轴是板面朝外的方向，中心高度约 1.4 m |
+| `grave_sora_focus` | O2 新增，待摆放（Setup Story Points 补缺，初始 (0,0,0)） | D1-07 她说 Sora 的话前视线转向的点（`look obj:grave_sora_focus`） | Sora 主墓的墓碑中心附近（高度约 0.8 m），离 `cemetery` ≤ 6 m；不需要 NavMesh，也不挂 NPCPoint。没摆放 / 没 Confirm 时她不转头、直接说台词；Validate 只警告 |
 
 ## PlayerAnchors（S6，VR 定点；不在总脉络的 29 点里；三个均已序列化，configured=1；座位位置是否合适待头显核对）
 
@@ -120,7 +121,7 @@
 
 逐个核对了 `StoryPointsSetup.Points`、本页和场景里 `StoryPoints` 根节点下的所有点位。保留标准：当前代码 / 脚本 / 配置在用，或总脉络 v0.3 有明确节拍会用到；删除标准：没有使用方、总脉络里也没有对应节拍。结果：26 个正式点位全部保留（R1 又新增 `sheep_fence`、`farm_junction`，R2-P1 新增 `stargaze_return`，共 29 个），每个点位的用途见上面各分组表（摆放约定）和下面的审计表；旧 ID 全部废弃。**下面两张表与 StoryMasterOutline.md 第 13 节逐字一致**（`StoryPointsSetupTests` 会检查）。
 
-### 正式点位（29 个）
+### 正式点位（30 个）
 
 <!-- POINTS:BEGIN -->
 | ID | 分组 | 使用者 | 用在哪（总脉络节拍） | 谁在用（代码 / 脚本 / 配置 / 表） | 结论 |
@@ -151,6 +152,7 @@
 | `maze_entrance` | NPCNavigation | 栗子 | 正门外的迷宫入口；正门落点候选，迷宫内部不巡航 | 暂无（当前代码 / 脚本均未引用；追逐用 `guard_maze_exit` 与 Estate 区域） | 保留 |
 | `maze_return_gate` | NPCNavigation | 栗子 | 迷宫返回门；出口巡航与守候位置由负责人核对 | 代码：ChaseLogic（巡航候选） | 保留 |
 | `grave_memory` | StoryAnchors | 双方 | D1-07 扫墓时她面向的墓碑（cemetery 的朝向也对着它） | 暂无（墓碑做好后接入） | 保留 |
+| `grave_sora_focus` | StoryAnchors | 栗子 | O2：D1-07 扫墓时她说 Sora 的话前，视线（NPCGaze）转向的 Sora 主墓；没摆放 / 没确认就不转头、直接说 | 脚本：day1.story d1_graves（`look obj:grave_sora_focus`） | 保留 |
 | `stargazing_player` | StoryAnchors | 玩家 | D1-08 看星星时玩家的站位提示 | 暂无（抬头检测不依赖它，只作摆放提示） | 保留 |
 | `task_board` | StoryAnchors | 道具 | 自由模式任务板放置位置与朝向（工程 D3-11） | 代码：TaskBoardSetup、TaskBoardView | 保留 |
 | `ending_b_kuri_wait` | EndingAnchors | 栗子 | 终局入口的哭戏、结局 B 重逢（第 6、7 节） | 代码：MenuSceneFlow.Endings | 保留 |
@@ -174,7 +176,7 @@
 | `midnight_cemetery` | 合并进 `cemetery` | Setup 直接删除 |
 <!-- RETIRED:END -->
 
-R1（第一轮试玩后）新增：`sheep_fence`（行为点）、`farm_junction`（途经点）。R2-P1（第二轮试玩后）新增：`stargaze_return`（途经点）。相对 M4.8 新增的点位：`bedroom_door`、`kitchen_counter`、`house_back`、`stargazing_kuri`、`knife_rack`、`task_board_kuri`、`maze_entrance`、`maze_return_gate`、`stargazing_player`、`task_board`。`study_room`、`basement_entrance` 保留，用途改了。
+O2（2026-11-25）新增：`grave_sora_focus`（StoryAnchors，墓地 Sora 台词的视线点）。R1（第一轮试玩后）新增：`sheep_fence`（行为点）、`farm_junction`（途经点）。R2-P1（第二轮试玩后）新增：`stargaze_return`（途经点）。相对 M4.8 新增的点位：`bedroom_door`、`kitchen_counter`、`house_back`、`stargazing_kuri`、`knife_rack`、`task_board_kuri`、`maze_entrance`、`maze_return_gate`、`stargazing_player`、`task_board`。`study_room`、`basement_entrance` 保留，用途改了。
 
 ## D3 追逐巡航点
 
@@ -195,7 +197,7 @@ R1（第一轮试玩后）新增：`sheep_fence`（行为点）、`farm_junction
 
 ## 代码同步（P0 已完成，2026-11-21）
 
-- `StoryPointsSetup.Points`：29 个点位（R1 新增 `sheep_fence`、`farm_junction`；R2-P1 新增 `stargaze_return`，`StoryPointsSetup.Unplaced` 里的点在原点时 Validate 只提醒摆放），与本页一致。
+- `StoryPointsSetup.Points`：30 个点位（O2 新增 `grave_sora_focus`；R1 新增 `sheep_fence`、`farm_junction`；R2-P1 新增 `stargaze_return`，`StoryPointsSetup.Unplaced` 里的点在原点时 Validate 只提醒摆放），与本页一致。
 - **WakeSpawn 迁移**：Setup 时如果场景里没有 `WakeSpawn`、只有一个 `Day1_PlayerSpawn`，就把它改名为 `WakeSpawn`（GameObject 名和 `StoryPointPlacement.PointId`），世界姿态和 configured 状态不变（可 Undo）。`Day2_WakeSpawn`、`FarmLife_PlayerSpawn` 如果和 `WakeSpawn` 在同一位置（1 cm 内）会被删除，否则只在 Console 报告，由你决定。
 - **废弃 ID（B1 补丁起自动删除）**：`StoryPointsSetup.DeprecatedPoints` 是已废弃列表（对应上面的「已废弃 ID」表）；Setup 会把 `StoryPoints` 下残留的这些点位删掉（Undo 一步撤销）。Validate 对残留的废弃点位、以及不在清单里也不在废弃列表里的点位给出 warning。新增 / 删除点位时，先改总脉络第 13 节，再改本页，最后改 `Points` / `DeprecatedPoints`。
 - `MenuFarmSpawn.WakeSpawnId = "WakeSpawn"`；`Day1SpawnId`、`FarmLifeSpawnId` 保留（值也是 WakeSpawn）。Day 1 和 Farm Life 都从 `WakeSpawn` 出生；找不到时**回退一个版本**：Day 1 用 `Day1_PlayerSpawn`，Farm Life 依次用 `FarmLife_PlayerSpawn`、`Day1_PlayerSpawn`，并在 Console 警告。`MenuConfig.day1SpawnPath` 留空 = `StoryPoints/PlayerSpawns/WakeSpawn`。

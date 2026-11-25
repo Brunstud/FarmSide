@@ -430,6 +430,11 @@ namespace FarmSide.Story
                     if (!Args(0, 0, "offstage") || !NoAttrs()) return null;
                     return new OffstageStep();
 
+                case "outfit":
+                    // O1: change clothes out of sight and wait for it (unknown keys: StoryValidator).
+                    if (!Args(1, 1, "outfit <key>") || !NoAttrs()) return null;
+                    return new OutfitStep { Key = args[0].Text };
+
                 case "onstage":
                 {
                     // P1-b: onstage <pointId> [face=player|point] [onlyUnseen=true|false]
@@ -493,13 +498,14 @@ namespace FarmSide.Story
                 case "warp":
                 {
                     // B1 patch: warp <pointId> [face=player|point] [onlyUnseen=true|false]
-                    const string usage = "warp <pointId> [face=player|point] [onlyUnseen=true|false]";
+                    const string usage = "warp <pointId> [face=player|point] [onlyUnseen=true|false] [reason=Day1Morning|Day2Morning|EndingB|BeforeFinalRoom|DeathReset|OldDoorFlash|FinaleReset]";
                     if (!Args(1, 1, usage)) return null;
                     var warp = new WarpStep { PointId = args[0].Text };
                     foreach (var kv in attrs)
                     {
                         if (kv.Key == "face" && (kv.Value == "player" || kv.Value == "point")) warp.FacePlayer = kv.Value == "player";
                         else if (kv.Key == "onlyUnseen" && (kv.Value == "true" || kv.Value == "false")) warp.OnlyUnseen = kv.Value == "true";
+                        else if (kv.Key == "reason" && WarpRules.TryParse(kv.Value, out var reason)) warp.Reason = reason;
                         else { error($"bad option '{kv.Key}={kv.Value}' — usage: {usage}"); return null; }
                     }
                     return warp;
@@ -989,7 +995,7 @@ namespace FarmSide.Story
         // ------------------------------------------------------------------ R1: free_time
 
         const string FreeTimeUsage = "free_time <id> from=<hour> to=<hour> at=<pointId> act=<activity> [pose=sit|lie] " +
-                                     "[on_contact=<taskId>] [on_timeout=<taskId>] [contact=2.5] [seen=1] [no_contact_in=<zoneId>] [contact_on=<signal>] [contact_from=<hour>] [blend=3]";
+                                     "[on_contact=<taskId>] [on_timeout=<taskId>] [contact=2.5] [seen=1] [no_contact_in=<zoneId>] [contact_on=<signal>] [contact_from=<hour>] [blend=3] [outfit=<key>]";
 
         static Step ParseFreeTime(List<Token> args, Dictionary<string, string> attrs, Action<string> error)
         {
@@ -1042,6 +1048,11 @@ namespace FarmSide.Story
                     case "no_contact_in":
                         if (!Blackboard.IsValidKey(kv.Value)) { error($"bad zone id '{kv.Value}' in no_contact_in="); ok = false; break; }
                         step.NoContactZone = kv.Value;
+                        break;
+                    case "outfit":
+                        // O2: asked for when she arrives at her spot (non-blocking)
+                        if (!OutfitKeys.IsKnown(kv.Value)) { error($"unknown outfit '{kv.Value}' in outfit= ({string.Join(" / ", OutfitKeys.All)})"); ok = false; break; }
+                        step.OutfitKey = kv.Value;
                         break;
                     default:
                         error($"unknown option '{kv.Key}=' — usage: {FreeTimeUsage}");

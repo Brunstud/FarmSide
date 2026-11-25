@@ -35,8 +35,9 @@ namespace FarmSide.Story.Tests
         public void PointListsAreConsistentInCode()
         {
             var ids = StoryPointsSetup.Points.Select(point => point.Id).ToArray();
-            Assert.AreEqual(29, ids.Length);   // R2-P1: + stargaze_return
+            Assert.AreEqual(30, ids.Length);   // R2-P1: + stargaze_return; O2: + grave_sora_focus
             CollectionAssert.Contains(ids, "stargaze_return");
+            CollectionAssert.Contains(ids, StoryPointsSetup.GraveFocusId);
             CollectionAssert.AllItemsAreUnique(ids);
             var retired = StoryPointsSetup.DeprecatedIds.ToArray();
             CollectionAssert.AllItemsAreUnique(retired);

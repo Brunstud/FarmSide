@@ -99,6 +99,98 @@
 - **验收**：16:00–18:00 内敲门有 `[Event] knock:study`；其他时段没有。
 - **优先级**：P1
 
+### h) 厨房两把椅子：栗子要拉椅子坐下（P0）
+- **目的**：Day 2 午餐，栗子坐下前要把椅子**往后拉开**，坐下时再推回桌边；现在她会坐在空中。玩家对面的椅子同理（可拉可不拉，我们看工程量）。
+- **只涉及两把椅子**：
+  - **栗子的椅子**：厨房**靠外侧角落**、离砧板和灶（锅）最远、也离水槽最远的那一把。
+  - **玩家的椅子**：栗子正对面那把。
+- **做法**：
+  1. 两把椅子各自是**独立的 GameObject**，名字唯一：`Chair_Kuri`、`Chair_Player`（名字你可以换，但要在回传里写清楚完整场景路径；之后不要再改名）。
+  2. **不要勾 Static**（尤其是 Navigation Static、Batching Static），不要合并进别的网格；碰撞体在椅子自己身上或子物体上，随椅子一起移动。
+  3. **Pivot 放在座位中心，本地 +Z（forward）朝向餐桌**。我们用"沿 -forward 方向往后滑 0.3–0.4 m"来拉开椅子，所以轴向必须对。
+  4. 椅子背后（远离餐桌一侧）**留出至少 0.6 m 的空地**，且这块空地在 NavMesh 上（她要站在那里拉椅子、转身坐下）。
+  5. 椅子**不要做成玩家可抓取物**，也不要带非 kinematic 的 Rigidbody；如果现在可抓取，请关掉。
+  6. 椅子不参与 NavMesh 烘焙（NavMeshModifier 选 Ignore From Build，或把它们放到不被烘进去的层）；之后重烘一次。我们会在运行时按名字给它们挂 `NavMeshObstacle`（拉开时自动绕开），不需要你加。
+- **验收**：Hierarchy 里两把椅子是独立对象，移动它们的 Transform 时椅子和碰撞体一起走、不会被卡住；背后空地有 NavMesh。
+- **回传**：两把椅子的完整路径、哪把是栗子的（写清楚位置）、背后空地的世界坐标（大致）。
+- **优先级**：P0
+
+### i) 壁炉沙发：前面要有可走的地面（P0）
+- **目的**：栗子坐沙发要先走到沙发前，现在沙发前一块不在 NavMesh 里，她没法走近。
+- **做法**：
+  1. 沙发独立成一个对象，名字 `Sofa_Fireplace`，不勾 Static 以外的限制（沙发本身可以是 Static，别移动它）。
+  2. 沙发正前方留出一块**约 1.0 m（宽）× 0.8 m（进深）**的可走地面：确认这块不被沙发的 NavMeshModifier / 茶几 / 地毯的排除区盖住，必要时加一个 `NavMeshModifier`（Walkable）区块，**重烘 NavMesh**。
+  3. 回传沙发座位的世界坐标和朝向（朝壁炉），以及沙发前这块可走地面的中心点。
+- **验收**：Scene 视图打开 NavMesh 显示，沙发前有一块连通到客厅的蓝色区域；栗子可以用 SetDestination 走到这块区域的中心。
+- **优先级**：P0
+
+### j) 栗子会用到的物件：做成独立 prefab（P0，再次强调）
+- **背景**：现在这些物件全都包在整个房间的 prefab 里（`House.prefab`、`Bedroom.prefab`、`Study.prefab` 等）。我们**不能**编辑你的房间 prefab，也没法单独引用它里面的子物体；房间 prefab 里没有独立资源的东西，我这边既不能替换、也不能挂组件，只能靠名字去找。这是 R1 就要求过、但没有做的事，这次必须做。
+- **做法**：下面每个物件各做成**一个独立的 Prefab 资源**，放在 `Assets/Yunfan/Prefabs/Props/`，然后让房间 prefab 里的对应物件**变成这个 prefab 的嵌套实例**（Nested Prefab，不是复制一份），这样你以后改它，房间里的也同步。
+  - 椅子 ×2（`Chair_Kuri`、`Chair_Player`，可共用一个 prefab，实例名不同）
+  - 沙发 `Sofa_Fireplace`
+  - 门板：`FrontDoor`、`BedroomDoor`、`StudyDoor`、`SecretDoor`
+  - 地窖活板门 `CellarHatch`
+  - 茶杯 `TeaCup`
+  - 玩家的床 `Bed_Player`（含床边点）
+  - 挂钟 `WallClock`
+  - 书房三册书 `Book_Up`、`Book_Mid`、`Book_Down`
+  - 手镜 `HandMirror`
+  - 还有**栗子会碰 / 会走去操作 / 会看的**其它室内物件（灶台、刀架、收音机、壁炉等），你按这个原则自己补，回传里列出来。
+- **要求**：prefab 内含它自己的碰撞体和已有脚本；名字 = 场景里的名字；不要把整张桌子或整个房间塞进去。
+- **最低要求（不能做成 prefab 时）**：必须保证场景里每个物件是独立对象、名字唯一、不勾 Static、不被合并网格。我们会按名字在运行时绑定。但请在回传里说明**为什么做不了**，不要跳过。
+- **验收**：Project 窗口能看到这些 prefab；双击房间 prefab，里面这些物件在 Hierarchy 里显示为蓝色（嵌套 prefab 图标）。
+- **回传**：prefab 路径列表 + 哪些没做成和原因。
+- **优先级**：P0
+
+### k) 室内可读纸条与前任手记（P1，地下室标签 P2）
+
+先读本文末尾的"可读小纸条通用要求"。书房里的东西沿用 b) 三册书的读法 / 翻页方式，但**不发 `book_read:*` 那类信号**。
+
+| ID | 放哪里 | 英文（逐字） | 中文对照 | 优先级 |
+|---|---|---|---|---|
+| N01 | 客厅壁炉附近的茶杯架：杯旁小纸签（别和手镜 / 反字卡片挤在一起） | Please leave the second cup out. I like having one ready. — Kuri | 请把第二只杯子也留在外面。我喜欢提前备好。——栗子 | P1 |
+| N02 | 厨房切菜板旁：手写食谱卡（两行） | Tomato & carrot soup: simmer gently. Taste before serving.<br>Tea: a little honey makes it perfect. — Kuri | 番茄胡萝卜汤：小火慢炖，上桌前记得尝味道。<br>茶：加一点蜂蜜就更好了。——栗子 | P1 |
+| H04 | 厨房储物柜**内侧**（和 N02 分开） | Kuri forgets to eat when she's busy. Save her some soup. — S. | 栗子忙起来就会忘记吃饭。记得给她留点汤。——S. | P1 |
+| H01 | 书房旧纸夹里的一张短页 | Kuri made me tea again. She's always so thoughtful. I think I'll turn in early tonight. | 栗子又给我泡茶了。她总是这么细心。我想今晚早点睡。 | P1 |
+| H02 | 书房抽屉里的一张折纸（笔迹和 H01 不同） | I told her I wanted to leave. She didn't argue. She just asked if I'd have one last cup of tea with her. | 我告诉她我想离开。她没有争辩，只问我愿不愿意再陪她喝最后一杯茶。 | P1 |
+| H03 | **现有逃生地图的背面**（地图正面的所有交互原样保留） | She said the gate should stay shut. Tonight, I'm opening it. | 她说大门应该一直关着。今晚，我就要把它打开。 | P1 |
+| N07 | 书房书桌上的**农事簿**第 1 页（栗子笔迹） | The harvest keeps the stall stocked. But I think I keep planting because it's nice to have something to care for tomorrow. — Kuri | 收成能让小摊一直有货卖。不过我想，我一直种田，是因为喜欢明天还有东西值得照顾。——栗子 | P1 |
+| H05 | **同一本农事簿**中段（Sora 笔迹，纸更旧） | We fixed the sheep fence again today. I can't even remember how many times we've done it together. | 今天我们又修好了羊圈的栅栏。我都记不清我们已经一起修过多少次了。 | P1 |
+| H06 | 同一本农事簿后段（Sora 笔迹，字迹更抖） | I can't carry the heavy baskets anymore. Kuri noticed before I said a word. She carries them for me now. | 我现在已经提不动那些沉重的篮子了。我还没开口，栗子就注意到了。现在都是她替我提。 | P1 |
+| H07 | 同一本农事簿末页 | There was a day when I could have left. I chose to come back. I wonder if she knows how much that meant to me, too. | 曾经有一天，我本来可以离开。但我选择回来了。不知道她是否明白，这个决定对我而言也同样重要。 | P1 |
+| N09 | 地下室保险丝 / 断路器旁的设备铭牌（维护标签，不是人物纸条）；文字要和实际操作顺序一致，顺序不同就告诉我，我改文案 | Cellar lights: replace the fuse, then reset the breaker. — Maintenance | 地下室照明：先更换保险丝，再复位断路器。——维护记录 | P2 |
+
+- 农事簿是**一本**书：N07 → H05 → H06 → H07 依次是不同年代的页（栗子 / Sora 两种笔迹和纸张旧度）；不要做成四本。它和三册寓言书、红书、保险箱各自独立，**不替代保险箱里的三张警告纸条**，也不放进保险箱。
+- H01 / H02 / H03 三人笔迹各不相同，**不写名字**。Sora 的条目不署名（H04 只有一个 `S.`）。
+
+### l) 书房纪念花冠与 Sora 的旧物（P1 / P2）
+
+- **花冠（P1）**：书房一角（盒子、木架或书柜角落）摆一顶纪念花冠 `Crown_Memorial`，配色形态参照 `Docs/Handoff/Reference/` 里两张图（淡蓝 + 白小花、细金色枝、两侧蓝色垂穗），做得**更旧、略褪色**，像有人小心保存。**不写名字、不加标签**，不需要交互。
+- **旧椅垫（P2）**：客厅一把椅子上放一个**多次缝补过的旧椅垫** `Cushion_Patched`，无交互。
+- **压花（P2）**：农事簿某页夹一朵干花，无交互。
+- **验收**：Quest 里能辨认花冠颜色；不挡书房原有谜题物件（保险箱、书架、红书位置）。
+
+### m) 书房换装遮挡检查（P0，只需检查并回传）
+
+- **背景**：栗子会在书房里关上门换衣服（Day 1 傍晚、Day 2 下午），换的瞬间模型会切换。**玩家绝不能看到这一瞬间**。我们的代码只负责"门关好 + 视线检查"，场景遮挡要你来确认。
+- **请你检查并回传结论**：
+  1. `StudyDoor` 栗子进去后能**完全关上**（不是虚掩、不卡在碰撞体上）。
+  2. 门关上后，从客厅、厨房、走廊、楼梯任何位置**都看不到书房内部**：门缝、玻璃、门上镂空、墙体缺口、书房暗门边缘都查一遍。
+  3. 书房窗户：从室外窗口能不能看到房间中间那块地面。能看到的话，加窗帘 / 磨砂 / 抬高窗台，或告诉我窗口位置，我给 NPC 换一个站位。
+  4. 书房里有一块约 1 × 1 m 的空地面可站（我用现有的 `study_room` 点），周围没有家具卡位。
+- **有问题能直接修就修，不能修的写明位置**；不需要写代码、不需要信号。
+- **优先级**：P0
+
+## 可读小纸条通用要求（下面所有"纸条 / 手记"都按这个）
+
+- **全部可选**：不发信号、不加 wait、不挡主线、不做配音。玩家什么时候发现都行，**怎么读**（凑近看 / 拿起来 / 翻页）由你自己定，做成 VR 里顺手的方式；沿用你已经做过的纸条 / 书的读法，不要再做第二套。
+- **英文逐字**用表里的原文（中文只是对照，不进游戏）。每张最多 2 行。字号以 Quest 里手持 0.4–0.5 m 能一眼读清为准，请戴上头显自己看一遍。
+- 摆放：自然视线高度、不盖住已有的谜题物件；同一间房新增的单张纸条不超过 2 张。
+- 死亡 / 读档 / 重新开始：物件不要复制；不需要记录"读过没"。
+- 已经有的床头"不要喝茶"和农田"栗子喜欢汤"两张纸条**不要重复做**，原样保留。
+- 这些纸条本身没有门禁：书房里的东西天然要到 Day 2 深夜拿到钥匙才进得去，不用你再加条件。
+
 ## B. R1 遗留（≤ 5 条）
 
 1. **`LightSwitch.TurnOffAll()`**（P2）：一次关掉所有普通灯，供"断电 / 就寝"演出。公开静态方法即可，不发信号。

@@ -62,6 +62,8 @@ namespace FarmSide.Story.Steps
         public string PointId;
         /// <summary>Safety limit for the sit-down / stand-up animation (seconds).</summary>
         public const float SettleTimeout = 8f;
+        /// <summary>N2: the same with a real seat (walking to it, chairs and the sit / lie clip included).</summary>
+        public const float SeatSettleTimeout = 45f;
 
         static bool warned;
 
@@ -78,7 +80,7 @@ namespace FarmSide.Story.Steps
                 return StepStatus.Done;
             }
             if (body.Pose == Pose && !body.PoseChanging) return StepStatus.Done;   // already in that pose
-            if (PointId != null && Pose != NpcPose.Stand)
+            if (PointId != null && Pose != NpcPose.Stand && !HasSeat(c))
             {
                 c.Counter = 0;   // walking (a movement command stands her up first)
                 c.Actor.GoToPoint(PointId);
@@ -87,6 +89,8 @@ namespace FarmSide.Story.Steps
             Begin(c, body, PointId);
             return Tick(c);
         }
+
+        bool HasSeat(StepContext c) => PointId != null && c.Actor is ISeatActor s && s.HasSeat(Pose, PointId);
 
         void Begin(StepContext c, IPoseActor body, string point)
         {
@@ -108,9 +112,10 @@ namespace FarmSide.Story.Steps
                 Begin(c, body, arrived ? PointId : null);
             }
             if (body == null || !body.PoseChanging) return StepStatus.Done;
-            if (c.Now - c.TimerStart > SettleTimeout)
+            float limit = HasSeat(c) ? SeatSettleTimeout : SettleTimeout;
+            if (c.Now - c.TimerStart > limit)
             {
-                StoryLog.Warn($"[Story] {Location} pose {Tag(Pose)}: still changing after {SettleTimeout:0} s, continuing.");
+                StoryLog.Warn($"[Story] {Location} pose {Tag(Pose)}: still changing after {limit:0} s, continuing.");
                 return StepStatus.Done;
             }
             c.WaitReason = Pose == NpcPose.Stand ? "standing up" : Pose == NpcPose.Sit ? "sitting down" : "lying down";
@@ -119,7 +124,7 @@ namespace FarmSide.Story.Steps
 
         public override void Exit(StepContext c, bool interrupted)
         {
-            if (interrupted && c.Counter == 0) c.Actor.StopMoving();
+            if (interrupted && (c.Counter == 0 || (c.Actor is ISeatActor s && s.SeatWalking))) c.Actor.StopMoving();
         }
 
         public override void CollectRefs(StoryRefs refs)

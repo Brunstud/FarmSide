@@ -32,7 +32,7 @@ namespace FarmSide.Story
         public const int MaxKeyLength = 96;
 
         /// <summary>Signals not recorded under seen.* (free text).</summary>
-        static readonly string[] Unrecorded = { "hint:" };
+        static readonly string[] Unrecorded = { "hint:", OutfitKeys.SignalChangedPrefix };   // O1: would also read as seen.outfit.work
 
         public const string PlayerInBedKey = "player_in_bed";
         public const string PlayerAsleepKey = "player_asleep";

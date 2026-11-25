@@ -31,6 +31,7 @@
 |---|---|---|
 | [Systems/StorySystem.md](Systems/StorySystem.md) | 剧情系统：架构、DSL 语法、数值键名全表 | 现行（部分信号名以 `SignalAliases.cs` 为准） |
 | [Systems/Finale.md](Systems/Finale.md) | 终局（Finale）场景与 M7 规则 | 现行 |
+| [Systems/Outfit.md](Systems/Outfit.md) | 栗子换装：服装表、两个窗口、阶段表、`outfit` 命令 | 现行 |
 | [Systems/Menu.md](Systems/Menu.md) | 主菜单 M1–M7、生命周期、统一点位 | 现行 |
 | [Systems/EndingProgress.md](Systems/EndingProgress.md) | 结局进度、菜单解锁、Farm Life | 现行 |
 

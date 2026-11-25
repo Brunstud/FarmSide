@@ -20,6 +20,9 @@ using UnityEngine;
 ///   Any State --Sit--> Sit, --Lie--> Lie, --Stab--> Stab, --Cry--> Crying, --ReachOut--> ReachOut, --Drink--> Drinking
 ///   (no transition to self); Sit / Lie / Crying --Stand--> Idle; Stab --exit time--> Idle.
 /// NpcActor drives Sit / Lie / Stand through "pose"; "anim stab" / "anim cry" fire Stab / Cry (P3 uses them).
+///   N2: one-shot seat clips without triggers (NpcSeatController cross-fades into them; root motion kept for MatchTarget):
+///   "Stand To Sit" -> StandToSit, "Sit To Stand" -> SitToStand, "Standing Up" -> LieUp and LieDown (speed -1 = played backwards,
+///   no generated clip). They hold their last frame; IsMoving -> Idle is only a safety exit.
 /// Idempotent (the pose transitions are rebuilt each time) and undoable in one step (clip reimports are not undone).
 /// Build Locomotion Animator calls <see cref="Apply"/> too.
 /// </summary>
@@ -53,6 +56,15 @@ public static class NPCPoseSetup
     };
 
     internal const string StandTrigger = "Stand";
+
+    /// <summary>N2: seat clips (state, clip, playback speed).</summary>
+    internal static readonly (string State, string ClipName, float Speed)[] SeatClips =
+    {
+        ("StandToSit", "Stand To Sit", 1f),
+        ("SitToStand", "Sit To Stand", 1f),
+        ("LieDown", "Standing Up", -1f),
+        ("LieUp", "Standing Up", 1f),
+    };
 
     [MenuItem(MenuPath, true)]
     static bool CanRun() => !EditorApplication.isPlayingOrWillChangePlaymode;
@@ -153,6 +165,33 @@ public static class NPCPoseSetup
             }
             if (def.ExitOnMove) NPCSetup.Link(state, idle, 0.2f, null, true);   // she starts walking: arm down, Idle hands over to the walk
             report.Add($"{def.State} = {Path.GetFileName(path)}");
+        }
+
+        foreach (var (stateName, clipName, speed) in SeatClips)   // N2
+        {
+            string path = FindModel(clipName);
+            // Rotation and height baked like every clip, XZ NOT baked: the root has to travel onto the seat.
+            AnimationClip clip = path != null && NPCSetup.ConfigureClip(path, false, false) ? NPCSetup.LoadClip(path) : null;
+            if (clip == null || !clip.isHumanMotion)
+            {
+                missing++;
+                report.Add($"no humanoid clip \"{clipName}\" (state {stateName} skipped)");
+                continue;
+            }
+            var state = State(stateName);
+            if (state == null)
+            {
+                state = sm.AddState(stateName, new Vector3(1300f, y));
+                added++;
+            }
+            y += 70f;
+            if (undo) Undo.RegisterCompleteObjectUndo(state, "Configure Seat State");
+            state.motion = clip;
+            state.speed = speed;
+            state.writeDefaultValues = idle.writeDefaultValues;
+            foreach (var t in state.transitions.ToArray()) state.RemoveTransition(t);
+            NPCSetup.Link(state, idle, 0.2f, null, true);
+            report.Add($"{stateName} = {Path.GetFileName(path)}{(speed < 0f ? " (backwards)" : "")}");
         }
         return $"Poses: {string.Join("; ", report)}" + (added > 0 ? $" ({added} new state(s))" : "") + (missing > 0 ? $"; {missing} clip(s) missing" : "") + ".";
     }

@@ -58,7 +58,7 @@ task d2_wake once when d1.done and !d2.wake
   # R1 #008：新的一天开始。Yunfan 订阅它并决定重置哪些环境物品；剧情自己不重置任何物品，也不清任何 d1.* 状态
   emit day_start:2
   # 和 Day 1 一样从门外进来（她和门口都不在玩家视野里时瞬移；5 秒后还看得到就改成走过去）；不做敲门
-  warp bedroom_door
+  warp bedroom_door reason=Day2Morning
   look player
   say L_d2_wake_oh
   # R2-P1：Day 2 起不再一律走到 bed_side：找到玩家（对话距离停下、面向玩家；玩家在床上 = 床边最近的可走处）再打招呼
@@ -298,13 +298,15 @@ end
 # 在书房里不算「找到她」（no_contact_in=study）；在门口等处被她看见、点击她、或 16:00 后敲书房门（knock:study，Yunfan R2 g 待回传；
 # 没有这个信号时其余方式照常）= 找到她；18:00 没人来 = 她自己来找玩家。两个出口只会走一个，都接 D2-05。
 
+# O2 (C03): outfit=sleepwear = once she has sat down in the study she asks for her sleepwear (window A: door shut, out of sight), so all three
+# exits (knock / 18:00 invite / early contact) find her already in it. A contact before she has arrived in the study changes nothing.
 task d2_afternoon once when d2.lunch_done and !d2.afternoon_done
   face player
   look player
   # S5 (L09)：午餐后直接去书房；厨房始终开放
   say L_d2_free_intro_pm "[shy]Mm… I think I'll rest in my study for a little while. I had a lovely time, Sunshine." tone="lightly tired after a happy meal, appreciative, casual leave-taking"   # 嗯……我想去书房稍微休息一会儿。今天中午真的很开心，Sunshine。
   look none
-  free_time d2_afternoon from=12 to=18 at=study_room act=rest pose=sit no_contact_in=study contact_on=knock:study contact_from=16 on_contact=d2_afternoon_found on_timeout=d2_afternoon_invite
+  free_time d2_afternoon from=12 to=18 at=study_room act=rest pose=sit no_contact_in=study contact_on=knock:study contact_from=16 outfit=sleepwear on_contact=d2_afternoon_found on_timeout=d2_afternoon_invite
   set d2.afternoon_done true
 end
 

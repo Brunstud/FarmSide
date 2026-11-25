@@ -49,10 +49,7 @@ namespace FarmSide.Story.Runtime
                 agent.enabled = true;
                 var filter = new NavMeshQueryFilter { agentTypeID = agent.agentTypeID, areaMask = agent.areaMask };
                 if (NavMesh.SamplePosition(transform.position, out var hit, 2.5f, filter))
-                {
-                    agent.Warp(hit.position);
-                    transform.position = hit.position;
-                }
+                    NpcTeleport.Warp(transform, agent, hit.position, transform.rotation, WarpReason.Rebind);   // N1
             }
             StoryLog.Info($"[Story] {name}: back on stage.");
         }

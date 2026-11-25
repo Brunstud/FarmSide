@@ -34,6 +34,18 @@ public class NPCGaze : MonoBehaviour
     [Range(0f, 1f), Tooltip("0 = unlimited, 1 = no motion. 0.5 limits the head to about ±90°.")]
     public float clampWeight = 0.5f;
 
+    [Header("Lying / sky (N2, set by NpcSeatController)")]
+    [Range(0f, 1f), Tooltip("Head weight multiplier while lying (the body is never turned then).")]
+    public float lyingHeadScale = 0.5f;
+    [Range(0f, 0.5f), Tooltip("How far the head wanders around the sky direction (small head motion only).")]
+    public float skyWander = 0.18f;
+
+    /// <summary>N2: she lies: only the head turns, less than usual, never the upper body.</summary>
+    public bool Lying { get; set; }
+    /// <summary>N2: with nothing else to look at she looks up at the sky with a small slow wander.</summary>
+    public bool LookAtSky { get; set; }
+    float skyWeight;
+
     /// <summary>What she is currently told to look at (null = nothing).</summary>
     public Transform Target { get; private set; }
 
@@ -52,17 +64,32 @@ public class NPCGaze : MonoBehaviour
         if (animator == null) animator = GetComponentInChildren<Animator>();
         if (animator == null) { enabled = false; return; }
 
+        Hook();
+        if (vrm == null) vrm = GetComponentInChildren<Vrm10Instance>();
+    }
+
+    void Hook()
+    {
         // OnAnimatorIK is only called on the Animator's own GameObject: hook into the relay there.
         var relay = animator.GetComponent<NPCRootMotionRelay>();
         if (relay == null) relay = animator.gameObject.AddComponent<NPCRootMotionRelay>();
+        relay.onAnimatorIK -= OnIK;
         relay.onAnimatorIK += OnIK;
+    }
 
-        vrm = GetComponentInChildren<Vrm10Instance>();
+    /// <summary>O1: the model was replaced (NpcOutfit): head IK and eyes go to the new one, the target stays.</summary>
+    public void Rebind(Animator nextAnimator, Vrm10Instance nextVrm)
+    {
+        if (animator != null && animator.TryGetComponent<NPCRootMotionRelay>(out var old)) old.onAnimatorIK -= OnIK;
+        animator = nextAnimator;
+        vrm = nextVrm;
+        Hook();
     }
 
     void Update()
     {
         weight = Mathf.MoveTowards(weight, ShouldLook() ? 1f : 0f, blendSpeed * Time.deltaTime);
+        skyWeight = Mathf.MoveTowards(skyWeight, LookAtSky && weight <= 0f ? 1f : 0f, 0.5f * blendSpeed * Time.deltaTime);
 
         // Eyes follow the target while looking; otherwise yaw/pitch mode (eyes rest straight ahead).
         if (vrm == null) return;
@@ -87,8 +114,19 @@ public class NPCGaze : MonoBehaviour
     void OnIK(int layer)
     {
         if (animator == null) return;
-        if (weight <= 0f || Target == null) { animator.SetLookAtWeight(0f); return; }
-        animator.SetLookAtWeight(weight, bodyWeight, headWeight, 0f, clampWeight);
+        if (weight <= 0f || Target == null)
+        {
+            if (!LookAtSky && skyWeight <= 0f) { animator.SetLookAtWeight(0f); return; }
+            var head = animator.isHuman ? animator.GetBoneTransform(HumanBodyBones.Head) : null;
+            if (head == null) { animator.SetLookAtWeight(0f); return; }
+            float t = Time.time * 0.15f;
+            Vector3 wander = transform.right * (Mathf.PerlinNoise(t, 3f) - 0.5f) + transform.forward * (Mathf.PerlinNoise(7f, t) - 0.5f);
+            Vector3 up = Lying ? Vector3.up : (Vector3.up + transform.forward).normalized;   // seated fallback: 45 degrees up
+            animator.SetLookAtWeight(skyWeight, 0f, Lying ? headWeight * lyingHeadScale : headWeight, 0f, clampWeight);
+            animator.SetLookAtPosition(head.position + (up + wander * (2f * skyWander)) * 3f);
+            return;
+        }
+        animator.SetLookAtWeight(weight, Lying ? 0f : bodyWeight, Lying ? headWeight * lyingHeadScale : headWeight, 0f, clampWeight);
         animator.SetLookAtPosition(Target.position);
     }
 
