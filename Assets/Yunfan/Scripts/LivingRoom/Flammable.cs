@@ -20,6 +20,18 @@ namespace Yunfan
         float litAt;
         bool signalled;
 
+        public bool daily;              // out again every new day (candles)
+
+        void OnEnable() { if (daily) TaskTracker.NewDay += PutOut; }
+        void OnDisable() { TaskTracker.NewDay -= PutOut; }
+
+        void PutOut()
+        {
+            if (!IsLit) return;
+            IsLit = false;
+            flame.SetLoop(false);
+        }
+
         public void Ignite()
         {
             IsLit = true;

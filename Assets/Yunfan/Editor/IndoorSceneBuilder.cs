@@ -208,6 +208,27 @@ namespace Yunfan.EditorTools
                 }
                 sb.AppendLine("[NavMesh] door_in -> " + name + ": " + result);
             }
+            // exact spots the NPC has to stand on
+            var spots = new (string, Vector3)[]
+            {
+                ("front of the sofa", new Vector3(-5.2f, 0f, -2.95f)), ("behind Chair_Kuri", new Vector3(4.75f, 0f, -4.85f)),
+                ("secret doorway", new Vector3(6.65f, 0f, 0f)), ("study side of the secret door", new Vector3(6.65f, 0f, 0.8f)),
+                ("kitchen side of the secret door", new Vector3(6.65f, 0f, -0.7f)), ("under the hatch, top of the stair", new Vector3(2f, 0f, 4.3f)),
+            };
+            foreach (var (name, p) in spots)
+            {
+                bool on = NavMesh.SamplePosition(p, out var hit, 0.3f, NavMesh.AllAreas);
+                sb.AppendLine("[NavMesh] spot " + name + " " + p + ": " + (on ? "on the mesh, nearest " + hit.position.ToString("F2") : "OFF the mesh"));
+            }
+            if (NavMesh.SamplePosition(new Vector3(6.65f, 0f, -0.7f), out var k, 1f, NavMesh.AllAreas)
+                && NavMesh.SamplePosition(new Vector3(6.65f, 0f, 0.8f), out var s2, 1f, NavMesh.AllAreas))
+            {
+                var path = new NavMeshPath();
+                NavMesh.CalculatePath(k.position, s2.position, NavMesh.AllAreas, path);
+                float length = 0f;
+                for (int i = 1; i < path.corners.Length; i++) length += Vector3.Distance(path.corners[i - 1], path.corners[i]);
+                sb.AppendLine("[NavMesh] kitchen -> study through the secret door: " + path.status + " length=" + length.ToString("F2") + " m (straight is 1.5)");
+            }
             sb.AppendLine("[NavMesh] door obstacles=" + obstacles.Length);
             return sb.ToString();
         }

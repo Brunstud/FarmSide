@@ -94,7 +94,7 @@ namespace Yunfan.EditorTools
                 int m = 0, s = 0, a = 0;
                 foreach (var src in root.GetComponentsInChildren<AudioSource>(true))
                 {
-                    if (src.spatialBlend == 0f || src.GetComponent<MusicBox>() != null) { src.outputAudioMixerGroup = music; m++; }
+                    if (src.spatialBlend == 0f || src.GetComponent<MusicBox>() != null || src.GetComponent<Gramophone>() != null) { src.outputAudioMixerGroup = music; m++; }
                     else if (steady.Contains(src)) { src.outputAudioMixerGroup = ambience; a++; }
                     else { src.outputAudioMixerGroup = sfx; s++; }
                 }
@@ -129,6 +129,98 @@ namespace Yunfan.EditorTools
                 if (!solid) ignored += NavIgnore(c.gameObject, false);
             }
             report.AppendLine(Tag + " left out of the NavMesh bake: " + ignored + " objects");
+
+            int saved = 0;
+            foreach (var p in props)
+                if (p != null && p.transform.IsChildOf(root.transform)) { SaveProp(p); saved++; }
+            props.Clear();
+            report.AppendLine(Tag + " props saved as their own prefabs: " + saved);
+        }
+
+        // ---------------------------------------------------------------- props
+        // Things the NPC uses (doors, chairs, the cup ...) are prefabs of their own, nested in the room.
+
+        static readonly List<GameObject> props = new List<GameObject>();
+
+        public static void Prop(GameObject go) { props.Add(go); }
+
+        public static void SaveProp(GameObject go)
+        {
+            EnsureFolder("Assets/Yunfan/Prefabs", "Props");
+            // The asset can't keep references to things outside the prop; they go back on the instance.
+            var outside = new List<(Component, string, Object)>();
+            foreach (var c in go.GetComponentsInChildren<Component>(true))
+            {
+                if (c == null || c is Transform) continue;
+                var p = new SerializedObject(c).GetIterator();
+                while (p.NextVisible(true))
+                {
+                    if (p.propertyType != SerializedPropertyType.ObjectReference || p.objectReferenceValue == null) continue;
+                    var target = p.objectReferenceValue;
+                    var tt = target is GameObject tg ? tg.transform : target is Component tc ? tc.transform : null;
+                    if (tt != null && tt.gameObject.scene.IsValid() && !tt.IsChildOf(go.transform)) outside.Add((c, p.propertyPath, target));
+                }
+            }
+            PrefabUtility.SaveAsPrefabAssetAndConnect(go, "Assets/Yunfan/Prefabs/Props/" + go.name + ".prefab", InteractionMode.AutomatedAction);
+            foreach (var (c, path, target) in outside)
+            {
+                var so = new SerializedObject(c);
+                so.FindProperty(path).objectReferenceValue = target;
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+        }
+
+        // ------------------------------------------------------- notes and books
+
+        static readonly Quaternion Flat = Quaternion.LookRotation(Vector3.down, Vector3.forward);
+
+        // Sheet with writing on its top face (local +Y); the top of the text points along local +Z.
+        public static GameObject Note(Transform parent, string name, Vector3 pos, Quaternion rot, Vector2 size, float fontSize,
+            string content, Color paper, Color ink, bool grabbable)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.SetPositionAndRotation(pos, rot);
+            var mat = Lit("Note_" + ColorUtility.ToHtmlStringRGB(paper), paper, 0.05f, 0f);
+            Prim(PrimitiveType.Cube, "Paper", go.transform, Vector3.zero, new Vector3(size.x, 0.002f, size.y), mat, 0);
+            var text = Label(go.transform, "Text", new Vector3(0f, 0.0016f, 0f), Flat, size - new Vector2(0.02f, 0.016f), fontSize, ink, content);
+            text.enableAutoSizing = true;
+            text.fontSizeMax = fontSize;
+            text.fontSizeMin = fontSize * 0.6f;
+            if (!grabbable) return go;
+            go.AddComponent<BoxCollider>().size = new Vector3(size.x, 0.01f, size.y);
+            Grabbable(go, 0.02f);
+            GripPose(go, new Vector3(size.x * 0.42f, 0f, -size.y * 0.4f), new Vector3(45f, 0f, 0f));
+            return go;
+        }
+
+        // Book that lies open on one page; the trigger turns the page while it's held.
+        public static Book BookProp(Transform parent, string name, Vector3 pos, float yaw, string[] pages, Material cover, string signal)
+        {
+            const float w = 0.2f, d = 0.27f;
+            var go = Root(name, parent, pos, yaw);
+            var t = go.transform;
+            Prim(PrimitiveType.Cube, "Cover", t, new Vector3(0f, 0.006f, 0f), new Vector3(w + 0.012f, 0.012f, d + 0.012f), cover, 0);
+            // unlit, so it can be read in a dark room
+            var page = Prim(PrimitiveType.Cube, "Page", t, new Vector3(0f, 0.014f, 0f), new Vector3(w, 0.004f, d), Unlit("Book_Page", new Color(0.93f, 0.89f, 0.76f), null), 0);
+            var box = go.AddComponent<BoxCollider>();
+            box.center = new Vector3(0f, 0.008f, 0f);
+            box.size = new Vector3(w + 0.012f, 0.018f, d + 0.012f);
+            Grabbable(go, 0.25f);
+            GripPose(go, new Vector3(w * 0.42f, 0f, -d * 0.42f), new Vector3(45f, 0f, 0f));
+            var ink = new Color(0.13f, 0.10f, 0.08f);
+            var book = go.AddComponent<Book>();
+            book.pages = pages;
+            book.text = Label(t, "Text", new Vector3(0f, 0.0165f, 0.008f), Flat, new Vector2(w - 0.024f, d - 0.05f), 0.115f, ink, pages[0]);
+            book.text.enableAutoSizing = true;
+            book.text.fontSizeMax = 0.115f;
+            book.text.fontSizeMin = 0.07f;
+            book.footer = Label(t, "Footer", new Vector3(0f, 0.0165f, -d * 0.5f + 0.014f), Flat, new Vector2(w - 0.024f, 0.02f), 0.08f, ink, "", TextAlignmentOptions.Center);
+            book.paper = page.GetComponent<Renderer>();
+            book.lastPageSignal = signal;
+            book.flip = Feedback(t, "FlipFeedback", Vector3.zero, "sfx_page");
+            Tutorial(go, "book", "Hold the book and pull the trigger to turn the page.", new Vector3(0f, 0.3f, 0f));
+            return book;
         }
 
         public static int NavIgnore(GameObject go, bool children)

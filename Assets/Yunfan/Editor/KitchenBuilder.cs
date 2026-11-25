@@ -18,6 +18,8 @@ namespace Yunfan.EditorTools
         const string PrefabPath = "Assets/Yunfan/Prefabs/Kitchen.prefab";
         const string TaskGroup = "day1_kitchen";
         static SoupPot soupPot;
+        const float TableZ = -4.15f;            // south edge of the dining table
+        static float playerSeatX;
 
         static readonly Vector3 PlayerStart = new Vector3(2.9f, 0f, -2.0f); // facing the counters (+Z)
 
@@ -96,12 +98,31 @@ namespace Yunfan.EditorTools
             Furniture(g, "Cabinet_C", "kitchenCabinet", new Vector3(XC, 0f, CounterZ), CounterScale);
 
             // Dining table with four chairs in the south half of the room.
-            Furniture(g, "Table", "tableCloth", new Vector3(3.6f, 0f, -4.45f), new Vector3(0.19f, 0.23f, 0.2f));
+            Furniture(g, "Table", "tableCloth", new Vector3(3.6f, 0f, TableZ), new Vector3(0.19f, 0.23f, 0.2f));
             var chair = new Vector3(0.2f, 0.2f, 0.2f);
-            Furniture(g, "Chair_N1", "chair", new Vector3(3.9f, 0f, -3.65f), chair);
-            Furniture(g, "Chair_N2", "chair", new Vector3(4.55f, 0f, -3.65f), chair);
-            Furniture(g, "Chair_S1", "chair", new Vector3(3.9f, 0f, -4.75f), chair, 180f);
-            Furniture(g, "Chair_S2", "chair", new Vector3(4.55f, 0f, -4.75f), chair, 180f);
+            Furniture(g, "Chair_N1", "chair", new Vector3(3.9f, 0f, TableZ + 0.8f), chair);
+            var north = Furniture(g, "Chair_N2", "chair", new Vector3(4.55f, 0f, TableZ + 0.8f), chair);
+            Furniture(g, "Chair_S1", "chair", new Vector3(3.9f, 0f, TableZ - 0.3f), chair, 180f);
+            var south = Furniture(g, "Chair_S2", "chair", new Vector3(4.55f, 0f, TableZ - 0.3f), chair, 180f);
+            // the two seats used at lunch: she takes the one in the far corner, the player sits opposite
+            playerSeatX = Seat("Chair_Player", north, 180f).transform.position.x;
+            Seat("Chair_Kuri", south, 0f);
+        }
+
+        // A chair the NPC pulls out: pivot in the middle of the seat, +Z towards the table, not static,
+        // left out of the NavMesh.
+        static GameObject Seat(string name, GameObject model, float yaw)
+        {
+            var b = BoundsOf(model);
+            var root = Root(name, kitchen, new Vector3(b.center.x, 0f, b.center.z), yaw);
+            model.transform.SetParent(root.transform, true);
+            model.name = "Model";
+            foreach (var t in root.GetComponentsInChildren<Transform>(true)) t.gameObject.isStatic = false;
+            NavIgnore(root, true);
+            Prop(root);
+            report.AppendLine("[Kitchen] " + name + " seat centre " + root.transform.position.ToString("F2") + " yaw " + yaw
+                              + " bounds " + b.min.ToString("F2") + " .. " + b.max.ToString("F2"));
+            return root;
         }
 
         static void BuildUpperUnits()
@@ -283,6 +304,7 @@ namespace Yunfan.EditorTools
             var jet = Particles("WhistleJet", spout.transform, Vector3.zero, Quaternion.identity, psSoft, false,
                 30f, 0.5f, 0.7f, 0.045f, new Color(1f, 1f, 1f, 0.5f), -0.05f, 6f, 0.004f);
             var kettle = root.AddComponent<Kettle>();
+            Prop(root);
             kettle.whistle = Loop(t, "WhistleLoop", new Vector3(0f, 0.12f, 0f), "loop_whistle", 0.45f, jet);
             kettle.fullFeedback = Feedback(t, "FullFeedback", new Vector3(0f, 0.1f, 0f), "sfx_ding");
             Tutorial(root, "kettle", "Fill the kettle at the running tap, stand it on the lit burner and wait for the whistle. Then tilt it over the cup.", new Vector3(0f, 0.36f, 0f));
@@ -351,7 +373,7 @@ namespace Yunfan.EditorTools
             var rb = Grabbable(bowl, 0.3f);
             soupPot.bowl = bowl;
 
-            float mx = 4.6f, mz = -4.0f;
+            float mx = playerSeatX, mz = TableZ + 0.45f;
             var mat = Root("PlaceMat", kitchen, new Vector3(mx, SurfaceY("place mat", mx, mz), mz), 0f);
             Prim(PrimitiveType.Cube, "Cloth", mat.transform, new Vector3(0f, 0.002f, 0f), new Vector3(0.36f, 0.004f, 0.28f), matPaper, 0);
             var zone = mat.AddComponent<BoxCollider>();
@@ -425,6 +447,11 @@ namespace Yunfan.EditorTools
             Tutorial(door.gameObject, "fridge_door", "Grab the fridge door and pull it open.", new Vector3(0.3f, 1.05f, -0.2f), true);
 
             // Vegetables on the upper shelf.
+            // a note left by someone before, on the lower shelf
+            Note(kitchen, "Note_SaveSoup", new Vector3(cx, 0.623f, cz - 0.02f), Quaternion.identity, new Vector2(0.2f, 0.09f), 0.08f,
+                "<i>Kuri forgets to eat when she's busy. Save her some soup. \u2014 S.</i>",
+                new Color(0.86f, 0.80f, 0.62f), new Color(0.22f, 0.16f, 0.12f), true);
+
             BuildCarrot(new Vector3(cx - 0.12f, 1.03f, cz));
             BuildTomato(new Vector3(cx + 0.16f, 1.03f, cz));
         }
@@ -511,6 +538,12 @@ namespace Yunfan.EditorTools
         {
             float bx = XB + 0.2f, bz = CounterZ + 0.3f;
             float y = SurfaceY("cabinet B", bx, bz);
+            // recipe card at the back of the counter
+            Note(kitchen, "Note_Recipe", new Vector3(XB + 0.3f, SurfaceY("recipe card", XB + 0.3f, CounterZ + 0.53f) + 0.002f, CounterZ + 0.53f),
+                Quaternion.identity, new Vector2(0.32f, 0.11f), 0.09f,
+                "Tomato & carrot soup: simmer gently. Taste before serving.\nTea: a little honey makes it perfect. \u2014 Kuri",
+                new Color(0.97f, 0.94f, 0.82f), new Color(0.15f, 0.10f, 0.08f), false);
+
             var board = Root("CuttingBoard", kitchen, new Vector3(bx, y, bz), 0f);
             Visual(board, Food, "cutting-board", 0.42f, Vector3.zero, Vector3.zero, 2);
             SetStatic(board);
@@ -580,6 +613,7 @@ namespace Yunfan.EditorTools
             tea.doneFeedback = Feedback(cup.transform, "DoneFeedback", new Vector3(0f, 0.05f, 0f), "sfx_done");
             tea.taskGroup = TaskGroup;
             tea.taskId = "make_tea";
+            Prop(cup);
         }
 
         static void BuildDishes()
@@ -587,7 +621,7 @@ namespace Yunfan.EditorTools
             float z = CounterZ + 0.3f;
             float y = SurfaceY("cabinet A", XA + 0.3f, z);
             BuildPlate("DirtyPlate_Counter", "washed:plate_2", new Vector3(XA + 0.2f, y + 0.004f, z));
-            BuildPlate("DirtyPlate_Table", "washed:plate_1", new Vector3(4.05f, SurfaceY("table", 4.05f, -4.0f) + 0.004f, -4.0f));
+            BuildPlate("DirtyPlate_Table", "washed:plate_1", new Vector3(4.05f, SurfaceY("table", 4.05f, TableZ + 0.45f) + 0.004f, TableZ + 0.45f));
 
             var sponge = Root("Sponge", kitchen, new Vector3(XA + 0.46f, y + 0.004f, z - 0.08f), 20f);
             Prim(PrimitiveType.Cube, "Foam", sponge.transform, new Vector3(0f, 0.015f, 0f), new Vector3(0.10f, 0.03f, 0.065f), matSponge, 1);
