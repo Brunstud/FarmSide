@@ -420,3 +420,127 @@
 **没有验证的**：①遮罩降到 4990 之后 Credits 是否真的画在黑色之上（Game 视图 + 头显），以及 TMP Overlay shader 在 Quest 单通道下的表现；②圆柱弯曲后的观感、标题 em 1 m 是否超出 120° 被缩小、`<s>` 删除线在粉笔字体上是否出现（需要字体里有 `_` 字形）、渐隐带宽度、花瓣密度和亮度；③72 fps；④心跳 / 氛围的接入（字段为空时静音）；⑤ReturnToIdle 能否真的切断 Cry、地面注视点的低头幅度（受 NPCGaze 限制）、ReachOut 末帧；⑥XR 点击她时 Interceptor 是否生效（交互层的问题同 B04）；⑦`ResumeAtCurrentPose` 在 bed_side 的 1.5 cm 吸附是否成功（失败时会走"motor 自己找 NavMesh"的兜底）；⑧08:30 晨光的实际效果；⑨`day_tick` 有没有被队友的 FarmCare 收到；⑩站着喝 + 杯子放下的位置；⑪`seek player timeout=20` 在玩家已经出门时的表现。
 
 **离线结果**：`cc.py all`：Core / KuriSubtitle / Assembly-CSharp / Story.Tests / 两个 Editor 程序集全部 0 错误；EditMode **600 PASS / 8 FAIL**（与基线相同）；FlowLint 6/6（`ending_b.story` 的解析、信号、点位、物品都通过）。临时行为测试（`ending_b_house` 跑完 + 门的反应只在 `endb.done` 之后出现 + 玩家不跟随时约 102 s 结束 + 7 条声明台词都能查到）跑过后已删除。`Docs/SignalCatalog.md` 已用离线导出器重新生成。另外：`FinaleController.cs` 第一次被我的脚本误转成 LF，已经改回原来的 CRLF。
+
+---
+
+## S0 · 文档先行（2026-11-25；只改 Docs，未动代码 / 场景 / git，未开 Unity）
+**文档修正**：Design/{Day1,Day2,Day3_Design,FarmSideNarrative,KuriCharacterBible,KuriStateSystem,Pacing_Plan}、StoryMasterOutline、StoryPoints、Systems/{Menu,Finale,EndingProgress}，共 12 份，均为就地小改（共约 90 行）。完整变更表（34 行）与「需作者确认」清单见 `Docs/Design/Docs_Audit_2026-11-25.md`。
+- 主要纠正：观星 / 自由时间统一 3 分钟/秒（观星 21:00→03:00 ≈120 s，上限 03:00，现稿约 23:15）；Day 2 时间表（11:00 / 11:30→12:00 / 12:00→18:00）；危险茶 10 s、点击栗子或杯、杯子就地放下→刀架取刀；`L_d1_graves_glad`、`L_d2_wake_pen`、`L_d2_cook_serve`、`L_d2_lunch_while` 不存在；StoryPoints 场景 33 点全 configured=1；Ending A 回 Home、Ending B 现状（Credits→地窖→早餐，EndingProgress 里 `ending_b_complete` 在黑场回家时发出）；KuriStateSystem 标注 D3-A 已迁移。
+- 未实现项已标【计划 V0.2/V0.3】：sugar→honey（S3）、Ending B 晨起两句 / 《夢灯籠》（S2）、观星台词重写（S5）、VR 锚点 / 星星（S6）、BGM 曲目接线（S4）。
+- **作者已确认（2026-11-25）**：危险茶超时定稿 30 s（代码仍 10 s，S3 改回）；honey 版定稿；Menu 栗子右手已写入 Menu.md；Outline 两句台词已砍；`until=3` 正确（本文 A 段的 23.99 已过期）；新点位 NavMesh 由作者 Validate。
+
+## S1 Handoff R2 补充（2026-11-25）
+- **文件**：Handoff_Yunfan.md 已把书房三册书全文写入（不再需要 StudyBooks_Text.md）；Handoff_Zijian.md §J 木头 / 石头细节内联。两份都不再引用 _Archive/Handoff_R1/（R1 文件不发给队友）。
+- **Yunfan P0 新增**：地窖活板门 NPCDoorSensor（阻断项，必须挂）。hingeAxis 由他填水平合页轴；方向错时补丁草案在清单里，需 _Shared 负责人同意才改 NPCDoorSensor.cs（加 fixedOpenDirection）。我们没改 _Shared。
+- **Zijian P0 新增**：羊圈 / 牛圈导航不通，列出四个推断原因与排查步骤；未在 Unity 中验证。
+- **待确认**：挂钟语义；活板门补丁是否批准。
+
+---
+
+## S2 · Ending B《夢灯籠》+ 音乐核心 + 标题同步（2026-11-25；未开 Unity；离线编译 6 程序集 0 错误；EditMode 611 过 / 8 败＝原 600 + 新 11，8 败同基线；FlowLint 6/6）
+**审计**：①BGM 只有一处：Main 场景 BGM_Player（AudioSource + `StoryBgmController`，a/b 双声道交叉淡入），Main 永不卸载；6 个 cue 的 clip 全空，所以现在全程都是默认曲「米塔の小曲」，**Menu 没有自己的曲子**。②会改 BGM 的只有：cue 的起止信号、`resetSignals`（空）、死亡、任何场景卸载；`bgm:*` **没有 cue 订阅**，日夜切换原本不存在，Credits 装置只管自己的心跳 / 氛围源。③原时序：封门 → 停 1 s → 0.25 s 切黑 → 黑 4 s → 标题共 6 s → 滚动 → 终卡 4 + 2 s → 地窖（静默 10 s，等 20 + 20 s）→ 回家早餐。
+**文档修正**：StoryMasterOutline「BGM 切换」行（原写 `bgm:*` 由 BGM_Player 订阅）；Ending B 现状改为 S2：Day3_Design、FarmSideNarrative、KuriCharacterBible、StoryMasterOutline、Systems/{Finale,EndingProgress}；SignalCatalog.md 重新导出。
+**A 音乐核心**：新 `Story/Core/MusicLogic.cs`（`MusicArbiter` 层级 / 锁，`ExclusivePlayback` 完成判定）；`StoryBgmController` 加 `PlayExclusiveOnce(clip, lockId, volume=0.5)`、`IsExclusive`、`ExclusiveTimeSamples`、cue 的 `layer`（默认 Story）、`nightClip` / 时段（空 = 全天默认曲）。锁住时 cue / 死亡 / 场景卸载 / 日夜只记录不切换；上锁时清掉旧 cue，播完按"当前"重新判断再淡入。「区域 / 模式」选曲还没有数据，留给 S4 扩 `Daily()`。
+**B 标题**：`CreditsConfig` 新增 `endingBSong`、`firstVocalSample`、`titleFadeIn` 0.3、`endingBSongVolume` 0.5；歌在切黑第一帧启动；4 s 后花瓣缓慢淡入；标题在 timeSamples ≥ firstVocalSample 的第一帧淡入，停 `endingBTitleSeconds`（不含淡入淡出）。无歌 = 旧计时；有歌但未标记 = 旧计时 + 一条警告。有歌时不放 `endingBAmbience`。新窗口 `Finale/Editor/SongCueMarkerWindow.cs`。
+**C 流程**：地窖 4 s 静默、两句、15 s 一轮；第二句说的同时伸手，说话期间点击也算接受。早餐与两条心声已删；保底 300 → 60 s，任务没跑成时由 MenuSceneFlow 补发 `story:farm_life_begin`。移动从睁眼起就没锁（规则 7），说完再保证放开一次。地下室第二次起 = 新任务 `react_endb_cellar_door_again`（无字台词 `L_endb_cellar_door_quiet` "[sad]…" + 停顿）。**无新信号**。
+**旧配音**：`L_endb_cellar_2` / `house_2` / `gate` 的 mp3 念的是旧句，已移到 `Audio/_RetiredVoice/`（没删；lines.csv 的 audio 清空），S7 前这三句只有字幕。`cellar_1`、`house_1`、`cellar_door` 文字没变、tone 变了，旧音频照放，下次批量会被判为需重生成。`cellar_3` / `_4` / `house_3` 的 mp3 已无引用。
+**需你审英文**：`L_endb_cellar_2`、`L_endb_house_2`、`L_endb_gate`。
+**★手动**：1. 开 Unity 等导入（歌曲导入设置保持 Preserve Sample Rate，否则采样号会失效）。2. `Menu/CreditsConfig.asset` → `endingBSong` 拖入「夢灯籠-RADWIMPS」。3. `FarmSide/Tools/Debug/Song Cue Marker`：听出第一个唱出的音节 → Set as firstVocalSample。4. Credits Rig 预制体**不用重建**，`Register Day 3 Scripts` 不用重跑（已注册过的话）。5. 头显走一遍（`Debug/Finale/Preview Ending B`）：Credits → 地窖 → 醒来，听歌是否不断、播完是否淡回日常曲。6. 看 Console `title shown at … delta … ms`。
+**未验证 / 缺口**：①全部未实机。②timeSamples 按 DSP 块前进（当前 1024 @48 kHz ≈ 21 ms，比 72 fps 的一帧 13.9 ms 长），所以日志 delta 最坏可能约 1 块；要稳进 1 帧需把 DSP Buffer 调成 Best latency（ProjectSettings，没动）。③音频设备切换会让 Unity 停掉所有声源：歌停 1.5 s 后释放锁并回日常曲，不补播。④前奏花瓣的亮度 / 节奏、0.5 音量要听 / 看后再调。⑤名单总长短于歌曲时，歌会延续进 Farm Life（按设计）。
+
+---
+
+## S5 · Day1 / Day2 剧本 P0（V0.2；2026-11-25；未开 Unity；离线编译 6 程序集 0 错误；EditMode 631 过 / 8 败，8 败同基线；FlowLint 过）
+**审计**：`Docs/Design/V02_Diff.md`（119 行：97 句 / 68 项 → 稳定 ID，冲突 8 条，需你审英文清单在 §5）。
+**文档修正**：Day1_BeatSheet、Day2_BeatSheet（另改两处旧错：`clock jump 15`→12、`from=15`→12，收获等待改为 30 s×2→圆场）、StoryMasterOutline、Pacing_Plan（D2-03 11:00、D2-04 11:30→12:00）、KuriCharacterBible（§5.2 首次称呼、§32.1 寓言主角不一致标注）。
+**文件**：`day1/day2.story`、`reactions.story`（只改 `L_seek_call`）、`lines.csv`（只动自己的 ID：改 27、新 24、删 28）；新 `Story/Core/SongClock.cs`、`Story/Runtime/StargazeSongClock.cs`、`Tests/EditMode/S5StoryTests.cs`；小改 Steps / StoryParser（`wait_player … must`、`look obj:<物体名>`）、SignalMemory（只读键 `song.time`，不存档）、TalkEstimate、FreeTime（注释）、NpcActor（`look obj:`、`waveleft` 兜底）、NPCPoseSetup（WaveLeft）、两个旧测试的断言。
+**新信号**：无。新只读键 `song.time` = 观星 cue 那首歌的播放秒数（只读 `StoryBgmController.cues`，没改它）；cue 没挂 clip 时按帧时间走，不会卡住。
+**称呼**：墓地前 0 处 Sunshine（有测试）。ending_b.story 里有 4 处（`cellar_1`、`house_1`、`gate`、`cellar_door`），未改。`MenuConfig` 的 "Ready, Sunshine?" 早于墓地 → S6 必须换成 M04。
+**观星**：S02 0:07 … S08 1:10（晚于 1:12.5 跳过），1:19–1:33 无台词，S09 1:33.3、S10 1:36.4、S11 1:41、S12 1:44，1:47 `stargaze:end`；约 02:24 结束，`until=3` 已是 clamp。玩家不在 2.5 m 内时不开音乐，一直安静等；S6 的躺姿锚点接在 .story 里标了 `S6:` 的位置。
+**镜子**：新反应 `d1_mirror_thanks`（当天泡茶前，或 Day 2 早上到收获前）；更晚放 = 壁炉开头补一句。**上菜**：90 s 没端也继续，不再说她自己端。
+**旧配音**：41 个 mp3（改写 27 句 + 删除 14 句）移到 `Audio/_RetiredVoice/`，没删；改写 / 新增句现在只有字幕，等 S7。
+**需你审英文**：见 V02_Diff §5（我自己拟的只有 `L_seek_call`、`L_d2_cook_wash`）。
+**★手动**：1. 开 Unity 等导入。2. `FarmSide/Tools/Build/NPC/Add Poses To Locomotion Animator`（补 WaveLeft；会把 `X Bot@Waving.fbx` 从 Generic 改成 Humanoid），确认是左手。3. Main 的 BGM_Player → cue「stargaze」→ clip 拖 `First Step-Hans Zimmer`，**取消勾选 Loop**（S4 也可做）。4. Zijian 场景里两只羊物体名是否为 `Sheep_Clover` / `Sheep_Mallow`。5. 头显走：Day1 醒来 → 镜子早放 / 晚放 → 墓地 → 观星整首 → Day2 挥手 → 午餐 → 壁炉。
+**未做 / 缺口**：P1 见下方「S5-P1」。VR 锚点、午餐 / 墓地 BGM 归 S6 / S4。
+**待你定**：童谣旋律 `L_d1_stars_hum` 已删，首次出现放哪（其余两项已定，见「S5-P1」）。
+**未验证**：全部未实机（WaveLeft 手感、歌曲对点、午餐 45–65 s 时长、配音后 S08 是否仍在 1:19 前）。
+
+---
+
+## V03-R · 共用 Routine / 危险茶 / 旧门挽留 / 追逐喊话 / 脚本改名（2026-11-25；未开 Unity；离线 6 程序集 0 错误；EditMode 631 过 / 8 败＝同批离线基线；FlowLint 6/6）
+**文档修正**：Day3_Design（茶 30 s→10 s、honey 已落地、旧门分级、Ending B 共用 Routine）、StoryMasterOutline（同上两处）、KuriStateSystem（阶段表）、KuriCharacterBible §18（挽留分级）、Guides 2 份（脚本改名）。S0 记的「定稿 30 s」按本批要求作废；Decisions.md 没动（仍写 30 s）。
+**改了什么**：①`SocialCoordinator`：Ending B 在 `endb.done` 之后也跑社交（找人 / 闲聊 / 委托 / 任务板；不尾随；check 只剩一句私人边界或轻描淡写），此前 Blocked 把整套关掉了＝Ending B 里她只剩 Routine；闲聊池改成「现有 id 全部 + 情境句」、300 s 内不重复，删了雨天句 `L_d3_chat_f_2` 与空泛夸奖 `L_d3_chat_c_6`（mp3 已移到 `Audio/_RetiredVoice`）。②新社交句（候选、未批准）：`L_d3_chat_g_1`（找到你）、`_chat_sheep`（刚照看完羊才说，"Look at her" 改成 "She's such a sweetheart"）、`_chat_fire`（d2.fireside_done + 亲近）、`L_d3_done_houseplant_2`（具体感谢，一半几率）、`L_d3_boundary_1`（仅 Ending B）、`L_d3_busy_1`（`react_click_busy`：free 模式她在做日程时被点击，90 s 冷却，放在 react_click 之前）。③危险茶：`L_d3_tea_sugar`→honey（id 沿用，旧 mp3 已移走，lines.csv 音频列清空）；脚本改成「伸手 → 说完邀请句 → `tea:offer`」，计时仍 10 s、仍由 TeaFlow 持有。④旧门：核心句 `L_d3_base_core` 全员；`OldDoorPlea`（Core/MainLine.cs）+ `MainLineCoordinator.TickPlea`：停留 4 s 后按 Affection≥67 二选一，再停留 5 s 按 Anxiety≥50 收尾，走开 6 m 外即停（已在说的句子不打断）；数值 `NpcStatsConfig > settings > oldDoorPlea`（**旧资产没有该字段，读 C# 默认值**）。旧 `L_d3_base_0/1/2` 已删。收刀顺序：`emit face_sad → warp basement_entrance onlyUnseen=true → release → goto`（原来是 release→warp onlyUnseen=false：刀掉在眼前后她当面消失）。⑤追逐喊话：`ChaseShoutRules.Pick`——没看见玩家（非 Chase 状态或无视线）只用不含"别跑 / 你去哪"的句子（0_1 0_3 1_3 1_4 2_1 2_2），同一句 45 s 内不重复；去掉 1_3、2_1 的 "again"（mp3 已移走），新增 `L_d3_shout_1_4` "Sunshine?! Answer me!"。⑥`d3_social.story`→`kuri_social.story`（.meta 一起改，guid 不变；任务 id `d3_social_find/check/hold` 不变；改了 D3Setup / 3 个测试 / lines.csv 来源列）。
+**新信号**：`d3:plea_start`（d3_basement 核心句后发，已登记 SignalCatalog，`Docs/SignalCatalog.md` 已重新导出）。**新测试**：`V03RoutineTests`（喊话选句 / 旧门 / 脚本顺序 / 台词池，共 13 条）；改了 FlowLint 与 D3C 两个测试的预期。
+**★手动**：1. 开 Unity 等导入（`kuri_social.story` 改名）。2. `Register Day 3 Scripts`**可不跑**（列表按 guid 引用；跑一次也幂等，用来确认没有空槽）。3. `Export TTS Script` → 重新生成：`L_d3_tea_sugar`、`L_d3_shout_1_3`、`L_d3_shout_2_1`（文字变了）+ 12 条新句（先小批量试听：核心句 / aff_high / anx_high 三条最要紧）。4. 试玩点：Day 3 茶（邀请句说完才开始数 10 s、走动不重置、超时说 honey）；旧门（只听核心句就进门 / 停留 4 s 听第二句 / 再停 5 s 听第三句 / 中途走开）与收刀（玩家看着她时她是否等到看不见才闪现）；追逐 Lost/Search 阶段喊话内容；Ending B 晨起后等 90–240 s 看她来找人、领委托、点击她看 busy 句、闲逛进地下室。
+**缺口**：①`stayDistance` 6 m 与 4 s / 5 s、Affection 67、Anxiety 50 都是占位；旧门的核心句不再按 Anxiety 分三档（表演只能靠 tone，一条音频）。②`react_click_busy` 的"忙"判定只是 `activity != ""`，她正在走向活动点时点击也会说 "almost done"。③"小羊"句只在她刚做完 feed / tend_sheep 后说，没有新信号（Clover 命名仍等 Zijian）。④Ending B 的 check 不分 Control / Suspicion 档（那里它们都是 0）。⑤Decisions.md D-11 仍写 30 s，需要作者改。⑥`Export` 目录（tts_export.csv / tts_manifest.json）没手改，等你重新导出。⑦全部未实机。
+
+---
+
+## S5-P1 · Day1 / Day2 剧本 P1 + 作者两项决定（2026-11-25；未开 Unity；离线编译 0 错误；EditMode 636 过 / 8 败，8 败同基线；FlowLint 过）
+**作者决定**：①寓言以三册书为准（主角小鹿、#2 刺猬）；②`P_d1_plants_reply`、`P_d2_wake_morning` 已删。
+**文档修正**：Bible §32.1–32.2、FarmSideNarrative §5、Finale M7.1、Menu（五只涂鸦）、Day1 / Day2_BeatSheet、StoryMasterOutline、V02_Diff（120 行）；SignalCatalog.md 已重新导出。
+**台词**：B03、B08（心声，镜子感谢后、清扫未完且卡片未解）、B13（新 `L_d1_free_clover`）、B15、B16（看向两只羊）、B17（新 `L_d2_harvest_bag`）、B18、B20、B22、B23、B24、B26、B27。B28 与 B24 二选一，没用。lines.csv 改 10、新 5、删 3。
+**敲门（B20–B23）**：16:00 前进书房 = 别打扰的心声；16:00 起心声改为可以敲门，`knock:study` = 找到她 → 她起身走出来说 B22；没人敲，18:00 她来找玩家说 B23；只会走一个出口。硬闯仍被领出来。实现：`free_time` 新选项 `contact_on=<信号> contact_from=<小时>`（FreeTime.cs、StoryParser.cs；SignalCatalog 登记 `knock:`）。
+**信号**：我方不发新信号；`knock:study`（含敲门音效）等 Yunfan R2 g 回传，没有它时点击 / 被看见 / 18:00 三种方式照常。
+**菜单涂鸦**：`MenuM7Art` 的鹿改画成刺猬；新菜单 `Redraw Chalk Doodles` 原地重画贴图，不用重建场景。
+**旧配音**：又有 9 句的旧 mp3 移到 `Audio/_RetiredVoice/`（S5 合计 50），等 S7。
+**需你审英文**：V02_Diff §5「P1」行。我改 / 拟的：`L_d2_harvest_bag`（候选写 basket，场景里是 HARVEST BAG）、`L_d1_free_intro`（缩短，保留 come find me）、`P_d2_study_knock`（新提示，否则玩家不知道可以敲门）。
+**★手动**：1. `FarmSide/Tools/Build/Menu/Redraw Chalk Doodles`，看菜单招牌左下那只。2. 调试面板发 `knock:study` 试两次：16:00 前无反应，16:00 后她走出来。3. 其余同 S5。
+**缺口**：C25（honey 改成家庭回忆）rows 没给台词，没动；`L_d2_chat_basket` 仍说 basket；C53 / C61 / C67 / C68 是 QA，归 S8。全部未实机。
+
+## V03-B 完成：BGM 槽位接线（未开 Unity；离线编译 0 错，EditMode 638 过 / 8 败 = 原 8 例原生调用，FlowLint 过）
+**改了**：`StoryBgmController.cs`（Cue 新字段 `holdSeconds` 迟滞；`DefaultCues` 扩成 12 个）、`MusicLogic.cs`（纯逻辑 `CueHold`）、`StoryBgmMenu.cs`（Fill 补 layer/hold/loop/restore，只补缺）、`SignalCatalog.cs`（AddedSignals 8 条）、`day1.story` ×2 emit、`day2.story` ×1 emit、`MenuSceneFlow.Endings.cs` ×2 Raise、`S2MusicLockTests.cs` +2 例、`StoryMasterOutline.md` 一行（文档修正：BGM 行补新 cue 名）。
+**新信号（story emit 共 3）**：`farm_work:start`（d1_field 到田后）、`cemetery_talk:start`（d1_graves 到墓地后）、`lunch:seated`（d2_lunch 坐定后）。代码 Raise 2：`ending_b:welcome` / `ending_b:blackout`（MenuSceneFlow）。其余全用现成信号：结束靠 `task_done:<任务>`（Director 自动发）。
+**映射**：B03 `farm_work`（Daily 层，开始 = farm_work:start 或任一 tilled/sowed/fertilized/watered/harvested:plot_*，**45 s 迟滞**：每次锄地只续期不重播，田里安静 45 s 或 task_done:d1_field 才结束；Day2 收获、Day3 田间靠真实农活信号，没加 emit；`farm_work:end` 预留未发）· B05 `graves` · B06 `stargaze`（旧，已核实）· B07 `lunch` · B08 `fireside`（旧，已核实）· B09 `investigation`（fireside:end → task_done:d2_investigate / sfx:front_door）· B09-S `gramophone`（只订 study_gramophone:play/stop，clip 留空，Yunfan 自己放 AudioSource，没人发这两个信号前不会触发）· B10 `tea_danger`/`chase`（旧）· B11 `basement`（旧，gate_unlocked→finale_enter）· B12 `reunion`（短 cue，不循环、放完静音到黑幕）· B13 `finale` 未动 · B01 菜单沿用。空 clip = 不播（首次只打一条警告日志）。
+**退场**：控制器本来就按"当前"时钟选日常曲（`Daily()`：白天 defaultClip / 夜晚 nightClip），退场不复播旧曲；"模式/区域"维度没做（最简：只看时钟）。
+**★手动**：1. 选中 Main 的 BGM_Player 跑 `FarmSide/Tools/Build/Story/Fill Default BGM Cues`（补出 farm_work/graves/lunch/investigation/gramophone/reunion）。2. 把《稻香》拖进 `farm_work`，First Step 拖进 `stargaze`；其余 cue 留空；`gramophone` 不要拖。3. B02/B04 日常曲 = 控制器的 Default Clip / Night Clip。
+**缺口**：`bgm:stargazing` / `bgm:fireside` 仍无人订阅（cue 订的是 stargaze:start / fireside:start）；Docs/SignalCatalog.md 台账未重生成（按规则不碰）；全部未实机。
+
+---
+
+## S6 · Menu M01–M15 + VR 锚点 + 星星加亮（2026-11-25；未开 Unity；离线 6 程序集 0 错误；EditMode 643 过 / 8 败＝同基线 8 败；SignalCatalog.md 已重新导出）
+**文档修正**：Systems/Menu.md（欢迎句、新「V0.2 菜单台词」表、悬停默认静音、参数表）、FarmSideNarrative / KuriCharacterBible §13.2 / StoryMasterOutline §1（旧开场句 "Welcome to FarmSide…" 作者决定保留，M01–M03 仅作候选）、V02_Diff（M01–M15 已做）、StoryPoints（新 PlayerAnchors 段）、Day1 / Day2_BeatSheet、Pacing_Plan、TODO。
+**Menu**：新字段在 `MenuConfig`「V0.2 Menu lines」（旧 `MenuConfig.asset` 没有它们，读 C# 默认值，所以不用改资产；旧资产里的悬停句和三句结局祝贺仍在，但悬停不再出声、祝贺同义）。首次入场保留旧句（`firstWelcome` 默认空；M01–M03 候选在 `CandidateFirstWelcome()`，填进去才带右手 Wave）；M04 点 Start / Restart：Wave + 一句，说完（≤8 s）才淡黑；M05 每次进菜单首点 Settings；M06 / M07+M08 首点 Credits（未通关 / 通关后，只管手动 Credits，Ending A 自动 Credits 不触发）；M09–M11 / M12–M13 首次碰 Quit（不阻拦）；M14 带 Wave + M15 = Ending A 祝贺。一次性标记每次进菜单清空。Wave 只挂接：`MenuKuriPresenter.PlayWave` 切到控制器里的 `Wave` 状态再回 Standing。
+**VR 锚点**：新 `Story/Core/AnchorLogic.cs`（规则 + 测试 `S6Tests`）、`Story/Runtime/PlayerAnchorController.cs`（自建单例）。剧情 `emit anchor:enter:<stargaze|lunch|fireside>` → 点位缺失 / 未确认 / 玩家 >5 m / 无 XR rig 时跳过，否则淡黑 0.5 s → 平移 rig 让头到点位（**不转 HMD**）→ 锁 move / teleport（转向不锁）→ 淡回 → `anchor:ready:<名>`。释放：结束信号（`stargaze:end`、`task_done:d2_lunch`、`task_done:d2_fireside`）或 `anchor:release`（淡黑，站回原位）；追逐 / 抓到 / Finale 立刻站回；睡眠 / 醒来 / 死亡 / 场景卸载只解锁；看门狗 = 预计时长（125 / 120 / 240 s）+ 60 s。接线：day1 d1_stars（`wait_player` 之后、音乐之前）、day2 d2_lunch（`wait_player` 之后，说完谢谢后释放）、d2_fireside（**收音机之后**，点灯 / 点火要走动，谈话结束释放）。**新信号**：`anchor:enter:*` `anchor:ready:*` `anchor:release` `anchor:released`（已登记）。
+**星星**：`StargazeTwinkle.stargazeStarBoost` = 1.8（字段默认；组件自建，要改就改代码默认值），`stargaze:start` 渐入、`end` 渐出；shader 没有大小 / 亮度属性且 _Shared 不能动，所以乘在 StarField 每帧写的 `_Fade` 上（亮核与光晕一起变大变亮）。
+**★手动**：1. 开 Unity 等导入。2. `FarmSide/Tools/Build/Menu/Add Wave To Menu Kuri Controller (fill missing)`（给 MenuKuriIdle.controller 补 Wave 状态；会把 Waving.fbx 复制进 Menu/Generated 并设 Humanoid；确认是右手）。3. `FarmSide/Tools/Build/NPC/Add Player Anchors (fill missing)`，在 Shicheng_NPC 里把三个 `PlayerAnchor_*` 摆到**头的位置**（躺 ≈ 地上 0.3 m，坐 ≈ 1.15 m）→ Confirm Selected Story Points → 存场景。4. 头显：Menu 走一遍 M01–M15（Settings / Credits / Quit 各首次，Start 看 Wave 与淡黑；`PreviewEndingA`）；观星整首（躺下视角、摇杆无效、结束站回、星星加亮）；午餐 / 壁炉；中途触发追逐或睡觉看是否放人。5. 晕动请在 Quest 上测。
+**已知缺口**：①午餐 / 壁炉座位等 Yunfan，没摆点位时这两处不吸附（跳过，不阻塞）；②「靠近触发」用的是剧情里已有的 `wait_player`，没有独立的触发盒；③M02「转头看摊位」没做，M06 只有表情；④星星「大小」是光晕效果，不是真放大；⑤看门狗 60 s 我解释为「预计时长之外的宽限」（观星整首 108 s，直接 60 s 会切断）；⑥M01–M15 全是候选稿、无配音；⑦全部未实机。
+
+---
+
+## S7 · TTS 样例 + BGM ducking（2026-11-25；未开 Unity；离线 6 程序集 0 错，EditMode 643 过 / 8 败＝同基线）
+**文档修正**：无（Design 文档与代码 / 本页决策一致；V02_Diff 的 ID 映射已核对）。
+**改了**：`Story/Core/Voice.cs`（新 `TtsScript.CacheKey(text, fishTone, 模型, 音色)`；旧 `Hash` 不动，manifest 不失效）、`Story/Runtime/StoryAudioConfig.cs`（新字段 `fishModelVersion`="s2"、`fishVoice`）、`Story/Editor/StoryVoiceTools.cs`（新菜单 `FarmSide/Tools/Build/Story/Export TTS Samples (audition)`）、`Story/Runtime/StoryBgmController.cs` + `NpcActor.cs`（ducking）。
+**数据结构**：不新增字段——现有 `tone`（lines.csv 列）= fishTone，文字里的 `[joy]` 等 tag = expression，text = 去 tag 后英文；导出 `[tone] text` 即 Fish 输入。玩家心声（player_voice）本来就不导出；敲门 SFX 不是台词。
+**样例**：只写 `Data/Export/Samples/tts_samples.csv/.txt`（列：id, speaker, expression, fishTone, text, fishText, cacheKey, status），不碰全量导出 / manifest / 音频；已有 clip 的行 status=`keep existing`（不覆盖）。12 句：G04 `L_d1_graves_today`、S08 `L_d1_stars_here`、S10 `L_d1_stars_glad`、L05 `L_d2_lunch_two`、F10 `L_d2_talk_didnt`、F18 `L_d2_talk_hill_night`、F24 `L_d2_talk_sentimental`、F25 `L_d2_talk_thanks`、`L_d3_base_core`、`L_endb_welcome_1`、`L_endb_house_2`，+ M07（无 story id，fish 提示取自 V02 json 的两段式，id 直接叫 `M07`）。**没有生成任何音频。**
+**Ducking**：NpcActor 说话有 clip 时调 `StoryBgmController.DuckForVoice(clip.length)`，普通音乐压 `duckDb`=2 dB（Inspector 可调 0–6，0=关；淡入淡出 0.35 s）；Ending B 独占歌曲通道永不压（S2 的锁不动）。First Step 高潮段没有台词，所以不会被压；观星 01:33–01:41 段的句子会轻压 2 dB。
+**★手动**：1. 菜单跑 `Export TTS Samples (audition)`，拿 .txt 去 Fish 试听（命名 `<id>.mp3` 放 StoryAudio 即可）。2. `L_endb_welcome_1` 已有 mp3：若要用新 tone 重听，先自己挪走旧 mp3。3. 想改音色 / 模型：改 `StoryAudioConfig.asset` 两个字段（缓存键随之变）。
+**缺口**：缓存键目前只写进 samples.csv，没有存进 manifest / 不自动比对；ducking 只看 NpcActor 的句子（菜单 Kuri 的 M 系列若不走 NpcActor 则不压）；全部未实机。
+
+---
+
+## S8 · 回归 + 文档同步（2026-11-25；未开 Unity；离线 6 程序集 0 错误；EditMode 643 过 / 8 败＝同基线 8 败；FlowLint 过）
+**文档修正**：①去掉全部【计划 V0.3 S4 / S6】标注：Day1_BeatSheet ×2、Day2_BeatSheet ×2、Pacing_Plan ×1，改为已实现；同时更正信号：`bgm:stargazing` / `bgm:fireside` 仍无人订阅，音乐实际由 `stargaze` / `fireside` cue 订 `stargaze:start` / `fireside:start`。②StoryPoints.md：场景实读 36 个点位（29 + 4 + 3 个 PlayerAnchor）全部 configured=1，已改数字并在 PlayerAnchors 段标注已序列化。其余 Design 文档已无【计划】。
+**静态回归（能离线查的）**：Sunshine 墓地前 0 处（day1.story 仅 G04 起；Menu 欢迎仍是 "Welcome to FarmSide…"，旧 "Ready, Sunshine?" 悬停默认静音，"Welcome back, Sunshine." 只在通关后的 Revealed 菜单）；Ending B 歌只有一处 `PlayExclusiveOnce` 调用点（MenuSceneFlow.Endings），锁由 MusicArbiter 持有；观星估算 d1_stars ≈ 02:20 完成、`until=3` clamp（测试输出）；FlowLint 与全部 EditMode 无新增失败。
+**未能离线验证 / 需头显**：Menu 各分支多次进入、夸奖对应真实信号、固定点解锁（死亡 / 追逐 / 跳过 / 重载）、"不看栗子 / 不敲门"推进、歌曲跨 Credits→地窖→醒来→Farm Life 不断且播完才恢复日常、标题偏差日志、Day3 与 Ending B Routine 一致——这些要在 Unity 里走一遍（见 S2 / S6 / V03-R 的 ★手动 清单）。
+**队友项标 done**：**没有标**。`Docs/Handoff/` 里没有任何 `Return_R2_*.md`；场景里也查不到 Sheep_Clover / Sheep_Mallow、`knock:study`（只有 Zijian_Outdoor 里有 wood / stone 信号，是未提交改动，且无回传）。等 Yunfan / Zijian 回传后再标。
+**缺口**：`bgm:*` 信号无订阅仍留着（只是死信号）；全部未实机。
+
+---
+
+## P1 · 音乐正式接线 + Ending B 歌曲提前启动（2026-11-25；未开 Unity；离线 6 程序集 0 错误；EditMode 655 过 / 8 败＝同基线 8 败；FlowLint 6/6；SignalCatalog.md 已重新导出）
+**文档核对**：Finale / Menu / StoryMasterOutline / Day3_Design / FarmSideNarrative / KuriCharacterBible / EndingProgress 里"切黑起歌"的写法已改为"传送时启动歌曲"；Menu.md 补菜单曲；其余与代码一致。
+**菜单** `FarmSide/Tools/Build/Story/Assign BGM Clips`（新 `StoryBgmAssignMenu.cs` + 纯逻辑 `Core/BgmSlots.cs`）：先跑 Fill Default BGM Cues，再按「文件名含关键词」填：日曲 `久遠寺邸で朝食を`=defaultClip（旧占位米塔会被换掉，AudioSource.clip 同步）· 夜曲 `帰り道`=nightClip · `MusicMenu`=新字段 menuClip · cue farm_work=稻香 / graves=Echo of Starsong / stargaze=First Step / investigation=Sleep（音量 0.6×）/ wake_box=Hoshi Ga Matataku / ending_a=米塔 · CreditsConfig.endingBSong=夢灯籠（资产里本来就是它，保留）。已有赋值一律不覆盖，找不到的只列出；Undo + 标脏场景。
+**新东西**：菜单曲＝`MenuSceneFlow.Mode` 变 Menu 时置静态 `StoryBgmController.MenuMode`，点 Start 即换日夜曲；cue `wake_box`（Daily 层、优先级 20、淡出 3 s）；cue `ending_a`（Story 70；`ending_a:start` 进菜单场景后发，`ending_a:end` 回 Revealed 菜单 / 结局失败时发）；day1.story intro_wake 首行 `emit wake:start`；备用字段 farmWorkAlt / gramophoneClip。
+**答复**：①`Carefree.mp3` 只进 `farmWorkAlt`，不播；稻香走 farm_work（45 s 迟滞，锄地只续期）。②米塔：Main.unity 引用的是 `米塔の小曲 mp3.mp3`（guid 6c79…），保留它；`Lighting Moment` 未被引用，没用。③起床八音盒：开始 = `wake:start`（Day1，新 emit）或 `player_awake`（Day2 起 / 死亡后新复制体）；淡出 = `player_out_of_bed`（Yunfan 的床，玩家真的离床才发）或 `task_done:intro_wake`（栗子开场三句完）/ `task_done:react_good_morning`，都没来则 40 s 迟滞兜底。④唱片机：cue gramophone 仍无 clip（给全局 BGM 播会变成 2D 外放），Catch You Now 只放进 gramophoneClip 字段；`study_gramophone:play/stop` 现在仍没有人发。
+**Ending B（覆盖 S2）**：`TeleportTo` 成功即 `PlayExclusiveOnce`（同一锁、同一 AudioSource），切黑处不再起歌；欢迎三句 + 封门音效期间 `SetExclusiveDuck(3 dB)`（finally 里恢复，歌曲结束也复位）。封门前按歌曲进度算切黑时刻，晚于 firstVocal−1 s 则依次压：封门间隔 0.18→0.04 s、`endingBSealHold` →0.5 s、黑场心跳 4→1 s（纯逻辑 `EndingBPacing`，只压等待）。Rig 接手时歌已在播：Phase 0 按剩余前奏等到 firstVocalSample，花瓣 / 光尘按 `DustPlan`（切黑晚就立刻开始，早就心跳后慢淡入）；开发构建日志 `Ending B song timeline`（传送 / 切黑 / firstVocal，歌曲进度秒）。缺 clip / 缺 firstVocalSample = 旧行为。**注意**：第 ③ 步不移动切黑（有歌时黑场长度本来就不拖标题），所以压到第 ③ 步仍超时的秒数会写在日志 `STILL x s`，要你定；三句欢迎的实际时长离线算不出，要头显日志才知道。`firstVocalSample` 资产里已标 1035468。
+**★手动**：1. 打开 Main，选中 BGM_Player，跑 Assign BGM Clips，保存 Main + 资产（CreditsConfig 也会标脏）。2. 头显走一遍 传送 → 三句 → 封门 → 标题 → 名单，看 Console 的 `Ending B song timeline` 与 `title shown at … delta`，确认标题与第一句歌声同帧、没有 STILL。3. 听：菜单曲、Ending A（米塔）→ 回菜单换菜单曲、起床八音盒（Day1 / Day2 / 死亡后）、稻香（Day1 农田 / Day2 收获 / Day3 田间）、墓地、深夜调查（音量 0.6×）起止。
+**缺口**：B07 / B08 / B10 / B11 / B12 仍无 clip；`menuVolume` 默认 0.25（要大声就改 BGM_Player 上的值）；全部未实机。
+
+## V0.3 P2 · 菜单音乐 / 菜单台词 menu.story / 菜单语音 / Farm Life 提示（2026-11-25；未开 Unity；离线 6 程序集 0 错；EditMode 659 过 / 8 败＝同基线 8 败；FlowLint 6/6）
+**默认曲先响的原因**：BGM_Player 的 AudioSource 勾着 Play On Awake，且 `StoryBgmController.Start` 无条件播默认曲，Menu 模式要等 0.5 s 的日夜检查才换。**改**：Awake 关 Play On Awake 并停曲；Start 见 `MenuMode`（`StartMain` 在首个 Start 前设好）就不播默认曲，等菜单层给歌（4 s 兜底后才退回默认）。
+**菜单层**（`StoryBgmController.SetMenuMusic` / `BeginMenuFadeOut`，不新建播放器）：`MenuConfig.menuMusicInitial` MakenCat / `menuMusicRevealed` 米塔の小曲 / 音量 0.5 / 淡入 1.5 s，选曲 `MenuLogic.PickMenuSong` 用现有 Revealed 标志（无新存档字段）；`MenuSceneFlow.ApplyMenuProgress` 每次菜单激活（含 Restart 回菜单、Ending A 返回）下发。Ending A 回菜单时同一 clip 已在播 → `SwitchTo` 只滑音量不重启不 seek。Start / Farm Life 点下时菜单曲与 eyeFadeOut 同步淡出，之后日夜 / 八音盒；Ending B 锁不受影响。回菜单时先下发菜单曲再卸农场，默认曲不闪。环境音上限 0.3（`Assign Menu Music` 压低旧值 0.55）。**米塔の小曲用 `米塔の小曲 mp3.mp3`**（Main.unity 已引用它的 guid；`Lighting Moment` 那份未用）；`Assign Menu Music` 按 Main 已引用的选，并在 Main 的 ending_a cue 与它不同时警告。
+**台词搬进 `Story/Data/Scripts/menu.story`（27 句，单一来源）**：L_menu_welcome_initial / _revealed；m01_hello m02_goods m03_inside；m04_farewell m05_settings m06_credits_first m07/m08_credits_cleared_1/2 m09/m10/m11_quit_1..3 m12/m13_quit_cleared_1/2 m14/m15_ending_welcome_1/2；hover_initial_{start,settings,credits,quit}；hover_revealed_{start,settings,credits,quit,farmlife}；L_menu_farmlife_unlock。`MenuConfig.Line.id`（空则按槽位自动补）→ `MenuLineBook` 解析 FarmNpcContent 里的 menu.story（无 Director；`Register Day 3 Scripts` 已加 menu.story；编辑器里文件本身是后备）；找不到仍用 C# 同内容后备文本。**留在 C# 的**：全部 27 句的后备副本（保证旧场景 / 缺文件时菜单不坏，注释写了「改台词请改 menu.story」）；`initial.farmLife`（空，Initial 不提）。M01–M03 仍是候选（`firstWelcome` 空 = 不用），已在 menu.story 里有声明可直接配音。
+**语音**：`voice` 空 → `Resources/StoryAudio/<id>` 自动取（`voice` 非空优先），`speech.Play(clip, text, id)` → 字幕 / 口型 / `DuckForVoice` 全沿用；TTS 导出自动含 menu.story（`LoadLibraryFromDisk` 扫全部 .story；去标签 + tone，adopt-existing 不变）。`Assign Menu Voices`（只补空）并给旧 Menu 场景补 uLipSync + LipSyncDriver；Builder 在已有任一菜单语音文件时也会生成口型。
+**Farm Life**：`EndingProgress.farmLifeHinted`（同 json，旧文件读 false）；`CompleteEnding`（Credits 播完、Revealed Home 回来）后 `MenuController.RequestFarmLifeHint`：等对话间隙（不在表演 / 说话、在 Home 页、无待执行点击，再等 welcomeDelay）→ 头眼转向木牌说 `L_menu_farmlife_unlock`，每存档一次，仅 Revealed。悬停木牌 0.6 s（`farmLifeHoverDelay`）说 `L_menu_hover_revealed_farmlife`，同次悬停一次、8 s 冷却；其他按钮悬停仍静音。测试 `P2MenuTests`（选曲 / 一次性提示 / 间隙 / menu.story 形状）。
+**★手动**：1. 打开 Main 与 Menu 场景，`Register Day 3 Scripts`（登记 menu.story）→ 保存 Shicheng_NPC 无需；跑 `FarmSide/Tools/Build/Menu/Assign Menu Music`，保存资产。2. `Export TTS Script` → 生成菜单语音放进 StoryAudio（`L_menu_*`）→ 跑 `Assign Menu Voices`（可选，补口型），保存 Menu 场景。3. Play 听：①启动先是菜单曲、无默认曲闪现；②Initial 是 MakenCat；③通关一次后每次进菜单是米塔（Ending A 回菜单不重启）；④Credits 后一次 Farm Life 提示（看向木牌）；⑤悬停 Farm Life 木牌有声音。**缺口**：全部未实机；`menuMusicVolume` 0.5 与 BGM 滑条 / 环境音的相对响度要耳朵调。

@@ -46,11 +46,16 @@ namespace FarmSide.Story.EditorTools
                         startSignal = d.Start,
                         endSignal = d.End,
                         priority = d.Priority,
+                        layer = d.Layer,
+                        holdSeconds = d.Hold,
+                        loop = d.Loop,
+                        restoreDefaultOnEnd = d.Restore,
                         volume = controller.defaultVolume,
                     });
                     added++;
                     continue;
                 }
+                if (cue.holdSeconds <= 0f && d.Hold > 0f) { cue.holdSeconds = d.Hold; filled++; }
                 if (string.IsNullOrEmpty(cue.startSignal)) { cue.startSignal = d.Start; filled++; }
                 if (string.IsNullOrEmpty(cue.endSignal)) { cue.endSignal = d.End; filled++; }
             }

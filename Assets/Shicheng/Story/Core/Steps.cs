@@ -219,7 +219,9 @@ namespace FarmSide.Story.Steps
     {
         public const string Player = "player";
         public const string None = "none";
-        public static bool IsSpecial(string t) => t == Player || t == None;
+        /// <summary>S5: "look obj:Sheep_Clover" = a scene object by name (no NPCPoint); ignored when the object is not there.</summary>
+        public const string ObjectPrefix = "obj:";
+        public static bool IsSpecial(string t) => t == Player || t == None || t.StartsWith(ObjectPrefix, System.StringComparison.Ordinal);
     }
 
     // ====================================================================== speech / waiting
@@ -422,10 +424,14 @@ namespace FarmSide.Story.Steps
         }
     }
 
-    /// <summary>wait_player &lt;distance&gt; [timeout=s] [else=lineId] [nudges=n]</summary>
+    /// <summary>wait_player &lt;distance&gt; [timeout=s] [else=lineId] [nudges=n] [must]</summary>
     public sealed class WaitPlayerStep : NudgeWaitStep
     {
         public float Distance;
+        /// <summary>S5: after the nudges keep waiting quietly (the stargazing music may only start with the player there).</summary>
+        public bool Must;
+
+        protected override bool KeepWaitingAfterNudges => Must;
 
         protected override bool Satisfied(StepContext c) => c.Actor.PlayerDistance <= Distance;
 

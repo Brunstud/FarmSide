@@ -1,5 +1,7 @@
 using System.Linq;
 using FarmSide.Finale;
+using FarmSide.Story;
+using FarmSide.Story.Runtime;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -21,8 +23,26 @@ namespace FarmSide.Menu
         internal bool EndingAUnlocked => Progress.endingACompleted || CompletedEnding == CreditsMode.EndingA || simulateUnlock;
         GameObject courtyardBounds;
 
-        void ApplyMenuProgress(MenuController menu) =>
+        void ApplyMenuProgress(MenuController menu)
+        {
             menu.SetProgress(revealedThisSession || Progress.revealedMenuUnlocked || simulateUnlock, FarmLifeAvailable);
+            ApplyMenuMusic(menu.Config);
+        }
+
+        /// <summary>P2: arriving for the Ending A song (before revealedThisSession is set): the Menu already plays the Revealed song.</summary>
+        bool endingAArrival;
+
+        /// <summary>P2: Revealed (cleared Ending A once, now or in an earlier session) = the Ending A song forever, else MakenCat.</summary>
+        bool MenuMusicRevealed => revealedThisSession || endingAArrival || Progress.revealedMenuUnlocked || simulateUnlock;
+
+        /// <summary>P2: hands the Menu song of the current state to StoryBgmController's Menu layer (no clip = nothing changes).</summary>
+        void ApplyMenuMusic(MenuConfig config)
+        {
+            var bgm = StoryBgmController.Instance;
+            if (bgm == null || config == null) return;
+            var song = MenuLogic.PickMenuSong(MenuMusicRevealed, config.menuMusicInitial, config.menuMusicRevealed);
+            bgm.SetMenuMusic(song, config.menuMusicVolume, config.menuMusicFade);
+        }
 
         void CompleteEnding(bool returned, EndingEntry entry, MenuController menu)
         {
@@ -50,6 +70,7 @@ namespace FarmSide.Menu
                 // windmill, manor). The old 5x5 invisible walls (EnsureCourtyardBounds) and the sky hand-over belonged to the XRI free roam
                 // and are not used here; MenuMoveBounds is the boundary. The same set and the original Kuri stay.
                 menu.RestoreHomeAfterEnding();
+                GameEvents.Raise("ending_a:end");   // P1: the Ending A song hands over to the Menu music (revealed Home)
                 Debug.Log("[Finale] Ending A returns to the revealed Menu Home in the courtyard (Restart available).", this);
             }
 
@@ -75,6 +96,10 @@ namespace FarmSide.Menu
             if (entry == EndingEntry.Door) Progress.RecordCompletion(returned);
             // B03: the completion above may unlock Farm Life; show the sign now (Ending A only: B has no menu).
             if (!returned) ApplyMenuProgress(menu);
+            // P2: the credits are over and the Revealed Home is back: Kuri announces the new Farm Life plank once per save (waits for a gap)
+            if (!returned && entry == EndingEntry.Door &&
+                MenuLogic.ShouldHintFarmLife(true, Progress.farmLifeUnlocked, Progress.farmLifeHinted, true))
+                menu.RequestFarmLifeHint(() => Progress.RecordFarmLifeHint());
             if (entry != EndingEntry.Door) return;
             GameEvents.Raise(returned ? EndingBComplete : EndingAComplete);
         }

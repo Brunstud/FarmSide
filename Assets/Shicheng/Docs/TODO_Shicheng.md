@@ -1,6 +1,6 @@
 # FarmSide · Shicheng 待办清单
 
-更新：2026-11-22（F1 / F2 / F2b 与《流程调整说明》完成之后）。依据：[D3/Handoff.md](D3/Handoff.md) 的 F1 / F2b 报告、[Handoff/Handoff_README.md](Handoff/Handoff_README.md)。旧版（含 S1 / R2 勾选细目）存档在 [_Archive/TODO_Shicheng_2026-11-21.md](_Archive/TODO_Shicheng_2026-11-21.md)。
+更新：2026-11-24（R1 队友回传已合入；V0.2/V0.3 计划见 [D3/V03_UnifiedPlan.md](D3/V03_UnifiedPlan.md)）。依据：[D3/Handoff.md](D3/Handoff.md) 的 F1 / F2b 报告、[Handoff/Handoff_README.md](Handoff/Handoff_README.md)。旧版（含 S1 / R2 勾选细目）存档在 [_Archive/TODO_Shicheng_2026-11-21.md](_Archive/TODO_Shicheng_2026-11-21.md)。
 改流程时看 [Guides/Guide_FlowAdjust.md](Guides/Guide_FlowAdjust.md)。
 
 ## 1. 我在 Unity 里要做的
@@ -15,11 +15,21 @@
 - [ ] **Jogging 动画**：运行 Add Jog To Locomotion Animator，m/s 填 `jogClipSpeed`；检查 `X Bot@Jogging.fbx` 的导入 / Root Motion。
 - [ ] Test Runner：跑 FlowLintTests 与全套（工作目录须为项目根）；基线 8 个离线失败不算。
 
-## 2. 等队友回传
+## 2. 等队友回传（R2）
 
-- [ ] **Yunfan**：Bed 改发 `player_in_bed:<n>` / `player_out_of_bed:<n>`（P0）；`LightSwitch.TurnOffAll()`；回答 `radio_on`、`candle_lit:<id>`、`washed:plate_*`、`light_on:bedroom`、`clue:*`；厨房新信号（`kettle_*`、`stove_on`、`chopped:*`、`served:dish`）。
-- [ ] **Zijian**：`gate_open:front`（P0，否则追逐战 1 只能靠面板）；农田信号（`sowed` / `harvest` / `watered` / `fed:*`）；`OldDoorKeyPedestal`；订阅 `day_tick:<n>` 做日更新。
-- [ ] 队友回传后用 [Handoff/Handoff_Return_Template.md](Handoff/Handoff_Return_Template.md) 核对，再把别名表 / 面板占位换成真实信号。
+- [ ] **Yunfan R2**（[Handoff/Handoff_Yunfan.md](Handoff/Handoff_Yunfan.md)）：三册书 `book_read:*`（P0）、挂钟读 GameClock（P0；他若理解为真实时间会回传疑问）、书房暗门 NavMesh（回传实际做法 + 点位名）、午餐 / 壁炉座位位置（我摆 PlayerAnchor_Lunch / Fireside）、留声机（P1）、`knock:study`（P1）。
+- [ ] **Zijian R2**（[Handoff/Handoff_Zijian.md](Handoff/Handoff_Zijian.md)）：`collected:wood` / `mined:stone`（P1）、`Sheep_Clover` / `Sheep_Mallow` 命名（P1）。
+- [ ] 回传后用 [Handoff/Handoff_Return_Template.md](Handoff/Handoff_Return_Template.md) 核对；R1 已完成并归档（[_Archive/Handoff_R1/](_Archive/Handoff_R1/)）。
+
+## 2b. S2–S8 手动步骤（待各会话报告后补）
+
+- [ ] S2 Ending B + 音乐核心 + 标题同步：待补（导入《夢灯籠》→ 标记 `firstVocalSample` → 头显看一遍）
+- [ ] S3 共用 Routine + Day 3 修改：待补
+- [ ] S4 其余 BGM 槽位：P1 已写 `Assign BGM Clips` 菜单（待在 Unity 里跑一次并保存 Main；B07 / B08 / B10 / B11 / B12 仍无曲）
+- [ ] S5 Day1/Day2 剧本 P0 改写：待补（逐句审英文）
+- [ ] S6 Menu + VR 锚点 + 星星：代码与脚本已接（见 D3/Handoff.md「S6」）；待你：跑两个菜单工具、摆 3 个 PlayerAnchor、Quest 测晕动
+- [ ] S7 TTS：待补（先听样例再批量）
+- [ ] S8 回归 + 文档同步：待补
 
 ## 3. 整局试玩
 

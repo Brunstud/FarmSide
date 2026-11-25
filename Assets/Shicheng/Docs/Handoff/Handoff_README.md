@@ -1,5 +1,7 @@
 # 队友交接总览（给 Shicheng 自己看）
 
+> **R2（2026-11-24）**：R1 的 Handoff / Return 已移入 [../_Archive/Handoff_R1/](../_Archive/Handoff_R1/)（队友已完成，细节去那里查）。现行清单只含本批新增任务：[Handoff_Yunfan.md](Handoff_Yunfan.md)、[Handoff_Zijian.md](Handoff_Zijian.md)。R2 回传请用模板另存为 `Return_R2_Yunfan.md` / `Return_R2_Zijian.md`。下文是 R1 时期的总览（信号总表仍有效）。
+
 2026-11-22（F2b 修订）· 以代码为准（SignalCatalog.cs、SignalAliases.cs、day1/day2/d3_*.story、MainLineCoordinator、ItemCatalog、Yunfan / Zijian 目录，均只读）。队友文档：[Handoff_Yunfan.md](Handoff_Yunfan.md)、[Handoff_Zijian.md](Handoff_Zijian.md)；回传模板：[Handoff_Return_Template.md](Handoff_Return_Template.md)（队友填好后命名 `Return_Yunfan.md` / `Return_Zijian.md`，放本目录）。
 
 > **G（2026-11-22，两人已回传并合入）**：§0–§5 是交接前的记录，其中"面板模拟 / 待回答 / 队友未交付"已过时——**两人的信号现在全部是真实的**（§7）。接入后的逐项验证看 **§6 连接验证**，需要队友做的事看 **§8**。登记表：`Story/Core/TeammateSignals.cs`；导出：`Docs/SignalCatalog.md` §4。

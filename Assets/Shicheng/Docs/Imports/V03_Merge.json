@@ -1,0 +1,1017 @@
+{
+  "version": "V0.3 ADDENDUM; reviewed direction, not applied to story scripts",
+  "build_date": "2026-11-24",
+  "source_map_lines": {
+    "d3_main(1).story": 109,
+    "d3_tea(1).story": 58,
+    "d3_social(1).story": 110,
+    "ending_b.story": 75,
+    "day1(2).story": 443,
+    "day2(2).story": 620,
+    "Day3_Design(1).md": 51
+  },
+  "dream_lantern_uploaded_seconds": 128.36,
+  "first_vocal_cue": {
+    "status": "NEEDS HUMAN CALIBRATION on exact final Assets clip",
+    "rough_search_region_seconds": [
+      21,
+      29
+    ],
+    "timing_source": "authored PCM sample marker on actual runtime AudioClip",
+    "must_not_hardcode_from_loudness": true
+  },
+  "decisions": [
+    [
+      "S01",
+      "已认可",
+      "危险茶超时借口",
+      "L_d3_tea_sugar -> honey",
+      "Oh! I forgot the honey. Just a moment, Sunshine~",
+      "不增加取蜂蜜交互；她说完走向刀架，微笑收敛；现有 10 秒和设计 30 秒冲突；建议采用 30 秒但仍待最后确认；计时应在语音完成后开始",
+      "d3_tea(1).story"
+    ],
+    [
+      "S02",
+      "已认可",
+      "旧门挽留分级",
+      "Anxiety 演绎；Affection 内容",
+      "共同核心：Please… it’s dangerous out there. Don’t go.",
+      "只控制可选后续台词；不得锁玩家视角/移动；阈值配置待试玩，不宣称定值",
+      "d3_main(1).story"
+    ],
+    [
+      "S03",
+      "已认可",
+      "Ending B 第二天早晨",
+      "删除茶和早餐领路",
+      "Good morning, Sunshine. Did you sleep well? / It’s nice knowing we’ll have mornings like this every day.",
+      "晨起两句后进入 Farm Life；必须出现 every day，台词措辞为候选",
+      "ending_b.story"
+    ],
+    [
+      "S04",
+      "已认可",
+      "持续 Farm Life",
+      "复用 Day3 Routine",
+      "保持独立生活、关心、边界、情景化夸赞；禁用危险茶/警报追逐",
+      "Farm Life 并非无监管的纯恋爱；保留对正门/地下室的温和限制",
+      "d3_social(1).story; ending_b.story"
+    ],
+    [
+      "S05",
+      "已认可",
+      "社交脚本命名",
+      "d3_social.story -> kuri_social.story（规划）",
+      "SocialCoordinator / SocialLogic 仍负责决策；DailyPlanner 负责日程",
+      "迁移加载路径和引用；保持任务 ID 的兼容，慎重评估迁移时机",
+      "d3_social(1).story"
+    ],
+    [
+      "S06",
+      "已替换",
+      "全局BGM槽位",
+      "取消微粒度 M01-M20",
+      "使用 14 个主槽（B01–B14）+ 1 个书房局部音源 B09-S",
+      "大多数日常动作不单独选曲；首日/次日/第三天/ending B 统一管理",
+      "V0.3 用户确认"
+    ],
+    [
+      "S07",
+      "已确定曲目",
+      "田间劳动",
+      "周杰伦《稻香》",
+      "B03 农作核心音乐",
+      "由农田教学/开始劳动的稳定事件启动，离开工作段时交回日常BGM；不能每次锄地都重新播放",
+      "用户指定"
+    ],
+    [
+      "S08",
+      "已确定曲目",
+      "第一天观星",
+      "Hans Zimmer《First Step》",
+      "B06 观星专属；已存在 bgm:stargazing/stargaze:start/end",
+      "需沿用 V0.2 的细致音乐与台词同步；不在本包重写",
+      "day1(2).story; V0.2"
+    ],
+    [
+      "S09",
+      "已确定曲目",
+      "书房唱片机",
+      "杰西卡《Catch You Now》（用户口述 Catch me now，按 Assets 实际核实）",
+      "书房局部音源；优先实现为可听见空间距离/门隔音的留声机",
+      "不是所有调查阶段都循环这首，避免过早通过音乐提示秘密位置；版权须确认",
+      "用户指定；Day2书房"
+    ],
+    [
+      "S10",
+      "已确定曲目",
+      "Ending B 黑幕全曲",
+      "RADWIMPS《夢灯籠》",
+      "B14；第一声歌唱与 FarmSide 大标题同一音频时刻",
+      "整曲播放完为最高音乐优先级；跨 Credits/地下室/睡醒/Farm Life 不重启/切歌",
+      "上传 夢灯籠-RADWIMPS.mp3"
+    ],
+    [
+      "S11",
+      "资源待核对",
+      "主菜单",
+      "Menu Music",
+      "B01 保留原 Menu Music 槽位",
+      "未提供当前菜单音乐资源路径/曲名，Claude 在 Assets 查找，不擅自替换",
+      "用户口述"
+    ],
+    [
+      "S12",
+      "待选曲",
+      "其余BGM",
+      "B02/B04/B05/B07/B08/B09/B10/B11/B12/B13",
+      "仅定义剧情进入/退出窗口与音乐气质，不给音轨定名",
+      "用户后续提供音源后再做细化；B13 Finale 保留现有控制器",
+      "V0.3 BGM修订"
+    ],
+    [
+      "S13",
+      "强制约束",
+      "版权与分发",
+      "现成商业歌曲仅为指定/占位素材",
+      "不将用户 MP3 或资产包再封装进 Claude 交接 ZIP",
+      "正式公开发行通常要取得录音和作品许可；可用授权/原创替代，逻辑不依赖某首商业音源",
+      "交接边界"
+    ]
+  ],
+  "bgm_slots": [
+    [
+      "B01",
+      "Menu",
+      "菜单进入→Start/退出",
+      "Menu Music（既有槽位）",
+      "现有音源路径待查",
+      "活泼亲切、收获摊位",
+      "Menu scene state; start clicked→fade out",
+      "主要场景音乐，不与 B14 相抢"
+    ],
+    [
+      "B02",
+      "通用白天",
+      "Day1醒来、Day2自由白天、Day3和B结局白天",
+      "待选",
+      "日常Loop",
+      "轻快、温暖、低存在感",
+      "Clock/Mode; 若无更高优先级 cue 启用",
+      "避免每个任务都重新开始"
+    ],
+    [
+      "B03",
+      "农场劳动",
+      "Day1到达农田开始教学；Day2收获；Day3田间劳动",
+      "周杰伦《稻香》",
+      "曲目已指定；具体资产路径待查",
+      "温暖、积极、收获/成长",
+      "farm_work:start / farm_work:end（建议，不是已有）",
+      "触发用“工作段进入/退出”，不是每次耕种；可选复用"
+    ],
+    [
+      "B04",
+      "通用夜间",
+      "傍晚回家、夜间路程、Day3/Ending B 夜晚",
+      "待选",
+      "日常Loop",
+      "柔和、稀疏、夜间宁静",
+      "Clock boundary/Mode; 晚间任务不抢高优先级",
+      "避免跨夜恢复白天旧曲目"
+    ],
+    [
+      "B05",
+      "Day1墓地",
+      "到达墓地开启谈话→谈话完成离开",
+      "待选",
+      "剧情Cue",
+      "怀念家族，温柔孤独，Sunshine首次成为称呼",
+      "d1_graves enter/exit（新增映射）",
+      "从行走音乐柔和进入"
+    ],
+    [
+      "B06",
+      "Day1观星",
+      "躺姿准备完成/动画正式开始→第一步尾奏完成",
+      "Hans Zimmer《First Step》",
+      "已上传/Assets",
+      "光/时间/相遇、第一天高潮",
+      "emit bgm:stargazing + stargaze:start/end（已有，核实接线）",
+      "保持V0.2时间脚本；不要重新接两套BGM"
+    ],
+    [
+      "B07",
+      "Day2午餐",
+      "玩家坐定，第一口汤→告别并起身去书房",
+      "待选",
+      "剧情Cue",
+      "短暂幸福、细节夸奖、自然离席",
+      "d2_lunch seated→lunch exit（新增映射）",
+      "不从厨房切菜开始；厨房继续开放"
+    ],
+    [
+      "B08",
+      "Day2壁炉",
+      "失踪新闻与收音机换台后→栗子离开",
+      "待选",
+      "剧情Cue",
+      "两只杯子/小鹿寓言/forever",
+      "emit bgm:fireside, fireside:start/end（已有，核实接线）",
+      "分辨收音机局部音与全局BGM"
+    ],
+    [
+      "B09",
+      "深夜调查氛围",
+      "Day2 Kuri离开→调查结束",
+      "待选",
+      "氛围Loop或环境音",
+      "空旷、轻悬疑、不覆盖谜题SFX",
+      "d2_leave confirmed→investigation end（新增）",
+      "书房的指定音乐属于下方B09-S局部音源"
+    ],
+    [
+      "B09-S",
+      "书房留声机",
+      "书房有权进入/播放器实际工作→播放器停止或远离",
+      "杰西卡《Catch You Now》",
+      "指定歌曲；核实 Assets 文件名",
+      "熟悉、童话、轻微异样",
+      "study_gramophone:play/stop（建议）",
+      "空间化、距离衰减、门隔音；不要挤占调查氛围配乐"
+    ],
+    [
+      "B10",
+      "Day3危险与追逐",
+      "茶失败转刀/警报追逐→死亡或追逐完成",
+      "待选",
+      "剧情Cue可分层",
+      "紧张、高压、追视线和搜查状态变化",
+      "Chase Coordinator start/stop（已存在底层状态，需接音频）",
+      "丢失视线时移除重打击层，勿每次切整首"
+    ],
+    [
+      "B11",
+      "旧门哭诉",
+      "旧门开锁Chase停止→进入Finale黑暗区域",
+      "待选",
+      "剧情Cue",
+      "追逐骤停，喘息，脆弱请求",
+      "finale:gate_unlocked→story:finale_enter（已有）",
+      "玩家自由移动；演出不阻断解锁"
+    ],
+    [
+      "B12",
+      "Ending B重逢",
+      "玩家返回、Kuri见到玩家→黑幕前",
+      "待选",
+      "短剧情Cue",
+      "难以置信→满足幸福",
+      "MenuSceneFlow Endings (需接同步事件)",
+      "与B14黑幕歌曲边界区分"
+    ],
+    [
+      "B13",
+      "Finale/非B通用结局",
+      "Finale接管→结局控制器交回",
+      "待核对现有音频",
+      "已有流程",
+      "尊重原终局播放逻辑",
+      "Finale controller owns stage",
+      "不要与 Ending B 黑幕 B14 相互抢控制权"
+    ],
+    [
+      "B14",
+      "Ending B黑幕、FarmSide标题与后续",
+      "Ending B黑幕/过场开始→《夢灯籠》完整结束",
+      "RADWIMPS《夢灯籠》",
+      "已上传；128.39秒；具体 Assets 资源名待查",
+      "吉他蓄势→第一声歌唱标题出现→较强节奏/高涨→自然余音",
+      "startSong once; titleReveal at firstVocalCue; songCompleted resumes mode music",
+      "独占最高音乐优先级；贯穿Credits/地下室/睡醒/日常；绝不因scene切换重新播放"
+    ]
+  ],
+  "cue_mapping": [
+    [
+      "C01",
+      "主菜单进入",
+      "MenuScene entered",
+      "music.setTheme(B01)",
+      "Start pressed / menu closed",
+      "已有轨道待核对",
+      "不抢ending B锁定音源"
+    ],
+    [
+      "C02",
+      "第一天清晨",
+      "intro_wake",
+      "resumeAmbient(day)",
+      "field work start",
+      "新增映射",
+      "场景载入后恢复状态，不必故事强制播一次"
+    ],
+    [
+      "C03",
+      "农田进入",
+      "首次进入农田工作段",
+      "music.push(B03)",
+      "工作段结束/专属剧情接管",
+      "建议新增",
+      "严禁按每个tilled信号重启歌曲"
+    ],
+    [
+      "C04",
+      "墓地谈话",
+      "d1_graves 到达 cemetery 且话题开始",
+      "music.push(B05)",
+      "d1.graves_done",
+      "建议新增",
+      "前往墓地领路期间仍保留B04"
+    ],
+    [
+      "C05",
+      "观星",
+      "stargaze:start / emit bgm:stargazing",
+      "music.push(B06) + sync dialogue",
+      "stargaze:end",
+      "已有信号；检查实际BgmPlayer",
+      "终尾音乐淡出与动画协调"
+    ],
+    [
+      "C06",
+      "第二天午餐",
+      "d2_lunch 进入坐定阶段",
+      "music.push(B07)",
+      "d2.lunch_done 或离席",
+      "建议新增",
+      "做菜不提前播；离席去study_room"
+    ],
+    [
+      "C07",
+      "壁炉",
+      "fireside:start / bgm:fireside",
+      "music.push(B08)",
+      "fireside:end",
+      "已有信号；检查实际BgmPlayer",
+      "先区分radio节目与剧情BGM"
+    ],
+    [
+      "C08",
+      "调查开始",
+      "Kuri d2_leave后不再在屋内",
+      "music.push(B09 ambient)",
+      "day2 investigation complete",
+      "建议新增",
+      "调查时尽量低音量"
+    ],
+    [
+      "C09",
+      "书房音源",
+      "留声机播放、可交互进入书房",
+      "localAudio.play(B09-S)",
+      "留声机结束/关闭",
+      "建议新增",
+      "空间音源，单独音量和遮挡"
+    ],
+    [
+      "C10",
+      "Day3自由",
+      "story:day3 begin",
+      "ambient music from clock/region",
+      "danger/chase/ending cue override",
+      "由现有系统核对",
+      "白夜变化无需Story每次emit"
+    ],
+    [
+      "C11",
+      "危险茶",
+      "茶超时取刀/Chase active",
+      "music.push(B10)",
+      "chase:end or death",
+      "需对接 coordinator",
+      "offer timer 10/30s awaiting final sign-off; voice finishes before timer"
+    ],
+    [
+      "C12",
+      "正门警报",
+      "gate_open:front",
+      "music.push(B10)",
+      "chase:end/old door",
+      "现有门信号",
+      "只接音频，不重新写追逐玩法"
+    ],
+    [
+      "C13",
+      "旧门",
+      "finale:gate_unlocked",
+      "music.push(B11)",
+      "story:finale_enter",
+      "现有信号",
+      "切断追逐层后插入喘息空间"
+    ],
+    [
+      "C14",
+      "Ending B重逢",
+      "玩家决定回来并返回Kuri",
+      "music.push(B12 if selected)",
+      "EndingB blackout begin",
+      "现有 MenuSceneFlow 需核对",
+      "B12 可选，重逢音轨未定"
+    ],
+    [
+      "C15",
+      "梦灯笼启动",
+      "Ending B blackout begins",
+      "MusicDirector.playOnceExclusive(B14) and lock",
+      "full song completed ~128.39s",
+      "建议明确接口",
+      "不能因 Credits/scene/morning 释放锁"
+    ],
+    [
+      "C16",
+      "标题精确同步",
+      "final MP3 first sung syllable at manually authored cue",
+      "show FarmSide title against black on DSP cue",
+      "title hold duration TBD",
+      "必须人工标样本",
+      "所有画面预载；不要依靠 Time.time / wait N seconds"
+    ],
+    [
+      "C17",
+      "Credits变长/变短",
+      "B14 ongoing",
+      "credits layout changes only; do not alter song timeline",
+      "credits ends naturally",
+      "仍待最终Credits名单",
+      "过长可扩展演出/字幕；过短提前转场，音乐继续"
+    ],
+    [
+      "C18",
+      "结局后转场",
+      "Cellar -> black -> next morning -> Farm Life",
+      "B14 same AudioSource persists, no seek/restart/duck beyond intent",
+      "song completed",
+      "现有 ending_b.house and story:farm_life_begin",
+      "即便Farm Life可动时歌曲仍继续直到自然结束"
+    ],
+    [
+      "C19",
+      "音乐锁结束",
+      "AudioSource reaches actual clip end",
+      "release B14 music lock; fade to B02 or B04 by clock",
+      "leave Farm Life / menu",
+      "新音乐驱动器",
+      "正常用户退出/手动停止app依然允许；不强制屏蔽退出"
+    ]
+  ],
+  "dialogue_review": [
+    [
+      "T01",
+      "危险茶超时",
+      "L_d3_tea_sugar",
+      "Oh! I forgot the honey. Just a moment, Sunshine~",
+      "噢！我忘记加蜂蜜了。等我一下，Sunshine~",
+      "[surprised]→[fun]",
+      "quick natural realization; smiling reassurance; after line becomes silent/serious",
+      "已认可改动（句子候选）",
+      "茶未喝/超时后，去刀架；无蜂蜜交互"
+    ],
+    [
+      "T02",
+      "旧门固定核心",
+      "new L_d3_base_core",
+      "Please… it’s dangerous out there. Don’t go.",
+      "求你……外面很危险。别走。",
+      "[sad]",
+      "out of breath; voice trembling, but trying to speak clearly; not theatrical crying",
+      "已认可结构（句子待试听）",
+      "所有玩家都听，尽快播，玩家离开立即中断"
+    ],
+    [
+      "T03",
+      "旧门高Affection",
+      "new L_d3_base_aff_high",
+      "We could go home. I’ll light the fire… and we can just sit together.",
+      "我们可以回家。我会把炉火生起来……然后我们可以坐在一起。",
+      "[sad]",
+      "fragile hope, remembering something warm; gentle sincere plea",
+      "候选",
+      "玩家停留时条件播放，回收Day2壁炉"
+    ],
+    [
+      "T04",
+      "旧门普通Affection",
+      "new L_d3_base_aff_other",
+      "Please, Sunshine. Just stay for a little while. We can talk.",
+      "求你，Sunshine。再待一会儿就好。我们可以谈谈。",
+      "[sad]",
+      "careful, vulnerable pleading",
+      "候选",
+      "与上一行二选一，不并播"
+    ],
+    [
+      "T05",
+      "旧门高Anxiety",
+      "new L_d3_base_anx_high",
+      "I don’t know what I’ll do without you…",
+      "要是没有你……我都不知道该怎么办了……",
+      "[sad]",
+      "quiet breaking voice; exhausted; near tears but not screaming",
+      "候选",
+      "玩家停留，额外一句，不要拉长强制演出"
+    ],
+    [
+      "T06",
+      "旧门低Anxiety",
+      "new L_d3_base_anx_low",
+      "I thought we were happy together…",
+      "我还以为……我们在一起很开心呢……",
+      "[sad]",
+      "hurt and confused, restrained",
+      "候选",
+      "与上一行二选一"
+    ],
+    [
+      "T07",
+      "Ending B返回",
+      "L_endb_welcome_1",
+      "You came back.",
+      "你回来了。",
+      "[surprised]",
+      "breath catches; disbelieving; soft",
+      "原文保留",
+      "左手动作和含泪凝视"
+    ],
+    [
+      "T08",
+      "Ending B返回",
+      "L_endb_welcome_2",
+      "I’m so glad.",
+      "我真的好开心。",
+      "[fun]",
+      "warm relieved, a little shaky",
+      "原文保留",
+      "缓慢露出笑容"
+    ],
+    [
+      "T09",
+      "Ending B返回",
+      "L_endb_welcome_3",
+      "Let’s live like this, together.",
+      "我们就这样一起生活吧。",
+      "[joy]",
+      "tender, quietly certain; not victorious",
+      "原文保留",
+      "左手伸出邀请"
+    ],
+    [
+      "T10",
+      "Credits后回家",
+      "L_endb_cellar_1",
+      "It’s late, Sunshine. You must be tired.",
+      "很晚了，Sunshine。你一定累了吧。",
+      "[joy]",
+      "warm, caring, matter of fact, not ominous",
+      "候选保留",
+      "Credits长度不影响梦灯笼继续播放"
+    ],
+    [
+      "T11",
+      "Credits后回家",
+      "L_endb_cellar_2",
+      "Come on. Let’s go home.",
+      "走吧。我们回家。",
+      "[joy]",
+      "gentle everyday invitation, normal voice",
+      "候选改写",
+      "简化旧20+20秒等待；兼容SongLock"
+    ],
+    [
+      "T12",
+      "Ending B晨起",
+      "L_endb_house_1",
+      "Good morning, Sunshine. Did you sleep well?",
+      "早安，Sunshine。睡得好吗？",
+      "[joy]",
+      "naturally bright, familiar; not overly romantic",
+      "已认可结构（原文保留）",
+      "第一句"
+    ],
+    [
+      "T13",
+      "Ending B晨起",
+      "L_endb_house_2_new",
+      "It’s nice knowing we’ll have mornings like this every day.",
+      "一想到我们以后每天早晨都能这样，真好。",
+      "[shy]",
+      "quietly happy; subtle stress on every day",
+      "已认可结构（措辞候选）",
+      "第二句；然后直接story:farm_life_begin"
+    ],
+    [
+      "T14",
+      "Ending B正门",
+      "L_endb_gate",
+      "Going somewhere, Sunshine? I was hoping we’d spend a little time together.",
+      "要去哪儿呀，Sunshine？我还想着和你一起待会儿呢。",
+      "[shy]",
+      "soft concern, restrained clinging",
+      "候选",
+      "实际有视线或合理接近才说，避免千里传音"
+    ],
+    [
+      "T15",
+      "Ending B地下室",
+      "L_endb_cellar_door",
+      "Nobody goes down there anymore, Sunshine.",
+      "再也没人去下面了，Sunshine。",
+      "[sad]",
+      "quiet, settled, faintly wistful, not threatening",
+      "原文保留",
+      "首次有声，重复用视线/停顿处理"
+    ],
+    [
+      "T16",
+      "Routine 找到玩家",
+      "new Kuri social candidate",
+      "Oh, there you are! Everything alright?",
+      "噢，你在这儿呀！一切还好吗？",
+      "[joy]",
+      "relieved but casual; natural helpfulness",
+      "候选",
+      "需确认很久未见；日常低频"
+    ],
+    [
+      "T17",
+      "Routine 具体感谢",
+      "new Kuri social candidate",
+      "You remembered to water the little plant. Thank you!",
+      "你还记得给小盆栽浇水呀。谢谢你！",
+      "[joy]",
+      "genuinely grateful; specific praise",
+      "候选",
+      "只有玩家真的完成任务才播"
+    ],
+    [
+      "T18",
+      "Routine 自己有事",
+      "new Kuri social candidate",
+      "Just a moment, Sunshine. I’m almost done here.",
+      "稍等一下，Sunshine。我这里马上就做完了。",
+      "[fun]",
+      "busy yet happy to see player; simple and direct",
+      "候选",
+      "可在短时完成当前行为时触发"
+    ],
+    [
+      "T19",
+      "Routine 小羊兴趣",
+      "new Kuri social candidate",
+      "Clover’s been following me around all morning. Look at her!",
+      "Clover 今天早上一直跟着我呢。你看它！",
+      "[fun]",
+      "fond, playful, matter-of-fact",
+      "候选",
+      "Clover在场且互动事实成立"
+    ],
+    [
+      "T20",
+      "Routine 记忆呼应",
+      "new Kuri social candidate",
+      "I still think about that evening by the fire sometimes.",
+      "我偶尔还会想起那个在壁炉旁的晚上。",
+      "[shy]",
+      "soft nostalgia, honest not sentimental performance",
+      "候选",
+      "Day2壁炉已发生且低频"
+    ],
+    [
+      "T21",
+      "Routine 私人边界",
+      "new Kuri social candidate",
+      "I’d rather you didn’t go in there, Sunshine.",
+      "我还是希望你不要进去，Sunshine。",
+      "[neutral]",
+      "soft boundary, quietly definite",
+      "候选",
+      "依据区域和已知规则，避免擅自知道玩家位置"
+    ]
+  ],
+  "routine_requirements": [
+    [
+      "R01",
+      "正常作息独立性",
+      "自主种田/喂羊/吃饭/休息/回书房或墓地",
+      "DailyPlanner Hunger/Energy/time weights",
+      "玩家不在时也执行；不要永远等待玩家",
+      "Day3 + EndingB",
+      "高"
+    ],
+    [
+      "R02",
+      "真实关怀",
+      "FOV在Menu提示；农场内转为实用帮助",
+      "具有真正依据的迷路、劳动、任务和休息提醒",
+      "建议有用而非无意义殷勤；不得擅自知道现实玩家状态",
+      "两模式",
+      "最高"
+    ],
+    [
+      "R03",
+      "具体肯定",
+      "针对实际 task_done、收获、喂羊、泡茶",
+      "动作信号判定",
+      "不完成不夸；具体说明玩家做对哪里",
+      "两模式",
+      "高"
+    ],
+    [
+      "R04",
+      "亲近有距离",
+      "NPC可说稍等并先完成当前小动作",
+      "Routine task & social interaction precedence",
+      "不要无意义等待或突然 teleport 到玩家身边",
+      "两模式",
+      "中"
+    ],
+    [
+      "R05",
+      "情境化闲聊",
+      "小羊在场、植物真的长得好、炉火附近回忆",
+      "facts/context/cooldown",
+      "删除与永远晴天冲突的雨天台词和空泛夸奖",
+      "两模式",
+      "高"
+    ],
+    [
+      "R06",
+      "对过去有记忆",
+      "Day1看星星/Day2午餐/壁炉事件少量低频呼应",
+      "story flags + recency",
+      "不反复吟诵同一段情话；不要求玩家做情感回应",
+      "两模式",
+      "高"
+    ],
+    [
+      "R07",
+      "控制欲逐层呈现",
+      "注意失控前安静、渐转严肃、恢复后重新微笑",
+      "Control/Detection vs trigger facts",
+      "不得仅靠affection判定是否发怒",
+      "Day3",
+      "高"
+    ],
+    [
+      "R08",
+      "不能凭空追踪",
+      "她只能使用亲眼目击、最后目击点和事件记录",
+      "Chase & Social Coordinator",
+      "不可隔墙点名玩家具体位置",
+      "Day3",
+      "最高"
+    ],
+    [
+      "R09",
+      "EndingB人格不重置",
+      "仍爱小羊、会做饭、整理书房、倾听玩家",
+      "共用 DailyPlanner + kuri_social.story",
+      "关闭危险事件；保留轻微私人边界",
+      "EndingB",
+      "最高"
+    ],
+    [
+      "R10",
+      "EndingB正门",
+      "仅玩家接近并被合理察觉时表达轻微挽留",
+      "Gate reaction w valid LOS",
+      "不喊抓人、不触发Chase1",
+      "EndingB",
+      "高"
+    ],
+    [
+      "R11",
+      "EndingB地下室",
+      "低频明确边界；第一次有声后续表情",
+      "Basement enter reaction with cooldown and seen state",
+      "不能每次重复同一句造成机械感",
+      "EndingB",
+      "高"
+    ],
+    [
+      "R12",
+      "委托系统复用",
+      "10种委托/反馈继续可用",
+      "SocialCoordinator/task board",
+      "避免新造同功能委托系统；继续检查已完成信号",
+      "两模式",
+      "高"
+    ],
+    [
+      "R13",
+      "语音采样成本",
+      "先确认稳定ID、Fish语调、情绪节奏",
+      "Animation tag vs tone distinction",
+      "避免每句话又演绎亲密/悬疑；先小批量试听",
+      "两模式",
+      "高"
+    ],
+    [
+      "R14",
+      "脚本命名迁移",
+      "d3_social -> kuri_social 规划，实际Routine仍属C#",
+      "loader; references; tests; id compatibility",
+      "不可只是重命名文件导致social任务找不到",
+      "两模式",
+      "中"
+    ]
+  ],
+  "handoff_tasks": [
+    [
+      "P0",
+      "MusicDirector",
+      "实现单个负责全局BGM优先级与段落推送/回收的控制器",
+      "先核对已有 StoryBgmController / BGM_Player，避免双系统",
+      "音频工程",
+      "待核对"
+    ],
+    [
+      "P0",
+      "梦灯笼独占",
+      "B14 PlayOnceExclusive 优先级高于场景BGM",
+      "一次启动、同一AudioSource跨场景、禁止重播与抢占",
+      "音频工程",
+      "必测"
+    ],
+    [
+      "P0",
+      "标题与第一人声同步",
+      "从最终 Assets 资源人工标 firstVocalCue（样本/采样率）",
+      "使用AudioSettings.dspTime/PlayScheduled/样本时基同步标题",
+      "动画/音乐",
+      "必测"
+    ],
+    [
+      "P0",
+      "转场连续",
+      "测试Credits→地下室→HOME→FarmLife不断流",
+      "不要在scene.Load、StoryDirector retire、timescale变更时停止B14",
+      "音乐/主线",
+      "必测"
+    ],
+    [
+      "P0",
+      "曲目结束才切",
+      "B14自然尾奏完全播放后才解锁并恢复正常日常BGM",
+      "不强制等待Credits长度；玩家可正常手动退出游戏",
+      "音乐/QA",
+      "必测"
+    ],
+    [
+      "P0",
+      "标题黑幕节奏",
+      "黑幕器乐序奏可用镜头、字幕或呼吸自然承接",
+      "不要机械保持20多秒纯黑无变化；视觉方案待美术决定",
+      "导演/美术",
+      "待讨论"
+    ],
+    [
+      "P0",
+      "Credits可变",
+      "名单未来增减不改变B14时基和播放时长",
+      "Credits早完正常转场，B14跨段播；太长自然延长Credits",
+      "剧情/音乐",
+      "待讨论"
+    ],
+    [
+      "P0",
+      "旧门",
+      "Anxiety演出Affection内容，玩家自由移动",
+      "映射旧三档台词，核心句全玩家可听、其他按停留/分支",
+      "剧本/剧情",
+      "待实施"
+    ],
+    [
+      "P0",
+      "旧门收刀",
+      "统一收刀与演出顺序，防止视觉跳帧/刀悬空",
+      "检查 release -> warp onlyUnseen=false 现状",
+      "动画/剧情",
+      "待核对"
+    ],
+    [
+      "P0",
+      "危险茶",
+      "将糖换蜂蜜，调整计时启动",
+      "旧文件10s与设计30s冲突，建议30s但待确认；计时从台词结束且递茶到位起",
+      "剧情/QA",
+      "待实施"
+    ],
+    [
+      "P0",
+      "EndingB晨起",
+      "删除早餐茶杯/就餐领路/心声、保留2句 every day",
+      "完成后立即 story:farm_life_begin",
+      "剧情/动画",
+      "待实施"
+    ],
+    [
+      "P0",
+      "Routine共享",
+      "D3+与EndingB共用正常生活日程/社交",
+      "禁用EndingB危险茶/逃亡，不禁用任务板",
+      "运行时/QA",
+      "待实施"
+    ],
+    [
+      "P0",
+      "音乐槽事件",
+      "完整实现每日、特定剧情切换表",
+      "以实际节点为准：d1_graves,stargaze,start,d2_lunch,fireside,finale",
+      "程序/音频",
+      "待核对"
+    ],
+    [
+      "P1",
+      "田间稻香",
+      "选定B03文件/配乐进入/退出，避免每次种植重启",
+      "Day1田间、Day2收获、自由农活同一逻辑",
+      "音乐/程序",
+      "待核对"
+    ],
+    [
+      "P1",
+      "书房音乐",
+      "接入既有 Assets 中的指定 Jessica EP",
+      "可选择留声机局部音源；进入条件符合书房限制",
+      "音频/场景",
+      "待核对"
+    ],
+    [
+      "P1",
+      "Menu music",
+      "沿用现有音乐；查实际资源和可否循环",
+      "不能把B14覆盖的Music lock转为MenuBGM",
+      "程序/音频",
+      "待核对"
+    ],
+    [
+      "P1",
+      "所有其他BGM",
+      "标为 TBD，后续用户补曲再定精确点位",
+      "这次不定曲，不再细分成逐动作20槽",
+      "音乐",
+      "待选"
+    ],
+    [
+      "P1",
+      "Routine社交台词",
+      "删除无事实依据、过于空泛或频繁想念台词",
+      "参考R01-R14与现有 d3_social lines",
+      "剧本/TTS",
+      "待逐句定稿"
+    ],
+    [
+      "P1",
+      "社会脚本改名",
+      "先改加载路径、硬编码和测试，再考虑改文件名",
+      "维持d3_social_find/check/hold的稳定ID；不要破坏已有存档",
+      "程序/QA",
+      "待实施"
+    ],
+    [
+      "P1",
+      "Fish Audio",
+      "角色表情tag与语音tone分离",
+      "旧门/EndingB做样例试听，正式付费前逐句审批",
+      "配音",
+      "待审"
+    ],
+    [
+      "P1",
+      "旧名未确认",
+      "用户口述Catch me now，查Assets最终歌曲名",
+      "本包使用Catch You Now作为参考，不改变文件实际名称",
+      "音频",
+      "待查"
+    ],
+    [
+      "P0",
+      "版权",
+      "音乐素材用户指定，不嵌入ZIP",
+      "发布时确认商业录音/词曲授权或替换授权曲",
+      "法务/发行",
+      "发布前必须"
+    ],
+    [
+      "P0",
+      "合并边界",
+      "只新增V0.3差异，与已发Claude的V0.2并行合并",
+      "不重写V0.2五场重点逐字稿，不直接修改原story文件",
+      "Claude交接",
+      "确认"
+    ]
+  ],
+  "must_merge_prior_v02": true,
+  "no_story_files_modified": true,
+  "commercial_audio_files_not_in_package": true
+}

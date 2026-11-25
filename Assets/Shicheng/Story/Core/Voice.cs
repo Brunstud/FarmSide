@@ -157,6 +157,22 @@ namespace FarmSide.Story
             return h.ToString("x16", CultureInfo.InvariantCulture);
         }
 
+        /// <summary>
+        /// S7: cache key of a generated clip = text + fishTone + model version + voice (FNV-1a 64, hex). The text is the clean text
+        /// (no [tags]); the tone is trimmed. A different model or voice gives a different key, so old clips are never mistaken for new ones.
+        /// </summary>
+        public static string CacheKey(string tagged, string fishTone, string modelVersion, string voice)
+        {
+            string key = CleanText(tagged) + "|tone:" + (fishTone ?? "").Trim() + "|model:" + (modelVersion ?? "").Trim() + "|voice:" + (voice ?? "").Trim();
+            ulong h = 14695981039346656037UL;
+            foreach (byte b in Encoding.UTF8.GetBytes(key))
+            {
+                h ^= b;
+                h *= 1099511628211UL;
+            }
+            return h.ToString("x16", CultureInfo.InvariantCulture);
+        }
+
         /// <summary>True when the line has a voice but its text changed since it was exported.</summary>
         public static bool ChangedSinceExport(LineEntry line, TtsManifest manifest)
         {

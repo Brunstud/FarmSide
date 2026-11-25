@@ -310,6 +310,9 @@ namespace FarmSide.Story
         [Header("Social (D3-D, D-17..D-19: find / check on the player, stalk, task board)")]
         public SocialSettings social = new SocialSettings();
 
+        [Header("Old-door plea (V03-R: stay near her after the core line -> Affection line -> Anxiety line)")]
+        public OldDoorPleaSettings oldDoorPlea = new OldDoorPleaSettings();
+
         /// <summary>Start value of a stat for the first identity (trust: <see cref="TrustStart"/>; control: 0).</summary>
         public float Start(NpcStat s)
         {

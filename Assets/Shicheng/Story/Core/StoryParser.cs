@@ -652,9 +652,11 @@ namespace FarmSide.Story
 
                 case "wait_player":
                 {
-                    if (!Args(1, 1, "wait_player <distance> [timeout=s] [else=lineId] [nudges=n]")) return null;
+                    bool must = args.Count > 1 && args[args.Count - 1].Text == "must" && !args[args.Count - 1].Quoted;   // S5
+                    if (must) args.RemoveAt(args.Count - 1);
+                    if (!Args(1, 1, "wait_player <distance> [timeout=s] [else=lineId] [nudges=n] [must]")) return null;
                     if (!TryFloat(args[0].Text, out float d) || d < 0) { error($"bad distance '{args[0].Text}'"); return null; }
-                    var step = new WaitPlayerStep { Distance = d };
+                    var step = new WaitPlayerStep { Distance = d, Must = must };
                     return ReadNudgeAttrs(step, attrs, error) ? step : null;
                 }
 
@@ -987,7 +989,7 @@ namespace FarmSide.Story
         // ------------------------------------------------------------------ R1: free_time
 
         const string FreeTimeUsage = "free_time <id> from=<hour> to=<hour> at=<pointId> act=<activity> [pose=sit|lie] " +
-                                     "[on_contact=<taskId>] [on_timeout=<taskId>] [contact=2.5] [seen=1] [no_contact_in=<zoneId>] [blend=3]";
+                                     "[on_contact=<taskId>] [on_timeout=<taskId>] [contact=2.5] [seen=1] [no_contact_in=<zoneId>] [contact_on=<signal>] [contact_from=<hour>] [blend=3]";
 
         static Step ParseFreeTime(List<Token> args, Dictionary<string, string> attrs, Action<string> error)
         {
@@ -1028,6 +1030,14 @@ namespace FarmSide.Story
                         if (kv.Key == "contact") step.ContactDistance = f;
                         else if (kv.Key == "seen") step.SeenSeconds = f;
                         else step.Blend = f;
+                        break;
+                    case "contact_on":
+                        if (SignalPattern.Alternatives(kv.Value).Length == 0) { error("contact_on= needs a signal pattern"); ok = false; break; }
+                        step.ContactOn = kv.Value;
+                        break;
+                    case "contact_from":
+                        if (!TryHour(kv.Value, out float contactFrom)) { error($"bad contact_from= hour '{kv.Value}' (0-24)"); ok = false; break; }
+                        step.ContactFrom = contactFrom;
                         break;
                     case "no_contact_in":
                         if (!Blackboard.IsValidKey(kv.Value)) { error($"bad zone id '{kv.Value}' in no_contact_in="); ok = false; break; }

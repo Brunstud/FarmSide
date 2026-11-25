@@ -449,6 +449,12 @@ namespace FarmSide.Story.Runtime
             if (target == "player") return PlayerHead;
             if (target == "none" || string.IsNullOrEmpty(target)) return null;
             if (NPCPoint.All.TryGetValue(target, out var p)) return p.transform;
+            if (target.StartsWith(Steps.TargetNames.ObjectPrefix, StringComparison.Ordinal))   // S5: a scene object by name; not there = quietly nothing
+            {
+                var go = GameObject.Find(target.Substring(Steps.TargetNames.ObjectPrefix.Length));
+                if (go == null) StoryLog.Info($"[Story] {name}: {verb} '{target}': no such object, skipped.");
+                return go != null ? go.transform : null;
+            }
             Debug.LogWarning($"[Story] {name}: {verb} target '{target}' not found (player / none / NPCPoint id).", this);
             return null;
         }
@@ -504,6 +510,7 @@ namespace FarmSide.Story.Runtime
             handle = ++lastHandle;
             speakingHandle = handle;
             StoryLog.Info($"[Story]   say {lineId} ({line.Speaker}): {line.Text}");
+            if (clip != null) StoryBgmController.DuckForVoice(clip.length);   // S7: BGM -2 dB while the voice plays
 
             if (linePlayer != null && linePlayer.isActiveAndEnabled)
             {
@@ -537,7 +544,8 @@ namespace FarmSide.Story.Runtime
             StoryLog.Info($"[Story]   anim {tag}");
             if (RouteLegacyPoseTag(tag)) return;   // B2: anim sit / lie / stand = pose (backward compatible)
             if (linePlayer != null) linePlayer.onAction.Invoke(tag);
-            TryPlayAnimation(tag);
+            if (!TryPlayAnimation(tag) && string.Equals(tag, "waveleft", StringComparison.OrdinalIgnoreCase))
+                TryPlayAnimation("nod");   // S5: no WaveLeft state yet (Add Poses To Locomotion Animator) = a nod if there is one, and the line's smile
         }
 
         // ------------------------------------------------------------------ activity / follow

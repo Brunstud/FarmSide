@@ -363,7 +363,9 @@ namespace FarmSide.Story.Tests
             Assert.AreEqual(21f, est.StartHour);
             Assert.AreEqual(StoryClock.FlowMinutesPerSecond, est.MinutesPerSecond, 1e-4f);
             Assert.AreEqual(3f, est.UntilHour, 1e-4f);
-            Assert.AreEqual(34, est.Words);   // I-A: the stargazing talk was compressed (39 -> 34 words)
+            // S5: cut to First Step (107.77 s): the talk ends with the song, at about 02:24, before the 03:00 cap.
+            Assert.AreEqual(107.0, est.Seconds, 2.0);
+            Assert.IsFalse(est.PastUntil, "never past 03:00");
             Assert.AreEqual(est.Seconds > TalkEstimate.WarnSeconds, est.TooLong);
             // Content warning, not a failure: the lines / pauses are the author's to shorten.
             if (est.TooLong)
@@ -489,7 +491,7 @@ namespace FarmSide.Story.Tests
 
             Assert.IsTrue(lib.Find("d1_afternoon").Steps.OfType<SayStep>().Any(st => st.LineId == "L_d1_free_list"));
             Assert.IsTrue(lib.Find("d2_wake").Steps.OfType<SayStep>().Any(st => st.LineId == "L_d2_free_list"));
-            StringAssert.Contains("if you ever have some free time", lib.InlineLines.Single(l => l.Id == "L_d1_list_help").Text.ToLowerInvariant());
+            StringAssert.Contains("really appreciate it", lib.InlineLines.Single(l => l.Id == "L_d1_list_help").Text);   // S5 (B05)
             Assert.AreEqual("[fun]The list on the board has a few small things, if you get bored.", lib.InlineLines.Single(l => l.Id == "L_d1_free_list").Text);
             Assert.AreEqual("[shy]There are a few new things on the list today, if you feel like it.", lib.InlineLines.Single(l => l.Id == "L_d2_free_list").Text);
             foreach (var id in new[] { "L_d1_list_board", "L_d1_list_help", "L_d1_free_list", "L_d2_free_list", "L_seek_call", "L_r_study_back" })

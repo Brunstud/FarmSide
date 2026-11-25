@@ -3,7 +3,7 @@
 
 - 天空盒包围着玩家。NPC 站在小黑板旁，黑板前有四个按钮：Start / Settings / Credits / Quit。
 - 手放到 Start 上：她很高兴、兴奋。手放到 Quit 上：她收起笑容，严肃地盯着玩家。
-- 开场台词："Welcome to FarmSide. I've been waiting for you so long."
+- 开场台词：保留 "Welcome to FarmSide. I've been waiting for you so long." 的伏笔（作者决定）；V0.2 的 M01–M03 只是候选，默认不播（`MenuConfig.firstWelcome` 为空，见 Systems/Menu.md）。
 - 按下 Start：玩家犯困，缓缓闭眼，接着在床边醒来。
 
 ## 1. Day 1（任务按顺序推进，不完成就不推进时间）
@@ -75,13 +75,14 @@
   - 她从痛苦慢慢变成欣慰、略带高兴："You came back. Let's live like this, together."
   - 播放 Credits。
   - 之后**地下室的门永久关闭**，玩家只能永远和她过温馨的农场生活。
+  - 现状（会话 E + S2，代码已改、未实机）：传送回去时起《夢灯籠》→ 封门 → 全屏 Credits（标题对第一句人声）→ 地窖一幕 → 次晨两句 "Good morning, Sunshine. Did you sleep well?" / "It's nice knowing we'll have mornings like this every day." 后立即进入 Farm Life（候选台词，未批准）。
 
 ## 5. 已确认的设定（2026-11-21）
 
 - **三种死亡**都会换名字、新增墓碑：Day 3 起的危险茶（推进到下一次早晨 08:30 的卧室床边）、追逐战 1（回到警报检查点）、终局内死亡（回到终局入口）。身份系统详见 [Finale.md](../Systems/Finale.md) M7；三种死亡的世界持续性与状态保护见 [Day3_Design](Day3_Design.md)。
-- **前任**：#1 兔子、#2 鹿（死于危险茶），#3 狐狸（被刀杀），#4 Sora（回头陪她到老），玩家是 #5 小羊。童谣原文见角色圣经第 32 节。
+- **前任**：#1 兔子、#2 刺猬（死于危险茶），#3 狐狸（被刀杀），#4 Sora（回头陪她到老），玩家是 #5 小羊。童谣原文见角色圣经第 32 节。
 - **状态系统**见 [KuriStateSystem.md](KuriStateSystem.md)。Day 3 起，她查看玩家的频率由 trust 和 suspicion 决定，方式由 control 等级决定。control 满 100 触发危险茶。
-- **手表**：只有时针，表下刻着名字。
+- **手表**：已并入身份手环 `WristTag`（左手腕，R2-P1）：表盘只有时针（无分针、无数字），名字在表盘下方。
 - **作息**：D3 的睡眠、进食随生理需求，夜间可调查，白天也能走主线。
-- **菜单**：标题为 Sunshine Farm，副标题 *a cozy farm life sim · CS 417 project*；采用路边农产品小摊的方案；天空使用设备当地时间。
+- **菜单**：Initial 标题为 Sunshine Farm，副标题 *a cozy farm life sim*，项目标签 *CS 417 Project*；Revealed（通关后）标题换成糖果风 FarmSide + 划掉的 Sunshine Farm，副标题 *A Tribute to MiSide*；采用路边农产品小摊的方案；天空使用设备当地时间。
 - **待埋设的线索**：童谣书（书房）、作息规律（多条）、"时间很重要"、农田里关于她喜好的线索（胡萝卜、番茄、蜂蜜或甜食 → 做菜加 affection）。见 [TODO_Shicheng.md](../TODO_Shicheng.md)。

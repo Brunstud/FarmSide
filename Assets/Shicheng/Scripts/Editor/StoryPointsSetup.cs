@@ -15,6 +15,7 @@ static class StoryPointsSetup
     const string ValidateCommand = "FarmSide/Tools/Validation/Story/Validate Story Points";
     const string ConfigureCommand = "FarmSide/Tools/Build/NPC/Confirm Selected Story Points";
     const string ChaseCommand = "FarmSide/Tools/Build/NPC/Add Chase Story Points (fill missing)";
+    const string AnchorCommand = "FarmSide/Tools/Build/NPC/Add Player Anchors (fill missing)";
     const string Navigation = "NPCNavigation";
 
     // Mirrors StoryPoints.md and StoryMasterOutline section 13 (29 points). Change the docs first.
@@ -69,6 +70,19 @@ static class StoryPointsSetup
         (Navigation, "house_rear_left", "waypoint, back-left of the house; passed without stopping (cemetery -> stargazing)"),
     };
 
+    /// <summary>
+    /// S6: VR player anchors (PlayerAnchorController). "Add Player Anchors (fill missing)" creates the missing ones at (0,0,0)
+    /// under StoryPoints/PlayerAnchors; existing ones are never touched. The position is where the player's HEAD goes (eye level):
+    /// lying on the grass looking up (Stargaze), seated opposite her at the table (Lunch), seated beside her on the sofa (Fireside).
+    /// Rotation is not used (the HMD is never turned). Until a point is placed and confirmed the story skips it.
+    /// </summary>
+    internal static readonly (string Group, string Id, string Purpose)[] AnchorPoints =
+    {
+        ("PlayerAnchors", "PlayerAnchor_Stargaze", "head position lying on the grass next to stargazing_kuri (about 0.3 m above the ground)"),
+        ("PlayerAnchors", "PlayerAnchor_Lunch", "head position seated on the chair opposite her at the dining table (Yunfan's seat; placeholder until it exists)"),
+        ("PlayerAnchors", "PlayerAnchor_Fireside", "head position seated beside her on the fireplace sofa (Yunfan's seat; placeholder until it exists)"),
+    };
+
     /// <summary>R2-P1: new points whose (0,0,0) position only warns "place it" (no NavMesh check until placed).</summary>
     internal static readonly string[] Unplaced = { "stargaze_return" };
 
@@ -98,7 +112,8 @@ static class StoryPointsSetup
 
     internal static PointStatus Classify(string id)
     {
-        if (Points.Any(point => point.Id == id) || ChasePoints.Any(point => point.Id == id)) return PointStatus.Listed;
+        if (Points.Any(point => point.Id == id) || ChasePoints.Any(point => point.Id == id) ||
+            AnchorPoints.Any(point => point.Id == id)) return PointStatus.Listed;
         if (MergedSpawnIds.Contains(id)) return PointStatus.Merged;
         if (DeprecatedPoints.Any(item => item.Id == id)) return PointStatus.Deprecated;
         return PointStatus.Unknown;
@@ -109,11 +124,18 @@ static class StoryPointsSetup
     [MenuItem(SetupCommand, true)]
     [MenuItem(ValidateCommand, true)]
     [MenuItem(ChaseCommand, true)]
+    [MenuItem(AnchorCommand, true)]
     static bool CanEdit() => !EditorApplication.isPlayingOrWillChangePlaymode;
 
     /// <summary>D3-B: create only the missing chase points (empty markers at the origin). Undo-able; existing objects are never touched.</summary>
     [MenuItem(ChaseCommand, false, 1020)]
-    static void AddChasePoints()
+    static void AddChasePoints() => AddMissingPoints("Chase", ChasePoints);
+
+    /// <summary>S6: create only the missing player anchors (empty markers at the origin). Undo-able; existing objects are never touched.</summary>
+    [MenuItem(AnchorCommand, false, 1021)]
+    static void AddPlayerAnchors() => AddMissingPoints("Anchor", AnchorPoints);
+
+    static void AddMissingPoints(string kind, (string Group, string Id, string Purpose)[] list)
     {
         var previousActive = SceneManager.GetActiveScene();
         int undoGroup = -1;
@@ -122,16 +144,16 @@ static class StoryPointsSetup
             var scene = SceneManager.GetSceneByPath(MenuFarmSpawn.NpcScenePath);
             if (!scene.isLoaded) scene = EditorSceneManager.OpenScene(MenuFarmSpawn.NpcScenePath, OpenSceneMode.Additive);
             var all = AllTransforms(scene);
-            foreach (var (_, id, _) in ChasePoints)
+            foreach (var (_, id, _) in list)
                 if (FindCandidates(all, id).Length > 1) throw new InvalidOperationException($"'{id}' matches more than one scene object; keep one.");
             if (!SceneManager.SetActiveScene(scene)) throw new InvalidOperationException("Could not activate Shicheng_NPC.");
 
             Undo.IncrementCurrentGroup();
             undoGroup = Undo.GetCurrentGroup();
-            Undo.SetCurrentGroupName("Add Chase Story Points");
+            Undo.SetCurrentGroupName($"Add {kind} Story Points");
             var created = new List<string>();
             var story = scene.GetRootGameObjects().Select(root => root.transform).SingleOrDefault(root => root.name == "StoryPoints");
-            foreach (var (group, id, purpose) in ChasePoints)
+            foreach (var (group, id, purpose) in list)
             {
                 if (FindCandidates(all, id).Length == 1) continue;   // already there: left exactly as it is
                 story ??= NewObject("StoryPoints", null);
@@ -149,8 +171,8 @@ static class StoryPointsSetup
             Undo.CollapseUndoOperations(undoGroup);
             undoGroup = -1;
             Debug.Log(created.Count > 0
-                ? $"[Story Points] Added {created.Count} chase point(s) at (0,0,0): {string.Join("; ", created)}. Place them (StoryPoints.md), Confirm Selected Story Points, then save Shicheng_NPC."
-                : "[Story Points] Chase points already exist; nothing changed.");
+                ? $"[Story Points] Added {created.Count} {kind.ToLowerInvariant()} point(s) at (0,0,0): {string.Join("; ", created)}. Place them (StoryPoints.md), Confirm Selected Story Points, then save Shicheng_NPC."
+                : $"[Story Points] {kind} points already exist; nothing changed.");
             Validate(scene);
 
             Transform NewObject(string name, Transform parent)
@@ -164,7 +186,7 @@ static class StoryPointsSetup
         catch (Exception error)
         {
             if (undoGroup >= 0) Undo.RevertAllDownToGroup(undoGroup);
-            Debug.LogWarning($"[Story Points] Add Chase Story Points stopped: {error.Message}");
+            Debug.LogWarning($"[Story Points] Add {kind} Story Points stopped: {error.Message}");
         }
         finally
         {
@@ -486,12 +508,12 @@ static class StoryPointsSetup
         }
 
         // D3-B: chase points (missing / unplaced / unconfirmed / off the NavMesh are warnings; the chase skips them).
-        foreach (var (group, id, purpose) in ChasePoints)
+        foreach (var (group, id, purpose) in ChasePoints.Concat(AnchorPoints))
         {
             var found = FindCandidates(all, id);
             if (found.Length != 1)
             {
-                Debug.LogWarning($"[Story Points] chase point '{id}' ({purpose}): expected one marker, found {found.Length}. Run {ChaseCommand}.");
+                Debug.LogWarning($"[Story Points] chase / anchor point '{id}' ({purpose}): expected one marker, found {found.Length}. Run {ChaseCommand} or {AnchorCommand}.");
                 continue;
             }
             var item = found[0];
@@ -505,6 +527,7 @@ static class StoryPointsSetup
             var state = item.GetComponent<StoryPointPlacement>();
             if (state == null || state.PointId != id || !state.Configured)
                 Debug.LogWarning($"[Story Points] chase point '{id}' placement is not confirmed (Confirm Selected Story Points).", item);
+            if (group != Navigation) continue;   // S6: player anchors are head positions, not NavMesh points
             if (!hasStart || !NavMesh.SamplePosition(item.position, out var destination, 0.5f, filter) ||
                 !NavMesh.CalculatePath(start.position, destination.position, filter, path) || path.status != NavMeshPathStatus.PathComplete)
                 Debug.LogWarning($"[Story Points] chase point '{id}' has no complete path from the NPC on the loaded farm NavMesh.", item);

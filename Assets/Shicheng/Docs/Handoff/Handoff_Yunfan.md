@@ -1,118 +1,106 @@
-# 给 Yunfan 的对接清单（室内）
+# 给 Yunfan 的对接清单 R2（室内）
 
-2026-11-22（F2b 修订）· Shicheng · 信号名**区分大小写**，一律 `GameEvents.Raise("…")`，无载荷（参数写在冒号后）。
+2026-11-25 · 只含本批**新增**任务。R1 已完成，不再要求。
+约定：信号 = `GameEvents.Raise("名字")`，区分大小写，只在动作**成功**时发；Play 后 Console 能看到 `[Event] <名字>`。
+回传：复制 Handoff_Return_Template.md，填好命名 **`Return_R2_Yunfan.md`**，放 `Docs/Handoff/`，然后通知 Shicheng。没做的写"未做 + 原因"，不确定的写"不确定"。
 
-## A. 先看这个
+## A. 新任务
 
-栗子靠室内信号推进 Day 1–2 的每一步和 Day 3 的睡眠 / 主线。**我们已经把自己的名字改成和你们现成的一致，你们不需要改任何已有信号**（见 C）。你们要做的只有：**① 床（P0）**；**② 少数新增信号（D）**；**③ 回答 C 里标"待你回答"的几个问题**。没做的步骤我现在靠调试面板手动模拟，**不做 = 剧情停在"等待"**。
-**P0** 主线必需 · **P1** 体验必需（缺了会卡顿 / 台词对不上，但不断）· **P2** 加分。发信规则：只在动作**成功**时发；"1"= 一次就够，"↻"= 每次都发。
+### a) 地窖活板门感应器（P0，必做，不得跳过）
+- **目的**：现在她**进不了地窖**（活板门没有感应器，她走到门前不会开）。这是阻断性问题。
+- **做法**：给 `Indoor_Root/House/Cellar/StairCover/CellarHatch` 挂一个 `NPCDoorSensor`（`_Shared/Scripts/NPCDoorSensor.cs`，和另外三扇门做法相同）：
+  1. `doorLeaf`：活板门本体（转动的那一块，轴心在合页上）。
+  2. `hingeAxis`：填**合页轴在活板门局部坐标里的方向**（水平轴，不是默认的 `(0,1,0)`；对着合页看 HingeJoint 的 Axis，换算到局部空间）。
+  3. `openAngle` 约 95–100，`range` 1.2（默认即可）。
+- **已知风险**：`NPCDoorSensor.AwayAngle` 是按"水平距离"选开门方向的。活板门合页是水平轴，向上翻和向下翻算出的水平距离几乎一样，方向可能选错，活板门可能翻进地板。**先挂上，Play 测一次：**
+  - 方向对：完成。
+  - 方向错（翻进地板 / 翻向反面）：不要自己改 `_Shared`。回传里写清"方向错，现象是……"。我们已备好补丁草案，需要 `_Shared` 的负责人同意后再改 `NPCDoorSensor.cs`：
+    ```csharp
+    // NPCDoorSensor.cs: new field; AwayAngle() returns the fixed swing when it is set.
+    [Tooltip("If non-zero, the leaf always swings toward this direction (leaf-parent space), ignoring the NPC side. Use for horizontal hinges such as hatches.")]
+    public Vector3 fixedOpenDirection = Vector3.zero;
+    ```
+- **回传要写**：是否挂上、`doorLeaf` 与 `hingeAxis` 填的值、Play 结果（开的方向、是否穿地板）。
+- **验收**：她走到活板门前能下到地窖；活板门开的方向正确、不穿进地板；`door_in` → 地窖地板 PathComplete。
+- **优先级**：P0
 
-## B. 床（P0：Day 3 的睡眠和跨天都靠它）
+### b) 书房三册书（P0）
+- **目的**：书房里藏着一个完整寓言，玩家夜里读到后半段会发现真相。**非主线必读，不替换原红书谜题，不设任何门槛。**
+- **做法**：三本可抓取的小书摆在书房。VR 里可读、可翻页（一页一段）。夜间书房要看得清（读书位置给一点灯光，或让字够亮）。文字如下：**中文为作者书面稿，英文为游戏版。文字仍是"候选"，若书页放不下，回传时告诉我，不要自己删改。**
 
-**让不让玩家睡全部由 Shicheng 判断，你只负责"点床就发信号"**：玩家**每次**点击 / 躺上床发 `player_in_bed:<n>`，起身发 `player_out_of_bed:<n>`（n = 当天剧情天数）。`GameEvents.Raise` 只有字符串，所以天数写在冒号后；我们会剥掉 `:<n>`，带不带天数等价。**去掉** Bed.cs 里的三个条件——"做完家务"（`choresDone`，:17、:24、:47）、"18–5 点"（`IsNight()`，:32–37、:49）、"只能睡一次"（`slept`，:17、:42、:53）；Toast 也不用了（我们会播玩家心声）。**`task_done:sleep_day1` 保留不动**（Day 1 照旧，我们不消费它，两个信号都收到也不会睡两次）。
+  **上册《小鹿的两只碗》**（P1–P3）
 
-```csharp
-public int storyDay = 1;                                   // Bed.cs:12 附近：我们的天数（Day 1 / 2 / 3 = 1 / 2 / 3）
-void OnGameEvent(string id)                                // Bed.cs:22：在原有 if 之外加一句
-{ if (id.StartsWith("day_tick:") && int.TryParse(id.Substring(9), out var n)) storyDay = n; }
-void TrySleep()                                            // Bed.cs:39：整个方法换成
-{ TutorialPopup.CompleteFor(this); GameEvents.Raise($"player_in_bed:{storyDay}"); }   // 每次点击都发，无任何条件
-```
-天数来源：我们每次越过 08:00 发 `day_tick:<n>`（n = 新的一天；Day 1 开局是 1，睡过第一晚后 `day_tick:2`，再睡后 `day_tick:3`）。你场景里若已有"当天计数"就直接用它。n 只用于日志，我们的判断不依赖它。
-- **Q5** 现在是"抓枕头"触发，没有"躺下 / 起身"状态。`player_out_of_bed:<n>` 你想怎么判定（松手？离开床？）。做不到也行：醒来时我们自己复位，只发 `player_in_bed` 就够。
+  - **P1 中文**：在一片飘着栗子香气的森林里，住着一只小鹿。她喜欢清晨的阳光、门前的野花，还有交朋友。森林里的小路弯弯曲曲，她总担心有谁第一次来时会迷路。于是，她在门口放了两只小碗：一只给自己，另一只留给可能到来的朋友。
+  - **P1 English**: In a forest that smelled of chestnuts lived a little deer. She loved the morning sunlight, the wildflowers by her door, and making friends. The forest paths twisted and turned, and she worried that a first-time visitor might get lost. So she kept two little bowls beside her door: one for herself, and one for whoever might come along.
 
-## C. 你们已经在发的名字 → 我们现在用的名字
+  - **P2 中文**：一天，小兔子来了。她蹦蹦跳跳，喜欢甜甜的胡萝卜。小鹿和她一起找最鲜嫩的叶子，晚上还留了一盏灯。等森林安静下来，小兔子便在柔软的草地上睡着了。小鹿轻轻收好了她用过的小碗。
+  - **P2 English**: One day, a rabbit arrived, hopping along in search of sweet carrots. The deer showed her where the tenderest leaves grew and left a little light burning after dark. When the forest grew quiet, the rabbit fell asleep in the soft grass. The deer gently put away the bowl her friend had used.
 
-TaskTracker 在每个任务**第一次**完成时发 `task_done:<id>`（TaskTracker.cs:59、:65）。旧名我们继续接受，你们**不用改**。
+  - **P3 中文**：后来，小刺猬来了。她有些怕生，总把自己缩成一个小球。小鹿每天给她讲故事，直到她愿意舒展开来。再后来，小刺猬也不再跑到林间的小路上玩了。小鹿把她喜欢的小石子留在了窗边。
+  - **P3 English**: Later came a hedgehog. She was shy and often curled herself into a little ball. The deer told her stories each day until she dared to uncurl. In time, the hedgehog stopped coming out to play on the forest path. The deer kept her favorite little pebble by the window.
 
-| 你们发的（文件:行号） | 我们现在用的 | 状态 |
-|---|---|---|
-| `task_done:sweep_dust`（Cleanable.cs:55；LivingRoom.prefab:14933 / 15396 / 38032） | `task_done:sweep_dust` | 已对齐 |
-| `task_done:clean_window`（Cleanable.cs:55；LivingRoom.prefab:279） | `task_done:clean_window` | 已对齐 |
-| `task_done:water_houseplant`（Plant.cs:39；:72490） | `task_done:water_houseplant` | 已对齐 |
-| `task_done:get_dressed`（GrabReport.cs:37；Bedroom.prefab:8655 WorkClothes） | `task_done:get_dressed` | 已对齐 |
-| `task_done:make_tea`（TeaCup.cs:37；Kitchen.prefab:51219，杯子倒满热水） | `task_done:make_tea` | 已对齐 |
-| `task_done:cook_soup`（SoupPot.cs:31；:91192，搅拌完成） | `task_done:cook_soup` | 已对齐 |
-| `task_done:light_fire`（Flammable.cs:29；LivingRoom.prefab:30665 Fire） | `task_done:light_fire` | 已对齐 |
-| `task_done:safe_opened`（Keypad.cs:53；Study.prefab:44798） | `task_done:safe_opened` | 已对齐 |
-| `task_done:restore_power`（KeyLock.cs:71）· `task_done:get_gate_key`（GateKeySpot.cs:55） | 同名 | 已对齐 |
-| `task_done:tune_radio`（Radio.cs:37，**换台**才发） | `radio_on`（收音机**开机**） | **待你回答 Q2** |
-| `task_done:light_candle`（Flammable.cs:29；两支 Wick :22821 / :37869 共用一个 id，只会发一次） | `candle_lit:<id>`（每支各一次） | **待你回答 Q4** |
-| `task_done:wash_dishes`（Cleanable.cs:55；DirtyPlate_Table :17785 / DirtyPlate_Counter :18227，两盘都洗净才发一次） | `washed:plate_1` / `washed:plate_2`（每盘各一次） | **待你回答 Q3** |
-| `task_done:bedroom_light`（LightSwitch.cs:30；Bedroom.prefab:6974，只一盏、只第一次） | `light_on:bedroom`（任一盏灯打开，↻） | **待你回答 Q10** |
-| `task_done:clue_mirror_note`（HandMirror.cs:92）· `task_done:clue_diary`（GrabReport.cs:37，Diary :92987）· `task_done:clue_tea_warning`（ViewpointReveal.cs:34，WallWriting :11644）· `anomaly:secret_opened`（SecretPanel.cs:47） | `clue:mirror_card` / `clue:red_book` / `clue:safe_note` | **待你回答 Q1** |
+  **中册《森林尽头的门》**（P4–P6）
 
-`task_done:sleep_day1`（Bed.cs:56）、`anomaly:*`、`task_done:read_list` / `read_map` / `kitchen_light` / `get_flashlight`、各 `*_day1` 汇总：我们不用，保留即可。
+  - **P4 中文**：再后来，一只狐狸顺着晚风走来。他喜欢远山，常常问森林外面是什么样子。小鹿告诉他每一条小路该怎么走，也记得他最爱听的歌。直到一个没有月亮的夜晚，森林里响起急促的脚步声。天亮以后，小路又安静了。
+  - **P4 English**: After that, a fox followed the evening wind into the woods. He loved distant mountains and often asked what lay beyond the trees. The deer knew every path and remembered the song he liked best. Then, on a moonless night, hurried footsteps echoed through the forest. By morning, the path had fallen silent again.
 
-**请回答：**
-- **Q1** 夜间调查顺序是：镜子读卡片 → 红书 → 八音盒弹出钥匙 → 保险箱 → 保险箱里的纸条。`clue_mirror_note` 是"镜子读卡片"吗？翻红书（SecretPanel）该算 `clue:red_book` 还是 `clue_diary`？`clue_tea_warning` 是什么？"三件事"纸条是哪个物体、怎么读到（目前没有该交互）？
-- **Q2** `radio_on` 能在**开机**（Radio.cs:23 `power.Pressed`）时发吗？
-- **Q3** `DirtyPlate_Table` / `DirtyPlate_Counter` 哪个是 plate_1？每盘洗净能各发一次吗？"盛菜上桌"（`served:dish`）是什么交互（现在 SoupPot 只到搅拌）？
-- **Q4** 两支蜡烛能各发一次吗？id 建议 `candle_1` / `candle_2`。
-- **Q10** 卧室有几盏灯？我们要"任一盏打开就发、可重复"的 `light_on:bedroom`；能行吗？
+  - **P5 中文**：后来呀，一只小白猫来了。她走过浓浓的雾，找到森林尽头的一扇旧门。门外吹来很远很远的风。小白猫站在那里想了许久，最后转身，沿着小路回到了小鹿身边。小鹿什么也没问，只是悄悄把第二只小碗洗得干干净净。
+  - **P5 English**: Then one day, a white cat arrived. She crossed the thick mist and found an old door at the edge of the forest. A wind from somewhere far away blew through it. The cat stood there a long while. At last, she turned back and followed the path to the little deer. The deer asked no questions. She simply washed the second bowl until it shone.
 
-## D. 需要你新增的信号（队友代码里现在没有）
+  - **P6 中文**：春去秋来，花开花落。小白猫的步子慢慢变轻，白色的毛发也渐渐失去了光泽。她最后安睡在开满鲜花的小山坡上。小鹿给她种下最喜欢的花。岁月在森林里走过了一圈又一圈，小鹿看起来却还是从前的模样。
+  - **P6 English**: Spring followed winter, and blossoms came and went. The white cat's steps grew slower, and her fur lost some of its shine. At last, she rested on a hill covered in flowers. The deer planted her favorite blooms there. Seasons passed through the forest again and again, yet the deer looked much as she always had.
 
-| 优 | 信号（复制即用） | 何时发 · 加在哪 · 次数 | 没做的后果 |
-|---|---|---|---|
-| P0 | `Raise("kettle_filled");` · `Raise("stove_on");` · `Raise("kettle_boiled");` | 水壶首次装满 Kettle.cs:46 · 1；炉灶点着 StoveBurner.cs:31 · ↻；首次烧开 Kettle.cs:62 · 1 | Day 1 泡茶卡住 |
-| P0 | `Raise("chopped:" + ingredientId);` → `chopped:carrot`、`chopped:tomato` | 每个食材被切开 Ingredient.cs:24 · ↻ | Day 2 卡在切菜 |
-| P0 | `Raise("served:dish");` | 菜盛好摆上餐桌（交互待定，Q3）· 1 | Day 2 卡在上桌 |
-| P0 | `Raise("washed:plate_1");` `plate_2` | 每个盘子洗净（Q3）· 各 1 | Day 2 卡在洗盘 |
-| P0 | `Raise("radio_on");` | 收音机开机（Q2）· ↻ | Day 2 卡在收音机 |
-| P0 | `Raise("clue:mirror_card");` `"clue:red_book"` `"clue:safe_note"` | 见 Q1 · 各 1 | Day 2 夜间调查卡住 |
-| P1 | `Raise("candle_lit:" + id);` | 每支蜡烛点燃（Q4）· 每支 1 | 她提醒两次后照常继续 |
-| P1 | **你订阅** `radio:switch` | 她说完 "Oh, not this one…" 后我们发，收音机切台 | 台词和声音对不上 |
-| P1 | 门感应器 | 见 G | 她穿门 / 卡在门前 |
-| P2 | `Raise("light_on:bedroom");`（Q10）· `Raise("item_found:hand_mirror");`（Cleanable.cs:50–53 扫出手镜）· `Raise("item_placed:hand_mirror@fireplace");`（需一个触发区）· `Raise("door_tamper:" + doorId);`（拉 / 推锁着的门，↻） | 各 1（door_tamper ↻） | 少几句回响；怀疑涨得慢 |
-| P2 | 日更新后可再发 | Day 3 委托"扫地 / 上桌"每天可再做一次：日更新后灰尘 / 盘子复位，完成时再发 `task_done:sweep_dust` / `served:dish`。TaskTracker 每个任务只发一次（:59）→ 需要 `TaskTracker.ResetTask(id)`（**Q11** 你愿意加吗） | 这两类委托只能完成一次 |
+  **下册《下一位朋友》**（P7–P9）
 
-## E. 日更新
+  - **P7 中文**：每天早晨，小鹿依旧擦亮两只小碗，坐在门前，望着那条弯弯曲曲的小路。她想，今天会有谁来呢？有时候，风把很久以前的歌送回来，她就轻轻跟着哼。
+  - **P7 English**: Each morning, the deer polished the two little bowls and sat by her door, looking down the winding path. Who might come today? Sometimes the wind carried an old song back through the trees, and she hummed along.
 
-我们每次越过 08:00 发一次 `day_tick:<n>`（n = 新的一天：睡过第一晚 = 2，第二晚 = 3；Day 1–2 只在玩家睡觉那次发，Day 3 起自然流逝 / 睡过去 / 死亡后 08:30 都发；Day 2 早上另有 `day_start:2`，用 `day_tick` 即可忽略它）。**你们代码里现在没有任何"每日重置"**（我搜了 `Yunfan/Scripts`：没有 day / reset 相关调用），要不要重置、重置什么由你决定。
+  - **P8 中文**：你瞧，多美丽的森林呀。来过这里的朋友，似乎都留下了点什么。小鹿总记得他们的喜好，也总记得为下一位朋友摆好碗。森林里的朋友来了一只又一只，却从来没有一只真正离开过。
+  - **P8 English**: What a beautiful forest it was. Every friend who came seemed to leave something behind. The deer remembered what each one loved, and she always set a bowl for the next visitor. Friends came to the forest, one after another. Yet somehow, not one of them had ever truly left.
 
-**方案 A（推荐）**：你自己订阅，收到后调用你自己的重置方法；用 `lastDay` 防重入（重复 / 乱序的 `day_tick` 安全）：
-```csharp
-int lastDay = 1;
-void OnEnable()  => GameEvents.OnEvent += OnEvent;
-void OnDisable() => GameEvents.OnEvent -= OnEvent;
-void OnEvent(string id) { if (id.StartsWith("day_tick:") && int.TryParse(id.Substring(9), out var n) && n > lastDay) { lastDay = n; ResetOrdinaryState(); } }
-```
-**方案 B（备选）**：你告诉我你的公开方法名，我加一个小适配器去调用——会引入对你类名的编译依赖，所以优先方案 A。
+  - **P9 中文**：嘘。你听，树叶又响了。小路那头，一只小羊正探出脑袋，好奇地望着那间亮着灯的小屋。
+  - **P9 English**: Shh. Listen. The leaves are rustling again. At the far end of the path, a little lamb peeks out from behind the trees, curious about the cottage with the light still on.
 
-| 该重置（你决定做不做） | **不能重置**（主线进度，死亡后也保留） |
-|---|---|
-| 普通灯关闭（`LightSwitch.Set` 是 private，LightSwitch.cs:23；要的话加个公开方法）· 门扇关回去 · 服装恢复（Q6）· 可重复委托用的灰尘 / 盘子（Cleanable.cs:45 `Done`、静态 `left` :18）· 植物浇水（Plant.cs:23 `watered`） | 保险丝是否已装与供电（KeyLock.cs:27 `inserted`/`open` 及 `switchOn`/`switchOff`，Cellar.prefab:5549 FuseSlot）· 正门钥匙（GateKeySpot.cs:16 `placed`/`found`）· 门锁（解锁永久保留，D-07）· 保险箱 / 暗板 / 线索进度（Keypad.cs:22、SecretPanel.cs:19、Reveal.cs:24） |
+- **信号**：`book_read:up` / `book_read:mid` / `book_read:down`，翻到该册最后一页时各发一次（可重复）。只记录，不设门槛。
+- **验收**：三册各看到一条 `[Event]`；不读书时红书谜题和主线完全不受影响。
+- **优先级**：P0
 
-- **Q6** "服装恢复"指什么？WorkClothes 现在抓起即消失（`consume`，GrabReport.cs:13）。
+### c) 客厅挂钟显示游戏时钟（P0）
+- **目的**：墙上挂钟要和手环、天空一致。
+- **做法**：读 Main 场景的 `GameClock`（`_Shared/Scripts/GameClock.cs`），**不要另起计时器**，也不要用设备真实时间。Day 1–2 的固定节点跳时、自由时间流动、睡眠跳时后，钟面都要立刻对上。
+- **信号**：无。
+- **验收**：用 Story Signal Panel 的"跳到 17:59 / 04:59"之类按钮跳时，钟面同步。
+- **疑问**：我们把"挂钟"理解为**显示游戏时钟**。若你理解为真实时间，请在回传里写明，先不要做。
+- **优先级**：P0
 
-## F. 道具 prefab
+### d) 书房暗门可走（P0）
+- **目的**：栗子要能走进暗门（深夜剧情）。现在门处的导航网格被切掉了。
+- **做法**：找到覆盖暗门处的 `NavMeshModifier`（Level mesh 那一层，Area = Not Walkable），去掉或缩小，让暗门洞口和门后可走；必要时重烘 `House_NavMesh.asset`。**具体组件由你核实。** `SecretDoor` 暂不挂 `NPCDoorSensor`，我们按"门已开"处理。
+- **验收**：从 `door_in` 到暗门内侧 PathComplete。回传里写**实际做法**（改了哪个组件、是否重烘）和**门内外两侧的点位名**。
+- **优先级**：P0
 
-按**名字含关键词**识别（大小写不敏感，查物体及上 3 层父物体名），关键词不复用、不放进父物体名。已核对 ✅：
+### e) 午餐位置确认（P0）
+- **目的**：Day 2 午餐要把玩家定点到座位，我们摆 `PlayerAnchor_Lunch`、`PlayerAnchor_Fireside`。
+- **做法**：
+  1. 餐垫（`Kitchen/PlaceMat`）放在**玩家座位面前**。
+  2. 回传**餐桌对面座位**（栗子坐的位置）和**玩家座位**的场景路径与世界坐标；确认椅子 / 空位够坐。
+  3. 回传**壁炉旁沙发座位**的位置（世界坐标 + 朝向壁炉）。
+- **验收**：回传里有三处路径 / 坐标；餐垫在玩家面前、手够得着。
+- **优先级**：P0
 
-| itemId | 名字含 | 现状 | 用在哪 |
-|---|---|---|---|
-| `tea_cup` | `TeaCup` | ✅ Kitchen/TeaCup | Day 1 递茶；**Day 3 危险茶同一个杯子** |
-| `kettle` · `hand_mirror` · `study_key` | `Kettle` · `HandMirror` · `StudyKey` | ✅ | Day 1 拿水壶 · Day 3 起拿着可疑 · Day 2 书房钥匙 |
-| `fuse`（别用 FuseBox / FuseSlot）· `gate_key` | `Fuse` · `GateKey` | ✅ Study/Fuse · Cellar/GateKey、GateKey_StandIn | 拿着算可疑 |
+### f) 书房留声机（P1，可选）
+- **做法**：放一个本地 `AudioSource`（3D，带门遮挡：门关时变闷）。播放 clip 由我们提供，先留空槽。订阅 `study_gramophone:play` / `study_gramophone:stop`（你不用发），收到后开始 / 停止播放。
+- **验收**：Console 手动 Raise 两个信号，能放 / 停；关门时听感变闷。
+- **优先级**：P1
 
-根物体挂 `XRGrabInteractable` + `Rigidbody`（栗子拿杯子时会临时设 kinematic、关碰撞体和抓取，放手恢复）；不用 Joint，别每帧强设杯子位置。**场景里只放一个 `TeaCup`**，普通茶和 Day 3 共用。新增 / 改名后把路径写进回传文档。
-- **Q7** Day 3 她端出去的杯子要显示为满的，而 `fullVisual` 现在只在倒满水后才亮。能给 TeaCup 加个公开方法（如 `SetFull(bool)`）吗？
+### g) 书房敲门（P1）
+- **做法**：玩家敲击书房门（碰撞速度够大即可，参数你定）时播敲门音效并发信号。**只在游戏时间 16:00–18:00 内发信号**（读 `GameClock`），其余时间只播音效。
+- **信号**：`knock:study`（每次有效敲击一条，可重复）。
+- **验收**：16:00–18:00 内敲门有 `[Event] knock:study`；其他时段没有。
+- **优先级**：P1
 
-## G. 场景改动
+## B. R1 遗留（≤ 5 条）
 
-**1. 她会走过的门挂 `NPCDoorSensor`**（`_Shared/Scripts/NPCDoorSensor.cs`；现在场景和 prefab 里一个都没有）。候选：`FrontDoor`（House.prefab:4911）、`BedroomDoor`（Bedroom.prefab:11051）、`StudyDoor`（Study.prefab:46912）、`SecretDoor`（Study.prefab:44852）、地窖活板门。选会转的门板（**枢轴在合页**）→ Add Component → `doorLeaf` 填门板 → `hingeAxis` 填合页轴（普通门 `(0,1,0)`）→ `openAngle` 95、`range` 1.2 默认可用 → **门洞不要加 NavMeshObstacle / Carve**。效果：她走近自动朝远离她的一侧开、离开约 1 s 后关；玩家抓着的门她不碰。
-- **Q8** `StudyDoor` 上锁时她要不要能开（不影响玩家那把锁）？
+1. **`LightSwitch.TurnOffAll()`**（P2）：一次关掉所有普通灯，供"断电 / 就寝"演出。公开静态方法即可，不发信号。
 
-**2. 地窖活板门（CellarHatch，向上翻开）：** 水平合页轴 `(0,0,-1)`（Cellar.prefab:1335）→ `hingeAxis` 填它；Sensor 只比"水平距离"选方向（NPCDoorSensor.cs:225–239），横向合页时可能翻进地板，请实测——不对就要给 Sensor 加"固定开启方向"（`_Shared` 对我们只读，**需要你同意**或你来改）；Sensor 动画期间会把刚体设 kinematic（:261–265、:282），请测放手后不抖不弹；**NavMesh**：楼梯可走、洞口不 Carve、地面 ↔ 楼梯 ↔ 地窖地板要连通。她会走到 `basement_entrance`，再到 `ending_b_kuri_wait`（地窖里的点由我摆，请告诉我哪些位置能走）。
-- **Q9** 地窖 NavMesh（House_NavMesh.asset）烘到楼梯和地窖地板了吗？
-
-**3. 灯光 / 保险丝**：我们等 `task_done:restore_power`（已对上），不需要另发 `fuse_installed`。请确认：断电时玩家能否提前拿到正门钥匙（GateKeySpot 与供电无关）？
-
-## H. 测试方法
-
-Play 后每个信号都会在 Console 打 `[Event] <信号名>`，看名字对不对即可；完整 Main 场景里还可开 **FarmSide → Debug → Story Signal Panel → 日志 Log**：来源 `scene` = 你们的代码发的，`panel` = 我手动模拟的。床：点枕头应看到 `[Event] player_in_bed:<n>`，**每次点击都出现**。
-
-## I. 完成后请留给我们的回传文档
-
-做完后复制 [Handoff_Return_Template.md](Handoff_Return_Template.md)，填好，命名 **`Return_Yunfan.md`**，放在 `Docs/Handoff/`，然后通知我。重点：实际发出的信号（文件:行号、一次还是可重复）、改动清单、道具 prefab 路径、场景对象路径、地窖活板门自测结果、**床：每次点击是否都发信号、带的天数值**、日更新、对 Q1–Q11 的回答。
+（R1 的其余项——床、日更新、NavMesh、信号名——回传已完成，不再列。）

@@ -14,7 +14,9 @@ using UnityEngine;
 ///   V0.2 B04 (Kuri is left-handed; the clips are left-hand versions): "Reaching Out" -> ReachOut (once, HOLDS ITS LAST FRAME:
 ///   no exit time; it ends only when she walks: IsMoving -> Idle, or by script / NpcActor.EndHoldOut),
 ///   "Drinking" -> Drinking (once, exit time -> Idle, IsMoving -> Idle).
-///   Triggers: Sit, Lie, Stab, Cry, Stand, ReachOut, Drink. DSL: "anim reachout", "anim drink", "anim stab", "anim cry", "pose sit".
+///   S5: "Waving" -> WaveLeft (once, the right-hand wave with the state's Mirror ticked: the farm's Kuri is left-handed; the
+///   motion of a state named "Wave" is copied when there is one). Trigger WaveLeft, DSL "anim waveleft". Build = only adds it.
+///   Triggers: Sit, Lie, Stab, Cry, Stand, ReachOut, Drink, WaveLeft. DSL: "anim reachout", "anim drink", "anim stab", "anim cry", "pose sit".
 ///   Any State --Sit--> Sit, --Lie--> Lie, --Stab--> Stab, --Cry--> Crying, --ReachOut--> ReachOut, --Drink--> Drinking
 ///   (no transition to self); Sit / Lie / Crying --Stand--> Idle; Stab --exit time--> Idle.
 /// NpcActor drives Sit / Lie / Stand through "pose"; "anim stab" / "anim cry" fire Stab / Cry (P3 uses them).
@@ -32,6 +34,10 @@ public static class NPCPoseSetup
         public bool Loop, ExitByStand;
         /// <summary>V0.2 B04: also leave to Idle as soon as she walks (IsMoving); without exit time a non-loop clip holds its last frame.</summary>
         public bool ExitOnMove, HoldLastFrame;
+        /// <summary>S5: tick the state's Mirror box (a right-hand clip becomes the left-hand version).</summary>
+        public bool Mirror;
+        /// <summary>S5: take the motion of this state instead of the clip when the controller already has it.</summary>
+        public string CopyState;
         public float EnterDuration;
     }
 
@@ -43,6 +49,7 @@ public static class NPCPoseSetup
         new PoseDef { State = "Crying", ClipName = "Crying", Trigger = "Cry", Loop = true, ExitByStand = true, EnterDuration = 0.3f },
         new PoseDef { State = "ReachOut", ClipName = "Reaching Out", Trigger = "ReachOut", Loop = false, ExitByStand = false, ExitOnMove = true, HoldLastFrame = true, EnterDuration = 0.25f },
         new PoseDef { State = "Drinking", ClipName = "Drinking", Trigger = "Drink", Loop = false, ExitByStand = false, ExitOnMove = true, EnterDuration = 0.25f },
+        new PoseDef { State = "WaveLeft", ClipName = "Waving", Trigger = "WaveLeft", Loop = false, ExitByStand = false, ExitOnMove = true, EnterDuration = 0.25f, Mirror = true, CopyState = "Wave" },
     };
 
     internal const string StandTrigger = "Stand";
@@ -118,7 +125,9 @@ public static class NPCPoseSetup
             }
             y += 70f;
             if (undo) Undo.RegisterCompleteObjectUndo(state, "Configure Pose State");
-            state.motion = clip;
+            var copied = def.CopyState != null ? State(def.CopyState) : null;
+            state.motion = copied != null && copied.motion != null ? copied.motion : clip;
+            if (def.Mirror) state.mirror = true;
             state.writeDefaultValues = idle.writeDefaultValues;
 
             // Idempotent: drop Any State transitions into this state and the state's own transitions, then rebuild.

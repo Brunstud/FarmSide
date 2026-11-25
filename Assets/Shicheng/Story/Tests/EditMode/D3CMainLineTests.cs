@@ -294,7 +294,7 @@ namespace FarmSide.Story.Tests
             for (int tier = 0; tier < 3; tier++)
                 Assert.GreaterOrEqual(Enumerable.Range(1, 3).Count(n => lib.Lines.Contains(ChaseShoutRules.LineId(tier, n))), 2, "tier " + tier);
             Assert.IsTrue(voiced.Any(l => l.Text.Contains("You look tired, Sunshine. I made you some tea.")));
-            Assert.IsTrue(voiced.Any(l => l.Text.Contains("Hmm? Not sweet enough? Let me add some sugar~")));
+            Assert.IsTrue(voiced.Any(l => l.Text.Contains("Oh! I forgot the honey. Just a moment, Sunshine~")));
             Assert.IsTrue(voiced.Any(l => l.Text.Contains("Please… it's dangerous out there. Don't go.")));
         }
 

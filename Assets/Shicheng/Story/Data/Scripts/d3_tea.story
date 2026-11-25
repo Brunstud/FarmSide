@@ -1,17 +1,19 @@
-# d3_tea.story — Day 3 danger tea (D-11/12, Docs/D3/Decisions.md). Batch D3-C, V0.2 B04 / B07.
+# d3_tea.story — Day 3 danger tea (D-11/12, Docs/D3/Decisions.md). Batch D3-C, V0.2 B04 / B07, V03-R.
 # Trigger: A's control_max (Control reaches 100). MainLineCoordinator decides whether it counts (ignored when ending B is done,
 # when a tea / chase is already running, or in the Chase 1 loop), blocks the normal bed at once (SleepBlocked), waits for her to
 # wake up if she is asleep (never wakes her), interrupts her routine activity, then starts d3_tea_run by id.
 # Kuri is left-handed (V0.2 B04): "hold" without hand= uses her left hand (NpcHands.Dominant), the cup and the knife too.
 # Flow: stove (make tea ~6 s, label "Making tea...", cup in the left hand) -> seek the player -> "anim reachout" (Reaching Out,
-# plays once and holds its last frame) -> tea:offer: the 10 s offer timer starts (real seconds, owned by TeaFlow, never restarted
-# by the player's movement) and she follows the player (whenever she stands still again the coordinator holds the arm out again).
+# plays once and holds its last frame) -> she says the invitation line with the arm out -> tea:offer: the 10 s offer timer starts
+# (V03-R: only AFTER the line is finished; real seconds, owned by TeaFlow, never restarted by the player's movement or turning)
+# and she follows the player (whenever she stands still again the coordinator holds the arm out again).
 #   * the player clicks Kuri or the cup (click = drink, DangerousTeaCup) = tea:accepted: the coordinator stops this task, the cup
 #     shrinks away (0.8 s, arm still held out), then drank:tea -> DeathCoordinator.Die(Tea) (A: eyes close, 08:30, bed side).
 #     Debug panel: "Accept Tea" (tea:accepted) or npc:click.
-#   * 10 s without taking it: tea:expired (the panel's "Tea Expire" is settled the same way, once). Sugar line, the cup is set
-#     down where she stands (it stays there, an ordinary cup again), knife from knife_rack, fierce face, then
-#     chase start cause=Tea from=marked (marked = where the player was when the 10 s ran out). Caught = Die(Tea), no forced feeding.
+#   * 10 s without taking it: tea:expired (the panel's "Tea Expire" is settled the same way, once). The honey line (no honey
+#     interaction: it is only her excuse), the cup is set down where she stands (it stays there, an ordinary cup again), knife
+#     from knife_rack, fierce face, then chase start cause=Tea from=marked (marked = where the player was when the 10 s ran out).
+#     Caught = Die(Tea), no forced feeding.
 # Parameters: brew time = "act make_tea 6" below; offer time = TeaFlow.OfferSeconds (10 s); chase numbers = NpcStatsConfig > Chase.
 # Items: tea_cup = the one scene cup ("TeaCup", the same item as the Day 1 tea; MainLineCoordinator adds DangerousTeaCup to it);
 #        knife = ItemCatalog entry (prefab filled in by FarmSide/Tools/Build/Story/Add Day 3 Props if empty).
@@ -21,7 +23,7 @@
 var d3.tea_expired false
 
 line L_d3_tea_offer "[joy]You look tired, Sunshine. I made you some tea." tone="sweet, soft"   # 你看起来累了，Sunshine。我给你泡了杯茶。
-line L_d3_tea_sugar "[fun]Hmm? Not sweet enough? Let me add some sugar~" tone="playful, sweet"   # 嗯？不够甜吗？我再给你加点糖~
+line L_d3_tea_sugar "[fun]Oh! I forgot the honey. Just a moment, Sunshine~" tone="quick natural realization, smiling reassurance; after the line she goes silent and serious"   # 噢！我忘记加蜂蜜了。等我一下，Sunshine~（V03 S01；只是借口，不加蜂蜜交互；id 沿用 sugar）
 
 task d3_tea_run priority=story cooldown=2 when d3.manual
   set d3.tea_expired false
@@ -33,8 +35,9 @@ task d3_tea_run priority=story cooldown=2 when d3.manual
   face player
   look player
   anim reachout
-  emit tea:offer
+  # V03-R: the invitation is said with the arm out; the offer timer (tea:offer) starts when she has finished speaking
   say L_d3_tea_offer
+  emit tea:offer
   follow on
   wait_signal tea:accepted|tea:expired
   follow off

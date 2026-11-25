@@ -561,12 +561,13 @@ namespace FarmSide.Story.Tests
             StringAssert.Contains("seen.served.dish", lunch);
             foreach (var old in new[] { "pot_added", "stirred", "served.plate", "stove_on" })
                 StringAssert.DoesNotContain(old, lunch);
-            Assert.IsFalse(lib.Find("d2_lunch").Steps.OfType<WaitSignalStep>().Any(), "no wait_signal stove_on");
+            // S6: the only wait_signal left is the VR anchor answer (anchor:ready:lunch)
+            Assert.IsFalse(lib.Find("d2_lunch").Steps.OfType<WaitSignalStep>().Any(w => !w.Pattern.StartsWith("anchor:ready:")), "no wait_signal stove_on");
             Assert.IsTrue(lib.Find("d2_lunch").Steps.OfType<ClockStep>().Any(c => c.Mode == ClockStep.Kind.Jump && c.Hour == 12f), "D3-A: lunch ends at 12:00");
 
             var fire = lib.Find("d2_fireside").Steps.OfType<IfStep>().Select(i => i.Condition.ToString()).ToList();
-            CollectionAssert.Contains(fire, "seen.task_done.harvest");
-            Assert.IsFalse(fire.Any(c => c.Contains("harvested")));
+            // S5 (V0.2): the fireside no longer lists the chores of the two days.
+            Assert.IsFalse(fire.Any(c => c.Contains("harvest")));
         }
 
         // ------------------------------------------------------------------ through the director

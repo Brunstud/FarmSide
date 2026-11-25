@@ -16,6 +16,9 @@
 # afternoon free-time block 14:30 -> 17:30 (free_time; D3-A: the one flow speed, NpcStatsConfig freeClockMinPerSec =
 # 3 game minutes per real second, about 1 real minute) follows the field lesson. Optional tasks get a one-line echo later
 # (if seen.* / did.*).
+# S5 (V0.2, Docs/Design/V02_Diff.md): she does not call the player Sunshine before the graves (G04 is the first time); "sunshine" is an
+# ordinary word until then. The stargazing talk is cut to the song: wait_until song.time >= <seconds> (read-only key, StargazeSongClock:
+# the playback time of the stargazing cue's clip since stargaze:start; no clip = the frame time).
 # D3-A: the stargazing clock flows at the same speed (clock flow until=3, no speed of its own) from the moment the
 # talk starts until she has finished; it stops at 03:00 at the latest (past midnight is fine; later it gets light), the talk goes on. At the
 # good night the clock jumps to 23:30 only when it is still earlier. The walk home goes stargazing_kuri ->
@@ -28,6 +31,7 @@ var d1.dressed false
 var d1.light_first false
 var d1.chores_started false
 var d1.mirror_done false
+var d1.mirror_thanked false
 var d1.chores_done false
 var d1.tasklist_mentioned false
 var d1.walk_done false
@@ -44,15 +48,16 @@ var did.found_d1 false
 
 # ---------------------------------------------------------------- shared lines (else= / chat= / catchup=)
 
-line L_d1_lead_wait "[fun]Over here, Sunshine! Take your time~" tone="cheerful, calling softly"   # 这边哦，Sunshine！慢慢来~
+line L_d1_lead_wait "[fun]Over here! Take your time~" tone="cheerful, calling softly"   # 这边哦！慢慢来~
 line L_d1_lead_back "[joy]There you are! Let's go together." tone="relieved, warm"   # 你在这儿呀！我们一起走吧。
-line L_d1_chat_weather "[joy]Isn't the weather lovely today?" tone="light, chatty"   # 今天天气是不是很好？
 line L_d1_chat_step "[fun]Watch your step! The path gets a little bumpy here." tone="playful, caring"   # 小心脚下！这段路有点不平。
 line L_d1_chat_lambs "[shy]The lambs were born this spring. You'll love them." tone="fond, a little proud"   # 小羊们是今年春天出生的。你会喜欢它们的。
 
 # ---------------------------------------------------------------- D1-01 醒来 08:30
 
 task intro_wake once when !d1.wake
+  # P1: music box on waking up (StoryBgmController cue wake_box; later mornings / a death wake use player_awake)
+  emit wake:start
   clock jump 8.5 0
   # 开场前把她瞬移到 bedroom_door 门外（只在她和门口都不在玩家视野里时；5 秒后还看得到就改成走过去），再走进房间
   warp bedroom_door
@@ -61,15 +66,13 @@ task intro_wake once when !d1.wake
   goto bed_side
   face player
   look player
-  say L_d1_wake_morning "[joy][wave]Good morning, Sunshine!" tone="warm, cheerful"   # 早上好呀，Sunshine！
+  # B01 = L_d1_wake_oh + this one (no name yet)
+  say L_d1_wake_morning "[joy]Good morning!" tone="pleased, warm, lightly surprised"   # 早上好！
   wait 1
-  say L_d1_wake_blank "[think]Don't remember much? That's alright." tone="gentle, reassuring"   # 想不起来太多？没关系的。
-  say L_d1_wake_name "[shy]I'll call you Sunshine — is that okay?" tone="soft, a little shy"   # 我就叫你 Sunshine 吧——可以吗？
-  think P_d1_wake_name "…Sunshine. Okay."   # 玩家回应（无语音）：……Sunshine。好的。 tone: quiet, a little dazed, agreeable
-  # 不等回答。她看一眼玩家的手表，0.5 秒后笑着移开目光（待 B2：手表挂点）
+  # 她看一眼玩家的手表，0.5 秒后笑着移开目光（待 B2：手表挂点）
   anim glance_watch
   wait 0.5
-  say L_d1_wake_intro "[joy]I'm Kuri. This is my farm. You're safe here." tone="warm, calm"   # 我是栗子。这是我的农场。你在这里很安全。
+  say L_d1_wake_intro "[joy]I'm Kuri. This is my farm." tone="simple, proud, friendly, unforced"   # 我是栗子。这是我的农场。
   set d1.wake true
   reward affection 2
 end
@@ -82,7 +85,7 @@ line L_d1_dress_nudge_wardrobe "[fun]Your work clothes are waiting in the wardro
 
 task d1_dress once when d1.wake and !d1.dressed
   face player
-  say L_d1_dress_light "[think]It's still dim in here… maybe turn on a light?" tone="light, conversational"   # 这里还有点暗……要不要开个灯？
+  say L_d1_dress_light "[think]It's a little dim in here. Feel free to turn on a light." tone="optional helpful observation, no imposed task"   # 这里有点暗。想开灯的话就开吧。
   say L_d1_dress_clothes "[joy]And your work clothes are in the wardrobe. Want to change? We've got a fun day ahead!" tone="bright, inviting"   # 你的工作服在衣柜里。要换上吗？今天会很好玩的！
   # G：seen = 她开口前玩家已经开灯 / 换好衣服也算（Yunfan 的家务没有按天加锁）；已换好就直接夸
   wait_signal light_on:bedroom|task_done:get_dressed seen timeout=45 else=L_d1_dress_nudge nudges=2
@@ -140,7 +143,6 @@ task d1_chores once when d1.dressed and !d1.chores_done
   # R1：浇植物可选。她顺口提一句，等 20 秒；浇了就夸，没浇也直接收尾（不提醒、不卡关）。已经浇过 = 直接夸，不再提
   teach intro=L_d1_plants_hint wait=task_done:water_houseplant praise=L_d1_plants_good timeout=20 nudges=0
   say L_d1_plants_talk "[think]I talk to them sometimes. They never talk back… but they never leave either." tone="musing, half-joking, the last part quiet and slow"   # 我有时候会跟它们说话。它们从来不回答……但它们也从来不会离开。（I-A：合并 plants_leave）
-  think P_d1_plants_reply "I'll talk to them too."   # 玩家回应（无语音）：我也会跟它们说话。 tone: warm, gentle
   # 说完马上笑
   say L_d1_chores_done "[joy]Hehe. The field's waiting for us!" tone="bright, quickly cheerful again"   # 嘿嘿。田里在等我们啦！
   # R2-P1 任务列表：她顺口提一下门边板子上的日常小事清单（Day 3 起任务板的同一个 prefab 的入口；板子、任务内容和奖励等 Day 3 设计后补）。
@@ -148,8 +150,9 @@ task d1_chores once when d1.dressed and !d1.chores_done
   goto task_board_kuri optional
   face player
   look player
-  say L_d1_list_board "[shy]Oh, and I keep a little list on the board by the door — collecting some wood, mining a few rocks, and watering the plant in the living room." tone="light, a little shy, matter-of-fact"   # 噢，还有，我在门边的板子上列了一份小清单——收集点木头、挖几块石头、给客厅的盆栽浇水。（K-B：与板子 Day 1 的三条名称一致）
-  say L_d1_list_help "[joy]If you ever have some free time, you could help with one or two. Only if you feel like it~" tone="warm, gentle, no pressure at all"   # 如果你哪天有空，可以帮忙做一两件。想做的时候再做就好~
+  # B04 / B05：具体内容由任务板自己显示
+  say L_d1_list_board "[shy]I keep a little list on the board by the door. Just a few things that help around the farm." tone="gentle, practical introduction, not a full inventory readout"   # 门边的板子上有我列的一张小清单。都是些对农场有帮助的小事。
+  say L_d1_list_help "[joy]If you find time to help with one or two, I'd really appreciate it." tone="grateful and inviting, no guilt"   # 如果你有空帮我做上一两件，我真的会很感激。
   set d1.tasklist_mentioned true
   look none
   reward affection 4
@@ -163,18 +166,27 @@ task d1_hand_mirror priority=reaction interrupt=story once when d1.chores_starte
   approach player 1.5 run
   face player
   look player
-  say L_d1_mirror_found "[surprised]My mirror! I've been looking everywhere for it! Thank you, Sunshine!" tone="delighted, breathless"   # 我的镜子！我到处都找不到它！谢谢你，Sunshine！
-  if seen.item_placed.hand_mirror.fireplace
-    say L_d1_mirror_there "[joy]And there it is on the mantel already. Thank you." tone="warm, pleased, a little touched"   # 它已经在壁炉台上了。谢谢你。
-  else
+  say L_d1_mirror_found "[surprised]My mirror! You found it! Oh, thank you!" tone="real sudden excitement, quick joyful breath"   # 我的镜子！你找到了！噢，太谢谢你啦！
+  if !seen.item_placed.hand_mirror.fireplace
     say L_d1_mirror_place "[joy]Could you put it on the fireplace for now? We'll find it a proper home later." tone="sweet, asking a small favour"   # 能先把它放在壁炉上吗？之后我们再给它找个合适的地方。
-    wait_until seen.item_placed.hand_mirror.fireplace timeout=40
-    if !seen.item_placed.hand_mirror.fireplace
-      say L_d1_mirror_later "[fun]I'll do it later." tone="easygoing, light"   # 我待会儿再放吧。
-    end
   end
   reward affection 3
   set d1.mirror_done true
+end
+
+# S5 (B07): the mirror is on the mantel: thanked on its own, whenever it was put there (right away, later that day, the next morning).
+# Not during the tea / graves / stars / lunch / fireside; put there later than that = d2_fireside says it at the start.
+task d1_mirror_thanks priority=reaction interrupt=story once when d1.mirror_done and !d1.mirror_thanked and seen.item_placed.hand_mirror.fireplace and (!d1.afternoon_done or (d2.wake and !d2.harvest_done))
+  approach player 2.5
+  face player
+  look fireplace
+  say L_d1_mirror_there "[joy]There it is, right on the mantel. Thank you so much!" tone="tender gratitude, a small touched pause after mantel"   # 你已经把它放在壁炉台上啦。真的太谢谢你了！
+  look player
+  set d1.mirror_thanked true
+  # B08: a nudge towards the card, only while the cleaning is still going on and the card is not solved yet
+  if !d1.chores_done and !seen.clue.mirror_card
+    think P_d1_mirror_card "The writing on that card looks a little odd… I should finish cleaning first."   # 玩家心声（无语音）：那张卡上的字有点奇怪……不过还是先把打扫做完吧。
+  end
 end
 
 # ---------------------------------------------------------------- D1-04 领路去田里 12:30（故意走错到羊圈）
@@ -187,7 +199,10 @@ task d1_walk once when d1.chores_done and !d1.walk_done
   lead sheep_fence chat=L_d1_chat_ else=L_d1_lead_wait catchup=L_d1_lead_back
   # sheep_fence 的蓝轴面向小羊
   goto sheep_fence
-  say L_d1_sheep "[joy]And these are my sheep!" tone="proud, affectionate"   # 这些是我的小羊！
+  # S5 (B11): Zijian's objects Sheep_Clover / Sheep_Mallow; not there yet = only the line
+  look obj:Sheep_Clover
+  say L_d1_sheep "[joy]And these are Clover and Mallow!" tone="burst of fond recognition, like greeting pets"   # 这两只是 Clover 和 Mallow！
+  look obj:Sheep_Mallow
   say L_d1_sheep_cute "[joy]The sheep are so cute!" tone="delighted, affectionate, a little giddy"   # 小羊好可爱！
   wait 1.5
   face player
@@ -209,20 +224,25 @@ line L_d1_till "[joy]The hoe's right next to the seed table. Want to try tilling
 line L_d1_till_good "[joy]Look at that, nice and soft!" tone="pleased"   # 你看，松松软软的！
 line L_d1_sow "[joy]Seeds are on the seed table — carrots and tomatoes. Let's plant both! I love both." tone="excited, fond"   # 种子在种子台上——胡萝卜和番茄。两样都种吧！我两样都喜欢。（喜好伏笔 1）
 line L_d1_fert "[fun]The fertilizer's on the other side. A little goes a long way!" tone="light, cheerful"   # 肥料在另一边。一点点就很管用！
+line L_d1_fert_sun "[fun]A little fertilizer helps them grow strong. And a good bit of sunshine, of course." tone="teaching, smiling, matter-of-fact; sunshine stressed naturally, no wink"   # 一点肥料能让它们长得更茁壮。当然啦，还得有充足的阳光。（B10）
 line L_d1_water "[fun]The watering can's by the seed table too. Just toss it onto the soil — that counts!" tone="playful, matter-of-fact"   # 水壶也在种子台旁边。往土里一泼就行——那就算浇过啦！（第四面墙暗示）
 
 task d1_field once when d1.walk_done and !d1.field_done
   clock jump 13
   goto farm_field
+  # V03-B: B03 farm-work music starts (StoryBgmController cue farm_work; it ends with this task or when the field goes quiet)
+  emit farm_work:start
   face player
   look player
+  # B09: "sunshine" as an ordinary word, long before it is a name
+  say L_d1_field_sun "[joy]Isn't the sunshine lovely today? The vegetables always look happier in it." tone="sunny casual delight, not a wink about a name"   # 今天阳光真好呀。蔬菜晒着太阳，看着都更精神了。
   # G：顺序 翻地 → 播种 → 施肥 → 浇水（Zijian：施过肥的作物一夜成熟，只浇水要两晚；肥要施在种了的地块上）。
   # K-B: each step is a "teach": already done (seen.* latch) = no intro, no nudge, just the praise; several in a row = one short line.
   # 没做到就提醒两次后照常继续（Day 2 收获有兜底）；播种一步不放弃（must），两种作物任选一种就算。
   teach intro=L_d1_till nudge=L_d1_till_nudge wait=tilled:plot_* praise=L_d1_till_good timeout=45 nudges=2 all=L_d1_all_done_2
   # R1：种一种就算完成（sowed:<plotId>:<crop> 也会记成 seen.sowed.<crop>）；两种都种了记 did.sow_both（D2-03 回响）
   teach intro=L_d1_sow nudge=L_d1_sow_nudge wait=sowed:plot_*:* timeout=60 nudges=2 must all=L_d1_all_done_2
-  teach intro=L_d1_fert nudge=L_d1_fert_nudge wait=fertilized:plot_* timeout=45 nudges=2 all=L_d1_all_done_2
+  teach intro=L_d1_fert nudge=L_d1_fert_nudge wait=fertilized:plot_* praise=L_d1_fert_sun timeout=45 nudges=2 all=L_d1_all_done_2
   teach intro=L_d1_water nudge=L_d1_water_nudge wait=watered:plot_* timeout=45 nudges=2 all=L_d1_all_done_2
   face player
   say L_d1_field_done "[joy]Look! We did it. They'll be ready by tomorrow." tone="proud, beaming"   # 你看！我们做到了。明天就能收获啦。
@@ -240,7 +260,8 @@ end
 task d1_afternoon once when d1.field_done and !d1.afternoon_done
   face player
   look player
-  say L_d1_free_intro "[joy]That's the main work done! I'm going to look after the sheep for a while. Have a wander — and if you get bored, come find me~" tone="light, content, easygoing"   # 主要的活儿都干完啦！我去照顾一会儿小羊。你随便逛逛——无聊了就来找我~
+  say L_d1_free_intro "[joy]That's the main work done! Have a wander — and if you get bored, come find me~" tone="light, content, easygoing"   # 主要的活儿都干完啦！你随便逛逛——无聊了就来找我~
+  say L_d1_free_clover "[joy]I'm going to look after Clover for a while. Maybe I'll introduce you properly tomorrow." tone="light affectionate promise, no big revelation"   # 我去照顾 Clover 一会儿。也许明天就能正式介绍你们认识啦。（B13）
   # R2-P1：顺口提一下板子上的清单（可选任务的入口，不催）
   say L_d1_free_list "[fun]The list on the board has a few small things, if you get bored." tone="light, offhand, easygoing"   # 板子上的清单有几件小事，无聊的话可以看看。
   look none
@@ -328,24 +349,27 @@ line L_d1_graves_friends "[sad]…Friends. Good friends." tone="quiet, a little 
 line L_d1_graves_sora "[sad]She stayed till the very end. She was the kindest person I ever knew." tone="warm, quietly grieving"   # 她一直陪到了最后。她是我认识的最善良的人。（Sora 的墓，重要伏笔）
 
 # P2-09: short walking lines per long route (lead chat=<prefix>); the lead step pauses them while the player lags and speaks each line once per task run (I-A)
-line L_d1_talk_graves_farm "[think]The farm's quiet in the evenings. I never get tired of it." tone="soft, content"   # 傍晚的农场很安静。我怎么也看不腻。
+line L_d1_talk_graves_farm "[think]It gets so peaceful out here after sunset." tone="easy, almost incidental walking chatter, no melancholy"   # 太阳下山以后，这里真安静呀。（B26）
 
-# I-A: long talk compressed (4 lines -> 3, about 55 -> 30 words) + two silent player replies (think, ids P_*, never voiced / not in the TTS export)
+# S5 (V0.2 G01-G05): the only player thought left here is the one about the name (P_*, never voiced / not in the TTS export)
 task d1_graves once when d1.tea_done and !d1.graves_done
   clock jump 19.5
   lead cemetery chat=L_d1_talk_graves_ else=L_d1_lead_wait catchup=L_d1_lead_back
   # cemetery 的蓝轴朝向 grave_memory（face 只支持 NPCPoint）
   goto cemetery
+  # V03-B: B05 graves-talk music (cue "graves"; ends with this task)
+  emit cemetery_talk:start
   # P1-03: no extra "look at the grave" state in Day 1 (the generic tend_graves activity stays for the Day 3+ routine); straight to the talk
   say L_d1_graves_family "[think]My family farmed here for ages. Now it's just me." tone="steady, quietly proud"   # 我的家人在这里种了很多很多年。现在只剩我了。
-  think P_d1_graves_sorry "…I'm sorry."   # 玩家回应（无语音）：……我很抱歉。 tone: soft, sympathetic
   wait 1.2
   say L_d1_graves_alone "[sad]I like coming here. I feel less alone." tone="soft, wistful"   # 我喜欢来这里。我觉得没那么孤单。
   wait 1.8
   face player
   look player
-  say L_d1_graves_today "[shy]But not today. I'm glad you're here, Sunshine." tone="gentle, warm, sincere"   # 但今天不会。有你在，我很开心，Sunshine。（合并 graves_glad）
-  think P_d1_graves_here "I'm here."   # 玩家回应（无语音）：我在这儿。 tone: warm, quiet
+  say L_d1_graves_tonight "[shy]But tonight feels different." tone="subtle brightness, as though she only just realized it"   # 但今晚，好像有点不一样。
+  # G04: the first time she calls the player Sunshine
+  say L_d1_graves_today "[shy]I'm glad you're here… Sunshine." tone="a sincere soft smile, a tiny shy hesitation before the name, said naturally, not ceremonially"   # 有你在，我很开心……Sunshine。
+  think P_d1_graves_name "Sunshine… that's me?"   # 玩家心声（无语音）：Sunshine……是在叫我吗？ tone: quiet, unsure
   reward affection 10
   set d1.graves_done true
 end
@@ -355,7 +379,7 @@ end
 line L_d1_stars_come "[shy]There's room right here next to me~" tone="soft, inviting"   # 我旁边还有位置哦~
 line L_d1_stars_look "[shy]Look up… the sky's lovely tonight~" tone="soft, inviting, hushed"   # 抬头看看……今晚的天空很美~
 
-line L_d1_talk_stars_night "[shy]The stars are best on a night like this. Clear and close." tone="hushed, happy"   # 这样的夜晚星星最好看。又清楚，又近。
+line L_d1_talk_stars_night "[shy]There's a little spot behind the house where the stars look especially bright." tone="contained excitement, a small secret to share"   # 屋后有个小地方，从那里看星星格外清楚。（B27）
 
 task d1_stars once when d1.graves_done and !d1.stars_done
   clock jump 21
@@ -368,7 +392,12 @@ task d1_stars once when d1.graves_done and !d1.stars_done
   # 蓝轴是她躺下后头部的朝向；拍拍身边的草地（动作待补充）
   pose lie at=stargazing_kuri
   say L_d1_stars_lie "[shy]Lie down with me?" tone="soft, inviting, a little shy"   # 和我一起躺下吧？
-  wait_player 2.5 timeout=30 else=L_d1_stars_come nudges=2
+  # S5: the music starts only with the player really there (must = after two nudges she waits quietly).
+  wait_player 2.5 timeout=30 else=L_d1_stars_come nudges=2 must
+  # S6: VR anchor: the player's head goes to PlayerAnchor_Stargaze (fade, no walking; released by stargaze:end). Not placed / no XR rig /
+  # too far = skipped and answered at once, so this wait never hangs; the music only starts after it.
+  emit anchor:enter:stargaze
+  wait_signal anchor:ready:stargaze timeout=8
   # 玩家抬头（俯仰角 ≥ 45° 持续 3 秒）时 PlayerGazeProbe 发出 player:look_up；45 秒没抬头就轻轻提醒（最多 2 次），之后照常继续
   wait_signal player:look_up timeout=45 else=L_d1_stars_look nudges=2
   emit bgm:stargazing
@@ -376,29 +405,44 @@ task d1_stars once when d1.graves_done and !d1.stars_done
   emit stargaze:start
   # D3-A：对话开始时（玩家抬头之后）时钟以全游戏统一流速流动（NpcStatsConfig freeClockMinPerSec，默认 3 游戏分钟/秒），
   # 星空随时钟旋转（Main 的 StarField）。以她把话说完为准（最后是玩家心声 "…I'm getting sleepy."）；硬上限 03:00（会跨午夜，再晚天就亮了），
-  # 到了就停住，对话照常说完。3 分钟/秒下 21:00→03:00 约 120 秒；校验器按每词 0.4 s + wait 估算，超过 110 秒给警告（该缩短台词 / 停顿了）。
-  # 现状（I-A）：台词 4 句 + 2 句玩家回应，停顿再 ×0.5（2.4 / 2.1 / 2.1 / 3.6 / 4.2 / 3.6 秒），估算约 45 秒；星空 21:00 → 约 23:15 就收。
+  # 到了就停住，对话照常说完。3 分钟/秒下 21:00→03:00 约 120 秒；First Step 107.77 秒 → 约 02:24 结束，until=3 就是上限，不会越过。
+  # S5：台词卡在 First Step 的时间点上，由歌曲播放时间 song.time 驱动（不是固定停顿）。timeout 只是保底（没有 song.time 时大致按同样节奏走完）。
+  # S08 在 1:10 开口、1:19 前说完；1:19–1:33 没有台词（音乐高潮）；S09 / S10 在 1:40 前；S11 心声和 S12 落在尾奏。太晚了就跳过 S07 / S08，不压高潮。
   clock flow until=3
-  wait 2.4
-  say L_d1_stars_names "[joy]See that bright one? I call it Biscuit. The tiny one's Crumb." tone="playful, dreamy"   # 看到那颗最亮的吗？我叫它饼干。小小的那颗是饼干屑。
-  think P_d1_stars_pretty "It's beautiful."   # 玩家回应（无语音）：真美。 tone: soft, awed
-  wait 2.1
-  say L_d1_stars_before "[think]Ever feel like you've been somewhere before?" tone="quiet, wondering"   # 你有没有觉得，自己好像来过某个地方？
-  think P_d1_stars_unsure "…I'm not sure."   # 玩家回应（无语音）：……我不确定。 tone: hesitant, quiet
-  wait 2.1
-  # 哼两句童谣的旋律（第一次出现；待 B2：哼唱音频）
-  say L_d1_stars_hum "[shy]Mm-mm, mm-mm-mm… mm-mm…" tone="humming softly, a gentle lullaby"   # （哼童谣）
-  wait 3.6
-  say L_d1_stars_glad "[joy]I'm glad you came." tone="sincere, almost a whisper"   # 我很高兴你来了。
-  wait 4.2
+  wait_until song.time >= 7 timeout=11
+  say L_d1_stars_names "[fun]See that bright one? I call it Biscuit. And the little one? Crumb." tone="playful half whisper, a smile on Biscuit and Crumb"   # 看到那颗亮亮的吗？我叫它饼干。旁边那颗小小的呢？叫饼干屑。
+  wait_until song.time >= 18 timeout=14
+  say L_d1_stars_terrible "[fun]Hehe. I know. They're terrible names." tone="very small embarrassed giggle, quickly moving on"   # 嘿嘿。我知道。名字起得很糟糕吧。
+  wait_until song.time >= 28 timeout=13
+  say L_d1_stars_light "[think]Did you know their light has been traveling for a long, long time?" tone="a quiet discovery she wants to share, gently curious, not teacherly"   # 你知道吗？那些星光已经在路上走了很久很久了。
+  wait_until song.time >= 40 timeout=15
+  say L_d1_stars_years "[think]Some of it took years to reach us. Some of it… hundreds." tone="slow enough to convey scale, a small pause before hundreds, low falling cadence"   # 有些光走了好多年才到这里。有些……甚至走了几百年。
+  wait_until song.time >= 52 timeout=15
+  say L_d1_stars_past "[think]So when we look up, we're seeing little pieces of the past." tone="wonder, not melancholy; let past land softly"   # 所以我们抬头的时候，看见的其实是一小片一小片的过去。
+  wait_until song.time >= 63 timeout=14
+  if song.time < 66
+    say L_d1_stars_distance "[think]All that light… crossing such a long distance." tone="hushed, nearly breathless, still intelligible"   # 那么多光……穿过了那么漫长的距离。
+  end
+  wait_until song.time >= 70 timeout=10
+  if song.time < 72.5
+    say L_d1_stars_here "[shy]And tonight, it reaches this little farm. Right here, with you and me." tone="builds warmth, closes in to an almost private voice for with you and me, not triumphal"   # 而今晚，它们抵达了这座小小的庄园。就在这里，和你、和我一起。
+  end
+  # 1:19 - 1:33: no lines, the music
+  wait_until song.time >= 93.3 timeout=26
+  say L_d1_stars_wonderful "[shy]Isn't that… kind of wonderful?" tone="after a long instrumental breath, quietly delighted, almost asking herself"   # 这是不是……有点不可思议呀？
+  wait_until song.time >= 96.4 timeout=6
+  say L_d1_stars_glad "[shy]I'm glad we saw it together, Sunshine." tone="intimate, not loud; smile on together, the name warm at the end"   # 能和你一起看到这些，我很开心，Sunshine。
   # 心声（玩家的内心独白，淡蓝字幕，不配音）
+  wait_until song.time >= 101 timeout=8
   think L_d1_think_sleepy "…I'm getting sleepy."   # ……我有点困了。
-  wait 3.6
+  wait_until song.time >= 104 timeout=6
+  say L_d1_stars_home "[joy]Let's go home." tone="soft, content"   # 我们回家吧。
+  # the last seconds of the song are nearly silent: end it (and the clock) there, not earlier
+  wait_until song.time >= 107 timeout=6
   # R2-P1：说完就停在当前时刻（不再 clock jump 23）
   clock fixed
   emit stargaze:end
   pose stand
-  say L_d1_stars_home "[joy]Let's go home." tone="soft, content"   # 我们回家吧。
   reward affection 15
   set d1.stars_done true
 end
@@ -406,6 +450,8 @@ end
 # ---------------------------------------------------------------- D1-09 晚安
 
 line L_d1_talk_home_thanks "[shy]Thank you for helping today. It meant a lot." tone="sincere, soft"   # 谢谢你今天帮忙。这对我很重要。
+# B24 (its alternative B28 "Mind the path here…" is not used: one of the two, not both)
+line L_d1_talk_home_air "[think]The air's cooler now. I always like the walk back at night." tone="hushed, relaxed walking small-talk"   # 现在凉快多了。我一直挺喜欢晚上走回家的。
 line L_d1_talk_home_tomorrow "[joy]I hope tomorrow we can do it all again, together." tone="warm, drowsy, hopeful"   # 希望明天我们还能一起做这些。
 
 task d1_goodnight once when d1.stars_done and !d1.goodnight

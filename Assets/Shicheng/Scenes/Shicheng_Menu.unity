@@ -22140,6 +22140,8 @@ GameObject:
   - component: {fileID: 1826653972}
   - component: {fileID: 1826653974}
   - component: {fileID: 1826653973}
+  - component: {fileID: 1826653976}
+  - component: {fileID: 1826653975}
   m_Layer: 0
   m_Name: Menu Voice
   m_TagString: Untagged
@@ -22271,6 +22273,51 @@ AudioSource:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
+--- !u!114 &1826653975
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1826653971}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc93fad2477f1de48b7299e5acb078a3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DeskSide.Avatar.LipSyncDriver
+  avatarLoader: {fileID: 0}
+  expressionController: {fileID: 0}
+  speechPlayer: {fileID: 1826653973}
+  lipSync: {fileID: 1826653976}
+  audioSourceProxy: {fileID: 0}
+  sourceMode: 0
+  mouthDelayMs: -40
+  gain: 1
+  minVolume: -2.3
+  maxVolume: -1.1
+  weightThreshold: 0.03
+  attackSeconds: 0.04
+  releaseSeconds: 0.1
+  vowelBlendSeconds: 0.05
+  happyMouthDamp: 0.5
+--- !u!114 &1826653976
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1826653971}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 87560e04aa74c7a41acb9c87051c3b02, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: uLipSync.Runtime::uLipSync.uLipSync
+  profile: {fileID: 11400000, guid: 04d8d7db6114a384aaabeb1d02dd2013, type: 2}
+  onLipSyncUpdate:
+    m_PersistentCalls:
+      m_Calls: []
+  outputSoundGain: 1
+  audioSourceProxy: {fileID: 0}
 --- !u!1 &1840872628
 GameObject:
   m_ObjectHideFlags: 0

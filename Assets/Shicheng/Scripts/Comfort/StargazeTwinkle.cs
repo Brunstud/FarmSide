@@ -12,9 +12,13 @@ namespace FarmSide.Comfort
     ///   - speed: written into the same renderer MaterialPropertyBlock (the shared material is untouched).
     /// Signals: story emits stargaze:start / stargaze:end (day1.story d1_stars). Fade 1 s both ways. The component is disabled
     /// (no Update at all) whenever the weight is 0 and no stargaze is running; the baseline values are restored exactly.
+    /// S6: the stars are also brighter and bigger while stargazing (<see cref="stargazeStarBoost"/>, faded with the same weight).
+    /// The shader has no size / brightness property and _Shared is not ours, so the boost multiplies the _Fade the StarField writes
+    /// every frame (after it, LateUpdate order 200): a soft dot with alpha core^2 * fade grows its bright core and its halo, so the
+    /// star reads brighter and larger. Nothing else (no new effect). Restored by StarField itself on the next frame.
     /// Safety net: auto-end after <see cref="maxSeconds"/>, and on sleep:start / player_awake (interrupted story, load, death).
     /// </summary>
-    [DisallowMultipleComponent]
+    [DisallowMultipleComponent, DefaultExecutionOrder(200)]
     public sealed class StargazeTwinkle : MonoBehaviour
     {
         public const string SignalStart = "stargaze:start";
@@ -31,11 +35,16 @@ namespace FarmSide.Comfort
         [Min(0.01f)] public float noiseRate = 0.35f;
         [Tooltip("Fade in / out (real seconds).")]
         [Min(0.05f)] public float fadeSeconds = 1f;
+        [Header("Star boost while stargazing (S6)")]
+        [Tooltip("Brightness and apparent size of the stars while stargazing (1 = no boost). Multiplies the shader's _Fade, faded in / out with the twinkle.")]
+        [Min(1f)] public float stargazeStarBoost = 1.8f;
         [Tooltip("Safety net: switch off after this many real seconds if stargaze:end never arrives.")]
         [Min(10f)] public float maxSeconds = 300f;
 
         static StargazeTwinkle instance;
         static readonly int SpeedId = Shader.PropertyToID("_TwinkleSpeed");
+        static readonly int FadeId = Shader.PropertyToID("_Fade");
+        float lastBoosted = -1f;
 
         /// <summary>True from stargaze:start until stargaze:end (the fade-out is not counted). FovRestrictor stays off meanwhile.</summary>
         public static bool Active => instance != null && instance.wanted;
@@ -110,6 +119,18 @@ namespace FarmSide.Comfort
                 : 1f + amountNoise * (Mathf.PerlinNoise(Time.unscaledTime * noiseRate, 17.3f) * 2f - 1f);
             stars.twinkle = Mathf.Lerp(baseAmount, Mathf.Clamp01(twinkleAmount * noise), weight);
             Write(Mathf.Lerp(baseSpeed, twinkleSpeed, weight));
+        }
+
+        void LateUpdate()
+        {
+            if (!captured || psr == null || weight <= 0f || stargazeStarBoost <= 1f) { lastBoosted = -1f; return; }
+            psr.GetPropertyBlock(block);
+            float fade = block.GetFloat(FadeId);
+            // 0 = the stars are off (day) or not written yet; equal to our own last value = StarField has not rewritten it this frame
+            if (fade <= 0.001f || Mathf.Approximately(fade, lastBoosted)) return;
+            lastBoosted = fade * Mathf.Lerp(1f, stargazeStarBoost, weight);
+            block.SetFloat(FadeId, lastBoosted);
+            psr.SetPropertyBlock(block);
         }
 
         /// <summary>Find StarField once (it is in Main) and remember the sky's own values. False while it is not there.</summary>

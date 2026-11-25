@@ -86,7 +86,7 @@ namespace FarmSide.Menu
         {
             (MenuM7Art.Doodle.Rabbit, new Vector2(-0.37f, 0.19f), 0.13f),
             (MenuM7Art.Doodle.Cat, new Vector2(0.37f, 0.19f), 0.13f),
-            (MenuM7Art.Doodle.Deer, new Vector2(-0.30f, -0.205f), 0.16f),
+            (MenuM7Art.Doodle.Hedgehog, new Vector2(-0.30f, -0.205f), 0.16f),
             (MenuM7Art.Doodle.Fox, new Vector2(0f, -0.215f), 0.16f),
             (MenuM7Art.Doodle.Sheep, new Vector2(0.30f, -0.205f), 0.16f),
         };

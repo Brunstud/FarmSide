@@ -120,7 +120,7 @@ namespace FarmSide.Story.Steps
     ///   - stops at the talk distance (<see cref="ITalkDistanceActor"/>; dist= overrides; 2.5 m without either) and faces
     ///     the player; the talk distance is re-read every tick (affection / control may change);
     ///   - no progress (path unreachable / standing still) for <see cref="CallAfter"/> s: she calls out once from where
-    ///     she is (call=, default <see cref="DefaultCallLine"/> "Sunshine~? Over here!") and keeps trying;
+    ///     she is (call=, default <see cref="DefaultCallLine"/> "Hello~? Over here!") and keeps trying;
     ///   - no progress for timeout= s (default the runner's unreachable timeout, 15 s): she stops and waits where she is,
     ///     facing the player (calling first if she has not yet), until the player comes within <see cref="WaitNear"/> m.
     /// Never teleports the player, never warps her. Walk gait for the step (restored afterwards).
@@ -308,7 +308,7 @@ namespace FarmSide.Story.Steps
 
     /// <summary>
     /// R1: free_time &lt;id&gt; from=&lt;h&gt; to=&lt;h&gt; at=&lt;point&gt; act=&lt;activity&gt; [pose=sit|lie] [on_contact=&lt;task&gt;]
-    /// [on_timeout=&lt;task&gt;] [contact=2.5] [seen=1] [no_contact_in=&lt;zoneId&gt;] [blend=3]
+    /// [on_timeout=&lt;task&gt;] [contact=2.5] [seen=1] [no_contact_in=&lt;zoneId&gt;] [contact_on=&lt;signal&gt; [contact_from=&lt;h&gt;]] [blend=3]
     ///
     /// A free-time block inside a story task (Pacing_Plan 1 / 6.2). Entering: the clock jumps to from (smooth blend, only
     /// when it is not there yet) and flows at the game's one flow speed (D3-A: StoryClock.FlowMinutesPerSecond, 3 game min/s) (<see cref="ClockWindow"/>); she walks to at and
@@ -319,7 +319,7 @@ namespace FarmSide.Story.Steps
     ///            the player is inside no_contact_in=). Armed only once she is at her spot (doing act) and the player has
     ///            been more than contact= + <see cref="ArmMargin"/> m away at least once since the block started, so the
     ///            face-to-face talk that opens the block does not end it at once. Also npc:click (she was clicked, any
-    ///            time) or the debug request "contact":
+    ///            time), contact_on= (V0.2 B21: e.g. knock:study, only from the hour contact_from= on) or the debug request "contact":
     ///            she stops, faces the player and the clock is fixed again where it is; then call on_contact.
     ///   time-out the clock reaches to (or the debug request "timeout", which jumps the clock there): the clock is fixed
     ///            at to; she seeks the player (<see cref="SeekRun"/>: walk, talk distance, no sight check, call-out and
@@ -342,9 +342,12 @@ namespace FarmSide.Story.Steps
         public float ContactDistance = DefaultContact;
         public float SeenSeconds = DefaultSeen;
         public string NoContactZone;
+        /// <summary>V0.2 B21: a signal that counts as finding her (a knock on the study door), from <see cref="ContactFrom"/> on.</summary>
+        public string ContactOn;
+        public float? ContactFrom;
         public float Blend = DefaultBlend;
 
-        public string WaitPattern => FreeTime.ClickSignal;
+        public string WaitPattern => ContactOn != null ? FreeTime.ClickSignal + "|" + ContactOn : FreeTime.ClickSignal;
         public override bool WantsSignals => true;
 
         public enum Phase { Going, Doing, Seeking }
@@ -535,7 +538,17 @@ namespace FarmSide.Story.Steps
         public override void OnSignal(StepContext c, string signal)
         {
             var r = R(c);
-            if (r != null && r.Phase != Phase.Seeking && SignalPattern.Match(FreeTime.ClickSignal, signal)) r.Clicked = true;
+            if (r == null || r.Phase == Phase.Seeking) return;
+            if (SignalPattern.Match(FreeTime.ClickSignal, signal)) r.Clicked = true;
+            else if (ContactOn != null && SignalPattern.Match(ContactOn, signal) && LateEnough(c, r)) r.Clicked = true;
+        }
+
+        bool LateEnough(StepContext c, Run r)
+        {
+            if (!ContactFrom.HasValue) return true;
+            var clock = c.Runner.Clock;
+            double passed = clock != null && clock.Available ? StoryClock.Forward(From, clock.Hour) : r.Window.Elapsed;
+            return passed >= StoryClock.Forward(From, ContactFrom.Value) - ClockWindow.Epsilon && passed <= StoryClock.Forward(From, To) + 0.1;
         }
 
         public override void Exit(StepContext c, bool interrupted)
@@ -553,6 +566,7 @@ namespace FarmSide.Story.Steps
             if (OnContact != null) refs.Call(OnContact, this);
             if (OnTimeout != null) refs.Call(OnTimeout, this);
             refs.WaitSignal(FreeTime.ClickSignal, this);
+            if (ContactOn != null) refs.WaitSignal(ContactOn, this);
         }
     }
 }

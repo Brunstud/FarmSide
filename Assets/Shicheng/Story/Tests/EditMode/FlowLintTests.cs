@@ -190,9 +190,19 @@ namespace FarmSide.Story.Tests
             var ids = new List<string>();
             for (int tier = 0; tier < 3; tier++)
                 for (int n = 1; n <= 3; n++) ids.Add(ChaseShoutRules.LineId(tier, n));
+            ids.Add(ChaseShoutRules.LineId(1, 4));   // V03-R: the call that needs no sight (Lost / Search / Patrol)
             // SocialCoordinator.Pick(prefix, count) and DoneLine(kind)
-            foreach (var (prefix, count) in new[] { ("L_d3_cover_", 3), ("L_d3_chat_c_", 6), ("L_d3_chat_f_", 6), ("L_d3_check_rem_", 3), ("L_d3_check_req_", 3), ("L_d3_check_ok_", 3) })
+            foreach (var (prefix, count) in new[] { ("L_d3_cover_", 3), ("L_d3_check_rem_", 3), ("L_d3_check_req_", 3), ("L_d3_check_ok_", 3) })
                 for (int n = 1; n <= count; n++) ids.Add(prefix + n);
+            // V03-R: SocialCoordinator.PickChat builds its pool from whatever exists (c_6 / f_2 were retired); these are the fixed ones
+            ids.AddRange(new[]
+            {
+                "L_d3_chat_c_1", "L_d3_chat_c_2", "L_d3_chat_c_3", "L_d3_chat_c_4", "L_d3_chat_c_5",
+                "L_d3_chat_f_1", "L_d3_chat_f_3", "L_d3_chat_f_4", "L_d3_chat_f_5", "L_d3_chat_f_6",
+                "L_d3_chat_g_1", "L_d3_chat_sheep", "L_d3_chat_fire", "L_d3_boundary_1",
+                "L_d3_done_houseplant_2", "L_d3_busy_1",
+                OldDoorPlea.CoreLine, OldDoorPlea.AffectionHigh, OldDoorPlea.AffectionOther, OldDoorPlea.AnxietyHigh, OldDoorPlea.AnxietyLow,
+            });
             foreach (var def in CommissionCatalog.All)
             {
                 ids.Add("L_d3_done_" + def.Id);

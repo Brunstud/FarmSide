@@ -26,6 +26,11 @@ namespace FarmSide.Story.Runtime
             }
         }
 
+        [Tooltip("S7: Fish Audio model version; part of the clip cache key.")]
+        public string fishModelVersion = "s2";
+        [Tooltip("S7: Fish Audio voice (reference id / name); part of the clip cache key. Empty = the account default.")]
+        public string fishVoice = "";
+
         [Tooltip("Emotion tag (first emotion tag of the line) -> TTS prefix.")]
         public List<EmotionPrefix> ttsPrefixes = Defaults();
 

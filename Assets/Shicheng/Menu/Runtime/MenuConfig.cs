@@ -251,12 +251,20 @@ namespace FarmSide.Menu
         public Vector2 shiftInterval = new(15f, 25f);
         [Min(0.01f)] public float animationFade = 0.45f;
 
+        /// <summary>
+        /// One Kuri line. P2: <see cref="id"/> (L_menu_*) names the declaration in menu.story (the single source of text, tone and
+        /// voice file); <see cref="text"/> is only the fallback when menu.story is not available. voice empty = Resources/StoryAudio/&lt;id&gt;.
+        /// </summary>
         [System.Serializable]
         public sealed class Line
         {
+            [Tooltip("L_menu_* id of the line in menu.story. Filled by the config itself when empty.")]
+            public string id;
             [TextArea] public string text;
+            [Tooltip("Empty = Resources/StoryAudio/<id> (the generated voice). A clip here wins.")]
             public AudioClip voice;
             public Line(string text) => this.text = text;
+            public Line(string id, string text) { this.id = id; this.text = text; }
         }
 
         [System.Serializable]
@@ -267,12 +275,12 @@ namespace FarmSide.Menu
             public Vector2 gazeOffset;
             public Line line;
 
-            public HoverPerformance(KuriMenuReaction reaction, float strength, Vector2 gazeOffset, string text)
+            public HoverPerformance(KuriMenuReaction reaction, float strength, Vector2 gazeOffset, string text, string id = null)
             {
                 this.reaction = reaction;
                 this.strength = strength;
                 this.gazeOffset = gazeOffset;
-                line = new Line(text);
+                line = new Line(id, text);
             }
 
             /// <summary>False for an entry Unity created empty when loading an older asset.</summary>
@@ -297,21 +305,22 @@ namespace FarmSide.Menu
             };
         }
 
+        // P2: every line text below is only the FALLBACK. To change a line, edit Story/Data/Scripts/menu.story (same id, same text there).
         [Header("Button Performances")]
         public ButtonPerformances initial = new()
         {
-            start = new(KuriMenuReaction.Happy, 0.67f, new(0f, 0.05f), "Ready, Sunshine?"),
-            settings = new(KuriMenuReaction.Curious, 0.38f, new(0.13f, -0.04f), "Take your time!"),
-            credits = new(KuriMenuReaction.Shy, 0.9f, new(-0.24f, -0.10f), "We made this with love."),
-            quit = new(KuriMenuReaction.Disappointed, 0.34f, new(0f, -0.15f), "Oh... leaving already?"),
+            start = new(KuriMenuReaction.Happy, 0.67f, new(0f, 0.05f), "Ready, Sunshine?", MenuLineIds.HoverInitialStart),
+            settings = new(KuriMenuReaction.Curious, 0.38f, new(0.13f, -0.04f), "Take your time!", MenuLineIds.HoverInitialSettings),
+            credits = new(KuriMenuReaction.Shy, 0.9f, new(-0.24f, -0.10f), "We made this with love.", MenuLineIds.HoverInitialCredits),
+            quit = new(KuriMenuReaction.Disappointed, 0.34f, new(0f, -0.15f), "Oh... leaving already?", MenuLineIds.HoverInitialQuit),
         };
         public ButtonPerformances revealed = new()
         {
-            start = new(KuriMenuReaction.Happy, 0.9f, new(0f, 0.08f), "Another day together?"),
-            settings = new(KuriMenuReaction.Calm, 0.43f, new(0.07f, -0.03f), "Make yourself comfortable."),
-            credits = new(KuriMenuReaction.Proud, 0.58f, new(-0.09f, 0.07f), "That was quite an adventure, wasn't it?"),
-            quit = new(KuriMenuReaction.Serious, 0.32f, Vector2.zero, "Leaving again?"),
-            farmLife = new(KuriMenuReaction.Calm, 0.62f, new(0.04f, -0.02f), "Just us and the farm. No rush."),
+            start = new(KuriMenuReaction.Happy, 0.9f, new(0f, 0.08f), "Another day together?", MenuLineIds.HoverRevealedStart),
+            settings = new(KuriMenuReaction.Calm, 0.43f, new(0.07f, -0.03f), "Make yourself comfortable.", MenuLineIds.HoverRevealedSettings),
+            credits = new(KuriMenuReaction.Proud, 0.58f, new(-0.09f, 0.07f), "That was quite an adventure, wasn't it?", MenuLineIds.HoverRevealedCredits),
+            quit = new(KuriMenuReaction.Serious, 0.32f, Vector2.zero, "Leaving again?", MenuLineIds.HoverRevealedQuit),
+            farmLife = new(KuriMenuReaction.Calm, 0.62f, new(0.04f, -0.02f), "[joy]The whole farm is yours! [shy]...Well, ours. [fun]Hehe~", MenuLineIds.HoverRevealedFarmLife),
         };
 
         [Header("Dialogue")]
@@ -325,17 +334,151 @@ namespace FarmSide.Menu
         [Min(0.2f)] public float subtitleReferenceDistance = 1.6f;
         [Min(1f)] public float subtitleMaxScale = 1.7f;
         [Min(0.0001f)] public float subtitleScale = 0.0015f;
-        public Line initialWelcome = new("Welcome to FarmSide. I've been waiting for you so long.");
+        [Tooltip("P2: the Farm Life plank answers a hover after this many seconds (the other buttons use Hover Dialogue Delay).")]
+        [Min(0f)] public float farmLifeHoverDelay = 0.6f;
+        public Line initialWelcome = new(MenuLineIds.WelcomeInitial, "Welcome to FarmSide. I've been waiting for you so long.");
         public bool playRevealedWelcome;
-        public Line revealedWelcome = new("Welcome back, Sunshine.");
+        public Line revealedWelcome = new(MenuLineIds.WelcomeRevealed, "Welcome back, Sunshine.");
         public Line[] endingAWelcome = DefaultEndingWelcome();
         internal Line[] EndingWelcomeLines => endingAWelcome != null && endingAWelcome.Length != 0 ? endingAWelcome : DefaultEndingWelcome();
 
         static Line[] DefaultEndingWelcome() => new Line[]
         {
-            new("You made it, Sunshine!"),
-            new("I'm so proud of you."),
-            new("Welcome back."),
+            // M14 (the right-hand wave is played by the presenter) / M15
+            new(MenuLineIds.M14, "[joy]You made it, Sunshine! I'm so proud of you."),   // tone: real delighted relief, brighter than the ordinary welcome. 中文：你做到了，Sunshine！我真为你骄傲。
+            new(MenuLineIds.M15, "[shy]Welcome back."),                                 // tone: soft, intimate, small warm smile. 中文：欢迎回来。
+        };
+
+        // ---- S6 / V0.2 menu lines (V02_Plot_TTS.md 3-01). Candidates, not approved; no voice yet. Tags carry the expression. ----
+        [Header("V0.2 Menu lines (M01-M13)")]
+        [Tooltip("Off: hovering a button still changes her face and gaze but she stays silent; the lines below are driven by clicks and by the first touch of Quit. The Farm Life plank keeps its hover line.")]
+        public bool speakHoverLines;
+        [Tooltip("Title mode Initial (first time): M01 (with the right-hand wave) M02 M03. Empty (the default, keeps the opening foreshadowing) = the single Initial Welcome above. M01-M03 candidates: see CandidateFirstWelcome().")]
+        public Line[] firstWelcome = new Line[0];
+        [Tooltip("M04: Start / Restart is clicked (right-hand wave), then the eyes close and Day 1 begins.")]
+        public Line farewell = new(MenuLineIds.M04, "[joy]Ready? Then let's make a lovely day of it!");   // tone: light upward energy on Ready, a short happy exhale. 中文：准备好了吗？那我们一起度过美好的一天吧！
+        [Tooltip("M05: the first Settings click after entering the menu (both title modes). FOV is an existing setting.")]
+        public Line settingsHint = new(MenuLineIds.M05, "[fun]Oh, the settings? If you're playing in VR, try turning the FOV up a little. It can feel much nicer that way~");   // tone: casual personal tip, brisk, a tiny smile at the end. 中文：噢，要调整设置吗？如果你用的是VR，可以试着把FOV调高一点。体验可能会舒服很多哦～
+        [Tooltip("M06: first Credits click, not cleared yet (no new animation, expression only).")]
+        public Line[] creditsFirst = DefaultCreditsFirst();
+        [Tooltip("M07 + M08: first Credits click after clearing the game (title mode Revealed).")]
+        public Line[] creditsCleared = DefaultCreditsCleared();
+        [Tooltip("M09 M10 M11: the first touch of Quit, not cleared yet. Quit itself is never blocked.")]
+        public Line[] quitFirst = DefaultQuitFirst();
+        [Tooltip("M12 M13: the first touch of Quit after clearing the game (she may call her Sunshine here).")]
+        public Line[] quitCleared = DefaultQuitCleared();
+
+        [Tooltip("P2: Kuri announces the new Farm Life sign once per save, after the first Ending A credits (Revealed only).")]
+        public Line farmLifeUnlockHint = new(MenuLineIds.FarmLifeUnlock, "[joy]Oh, and one more thing, Sunshine! I've saved a little something for you — [fun]Farm Life! A little peace and quiet. You've earned it~");   // tone: bright, playful, pleasantly excited, a light smile at the end; she cares that the player is tired. 中文：噢，对了，还有一件事，Sunshine！我给你留了一份小礼物——Farm Life！终于可以安安静静地休息一下啦。这可是你应得的哦~
+
+        // ---- P2 Menu music (Initial = first time, Revealed = after Ending A was cleared once, forever) ----
+        [Header("V0.3 Menu music (P2)")]
+        [Tooltip("Menu song while Ending A was never cleared. FarmSide > Tools > Build > Menu > Assign Menu Music fills it (MusicMenu-MakenCat).")]
+        public AudioClip menuMusicInitial;
+        [Tooltip("Menu song from the first cleared Ending A on, every time the Menu opens. The SAME clip as Main's ending_a cue (米塔の小曲).")]
+        public AudioClip menuMusicRevealed;
+        [Range(0f, 1f)] public float menuMusicVolume = 0.5f;
+        [Min(0f)] public float menuMusicFade = 1.5f;
+
+        internal Line[] FirstWelcomeLines => firstWelcome != null && firstWelcome.Length != 0 ? firstWelcome : null;
+        internal Line[] CreditsFirstLines => creditsFirst != null && creditsFirst.Length != 0 ? creditsFirst : DefaultCreditsFirst();
+        internal Line[] CreditsClearedLines => creditsCleared != null && creditsCleared.Length != 0 ? creditsCleared : DefaultCreditsCleared();
+        internal Line[] QuitFirstLines => quitFirst != null && quitFirst.Length != 0 ? quitFirst : DefaultQuitFirst();
+        internal Line[] QuitClearedLines => quitCleared != null && quitCleared.Length != 0 ? quitCleared : DefaultQuitCleared();
+
+        /// <summary>Every V0.2 line, so the builder adds lip sync as soon as any of them gets a voice.</summary>
+        public System.Collections.Generic.IEnumerable<Line> ScriptedLines()
+        {
+            var all = new System.Collections.Generic.List<Line>();
+            foreach (var group in new[] { firstWelcome, creditsFirst, creditsCleared, quitFirst, quitCleared })
+                if (group != null) all.AddRange(group);
+            all.Add(farewell);
+            all.Add(settingsHint);
+            all.Add(farmLifeUnlockHint);
+            return all;
+        }
+
+        void OnEnable() => EnsureIds();
+
+        /// <summary>P2: fills the empty line ids by slot (assets saved before P2 have none). Never overwrites an id.</summary>
+        public void EnsureIds()
+        {
+            SetId(initialWelcome, MenuLineIds.WelcomeInitial);
+            SetId(revealedWelcome, MenuLineIds.WelcomeRevealed);
+            SetId(farewell, MenuLineIds.M04);
+            SetId(settingsHint, MenuLineIds.M05);
+            SetId(farmLifeUnlockHint, MenuLineIds.FarmLifeUnlock);
+            SetIds(firstWelcome, MenuLineIds.FirstWelcome);
+            SetIds(creditsFirst, MenuLineIds.CreditsFirst);
+            SetIds(creditsCleared, MenuLineIds.CreditsCleared);
+            SetIds(quitFirst, MenuLineIds.QuitFirst);
+            SetIds(quitCleared, MenuLineIds.QuitCleared);
+            SetIds(endingAWelcome, MenuLineIds.EndingWelcome);
+            SetHover(initial?.start, MenuLineIds.HoverInitialStart);
+            SetHover(initial?.settings, MenuLineIds.HoverInitialSettings);
+            SetHover(initial?.credits, MenuLineIds.HoverInitialCredits);
+            SetHover(initial?.quit, MenuLineIds.HoverInitialQuit);
+            SetHover(revealed?.start, MenuLineIds.HoverRevealedStart);
+            SetHover(revealed?.settings, MenuLineIds.HoverRevealedSettings);
+            SetHover(revealed?.credits, MenuLineIds.HoverRevealedCredits);
+            SetHover(revealed?.quit, MenuLineIds.HoverRevealedQuit);
+            SetHover(revealed?.farmLife, MenuLineIds.HoverRevealedFarmLife);
+        }
+
+        static void SetId(Line line, string id) { if (line != null && string.IsNullOrEmpty(line.id)) line.id = id; }
+        static void SetHover(HoverPerformance performance, string id) { if (performance != null) SetId(performance.line, id); }
+        static void SetIds(Line[] lines, string[] ids)
+        {
+            if (lines == null) return;
+            for (int i = 0; i < lines.Length && i < ids.Length; i++) SetId(lines[i], ids[i]);
+        }
+
+        /// <summary>Every line of the Menu (welcomes, M01-M15, hovers, the Farm Life hint), for the voice tools and the lip-sync check.</summary>
+        public System.Collections.Generic.List<Line> AllLines()
+        {
+            EnsureIds();
+            var all = new System.Collections.Generic.List<Line> { initialWelcome, revealedWelcome };
+            if (endingAWelcome != null) all.AddRange(endingAWelcome);
+            all.AddRange(ScriptedLines());
+            foreach (var set in new[] { initial, revealed })
+                if (set != null)
+                    foreach (var performance in new[] { set.start, set.settings, set.credits, set.quit, set.farmLife })
+                        if (performance != null && performance.line != null) all.Add(performance.line);
+            all.RemoveAll(line => line == null);
+            return all;
+        }
+
+        /// <summary>M01-M03 candidates (not used by default: the author kept the "Welcome to FarmSide" opening). Copy into firstWelcome to try them.</summary>
+        internal static Line[] CandidateFirstWelcome() => new Line[]
+        {
+            new(MenuLineIds.M01, "[joy]Oh! Hello there! Welcome to Sunshine Farm!"),   // M01 tone: bright, genuinely pleased, buoyant start, gentle landing on the farm name; right-hand wave, a slight lean. 中文：噢！你好呀！欢迎来到阳光庄园！
+            new(MenuLineIds.M02, "[joy]These tomatoes and carrots are fresh from the field. And the milk and wool are from our animals!"),   // M02 tone: proud of ordinary farm work, playful lift on milk and wool, no sales pitch. 中文：这些番茄和胡萝卜刚从田里收来。牛奶和羊毛也是我们养的小动物带来的哦！
+            new(MenuLineIds.M03, "[shy]There's so much to do inside. I've been looking forward to sharing it with you."),   // M03 tone: sincere anticipation, softer on the second sentence, inviting never needy. 中文：庄园里有好多事情可以做。我一直很期待和你一起体验。
+        };
+
+        // P2: the default texts below are the fallback copy of Story/Data/Scripts/menu.story. To change a line, edit menu.story, not this file.
+        static Line[] DefaultCreditsFirst() => new Line[]
+        {
+            new(MenuLineIds.M06, "[shy]These are the people who helped me build this little farm. I couldn't have done it without them."),   // M06 tone: quiet pride and gratitude, stress helped and without them. 中文：这些是帮我一起建造这座小农场的人。没有他们，我可做不到。
+        };
+
+        static Line[] DefaultCreditsCleared() => new Line[]
+        {
+            new(MenuLineIds.M07, "[neutral]These were the first people to visit our farm. I caught every single one of them."),   // M07 tone: first sentence fond; second flat, precise, matter-of-fact, not sinister. 中文：这些是最早来到我们庄园的人。我把他们一个不落地全抓住了。
+            new(MenuLineIds.M08, "[fun]...Hehe. I'm kidding! I didn't scare you, did I?"),   // M08 tone: a small natural giggle, teasing warmth returns quickly, not villainous. 中文：……嘿嘿。开玩笑的啦！我没吓到你吧？
+        };
+
+        static Line[] DefaultQuitFirst() => new Line[]
+        {
+            new(MenuLineIds.M09, "[neutral]Oh... leaving already?"),   // M09 tone: brightness drops at once, a short breath, low and unforced, not angry. 中文：噢……这么快就要走了吗？
+            new(MenuLineIds.M10, "[sad]I was hoping we'd have a little more time."),   // M10 tone: tender disappointment, no crying, no guilt-trip. 中文：我还想着，我们能再多待一会儿呢。
+            new(MenuLineIds.M11, "[shy]It's alright. I'll be right here."),   // M11 tone: quiet recovery, a faint smile, tiny weight on here, no ominous reverb. 中文：没关系。我就在这里。
+        };
+
+        static Line[] DefaultQuitCleared() => new Line[]
+        {
+            new(MenuLineIds.M12, "[neutral]Going so soon, Sunshine?"),   // M12 tone: familiar, a small disappointed dip, no accusation. 中文：这么快就要走了吗，Sunshine？
+            new(MenuLineIds.M13, "[shy]Then... I'll see you again."),    // M13 tone: a small sincere promise rather than a threat, slow but not creepy. 中文：那……我们下次再见。
         };
     }
 }

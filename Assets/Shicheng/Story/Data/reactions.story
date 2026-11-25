@@ -73,6 +73,17 @@ end
 # 6b. V0.2 B04: the player clicked her (KuriClickTarget raises npc:click; during the tea offer a click is the tea instead).
 #     Non-verbal acknowledgement only: she turns to the player and looks at them. A story task that owns her body (free time,
 #     Day 2 chopping, the tea, a chase) takes npc:click itself, so this ordinary reaction never interrupts one.
+#     V03-R (R03/R04): while she is in the middle of her own routine (free mode: Day 3+, Farm Life, Ending B) the click gets one
+#     short line instead of a silent look: she has things of her own to do. It must stay BEFORE react_click (the director takes the
+#     first eligible task of a signal); its 90 s cooldown then hands the next clicks back to the plain react_click.
+line L_d3_busy_1 "[fun]Just a moment, Sunshine. I'm almost done here." tone="busy yet happy to see the player, simple and direct"   # 稍等一下，Sunshine。我这里马上就做完了。（候选，未批准）
+task react_click_busy priority=reaction cooldown=90 on=npc:click when mode.free and activity != "" and activity != "sleep"
+  face player
+  look player
+  say L_d3_busy_1
+  look none
+end
+
 task react_click priority=reaction cooldown=4 on=npc:click
   face player
   look player
@@ -105,7 +116,8 @@ var night.greeted false
 
 # R2-P1: seek player calls this out once when she cannot get through to the player (6 s), then keeps trying; after the
 # time-out she waits where she is. Shared by every seek (good morning / good night / end of free time).
-line L_seek_call "[fun]Sunshine~? Over here!" tone="calling out from a distance, warm, light"   # Sunshine~？这边！
+# S5: no name: she also calls on Day 1, before the graves.
+line L_seek_call "[fun]Hello~? Over here!" tone="calling out from a distance, warm, light"   # 喂~？这边！
 
 # 9. Good morning: every time the player wakes up she comes in from the bedroom door (no knocking).
 #    After a death the player opens their eyes and she is already standing by the bed, watching.
@@ -218,7 +230,12 @@ end
 var study.let_be false
 
 task react_study_resting priority=reaction interrupt=story cooldown=60 on=enter:study when !mode.free and free.active == "d2_afternoon" and !study.let_be
-  think L_r_think_study_resting "She's resting in there. Better not disturb her."   # 心声：她在里面休息。还是别打扰她了。
+  # V0.2 B20: before 16:00 leave her alone; from 16:00 on the player may knock (knock:study ends the free time, see d2_afternoon)
+  if hour < 16
+    think L_r_think_study_resting "She's resting in the study. I'd better let her have some quiet."   # 心声：她正在书房里休息。还是让她安静待会儿吧。
+  else
+    think P_d2_study_knock "She might be awake by now. I could knock."   # 心声：她这会儿可能醒了。可以敲敲门。
+  end
   wait_until !player.in.study timeout=3
   if player.in.study
     call study_walk_out
