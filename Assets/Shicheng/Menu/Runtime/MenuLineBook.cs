@@ -44,8 +44,7 @@ namespace FarmSide.Menu
     /// <summary>
     /// P2: looks a Menu line up BY ID in menu.story without a Director (the Menu scene has none): the script is read from
     /// FarmNpcContent (Register Day 3 Scripts adds it) and parsed once; in the Editor the file itself is the fallback. Missing book or id =
-    /// the line's own <see cref="MenuConfig.Line.text"/> (so an old scene or a missing file never breaks the Menu). The voice is
-    /// Resources/StoryAudio/&lt;id&gt; (same rule as every story line) unless the line has its own clip.
+    /// the line's own <see cref="MenuConfig.Line.text"/>. Voice lookup checks manual audio before the configured clip.
     /// </summary>
     internal static class MenuLineBook
     {
@@ -64,15 +63,17 @@ namespace FarmSide.Menu
             return line.text ?? "";
         }
 
-        /// <summary>The voice clip: the line's own clip, else Resources/StoryAudio/&lt;id&gt;; null = subtitles only.</summary>
+        /// <summary>Manual audio, the configured clip, or the generated file for this id.</summary>
         public static AudioClip VoiceOf(MenuConfig.Line line)
         {
             if (line == null) return null;
+            var manual = StoryAudioPaths.LoadManualById(line.id);
+            if (manual != null) return manual;
             if (line.voice != null) return line.voice;
             if (string.IsNullOrEmpty(line.id)) return null;
             if (!voices.TryGetValue(line.id, out var clip) || clip == null)
             {
-                clip = Resources.Load<AudioClip>(StoryAudioPaths.ResourcePathFor(line.id));
+                clip = StoryAudioPaths.LoadById(line.id);
                 voices[line.id] = clip;
             }
             return clip;

@@ -483,6 +483,7 @@ namespace FarmSide.Story
             ["anchor:release"] = "S6：剧情结束这一幕，让玩家站回原位并解锁移动 / 传送（也由结束信号、追逐、睡眠、死亡、场景卸载、看门狗触发）",
             ["anchor:released"] = "S6：解锁完成（PlayerAnchorController 发出，目前无人订阅）",
             ["social:done"] = "D3-D：这次找人 / 查看 / 尾随结束（SocialCoordinator 发出，d3_social_* 任务随之结束）",
+            ["keywatch:done"] = "U-B：她看到玩家拿着钥匙的这一次结束（放下 / 被别的事接管；KeyWatchCoordinator 发出，d3_key_hold 任务随之结束）",
             [ChaseTask.SignalStatePrefix + "*"] = "D3-B：追逐状态切换 chase:state:<prepare|chase|lost|search|patrol|guard|caught|exit>",
         };
 

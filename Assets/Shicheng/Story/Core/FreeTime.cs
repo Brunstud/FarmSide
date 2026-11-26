@@ -122,7 +122,10 @@ namespace FarmSide.Story.Steps
     ///   - no progress (path unreachable / standing still) for <see cref="CallAfter"/> s: she calls out once from where
     ///     she is (call=, default <see cref="DefaultCallLine"/> "Hello~? Over here!") and keeps trying;
     ///   - no progress for timeout= s (default the runner's unreachable timeout, 15 s): she stops and waits where she is,
-    ///     facing the player (calling first if she has not yet), until the player comes within <see cref="WaitNear"/> m.
+    ///     facing the player (calling first if she has not yet), until the player comes within <see cref="WaitNear"/> m;
+    ///   - S-D: wait=&lt;s&gt; caps that wait: after so many seconds of waiting the step ends anyway (she gives up and the task goes on).
+    ///     Without wait= the wait has no end (the old behaviour). A reaction that holds her body (react_good_morning) must set it,
+    ///     or the routine never comes back while the player cannot be reached.
     /// Never teleports the player, never warps her. Walk gait for the step (restored afterwards).
     /// TODO jog: use the Jog gait once R1-A #010 adds it (never Run here).
     /// </summary>
@@ -144,10 +147,12 @@ namespace FarmSide.Story.Steps
         public string CallLine;
         /// <summary>timeout=; negative = the runner's unreachable timeout.</summary>
         public float Timeout = -1f;
+        /// <summary>S-D: wait=; seconds she waits in place before giving up (negative = no limit).</summary>
+        public float WaitLimit = -1f;
 
         public override StepStatus Enter(StepContext c)
         {
-            var run = new SeekRun(Distance, CallLine, Timeout);
+            var run = new SeekRun(Distance, CallLine, Timeout, WaitLimit);
             c.State = run;
             run.Begin(c);
             return Tick(c);
@@ -156,7 +161,9 @@ namespace FarmSide.Story.Steps
         public override StepStatus Tick(StepContext c)
         {
             if (!(c.State is SeekRun run)) return StepStatus.Done;
-            if (run.Tick(c, this) != SeekRun.Result.Arrived) return StepStatus.Running;
+            var result = run.Tick(c, this);
+            if (result == SeekRun.Result.GaveUp) return StepStatus.Done;
+            if (result != SeekRun.Result.Arrived) return StepStatus.Running;
             c.Actor.Face(TargetNames.Player);
             return StepStatus.Done;
         }
@@ -185,12 +192,14 @@ namespace FarmSide.Story.Steps
     /// <summary>The seek logic, shared by <see cref="SeekStep"/> and the time-out exit of free_time.</summary>
     public sealed class SeekRun
     {
-        public enum Result { Moving, Waiting, Arrived }
+        public enum Result { Moving, Waiting, Arrived, GaveUp }
         public enum Phase { Seeking, Waiting }
 
         readonly float requested;
         readonly string callLine;
         readonly float timeout;
+        readonly float waitLimit;
+        double waitingSince = -1;
 
         public Phase Current { get; private set; } = Phase.Seeking;
         public float Stop { get; private set; } = SeekStep.DefaultDistance;
@@ -202,11 +211,12 @@ namespace FarmSide.Story.Steps
         double stuckSince = -1;
         int handle;
 
-        public SeekRun(float distance, string callLine, float timeout)
+        public SeekRun(float distance, string callLine, float timeout, float waitLimit = -1f)
         {
             requested = distance;
             this.callLine = string.IsNullOrEmpty(callLine) ? SeekStep.DefaultCallLine : callLine;
             this.timeout = timeout;
+            this.waitLimit = waitLimit;
         }
 
         /// <summary>dist= when given, else the body's talk distance, else 2.5 m.</summary>
@@ -246,7 +256,13 @@ namespace FarmSide.Story.Steps
             if (Current == Phase.Waiting)
             {
                 if (d <= Math.Max(Stop + SeekStep.ArriveMargin, SeekStep.WaitNear) && handle == 0) return Result.Arrived;
-                c.WaitReason = $"seek: waiting where she is for the player to come ({Format(d)}, done within {SeekStep.WaitNear:0.#} m)";
+                if (waitingSince < 0) waitingSince = c.Now;
+                if (waitLimit >= 0f && c.Now - waitingSince >= waitLimit && handle == 0)
+                {
+                    StoryLog.Info($"[Story] {step.Location} seek: waited {waitLimit:0} s, the player did not come; she gives up (wait=).");
+                    return Result.GaveUp;
+                }
+                c.WaitReason = $"seek: waiting where she is for the player to come ({Format(d)}, done within {SeekStep.WaitNear:0.#} m{(waitLimit >= 0f ? $", gives up after {waitLimit:0} s" : "")})";
                 return Result.Waiting;
             }
 

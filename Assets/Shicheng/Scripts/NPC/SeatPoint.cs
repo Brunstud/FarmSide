@@ -26,7 +26,10 @@ public class SeatPoint : MonoBehaviour
     [Tooltip("Optional chair object in the same scene. Empty = found by name (Furniture Name) at run time.")]
     public Transform furniture;
     public string furnitureName = "Chair_Kuri";
-    [Min(0f)] public float pullDistance = 0.35f;
+    [Min(0f)] public float pullDistance = 0.4f;
+    [Tooltip("While she sits the chair is pushed in only to this distance from its home (m), not all the way: there has to be room for her. " +
+             "Never more than Pull Distance; 0 = pushed all the way in. When she gets up it is pulled out again and then pushed fully home.")]
+    [Min(0f)] public float seatedPullDistance = 0.25f;
     [Tooltip("She also pulls the player's chair out before the lunch (Day 2 on). Untick it if it gets in the way.")]
     public bool pullPlayerChair = true;
     public string playerChairName = "Chair_Player";

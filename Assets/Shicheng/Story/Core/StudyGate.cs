@@ -22,6 +22,26 @@ namespace FarmSide.Story
             return false;
         }
 
+        /// <summary>S-B: inner voice lines when the sealed door stops the player (the fireside one keeps its own words).</summary>
+        public const string ThoughtFireside = "P_d2_study_blocked", ThoughtSealed = "P_study_blocked";
+        /// <summary>S-B: real seconds between two inner voices at the door (no spam while the player keeps pushing).</summary>
+        public const float ThoughtCooldown = 8f;
+        /// <summary>S-B: the player's feet this close to the blocker box (m) = they are pressed against it.</summary>
+        public const float TouchDistance = 0.45f;
+
+        /// <summary>S-B: which inner voice a block gets.</summary>
+        public static string BlockedThought(bool fireside) => fireside ? ThoughtFireside : ThoughtSealed;
+
+        /// <summary>
+        /// S-B: the sealed door stopped the player this frame: their feet touch the box, or they are within <paramref name="near"/> m and
+        /// still moving towards it. Standing near the door without pushing does not count.
+        /// </summary>
+        public static bool IsBlockedPush(float distance, float previousDistance, float near) =>
+            distance <= TouchDistance || (distance <= near && previousDistance - distance > 0.005f);
+
+        /// <summary>S-B: every block speaks (sealed days), at most once per cooldown.</summary>
+        public static bool ShouldThink(bool sealedNow, bool blocked, float now, float nextAllowed) => sealedNow && blocked && now >= nextAllowed;
+
         /// <summary>A teleport request is refused when the gate is sealed and the landing (feet or head height) is in the study zone.</summary>
         public static bool TeleportBlocked(bool sealedNow, bool feetInZone, bool headInZone) => sealedNow && (feetInZone || headInZone);
 

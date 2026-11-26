@@ -16,7 +16,7 @@ namespace FarmSide.Story
 
         /// <summary>
         /// P3a: lines defined in scripts (say &lt;id&gt; "text", drafts say "text"), in parse order. They are merged into
-        /// <see cref="Lines"/>; when lines.csv already has the id the texts must match (otherwise an error).
+        /// <see cref="Lines"/>; a marked CSV copy follows its script, while other duplicate definitions must agree.
         /// </summary>
         public readonly List<LineEntry> InlineLines = new List<LineEntry>();
 
@@ -72,6 +72,17 @@ namespace FarmSide.Story
                 return;
             }
             if (existing == line) return;
+            if (existing.IsInlineCsvCopy)
+            {
+                existing.Text = line.Text;
+                existing.Tone = line.Tone;
+                existing.Speaker = line.Speaker;
+                existing.File = line.File;
+                existing.Line = line.Line;
+                existing.Inline = true;
+                existing.Draft = line.Draft;
+                return;
+            }
             if (LineTable.NormalizeText(existing.Text) == LineTable.NormalizeText(line.Text))
             {
                 // Same text: the CSV row (with its audio and tone columns) wins. P0: report a different tone once.

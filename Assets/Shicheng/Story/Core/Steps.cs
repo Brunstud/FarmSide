@@ -240,6 +240,20 @@ namespace FarmSide.Story.Steps
 
         public override StepStatus Enter(StepContext c)
         {
+            // U-D: the Day 1 stargazing climax keeps every NPC line quiet around its first beat: the line is HELD (not cut, not skipped)
+            // and starts when the gate opens (or after DialogueGate.MaxHoldSeconds, so a stuck gate never hangs the story).
+            if (DialogueGate.Closed)
+            {
+                c.Flag = true;
+                c.TimerStart = c.Now;
+                c.WaitReason = $"held ({DialogueGate.Reason}) {LineId}";
+                return StepStatus.Running;
+            }
+            return Begin(c);
+        }
+
+        StepStatus Begin(StepContext c)
+        {
             if (!c.Actor.Say(LineId, out int handle))
             {
                 StoryLog.Warn($"[Story] {Location} could not say '{LineId}', continuing.");
@@ -251,7 +265,16 @@ namespace FarmSide.Story.Steps
             return StepStatus.Running;
         }
 
-        public override StepStatus Tick(StepContext c) => c.Actor.IsSpeaking(c.Handle) ? StepStatus.Running : StepStatus.Done;
+        public override StepStatus Tick(StepContext c)
+        {
+            if (c.Flag)   // held by the dialogue gate
+            {
+                if (DialogueGate.Closed && c.Now - c.TimerStart < DialogueGate.MaxHoldSeconds) return StepStatus.Running;
+                c.Flag = false;
+                return Begin(c);
+            }
+            return c.Actor.IsSpeaking(c.Handle) ? StepStatus.Running : StepStatus.Done;
+        }
 
         public override void Exit(StepContext c, bool interrupted)
         {

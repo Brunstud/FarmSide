@@ -41,6 +41,17 @@ public class NpcSubtitleAnchor : MonoBehaviour
     [Tooltip("How quickly the size follows the distance (higher = faster).")]
     public float scaleFollowSpeed = 4f;
 
+    [Header("Pitch (tilt toward the player's head)")]
+    [Tooltip("Tip the canvas up / down by the elevation of the player's head above / below the text, so it stays readable from above or below. " +
+             "The horizontal facing is unchanged. Off = always upright. Not used while the caption is in the sky (it already faces the eyes).")]
+    public bool tiltToHead = true;
+    [Tooltip("Largest upward lean (degrees): the head is above the text and the canvas turns its face up.")]
+    [Range(0f, 80f)] public float maxPitchUp = FarmSide.Story.SubtitleTilt.DefaultMaxUp;
+    [Tooltip("Largest downward lean (degrees): the head is below the text.")]
+    [Range(0f, 80f)] public float maxPitchDown = FarmSide.Story.SubtitleTilt.DefaultMaxDown;
+    [Tooltip("How quickly the pitch follows the head (higher = faster, 0 = no smoothing).")]
+    public float pitchFollowSpeed = FarmSide.Story.SubtitleTilt.DefaultFollowSpeed;
+
     [Header("Q3: sky (stargazing)")]
     [Tooltip("While the player lies on PlayerAnchor_Stargaze (or after 'subtitle sky') each sentence appears up where they look: " +
              "the head's heading raised by this angle (degrees, 0-80), fixed in the world. Same canvas = same colour / font / size.")]
@@ -57,6 +68,7 @@ public class NpcSubtitleAnchor : MonoBehaviour
     FarmSide.Story.ISubtitleSpotActor spotActor;
     Vector3 baseScale;
     float scaleFactor = 1f;
+    float pitch;   // current smoothed pitch (degrees, + = canvas face turned up)
 
     void Start()
     {
@@ -74,12 +86,14 @@ public class NpcSubtitleAnchor : MonoBehaviour
         {
             transform.SetPositionAndRotation(pos, rot);
             UpdateScale(true);
+            ApplyPitch(true);
             UpdateFloor();
             return;
         }
         if (!TryGetTarget(out pos, out rot)) return;
         transform.SetPositionAndRotation(pos, rot);
         UpdateScale(true);
+        ApplyPitch(true);
         UpdateFloor();
     }
 
@@ -93,6 +107,7 @@ public class NpcSubtitleAnchor : MonoBehaviour
             transform.rotation = Quaternion.Slerp(transform.rotation, rot, k);
         }
         UpdateScale(false);
+        ApplyPitch(false);
         UpdateFloor();
     }
 
@@ -154,6 +169,20 @@ public class NpcSubtitleAnchor : MonoBehaviour
         transform.localScale = baseScale * scaleFactor;
     }
 
+    // U-A: keep the heading (yaw) the canvas already has and only change its pitch toward the head (SubtitleTilt, tested).
+    void ApplyPitch(bool snap)
+    {
+        if (!detached) return;
+        if (cam == null && Camera.main != null) cam = Camera.main.transform;
+        float target = 0f;
+        if (tiltToHead && !inSky && cam != null)
+            target = FarmSide.Story.SubtitleTilt.Elevation(transform.position, cam.position, maxPitchDown, maxPitchUp);
+        pitch = FarmSide.Story.SubtitleTilt.Smooth(pitch, target, pitchFollowSpeed, Time.deltaTime, snap);
+        if (Mathf.Abs(pitch) < 0.01f && Mathf.Abs(target) < 0.01f) pitch = 0f;
+        if (inSky) return;   // the sky caption is oriented by TrySky
+        transform.rotation = FarmSide.Story.SubtitleTilt.Rotation(transform.eulerAngles.y, pitch);
+    }
+
     // FloorOverride is in canvas pixels below the text's bottom edge.
     void UpdateFloor()
     {
@@ -161,6 +190,7 @@ public class NpcSubtitleAnchor : MonoBehaviour
         if (!lettersFallToGround || inSky) { player.FloorOverride = null; return; }   // Q3: in the sky the style's own short drop
         float scale = transform.lossyScale.y;
         if (scale < 1e-6f) return;
-        player.FloorOverride = -(transform.position.y - owner.position.y) / scale;
+        // U-A: the letters fall along the tilted canvas, so the fall is longer by 1 / cos(pitch) to still reach the ground
+        player.FloorOverride = -(transform.position.y - owner.position.y) / scale * FarmSide.Story.SubtitleTilt.FallCompensation(pitch);
     }
 }

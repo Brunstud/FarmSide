@@ -1,0 +1,4 @@
+# 1_EndingA
+# Lines: 0
+# Scene: 结局 A
+# 预留给结局 A 的台词。

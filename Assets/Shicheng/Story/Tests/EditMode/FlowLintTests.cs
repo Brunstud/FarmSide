@@ -27,10 +27,10 @@ namespace FarmSide.Story.Tests
 
         static string Read(string path) => File.ReadAllText(path).Replace("\r\n", "\n");
 
-        /// <summary>Every shipped script: reactions.story first, then Data/Scripts in name order (file name, text).</summary>
+        /// <summary>Every shipped script from Data/Scripts in name order (file name, text).</summary>
         static List<KeyValuePair<string, string>> ShippedScripts()
         {
-            var list = new List<KeyValuePair<string, string>> { new KeyValuePair<string, string>("reactions.story", Read(Data + "/reactions.story")) };
+            var list = new List<KeyValuePair<string, string>>();
             foreach (var path in Directory.GetFiles(Data + "/Scripts", "*.story").OrderBy(p => p, StringComparer.Ordinal))
                 list.Add(new KeyValuePair<string, string>(Path.GetFileName(path), Read(path)));
             return list;

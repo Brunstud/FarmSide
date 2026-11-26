@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using NUnit.Framework;
 
 namespace FarmSide.Story.Tests
@@ -25,7 +26,7 @@ namespace FarmSide.Story.Tests
         {
             var lib = new StoryLibrary();
             lib.AddScript("day1.story", Read("Scripts/day1.story"));
-            lib.AddScript("reactions.story", Read("reactions.story"));
+            lib.AddScript("reactions.story", Read("Scripts/reactions.story"));
             lib.LoadLines(Read("lines.csv"), "lines.csv");
             return lib;
         }
@@ -77,6 +78,18 @@ namespace FarmSide.Story.Tests
             Assert.AreEqual("study_room", routine.Schedule.Find(3f).Target);
             Assert.IsTrue(routine.Activities.TryGet("cook", out var cook));
             Assert.AreEqual("Cooking…", cook.Label);
+        }
+
+        [Test]
+        public void GravesToStargazeWalkHasEnoughChatLines()
+        {
+            // P2-10: cemetery -> house_rear_right -> house_rear_left -> stargazing_kuri is about 45 s at 1.2 m/s (about 54 m of path);
+            // chat fires every 8-12 s (10 s average) and each line is spoken once, so the pool must cover at least 45 / 12 lines.
+            const double EstimatedWalkSeconds = 45, SlowestChatGap = 12;
+            var pool = Regex.Matches(Read("Scripts/day1.story"), @"^line (L_d1_talk_stars_\w+) ", RegexOptions.Multiline)
+                .Cast<Match>().Select(m => m.Groups[1].Value).Distinct().ToList();
+            Assert.GreaterOrEqual(pool.Count, EstimatedWalkSeconds / SlowestChatGap, string.Join(", ", pool));
+            Assert.GreaterOrEqual(pool.Count, 5);
         }
     }
 }

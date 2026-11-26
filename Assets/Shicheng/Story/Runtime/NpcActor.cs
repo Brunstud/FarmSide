@@ -505,14 +505,14 @@ namespace FarmSide.Story.Runtime
                 return false;
             }
 
-            // Voice: the audio column wins; otherwise (P3a) Resources/StoryAudio/<lineId>. No clip = subtitles + face only.
-            AudioClip clip = null;
-            if (!string.IsNullOrEmpty(line.Audio))
+            // Manual audio takes precedence over explicit and generated clips.
+            AudioClip clip = StoryAudioPaths.LoadManualById(lineId);
+            if (clip == null && !string.IsNullOrEmpty(line.Audio))
             {
-                clip = Resources.Load<AudioClip>(line.Audio);
+                clip = StoryAudioPaths.LoadResource(line.Audio);
                 if (clip == null) Debug.LogWarning($"[Story] audio '{line.Audio}' for line '{lineId}' not found under Resources; trying StoryAudio/{lineId}.", this);
             }
-            if (clip == null) clip = Resources.Load<AudioClip>(StoryAudioPaths.ResourcePathFor(lineId));
+            if (clip == null) clip = StoryAudioPaths.LoadById(lineId);
 
             handle = ++lastHandle;
             speakingHandle = handle;

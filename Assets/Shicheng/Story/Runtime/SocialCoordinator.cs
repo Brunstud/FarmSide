@@ -658,6 +658,12 @@ namespace FarmSide.Story.Runtime
             else View.Show(Board.Entries, Board.Capacity);
         }
 
+        /// <summary>U-B: the key watch takes her over: a running find / check / stalk ends at once (its routine hold is released here).</summary>
+        public void Yield(string why)
+        {
+            if (Current != Mode.None) EndSession(true, why);
+        }
+
         // ------------------------------------------------------------------ debug entries (panel)
 
         bool CanForce(out string why)

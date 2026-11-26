@@ -24,9 +24,11 @@ namespace FarmSide.Story.Runtime
     ///      reactions.story study reactions still fire on enter:study.
     ///   4. The door leaf and the bookcase door are kinematic with their XRGrabInteractable off until Yunfan's KeyLock / Reveal release
     ///      them, so they cannot be pulled open (verified in StudyDoor.prefab / SecretDoor.prefab, nothing to add here).
-    /// The fireside talk keeps its extra: while <c>d2.study_blocked</c> (set by day2.story, cleared by d2_leave) walking up to the door
-    /// shows the inner voice <see cref="ThinkLineId"/>. Safety: when that key is true but neither d2_fireside nor d2_leave is the running
-    /// story task for <see cref="ClearGrace"/> s the component clears it itself.
+    /// S-B: every time the sealed door stops the player (pressed against the box, or walking into it; an eject too) the player's inner
+    /// voice speaks, at most once per <see cref="StudyGate.ThoughtCooldown"/> s: <see cref="StudyGate.ThoughtSealed"/> on Day 1 / Day 2
+    /// before the evening, the fireside words <see cref="ThinkLineId"/> while <c>d2.study_blocked</c> (set by day2.story, cleared by
+    /// d2_leave). Safety: when that key is true but neither d2_fireside nor d2_leave is the running story task for <see cref="ClearGrace"/> s
+    /// the component clears it itself. Day 3+: not sealed here; the door itself is Yunfan's KeyLock (StudyDoor.prefab).
     /// Editor only: FarmSide/Tools/Debug/Unlock Study (EditorPrefs <see cref="DebugPref"/>) turns the whole thing off.
     /// </summary>
     [DisallowMultipleComponent]
@@ -103,6 +105,7 @@ namespace FarmSide.Story.Runtime
         bool warnedNoDoor, teleporting, wasActive;
         Vector3 lastOutsideFeet, lastOutsideForward = Vector3.forward;
         bool hasOutside;
+        float lastBoxDistance = float.PositiveInfinity;   // S-B: previous frame, to tell "walking into it" from "standing near it"
         // the door's footprint, measured while it is closed
         GameObject doorObject;
         Vector3 doorCenter, doorAxis = Vector3.forward;
@@ -185,8 +188,14 @@ namespace FarmSide.Story.Runtime
                 bool want = !inStudy && !teleporting;
                 if (box.enabled != want) SetBox(want);
                 else if (want && Time.unscaledTime >= nextIgnore) ApplyIgnore(false);
-                if (fireside && !inStudy && Time.time >= nextThink && box.enabled && Vector3.Distance(box.ClosestPoint(lastOutsideFeet), lastOutsideFeet) <= ThinkDistance)
-                    Bump();
+                if (!inStudy && box.enabled)
+                {
+                    float distance = Vector3.Distance(box.ClosestPoint(lastOutsideFeet), lastOutsideFeet);
+                    bool blocked = StudyGate.IsBlockedPush(distance, lastBoxDistance, ThinkDistance);
+                    lastBoxDistance = distance;
+                    if (StudyGate.ShouldThink(active, blocked, Time.time, nextThink)) Bump(fireside, "blocked at the door");
+                }
+                else lastBoxDistance = float.PositiveInfinity;
             }
             else SetBox(false);
 
@@ -207,10 +216,14 @@ namespace FarmSide.Story.Runtime
             return cc != null && cc.enabled;
         }
 
-        void Bump()
+        void Bump(bool fireside, string why)
         {
-            nextThink = Time.time + ThinkCooldown;
-            if (actor != null) actor.Think(ThinkLineId, out _);
+            nextThink = Time.time + StudyGate.ThoughtCooldown;
+            string line = StudyGate.BlockedThought(fireside);
+            bool said = actor != null && actor.Think(line, out _);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            Debug.Log($"[Story] study sealed: {why} -> inner voice '{line}' ({(said ? "shown" : actor == null ? "no NpcActor yet" : "line refused")}).", this);
+#endif
         }
 
         // ------------------------------------------------------------------ the box
@@ -348,9 +361,8 @@ namespace FarmSide.Story.Runtime
         IEnumerator EjectPlayer(bool fireside)
         {
             teleporting = true;
-            nextThink = Time.time + ThinkCooldown;
-            // the only line is the fireside one that already existed; every other time the existing study reactions speak
-            if (fireside && actor != null) actor.Think(ThinkLineId, out _);
+            // S-B: an eject is a block too: the inner voice (cooldown shared with the door)
+            if (Time.time >= nextThink) Bump(fireside, "ejected from the study");
             ScreenFader fader = null;
             foreach (var f in FindObjectsByType<ScreenFader>(FindObjectsSortMode.None))
                 if (f != null && f.isActiveAndEnabled && f.fadeMaterial != null) { fader = f; break; }

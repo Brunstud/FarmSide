@@ -34,6 +34,10 @@ namespace FarmSide.Story.Runtime
             ForceStand();
         }
 
+        /// <summary>S-A diagnosis (editor / development builds): one line per decision of the pose entry.</summary>
+        [System.Diagnostics.Conditional("UNITY_EDITOR"), System.Diagnostics.Conditional("DEVELOPMENT_BUILD")]
+        void PoseTrace(string message) => Debug.Log($"[Pose] {name}: {message}", this);
+
         /// <summary>Q3 diagnosis (editor / development builds): who ends a lying / sitting pose.</summary>
         [System.Diagnostics.Conditional("UNITY_EDITOR"), System.Diagnostics.Conditional("DEVELOPMENT_BUILD")]
         void LogPoseEnd(string how)
@@ -97,16 +101,18 @@ namespace FarmSide.Story.Runtime
 
         public bool SetPose(NpcPose target, string pointId)
         {
-            if (motor == null) return false;
+            if (motor == null) { PoseTrace($"SetPose {target} at '{pointId}' refused: no NPCMotor"); return false; }
             if (target != NpcPose.Stand) EnsureOnstage("pose");   // P1-b
             if (target != NpcPose.Stand && !HasTrigger(target == NpcPose.Sit ? SitHash : LieHash))
             {
+                PoseTrace($"SetPose {target} at '{pointId}' refused: the Animator '{(motor.animator != null ? motor.animator.name : "none")}' has no '{(target == NpcPose.Sit ? "Sit" : "Lie")}' trigger");
                 if (!warnedNoPose) Debug.LogWarning($"[Story] {name}: the Animator has no '{(target == NpcPose.Sit ? "Sit" : "Lie")}' trigger. Run FarmSide/Tools/Build/NPC/Add Poses To Locomotion Animator.", this);
                 warnedNoPose = true;
                 return false;
             }
-            if (target == pose && !poseChanging) return true;
+            if (target == pose && !poseChanging) { PoseTrace($"SetPose {target} at '{pointId}': already in that pose"); return true; }
             if (target == NpcPose.Stand) LogPoseEnd("stand requested");
+            PoseTrace($"SetPose {target} at '{pointId}': accepted (pose {pose}{(poseChanging ? ", changing" : "")}, seat {(seats != null ? seats.Phase.ToString() : "none yet")})");
             if (poseChanging && seats != null && seats.Busy && target == wantedPose && pointId == wantedPoint) return true;   // N2: already on it
             // N2: cut a pose that is still changing; left half-way the motor would stay locked
             if (poseChanging && (pose == NpcPose.Stand || (seats != null && seats.Busy))) ForceStand();
@@ -150,6 +156,7 @@ namespace FarmSide.Story.Runtime
         IEnumerator UseSeat(SeatPoint seat, NpcPose target, string pointId)
         {
             if (seats == null && !TryGetComponent(out seats)) seats = gameObject.AddComponent<NpcSeatController>();
+            seats.Bind(this, motor);   // S-A: the scene's controller woke up before this run-time component existed
             standPosition = transform.position;
             void Seating() { pose = target; posePoint = pointId; }
             yield return target == NpcPose.Lie ? seats.LieDownAt(seat, Seating) : seats.SitAt(seat, Seating);

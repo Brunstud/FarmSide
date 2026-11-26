@@ -420,7 +420,7 @@ namespace FarmSide.Story.Tests
         static StoryLibrary LoadShipped()
         {
             var lib = new StoryLibrary();
-            lib.AddScript("reactions.story", Read("reactions.story"));
+            lib.AddScript("reactions.story", Read("Scripts/reactions.story"));
             lib.AddScript("day1.story", Read("Scripts/day1.story"));
             lib.AddScript("day2.story", Read("Scripts/day2.story"));
             lib.LoadLines(Read("lines.csv"), "lines.csv");

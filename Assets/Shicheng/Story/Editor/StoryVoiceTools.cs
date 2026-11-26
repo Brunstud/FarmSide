@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using FarmSide.Story.Runtime;
 using UnityEditor;
@@ -8,21 +9,11 @@ using UnityEngine;
 
 namespace FarmSide.Story.EditorTools
 {
-    /// <summary>
-    /// P3a voice workflow:
-    ///   write lines (inline say L_x "..." or lines.csv) -> Export TTS Script -> batch-generate with Fish Audio and
-    ///   name the files &lt;id&gt;.wav / .mp3 -> put them into Assets/Shicheng/Story/Resources/StoryAudio -> Validate.
-    /// P1-a patch: Export TTS Script always writes everything: it first deletes every old file in the export folder
-    /// (tts_export.csv / .txt, tts_manifest.json and anything else there except .gitkeep), then exports all voiced lines
-    /// and a fresh manifest. There is no "changed only" export any more.
-    /// Also: Export Inline Lines To CSV (append inline lines with an id to lines.csv).
-    /// </summary>
+    /// <summary>Story dialogue and Fish Audio prompt exports.</summary>
     public static class StoryVoiceTools
     {
         const string LinesPath = "Assets/Shicheng/Story/Data/lines.csv";
         const string AudioConfigPath = "Assets/Shicheng/Story/Data/StoryAudioConfig.asset";
-        const string ExportCsv = StoryAudioPaths.ExportFolder + "/tts_export.csv";
-        const string ExportTxt = StoryAudioPaths.ExportFolder + "/tts_export.txt";
 
         // ------------------------------------------------------------------ Export Inline Lines To CSV
 
@@ -120,46 +111,7 @@ namespace FarmSide.Story.EditorTools
         // ------------------------------------------------------------------ Export TTS Script
 
         [MenuItem("FarmSide/Tools/Build/Story/Export TTS Script", false, 1020)]
-        public static void ExportTts()
-        {
-            var assetOf = new Dictionary<string, string>();
-            var lib = StoryMenus.LoadLibraryFromDisk(true, assetOf, out _);
-            int parseErrors = StoryValidator.CountErrors(lib.Issues);
-            if (parseErrors > 0 && !EditorUtility.DisplayDialog("Export TTS Script",
-                    $"The scripts / lines.csv have {parseErrors} error(s) (see Validate All Scripts). Export anyway?", "Export", "Cancel"))
-                return;
-
-            var config = GetAudioConfig();
-            var voiceIds = StoryMenus.VoiceFileIds();
-            var rows = TtsScript.BuildExport(lib.Lines.All, StoryMenus.HasVoice(voiceIds), new TtsManifest(), true, config.PrefixFor);
-
-            EnsureFolder(StoryAudioPaths.ExportFolder);
-            EnsureFolder(StoryAudioPaths.AssetFolder);
-            var removed = ClearExportFolder();
-            var manifest = new TtsManifest();   // fresh: every exported line is stamped now
-            File.WriteAllText(ExportCsv, TtsScript.ToCsv(rows), new UTF8Encoding(true));   // BOM: Excel shows Chinese correctly
-            File.WriteAllText(ExportTxt, TtsScript.ToTxt(rows), new UTF8Encoding(false));
-
-            string stamp = DateTime.Now.ToString("yyyy-MM-dd HH:mm");
-            foreach (var r in rows) manifest.Set(r.Id, r.Hash, r.CleanText, stamp);
-            manifest.lines.Sort((a, b) => string.CompareOrdinal(a.id, b.id));
-            File.WriteAllText(StoryMenus.ManifestPath, manifest.ToJson(), new UTF8Encoding(false));
-            AssetDatabase.Refresh();
-
-            int noVoice = 0;
-            var hasVoice = StoryMenus.HasVoice(voiceIds);
-            foreach (var r in rows)
-                if (lib.Lines.TryGet(r.Id, out var line) && !hasVoice(line)) noVoice++;
-            string what = $"{rows.Count} line(s) (all; {noVoice} without a voice file yet)";
-            string cleared = removed.Count > 0 ? $"Deleted the old export files first: {string.Join(", ", removed)}.\n\n" : "";
-            string msg = $"Exported {what}.\n\n{cleared}{ExportCsv}\n{ExportTxt}\n{StoryMenus.ManifestPath}\n\n" +
-                         "Next: generate the voices (e.g. Fish Audio batch), name each file <id>.wav / .mp3, put them into\n" +
-                         StoryAudioPaths.AssetFolder + "\nthen run Validate All Scripts.";
-            Debug.Log("[Story] Export TTS Script: " + what + (removed.Count > 0 ? " · deleted old: " + string.Join(", ", removed) : ""));
-            EditorUtility.DisplayDialog("Export TTS Script", msg, "OK");
-            var asset = AssetDatabase.LoadMainAssetAtPath(ExportCsv);
-            if (asset != null) EditorGUIUtility.PingObject(asset);
-        }
+        public static void ExportTts() => TtsWorkflowMenus.Export(GetAudioConfig());
 
         // ------------------------------------------------------------------ Export TTS Samples (S7)
 
@@ -197,6 +149,13 @@ namespace FarmSide.Story.EditorTools
             var lib = StoryMenus.LoadLibraryFromDisk(true, assetOf, out _);
             var config = GetAudioConfig();
             var hasVoice = StoryMenus.HasVoice(StoryMenus.VoiceFileIds());
+            var disk = new TtsDisk(lib);
+
+            bool Keep(LineEntry line)
+            {
+                var entry = disk.Manifest.Find(line.Id);
+                return (entry != null && entry.Status != TtsGenerationEntry.Pending) || disk.AudioFor(line).Any() || hasVoice(line);
+            }
 
             var sb = new StringBuilder();
             var txt = new StringBuilder();
@@ -216,13 +175,14 @@ namespace FarmSide.Story.EditorTools
                 if (!lib.Lines.TryGet(id, out var line) || !LineTable.IsVoiced(line)) { missing.Add(id); continue; }
                 string clean = TtsScript.CleanText(line.Text);
                 string tone = (line.Tone ?? "").Trim();
-                bool voiced = hasVoice(line);
+                bool voiced = Keep(line);
                 Row(id, string.IsNullOrEmpty(line.Speaker) ? LineTable.DefaultSpeaker : line.Speaker, TtsScript.FirstEmotion(line.Text),
                     tone, clean, TtsScript.S2Text(line.Text, tone), voiced ? "keep existing" : "generate");
                 if (voiced) kept++; else fresh++;
             }
-            // M07: no story id; "voiced" = a clip named M07 already exists
-            bool m07Voiced = StoryMenus.VoiceFileIds().Contains("M07");
+            // The original audition label M07 is also represented by a stable menu id.
+            bool m07Voiced = StoryMenus.VoiceFileIds().Contains("M07") ||
+                (lib.Lines.TryGet("L_menu_m07_credits_cleared_1", out var m07) && Keep(m07));
             Row("M07", "kuri", "neutral", "pleasant reminiscence; suddenly quiet, matter-of-fact", SampleM07Text, SampleM07FishText, m07Voiced ? "keep existing" : "generate");
             if (m07Voiced) kept++; else fresh++;
 
@@ -236,32 +196,6 @@ namespace FarmSide.Story.EditorTools
                          $"\n{SampleFolder}/tts_samples.csv\n{SampleFolder}/tts_samples.txt\n\nModel '{config.fishModelVersion}', voice '{(string.IsNullOrEmpty(config.fishVoice) ? "(default)" : config.fishVoice)}'.";
             Debug.Log("[Story] Export TTS Samples\n" + msg);
             EditorUtility.DisplayDialog("Export TTS Samples", msg, "OK");
-        }
-
-        /// <summary>
-        /// Delete every file in the export folder except .gitkeep (assets through the AssetDatabase so their .meta goes too).
-        /// Returns the deleted file names. Sub-folders are left alone.
-        /// </summary>
-        static List<string> ClearExportFolder()
-        {
-            var removed = new List<string>();
-            string folder = StoryAudioPaths.ExportFolder;
-            if (!Directory.Exists(folder)) return removed;
-            foreach (string file in Directory.GetFiles(folder))
-            {
-                string name = Path.GetFileName(file);
-                if (name == ".gitkeep" || name.EndsWith(".meta", StringComparison.OrdinalIgnoreCase)) continue;
-                string path = (folder + "/" + name).Replace('\\', '/');
-                if (!AssetDatabase.DeleteAsset(path) && File.Exists(file)) File.Delete(file);
-                removed.Add(name);
-            }
-            // Orphaned .meta files (their asset is gone).
-            foreach (string meta in Directory.GetFiles(folder, "*.meta"))
-                if (!File.Exists(meta.Substring(0, meta.Length - 5)) && !Directory.Exists(meta.Substring(0, meta.Length - 5)) &&
-                    Path.GetFileName(meta) != ".gitkeep.meta")
-                    File.Delete(meta);
-            AssetDatabase.Refresh();
-            return removed;
         }
 
         static StoryAudioConfig GetAudioConfig()

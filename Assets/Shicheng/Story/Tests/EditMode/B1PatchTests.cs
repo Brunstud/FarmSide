@@ -259,7 +259,7 @@ namespace FarmSide.Story.Tests
         {
             var lib = new StoryLibrary();
             lib.AddScript("day1.story", File.ReadAllText(Path.Combine(DataFolder, "Scripts/day1.story")));
-            lib.AddScript("reactions.story", File.ReadAllText(Path.Combine(DataFolder, "reactions.story")));
+            lib.AddScript("reactions.story", File.ReadAllText(Path.Combine(DataFolder, "Scripts/reactions.story")));
             lib.LoadLines(File.ReadAllText(Path.Combine(DataFolder, "lines.csv")), "lines.csv");
             return lib;
         }
@@ -360,7 +360,7 @@ namespace FarmSide.Story.Tests
             Assert.IsTrue(death.FacePlayer);
             Assert.IsFalse(death.OnlyUnseen);
 
-            string reactions = File.ReadAllText(Path.Combine(DataFolder, "reactions.story"));
+            string reactions = File.ReadAllText(Path.Combine(DataFolder, "Scripts/reactions.story"));
             foreach (var line in reactions.Split('\n').Where(l => l.TrimStart().StartsWith("task react_good_")))
                 StringAssert.DoesNotContain("day >= 3", line);
         }

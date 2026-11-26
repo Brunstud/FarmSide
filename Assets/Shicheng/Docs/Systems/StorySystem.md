@@ -55,12 +55,12 @@ Assets/Shicheng/Story/
 └─ Data/
     ├─ lines.csv                台词表
     ├─ rewards.csv              奖励表（P3a）
-    ├─ reactions.story          反应规则（P2）
     ├─ schedule.csv / routes.csv / activities.csv   日程（P2）
     ├─ NpcStatsConfig.asset     状态数值（菜单 Create Story Test Scene 自动创建）
     ├─ StoryAudioConfig.asset   情绪 → TTS 前缀（P3a，第一次 Export TTS Script 时自动创建）
-    ├─ Export/                  P3a：tts_export.csv / tts_export.txt / tts_manifest.json（不在 Resources 里）
-    └─ Scripts/*.story          day1（正式 Day 1 草稿，P0；节拍表见 Docs/Day1_BeatSheet.md）、day2（P1-b；Docs/Day2_BeatSheet.md）
+    ├─ TtsGroups.csv / TtsManifest.csv  配音分组规则与生成状态
+    ├─ Export/Category/        场景 TXT、总览 index.csv 和 Fetch TTS 清单
+    └─ Scripts/*.story          正式剧情、菜单和 reactions.story 反应脚本
 ```
 
 ### 1.1 三层导演（P2）
@@ -449,22 +449,15 @@ D3-01 将正式自由模式改为 3 游戏分钟/真实秒；22:00 至次日 08:
 
 ## 8. 配音流程（P3a）
 
-1. **写台词**：脚本里 `say L_d1_xxx "[joy]……"`（或写进 lines.csv）。草稿 `say "…"` 不能配音。
-2. **FarmSide/Tools/Build/Story/Export TTS Script**：**每次全量覆盖**（P1-a 补丁）——先删除输出目录 `Assets/Shicheng/Story/Data/Export/` 里的所有旧文件（`.gitkeep` 除外），再导出全部台词：
-   - `tts_export.csv`：`id,speaker,text,emotion`——text 去掉所有 `[标签]` 和多余空格；emotion = 该句第一个情绪标签
-     （neutral / joy / fun / sad / angry / surprised / shy / think，没有则 neutral）。带 BOM，Excel 直接打开不乱码。
-   - `tts_export.txt`：每行 `id|text`，方便复制到批量工具。
-   - `tts_manifest.json`：每条 id 导出时的文本哈希（情绪 + 去标签文本），每次重新生成。
-   - 导出全部有配音的台词（心声、草稿不导出）。原来的「只导出改过的」和 **Export TTS Script (All)** 已删除。不提供其他格式，也没有 API / 批量生成脚本。
-   - `Data/StoryAudioConfig.asset`：情绪 → TTS 前缀（默认全空，例如以后可填 joy → `(happy)`），非空时加在 text 前。
-3. **用 Fish Audio 批量生成**，把文件命名为 `<id>.wav`（或 `.mp3` / `.ogg`）。
-4. **放进 `Assets/Shicheng/Story/Resources/StoryAudio/`**。导入设置自动改为 Force To Mono、Vorbis 质量 0.7、Decompress On Load、Preload Audio Data（StoryAudioPostprocessor）。
-5. **FarmSide/Tools/Validation/Story/Validate All Scripts**：
-   - 缺语音的台词数量（一条汇总警告，列出前 20 个 id）；
-   - 已有语音但文本在导出后改过 → 警告「需要重新生成」（重新 Export 后该警告消失，所以先生成再导出下一批）；
-   - StoryAudio 里有但台词表没有的孤儿文件 → 警告。
+1. 台词原文保存在 `Story/Data/Scripts/*.story` 或 `Story/Data/lines.csv`。用稳定 ID 写英文台词，可以附上 tone。已标记为脚本副本的 CSV 行沿用脚本中的文本和 tone，保留 CSV 的音频路径。
+2. 在 **FarmSide/Tools/Build/Story/Export TTS Script** 刷新 `Story/Data/Export/Category/`。每个 `<tier>_<group>.txt` 开头有条数、场景和简介，正文每行是 `id|[tone] text`。TXT 收录该组可配音的现行台词，包括已锁定的台词，方便挑选付费重录。心声、草稿和静默停顿跳过。总览见 `index.csv`。
+3. 每次按 **Export TTS Script** 都自动重读台本和台词表，并取 `TtsGroups.csv` 第一条命中的规则。未匹配的台词进 `5_Ungrouped`。删掉脚本台词后，无引用的 CSV 副本会从导出中省去。**Export Inline Lines To CSV** 用于另行把内联台词补到表里，日常导出可直接用 **Export TTS Script**。
+4. 人工或付费生成可直接取目标组 TXT 中 `|` 后的内容。给音频文件名加 `@`，例如 `@L_d1_stars_come.mp3`，存入 `Story/Resources/StoryAudio/<tier>_<group>/`。有人工版时会优先播放，也可以同时保留无前缀版。
+5. Fetch TTS 默认扫描全部分类，为缺少无前缀普通版的现行台词补音频。只有人工版的台词也会补普通版，已有普通版则沿用。它分别报告人工版、缺普通版、缺所有音频和文本或 tone 更新；运行 `--dry-run` 可以预览。
+6. 导入音频后运行 **Sync Generation Status**，按 ID 记录路径并锁定。**Validate All Scripts** 在锁定文本或 tone 改动时报告 `text changed after audio generated: <id>`，保留原锁定记录。
+7. **Archive Retired Lines** 跳过带人工音频的行；Unity 拦截移动、重命名或删除这些音频及其所在目录。普通归档候选经确认后移入 `lines_archive.csv` 和 `StoryAudio/_Archive/<日期>/`。
 
-播放时：lines.csv 的 `audio` 列非空时优先用该 Resources 路径；否则 `Resources.Load<AudioClip>("StoryAudio/" + id)`。
+播放先查台词 ID 对应的 `@` 音频，再检查显式配音或普通音频。目录索引在导出和同步时刷新。
 找不到就只放字幕与表情（不报错）。有语音时 NpcLinePlayer 同时驱动口型。
 
 ---
@@ -478,7 +471,7 @@ D3-01 将正式自由模式改为 3 游戏分钟/真实秒；22:00 至次日 08:
   重复任务 id、未定义黑板键（警告）、只读键写入（警告）、未知活动 / 路线、**CSV 不是 UTF-8（错误：用 VS Code 或 Google Sheets 导出 UTF-8）**、
   语音（见第 8 节）。消息格式 `文件:行 说明`。
 - **Export Inline Lines To CSV**（P3a）：见 2.1。
-- **Export TTS Script**（P3a；P1-a 补丁起每次清空导出目录并全量导出）：见第 8 节。
+- **Export TTS Script**、**Sync Generation Status**、**Archive Retired Lines** 见第 8 节。
 - **Integration Check**（P3a）：汇总所有脚本、日程、路线引用的 NPCPoint、StoryZones / exit_* 区域、需要队友 Raise 的信号
   （wait_signal / on= / rewards.csv + 状态模型监听的信号）、NPC 会发出的信号（emit / unlock / hint / env:flicker …），
   对照**当前已加载的所有场景**标出缺失的点位和区域，检查玩家（Camera.main 的 CharacterController 所在物体）是否有 Player 标签，
@@ -648,7 +641,7 @@ NpcDirector 右键菜单：Start Task、Skip Step、Restart Task、Next Story Ta
 - 头顶标签字体用 KuriSubtitle 的中文占位字体（Windows 有；Quest 需在 ActivityLabel.font 指定字体资产）。
 - P3a：wait_hour 永远向前算（已过的时刻要等到第二天）。F6 ×10 在冻结任务期间会被压回（并警告一次）。
 - P3a：F10 热重载只在 Editor 可用；重建日程会清掉「正在插入的睡觉 / 吃饭」状态（按当前状态重新判断）。
-- P3a：Export TTS Script 更新 manifest 后，「需要重新生成」的警告就消失——请先生成语音再导出下一批。
+- 配音锁定后请用 Validate All Scripts 检查文本和 tone 的变更。
 - P3a：草稿台词（无 id）不导出、不配音。
 - P3b：lesson 每个只有一个 expect 和一个 demo，不能写 if；多段提示用同一句台词（没有逐次不同的提示）；stay_near 只支持 player。
 - P3b：fail_soft 的「她帮忙做完」只是再演示一遍动作和台词，不会替玩家 emit watered:* / fed:*（农田 / 动物状态由队友的系统决定）。
@@ -700,10 +693,10 @@ Director 每收到一个信号（在分发给各层之前）写黑板：
 ### 16.3 台词语气 tone 与 Fish Audio S2 导出
 
 - `say L_x "[sad]Please… don't go." tone="softly, holding back tears"`；`line`、lesson 的 `intro` / `praise` / `fail_soft` 也可以写 `tone=`。tone 只能跟在**本处定义文本**的台词后面（引用 lines.csv 的 `say L_x tone=…` 是错误），不能为空，不能含 `[` `]`。
-- lines.csv 新增可选列 `tone`（旧表没有这一列也能读）。同一 id 的内联文本与 CSV 相同但 tone 不同 → 警告，以先定义的那一行为准。
+- lines.csv 的 `tone` 列可选。已标记为脚本副本的行跟随内联 tone，独立定义的重复 ID 在 tone 不一致时会提示。
 - **Export Inline Lines To CSV** 带出 tone；表头没有 tone 列时自动在表头末尾加上。
-- **Export TTS Script**：有 tone 的台词导出为 Fish Audio S2 格式 `[tone] 去掉标签的文本`（先去掉 `[joy][wave]` 等内部标签，所以不会冲突），此时不再加 StoryAudioConfig 的 S1 情绪前缀；没有 tone 的行为不变。tts_export.csv 的列不变（提示写在 text 列里）。
-- manifest 哈希包含 tone：改 tone 也会提示"需要重新生成"；tone 为空时哈希与旧版完全相同。
+- **Export TTS Script**：有 tone 的台词导出为 Fish Audio S2 格式 `id|[tone] 去掉标签的文本`；没有 tone 时使用 StoryAudioConfig 的 S1 情绪前缀。
+- 清单的文本哈希包含 tone，锁定后改动会触发校验错误。
 - Validate All Scripts：lines.csv 的 tone 含方括号 → 警告。
 
 ### 16.4 领路 lead

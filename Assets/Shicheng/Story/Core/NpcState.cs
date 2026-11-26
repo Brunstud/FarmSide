@@ -313,6 +313,9 @@ namespace FarmSide.Story
         [Header("Old-door plea (V03-R: stay near her after the core line -> Affection line -> Anxiety line)")]
         public OldDoorPleaSettings oldDoorPlea = new OldDoorPleaSettings();
 
+        [Header("Key watch (U-B: she sees the player holding study_key / gate_key in the Day 3+ free mode)")]
+        public KeyWatchSettings keyWatch = new KeyWatchSettings();
+
         /// <summary>Start value of a stat for the first identity (trust: <see cref="TrustStart"/>; control: 0).</summary>
         public float Start(NpcStat s)
         {

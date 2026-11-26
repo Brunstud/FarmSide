@@ -95,6 +95,16 @@ line L_d3_done_shear "[fun]She looks so light now. I think she's smiling." tone=
 line L_d3_done_houseplant "[shy]Look at it perk up. Thank you for remembering." tone="soft, touched"   # 你看它精神起来了。谢谢你还记得。
 line L_d3_done_houseplant_2 "[joy]You remembered to water the little plant. Thank you!" tone="genuinely grateful, specific praise"   # 你还记得给小盆栽浇水呀。谢谢你！（V03-R 具体感谢；DoneLine 一半几率用这句）
 
+# ---- U-B: she sees the player holding a key (study_key / gate_key; Day 3+ free mode only, KeyWatchCoordinator + Core/KeyWatch.cs)
+# Low Control: she walks over, asks what it is for and stays near until item_drop. Control up: she asks outright and follows close
+# (the top tier jogs after the player). Still held after escalateSeconds: Suspicion up and the heavier line (L_d3_key_press), capped by maxLevel.
+# Put down: one soothing line (L_d3_key_release), then her routine. Nothing ever holds the player. Numbers: NpcStatsConfig > settings > keyWatch.
+# New lines, English only, pending (no TTS yet); Chinese reference after '#'.
+line L_d3_key_ask "[neutral]Oh, Sunshine... what are you going to do with that?" tone="light, curious, friendly on the surface, careful underneath"   # 噢，Sunshine……你拿着那个是要做什么呀？（低档：走过来问，Sunshine 语气）
+line L_d3_key_demand "[sad]Put it down, Sunshine. Please. Right now." tone="quiet, firm, controlled, a thin edge of pleading"   # 把它放下，Sunshine。拜托。现在就放下。（control 升高：明确要求）
+line L_d3_key_press "[neutral]I said put it down. Don't make me ask again." tone="low, flat, patient on the surface, heavier than before, an edge underneath"   # 我说了，放下。别让我再说一遍。（一直不放：每升一级说一次，suspicion 同时增加）
+line L_d3_key_release "[joy]There. Thank you, Sunshine. See? That wasn't so hard." tone="soft relief, warm, the smile coming back, easing the tension"   # 好了。谢谢你，Sunshine。看，也没那么难吧。（放下后：缓和）
+
 # ---- body tasks (started by id from SocialCoordinator; d3.manual is never true, so the director never starts them itself)
 task d3_social_find priority=story cooldown=2 when d3.manual
   seek player timeout=40
@@ -112,6 +122,11 @@ end
 
 task d3_social_hold priority=story cooldown=2 when d3.manual
   wait_signal social:done
+end
+
+# U-B: holds the Story layer while KeyWatchCoordinator walks her to the player and speaks the L_key_* lines; keywatch:done ends it.
+task d3_key_hold priority=story cooldown=2 when d3.manual
+  wait_signal keywatch:done
 end
 
 # ---- "Hm?" (kuri:hm: detection reached 50). Reaction layer: the routine pauses and resumes by itself.

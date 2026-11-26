@@ -141,7 +141,7 @@ namespace FarmSide.Story.Tests
         static StoryLibrary LoadShipped()
         {
             var lib = new StoryLibrary();
-            lib.AddScript("reactions.story", Read("reactions.story"));
+            lib.AddScript("reactions.story", Read("Scripts/reactions.story"));
             foreach (var f in new[] { "day1", "day2", "d3_main", "d3_tea", "kuri_social", "ending_b" }) lib.AddScript(f + ".story", Read("Scripts/" + f + ".story"));
             lib.LoadLines(Read("lines.csv"), "lines.csv");
             return lib;

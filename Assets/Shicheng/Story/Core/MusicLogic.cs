@@ -59,12 +59,26 @@ namespace FarmSide.Story
         public void Clear() => on.Clear();
 
         /// <summary>The cue that should play (null = the daily music). The newest wins between equals.</summary>
-        public object Best()
+        public object Best() => Best(null);
+
+        /// <summary>S-C: the same, among the cues that may play now (<paramref name="eligible"/> null = all).</summary>
+        public object Best(Func<object, bool> eligible)
         {
             Entry best = null;
             foreach (var e in on)
+            {
+                if (eligible != null && !eligible(e.Cue)) continue;
                 if (best == null || Rank(e.Layer, e.Priority, best) >= 0) best = e;
+            }
             return best?.Cue;
+        }
+
+        /// <summary>S-C: the cues that are on now (start order), for dropping the ones that may no longer play.</summary>
+        public List<object> OnNow()
+        {
+            var list = new List<object>(on.Count);
+            foreach (var e in on) list.Add(e.Cue);
+            return list;
         }
 
         static int Rank(MusicLayer layer, int priority, Entry other) =>
@@ -306,7 +320,11 @@ namespace FarmSide.Story
         /// <summary>Lock id of the First Step song (Ending B uses its own id, so the two never mix).</summary>
         public const string StargazeLockId = "stargaze_song";
 
-        public static bool IsSustainStart(string cueName, string signal) => cueName == FarmWorkCue && signal == SustainStartSignal;
+        /// <summary>U-F: the graves song (B05) is sustained too: from cemetery_talk:start through the walk to the stargazing spot and her lying down, until stargaze:start.</summary>
+        public const string GravesCue = "graves", GravesStartSignal = "cemetery_talk:start";
+
+        public static bool IsSustainStart(string cueName, string signal) =>
+            (cueName == FarmWorkCue && signal == SustainStartSignal) || (cueName == GravesCue && signal == GravesStartSignal);
         public static bool IsSongCue(string cueName) => cueName == StargazeCue;
         /// <summary>Falling asleep / waking up (the sleep transition adds the day in between) drops the sustained cue and the unfinished song.</summary>
         public static bool IsDropSignal(string signal) => signal == SleepStartSignal || signal == AwakeSignal;
@@ -406,6 +424,8 @@ namespace FarmSide.Story
             public string EndExtra;
             /// <summary>The cue stays out while Yunfan's study gramophone plays its own song.</summary>
             public bool YieldsToGramophone;
+            /// <summary>S-E: the cue may start on this day only (0 = any day). The study song (Sleep) is the Day 2 night investigation's music.</summary>
+            public int OnlyDay;
         }
 
         public const string BasementCue = "zone_basement", StudyCue = "zone_study";
@@ -413,19 +433,26 @@ namespace FarmSide.Story
         public static readonly Spec[] Specs =
         {
             new Spec { CueName = BasementCue, ZoneId = "basement", SourceCue = "basement_explore", Priority = 35, Delay = 0f, EndExtra = "" },
-            new Spec { CueName = StudyCue,    ZoneId = "study",    SourceCue = "investigation",    Priority = 15, Delay = 0.6f, EndExtra = "study_gramophone:play", YieldsToGramophone = true },
+            new Spec { CueName = StudyCue,    ZoneId = "study",    SourceCue = "investigation",    Priority = 15, Delay = 0.6f, EndExtra = "study_gramophone:play", YieldsToGramophone = true, OnlyDay = 2 },
         };
 
         public static string StartSignal(Spec s) => "enter:" + s.ZoneId;
         public static string EndSignal(Spec s) => "exit:" + s.ZoneId + (string.IsNullOrEmpty(s.EndExtra) ? "" : "|" + s.EndExtra);
 
-        /// <summary>The zone cue a signal starts, on any day (<paramref name="day"/> is accepted only to document that it is never checked).</summary>
+        /// <summary>The zone cue a signal starts. The basement plays on any day; the study song only on its day (S-E: Day 2).</summary>
         public static bool TryFind(string signal, int day, out Spec spec)
         {
             foreach (var s in Specs)
-                if (signal == StartSignal(s)) { spec = s; return true; }
+                if (signal == StartSignal(s) && (s.OnlyDay == 0 || s.OnlyDay == day)) { spec = s; return true; }
             spec = default;
             return false;
+        }
+
+        /// <summary>S-E: may this cue (by name) start on this day? Non-zone cues: always.</summary>
+        public static bool DayAllows(string cueName, int day)
+        {
+            foreach (var s in Specs) if (s.CueName == cueName) return s.OnlyDay == 0 || s.OnlyDay == day;
+            return true;
         }
 
         public static bool IsSuppressed(string cueName, bool gramophoneOn)
@@ -434,6 +461,50 @@ namespace FarmSide.Story
             foreach (var s in Specs) if (s.CueName == cueName) return s.YieldsToGramophone;
             return false;
         }
+    }
+
+    /// <summary>
+    /// S-C: the three music tiers of the author's priority list, high to low: Scene (stargazing, study, basement, fireside talk: the
+    /// song of a place / a scene) &gt; Story (every other cue; unchanged) &gt; Daytime (the general daytime outdoor songs: Day 1 Daoxiang =
+    /// farm_work, Day 2 guardian song = sheep_care, Day 3+ default). The night ambient song is the daily music, so it sits below every
+    /// cue that may play at night and above every daytime cue (those may not play at night at all).
+    /// </summary>
+    public enum MusicTier { Daytime = 0, Story = 1, Scene = 2 }
+
+    /// <summary>S-C (pure logic of StoryBgmController): tiers, night eligibility, crossfade length, the switch log line.</summary>
+    public static class MusicPriority
+    {
+        public const string FiresideCue = "fireside", GramophoneCue = "gramophone", SheepCareCue = "sheep_care";
+        /// <summary>Scene-specific songs (by cue name; the scene's cue table is not edited).</summary>
+        public static readonly string[] SceneCues = { Day1Music.StargazeCue, FiresideCue, ZoneBgm.StudyCue, ZoneBgm.BasementCue, GramophoneCue };
+        /// <summary>Daytime outdoor songs played as cues (the daily outdoor song itself is chosen by the clock and is never a night song).</summary>
+        public static readonly string[] DaytimeCues = { Day1Music.FarmWorkCue, SheepCareCue };
+        /// <summary>A switch between two songs is a real crossfade of this length (s): the new one fades in while the old one fades out.</summary>
+        public const float MinCrossfade = 2f, MaxCrossfade = 3f;
+
+        public static MusicTier TierOf(string cueName)
+        {
+            if (cueName == null) return MusicTier.Story;
+            if (Array.IndexOf(SceneCues, cueName) >= 0) return MusicTier.Scene;
+            if (Array.IndexOf(DaytimeCues, cueName) >= 0) return MusicTier.Daytime;
+            return MusicTier.Story;
+        }
+
+        /// <summary>
+        /// May this cue play now? At night (the existing night hours of StoryBgmController) a daytime cue may neither start nor come back.
+        /// The one exception is the Day 1 Daoxiang while it is sustained (farm_work:start .. stargaze:start): it plays up to the moment the
+        /// stargazing starts (<paramref name="sustainedDay1"/>).
+        /// </summary>
+        public static bool Eligible(string cueName, bool night, bool sustainedDay1) =>
+            !(night && TierOf(cueName) == MusicTier.Daytime && !sustainedDay1);
+
+        /// <summary>The crossfade length used for a switch (the configured value, kept inside 2-3 s).</summary>
+        public static float Crossfade(float configured) =>
+            float.IsNaN(configured) ? MinCrossfade : Math.Min(MaxCrossfade, Math.Max(MinCrossfade, configured));
+
+        /// <summary>One line per switch (development builds): old cue, new cue, reason, tier / priority.</summary>
+        public static string SwitchLine(string oldName, string newName, string reason, string tier, MusicLayer layer, int priority, bool night, float fade) =>
+            $"[BGM] switch '{oldName ?? "-"}' -> '{newName ?? "-"}' ({reason ?? "re-evaluated"}; tier {tier}, layer {layer}, priority {priority}, {(night ? "night" : "day")}, crossfade {fade:0.#} s)";
     }
 
     /// <summary>V1.0 (pure logic): the front-gate alarm is heard alone for a moment, then fades away while the chase music takes over.</summary>

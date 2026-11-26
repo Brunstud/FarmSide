@@ -86,11 +86,29 @@ public sealed class NpcSeatController : MonoBehaviour
     public bool Seated => flow.Seated;
     public SeatPhase Phase => flow.Phase;
 
-    void Awake()
+    /// <summary>S-A (P0 fix): the story body. Resolved lazily: NpcActor is added at run time (FarmNpcContent.Bind) AFTER this
+    /// scene component's Awake, so a reference cached in Awake stayed null and every sit / lie was refused.</summary>
+    public NpcActor Actor { get { EnsureRefs(); return actor; } }
+    public NPCMotor Motor { get { EnsureRefs(); return motor; } }
+    /// <summary>The Animator in use NOW (NPCMotor.animator; an outfit swap replaces it, never cache it).</summary>
+    public Animator Animator => Motor != null ? motor.animator : null;
+
+    void Awake() => EnsureRefs();
+
+    /// <summary>Fill whatever reference is still missing (cheap; called at every entry point).</summary>
+    void EnsureRefs()
     {
-        actor = GetComponent<NpcActor>();
-        motor = GetComponent<NPCMotor>();
-        gaze = GetComponent<NPCGaze>();
+        if (actor == null) actor = GetComponent<NpcActor>();
+        if (motor == null) motor = GetComponent<NPCMotor>();
+        if (gaze == null) gaze = GetComponent<NPCGaze>();
+    }
+
+    /// <summary>S-A: NpcActor hands itself over before every seat sequence (works whatever the component order was).</summary>
+    public void Bind(NpcActor body, NPCMotor bodyMotor)
+    {
+        if (body != null) actor = body;
+        if (bodyMotor != null) motor = bodyMotor;
+        EnsureRefs();
     }
 
     void OnDisable() { if (flow.Busy) Interrupt(); }
@@ -98,6 +116,7 @@ public sealed class NpcSeatController : MonoBehaviour
     void Update()
     {
         if (!flow.Busy) return;
+        EnsureRefs();
         if (NPCDoorSensor.ChaseMode)
         {
             if (actor != null) actor.ForceStand();   // a chase starts: up at once
@@ -119,7 +138,8 @@ public sealed class NpcSeatController : MonoBehaviour
     /// <summary>Get up from the current seat, agent back on the NavMesh at the end.</summary>
     public IEnumerator StandFrom()
     {
-        if (!flow.BeginLeave()) yield break;
+        EnsureRefs();
+        if (!flow.BeginLeave()) { Trace($"stand refused: phase {flow.Phase}"); yield break; }
         int run = flow.Run;
         var from = seat;
         SetGaze(false, false);
@@ -162,6 +182,7 @@ public sealed class NpcSeatController : MonoBehaviour
     /// <summary>The instant version of <see cref="StandFrom"/>: whatever she is doing at the seat ends now.</summary>
     public void Interrupt()
     {
+        EnsureRefs();
         var cut = flow.Interrupt();
         if (cut == SeatPhase.None) return;
         SetGaze(false, false);
@@ -183,12 +204,18 @@ public sealed class NpcSeatController : MonoBehaviour
 
     IEnumerator Enter(SeatPoint target, bool lie, Action seating)
     {
-        if (target == null || motor == null || actor == null || !flow.Begin())
+        EnsureRefs();
+        var anim = Animator;
+        string problem = SeatChecks.EntryProblem(target != null, target != null && target.Placed, motor != null, actor != null,
+                                                 anim != null && anim.runtimeAnimatorController != null, flow.Busy);
+        if (problem != null || !flow.Begin())
         {
-            StoryLog.Warn($"[Seat] {(lie ? "lie" : "sit")} refused: seat {(target != null ? target.name : "null")}, motor {motor != null}, actor {actor != null}, phase {flow.Phase} (she does not sit).");
-            Trace($"enter refused: seat {(target != null ? target.name : "null")}, motor {motor != null}, actor {actor != null}, phase {flow.Phase}");
+            problem ??= "the seat flow refused to begin";
+            StoryLog.Warn($"[Seat] {(lie ? "lie" : "sit")} refused at '{(target != null ? target.name : "null")}': {problem} (phase {flow.Phase}); she does not {(lie ? "lie down" : "sit")}.");
+            Trace($"step 0 FAIL: {problem}");
             yield break;
         }
+        Trace($"step 0 ok: seat '{target.name}' resolved ({target.kind}), animator '{anim.name}' controller '{anim.runtimeAnimatorController.name}'");
         int run = flow.Run;
         seat = target;
         loop = lie ? lieLoop : sitLoop;
@@ -203,7 +230,7 @@ public sealed class NpcSeatController : MonoBehaviour
 
         // 1. walk to the approach point; the chair slides out while she comes near
         var source = SeatMath.PickStand(target.approachPoint.position, 0.35f, 2.5f, Sample, out stand);
-        Trace($"'{target.name}' ({(lie ? "lie" : "sit")}): approach {source} {Vector3.Distance(stand, target.approachPoint.position):0.00} m off, walking {Flat(transform.position - stand):0.0} m");
+        Trace($"step 1: '{target.name}' ({(lie ? "lie" : "sit")}): approach {source} {Vector3.Distance(stand, target.approachPoint.position):0.00} m off, walking {Flat(transform.position - stand):0.0} m");
         if (source != SeatMath.StandSource.OnMesh && warned.Add(target.name + "approach"))
             Debug.LogWarning(source == SeatMath.StandSource.Nearest
                 ? $"[Seat] '{target.name}': the approach point is off the NavMesh; she stands at the nearest point ({Vector3.Distance(stand, target.approachPoint.position):0.00} m away)."
@@ -217,8 +244,8 @@ public sealed class NpcSeatController : MonoBehaviour
             chairPulled = true;
             chair.SlideOut(target.pullDistance, chairSlideSeconds);
         });
-        if (run != flow.Run) { Trace($"'{target.name}': walk cut (run changed)"); yield break; }
-        Trace($"'{target.name}': walk ended {actor.MoveStatus}, {Flat(transform.position - stand):0.00} m from the standing spot");
+        if (run != flow.Run) { Trace($"step 2 FAIL: '{target.name}': walk cut (another command / interrupt changed the run)"); yield break; }
+        Trace($"step 2: '{target.name}': walk ended {actor.MoveStatus}, {Flat(transform.position - stand):0.00} m from the standing spot (limit {maxAlignDistance:0.0} m)");
         if (Flat(transform.position - stand) > maxAlignDistance)
         {
             // R2-D: this is the "15 s fallback": the walk ended (arrived / unreachable / timeout) too far from the standing spot, so she never sits.
@@ -226,6 +253,7 @@ public sealed class NpcSeatController : MonoBehaviour
             string miss = $"[Seat] '{target.name}' not reached ({Flat(transform.position - stand):0.0} m left, walk ended {actor.MoveStatus}); she stays on her feet. Check that the approach point is on the NavMesh and not blocked.";
             Debug.LogWarning(miss, target);
             StoryLog.Warn(miss);
+            Trace("step 2 FAIL: approach not reached");
             Interrupt();
             yield break;
         }
@@ -237,6 +265,7 @@ public sealed class NpcSeatController : MonoBehaviour
 
         // 2. turn her back to the seat, exactly on the standing spot
         flow.Advance(SeatPhase.Aligning);
+        Trace($"step 3: '{target.name}': approach reached, aligning (motor locked)");
         motor.SetPoseLock(true);
         Vector3 fromPos = transform.position;
         Quaternion fromRot = transform.rotation, rot = target.SeatRotation;
@@ -259,7 +288,7 @@ public sealed class NpcSeatController : MonoBehaviour
         seatPos.y = PoseRules.SeatHeight(seatPos.y, stand.y, PoseRules.MaxSeatHeightGap, out bool lifted);
         if (lifted && warned.Add(target.name + "height"))
             Debug.LogWarning($"[Seat] '{target.name}': the seat point is {target.seatPoint.position.y - stand.y:+0.00;-0.00} m from the floor she stands on; using the floor height. Move the seat point onto the ground.", target);
-        Trace($"'{target.name}': playing {(lie ? lieDownState : sitDownState)} (can play: {CanPlay(lie ? lieDownState : sitDownState)})");
+        Trace($"step 4: '{target.name}': playing {(lie ? lieDownState : sitDownState)} (can play: {CanPlay(lie ? lieDownState : sitDownState)})");
         if (lie)
         {
             yield return Play(run, lieDownState, 0.25f, standingUpEnd, 0f, lieDownWindow, false, seatPos, rot, null);
@@ -271,10 +300,10 @@ public sealed class NpcSeatController : MonoBehaviour
             {
                 if (pushed || !chairPulled || chair == null || n < chairInAt) return;
                 pushed = true;
-                chair.SlideHome(chairSlideSeconds);
+                chair.SlideSeated(ChairRest.SeatedOffset(target.pullDistance, target.seatedPullDistance), chairSlideSeconds);   // not all the way in
             });
         }
-        if (run != flow.Run) { Trace($"'{target.name}': clip cut (run changed)"); yield break; }
+        if (run != flow.Run) { Trace($"step 5 FAIL: '{target.name}': clip cut (run changed)"); yield break; }
 
         // 4. settle
         if (lie && HipsError(out float error) && error > maxLieError)
@@ -296,6 +325,7 @@ public sealed class NpcSeatController : MonoBehaviour
         }
         else FadeTo(sitLoop, 0.35f);
         flow.Advance(SeatPhase.Seated);
+        Trace($"step 6 ok: '{target.name}': seated, loop '{loop}' (in state: {InState(loop)})");
         StoryLog.Info($"[Story] {name}: {(lie ? "lies" : "sits")} at seat '{target.name}'.");
     }
 
@@ -392,17 +422,27 @@ public sealed class NpcSeatController : MonoBehaviour
         applyRoot = true;
         motor.PoseMotion = ApplyPoseMotion;
 
-        bool forward = endN >= startN, matched = false, logged = false;
+        bool forward = endN >= startN, matched = false, logged = false, entered = false;
         float began = Time.time, last = 0f;
         while (Time.time - began < 12f)
         {
             yield return null;
             if (run != flow.Run) yield break;   // Interrupt already cleared PoseMotion
+            // S-A: an outfit swap replaces the Animator (NpcActor.RebindModel plays the same state on the new one): follow it
+            if (motor.animator != anim && motor.animator != null)
+            {
+                Trace($"{state}: the Animator was replaced (outfit swap) during the clip; following the new one");
+                anim = motor.animator;
+                hash = Hash(anim, state);
+                matched = false;
+            }
+            if (anim == null) break;
             if (!TryInfo(anim, hash, out var info))
             {
-                if (Time.time - began > 1.5f) break;   // something else took the layer
+                if (Time.time - began > 1.5f) { Trace($"{state}: FAIL the state never became current (another clip took the layer)"); break; }
                 continue;
             }
+            if (!entered) { entered = true; Trace($"{state}: state switch ok after {Time.time - began:0.00} s"); }
             float n = info.normalizedTime;
             progress?.Invoke(n);
             if (matchTarget && !matched && last <= 0f && !anim.IsInTransition(0) && n < window.y - 0.05f)
@@ -427,7 +467,7 @@ public sealed class NpcSeatController : MonoBehaviour
             }
             if (forward ? n >= endN : n <= endN) break;
         }
-        if (anim.isMatchingTarget) anim.InterruptMatchTarget(false);
+        if (anim != null && anim.isMatchingTarget) anim.InterruptMatchTarget(false);
         motor.PoseMotion = null;
         transform.SetPositionAndRotation(pos, rot);
     }

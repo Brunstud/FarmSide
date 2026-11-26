@@ -361,6 +361,8 @@ line L_d1_graves_flowers "[sad]She loved these little blue flowers. I still brin
 line L_d1_talk_graves_farm "[think]It gets so peaceful out here after sunset." tone="easy, almost incidental walking chatter, no melancholy"   # 太阳下山以后，这里真安静呀。（B26）
 
 # S5 (V0.2 G01-G05): the only player thought left here is the one about the name (P_*, never voiced / not in the TTS export)
+line L_d1_outfit_ask "[shy]So... what do you think of this one? I hardly ever wear it." tone="a little shy, head tilted, a light hopeful question; smoothing her sleeve, not fishing hard" # 那……你觉得这套怎么样？我很少穿它。
+
 task d1_graves once when d1.tea_done and !d1.graves_done
   clock jump 19.5
   # O2 (C01): before the walk she changes into the stargazing outfit in her study (window A of Docs/Systems/Outfit.md: door shut, player
@@ -373,6 +375,10 @@ task d1_graves once when d1.tea_done and !d1.graves_done
   end
   approach player
   face player
+  # U-F: the first thing she says in the new outfit; they are still near-strangers (the name Sunshine only comes at the grave), so no name here
+  if !goto.failed
+    say L_d1_outfit_ask
+  end
   lead cemetery chat=L_d1_talk_graves_ else=L_d1_lead_wait catchup=L_d1_lead_back
   # cemetery 的蓝轴朝向 grave_memory（face 只支持 NPCPoint）
   goto cemetery
@@ -407,6 +413,12 @@ line L_d1_stars_come "[shy]There's room right here next to me~" tone="soft, invi
 line L_d1_stars_look "[shy]Look up… the sky's lovely tonight~" tone="soft, inviting, hushed"   # 抬头看看……今晚的天空很美~
 
 line L_d1_talk_stars_night "[shy]There's a little spot behind the house where the stars look especially bright." tone="contained excitement, a small secret to share"   # 屋后有个小地方，从那里看星星格外清楚。（B27）
+# P2-10: extra walking chat for the long cemetery -> stargazing route (pool shared by the 3 lead legs, each line once per run); English pending review, no audio yet
+line L_d1_talk_stars_step "[think]Mind the roots here. The path's a bit uneven in the dark." tone="gentle, caring, an easy reminder, unhurried"   # 路上有树根，小心脚下。天黑了路不太平。
+line L_d1_talk_stars_breeze "[shy]Feel that breeze? It always smells like hay out here at night." tone="relaxed, quietly content, enjoying the night air"   # 感觉到风了吗？夜里这里总有干草的味道。
+line L_d1_talk_stars_memory "[think]I fell asleep out here once. My family carried me home." tone="fond, soft, a faint smile, wistful but light"   # 我有一次在这儿睡着了。家人把我抱回了家。
+line L_d1_talk_stars_hope "[shy]I hope the sky's clear tonight. It's the best part of the farm." tone="hopeful anticipation, soft excitement"   # 希望今晚天是晴的。这是农场最好的地方。
+line L_d1_talk_stars_thanks "[joy]Thank you for listening to me back there, Sunshine." tone="sincere, warm, a little shy"   # 谢谢你刚才听我说那些，Sunshine。
 
 task d1_stars once when d1.graves_done and !d1.stars_done
   clock jump 21

@@ -124,7 +124,7 @@ namespace FarmSide.Story.Tests
             string[] files =
             {
                 "Assets/Shicheng/Story/Data/Scripts/day1.story", "Assets/Shicheng/Story/Data/Scripts/day2.story",
-                "Assets/Shicheng/Story/Data/Scripts/d3_main.story", "Assets/Shicheng/Story/Data/reactions.story",
+                "Assets/Shicheng/Story/Data/Scripts/d3_main.story", "Assets/Shicheng/Story/Data/Scripts/reactions.story",
             };
             int warps = 0;
             foreach (var path in files)

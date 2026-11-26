@@ -24,6 +24,19 @@ namespace FarmSide.Story
         /// lines.csv column "tone" (optional) or say ... tone="...". Empty = none.
         /// </summary>
         public string Tone = "";
+
+        /// <summary>CSV copies retain audio metadata while their dialogue is authored in a script.</summary>
+        public bool IsInlineCsvCopy
+        {
+            get
+            {
+                if (Inline || File != "lines.csv") return false;
+                string note = (Note ?? "").TrimStart();
+                return note.StartsWith("inline:", StringComparison.OrdinalIgnoreCase) ||
+                    (note.StartsWith("pending:", StringComparison.OrdinalIgnoreCase) &&
+                    note.IndexOf(".story", StringComparison.OrdinalIgnoreCase) >= 0);
+            }
+        }
     }
 
     /// <summary>
@@ -38,9 +51,10 @@ namespace FarmSide.Story
         /// <summary>P0: speaker of the player's inner voice (think). These lines are captions only: never exported to TTS.</summary>
         public const string PlayerVoiceSpeaker = "player_voice";
 
-        /// <summary>P0: lines that get a voice clip (everything except the player's inner voice).</summary>
+        /// <summary>Lines eligible for a clip. Inner voice and explicitly silent beats are captions only.</summary>
         public static bool IsVoiced(LineEntry line) =>
-            line != null && !string.Equals(line.Speaker, PlayerVoiceSpeaker, StringComparison.OrdinalIgnoreCase);
+            line != null && !string.Equals(line.Speaker, PlayerVoiceSpeaker, StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(line.Tone?.Trim(), "silent", StringComparison.OrdinalIgnoreCase);
 
         /// <summary>
         /// P3a: rule for line ids defined in scripts. Like blackboard keys, but upper case is allowed (L_ prefix) and

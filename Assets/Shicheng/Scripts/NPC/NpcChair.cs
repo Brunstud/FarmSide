@@ -14,7 +14,7 @@ public sealed class NpcChair : MonoBehaviour
     readonly ChairSlide slide = new ChairSlide();
     Vector3 home, back;
     NavMeshObstacle obstacle;
-    bool bound, returning;
+    bool bound, returning, seatedHold;
     float returnAt, returnSeconds, returnClear;
     Transform returnBody;
     CharacterController ignored;
@@ -90,6 +90,7 @@ public sealed class NpcChair : MonoBehaviour
     public void SlideOut(float distance, float seconds)
     {
         returning = false;
+        seatedHold = false;
         slide.Begin(distance, seconds);
         BeginAway();
     }
@@ -97,7 +98,22 @@ public sealed class NpcChair : MonoBehaviour
     public void SlideHome(float seconds)
     {
         returning = false;
+        seatedHold = false;
         if (!AtHome) slide.Begin(0f, seconds);
+    }
+
+    /// <summary>
+    /// She sits: the chair is pushed in only this far (metres from its home), NOT all the way, so there is room for her. It stays there while she
+    /// sits (its carving obstacle is off, it still ignores the player). Getting up pulls it out again (<see cref="SlideOut"/>) and
+    /// <see cref="ReturnWhenClear"/> then pushes it fully home. distance &lt;= 0 = all the way home (the old behaviour).
+    /// </summary>
+    public void SlideSeated(float distance, float seconds)
+    {
+        if (distance <= 0f) { SlideHome(seconds); return; }
+        returning = false;
+        seatedHold = true;
+        slide.Begin(distance, seconds);
+        BeginAway();
     }
 
     /// <summary>Slide home once neither she nor the player is in the way (or after <paramref name="timeout"/> seconds).</summary>
@@ -119,6 +135,7 @@ public sealed class NpcChair : MonoBehaviour
         slide.Step(Time.deltaTime);
         transform.position = slide.Position(home, back);
         if (slide.AtHome) EndAway();
+        else if (!slide.Moving && seatedHold && obstacle != null) obstacle.enabled = false;   // resting beside her: a plain prop, nothing carved under her
     }
 
     bool WayIsClear()

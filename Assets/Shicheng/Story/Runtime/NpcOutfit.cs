@@ -268,9 +268,7 @@ namespace FarmSide.Story.Runtime
             _ = vrm.Runtime;   // built now, in the bind pose, like the prefab's own model
             vrm.UpdateType = oldVrm.UpdateType;
 
-            animator.runtimeAnimatorController = oldAnimator.runtimeAnimatorController;
-            animator.cullingMode = oldAnimator.cullingMode;
-            animator.updateMode = oldAnimator.updateMode;
+            CopyAnimatorSetup(oldAnimator, animator);
             animator.Rebind();   // starts in Idle
 
             motor.RebindAnimator(animator);
@@ -291,6 +289,19 @@ namespace FarmSide.Story.Runtime
             OutfitChanged?.Invoke(key);
             if (signal) StorySignalLog.RaiseSystem(OutfitKeys.SignalChangedPrefix + key);
             return true;
+        }
+
+        /// <summary>
+        /// S-A: what the new model's Animator takes over from the old one (the locomotion controller with the pose states / triggers,
+        /// culling, update mode). Seat and pose code always read NPCMotor.animator, so after <see cref="NPCMotor.RebindAnimator"/> they
+        /// use the new Animator with the same controller. Tested by S_A_SeatBindingTests (Editor).
+        /// </summary>
+        public static void CopyAnimatorSetup(Animator from, Animator to)
+        {
+            if (from == null || to == null) return;
+            to.runtimeAnimatorController = from.runtimeAnimatorController;
+            to.cullingMode = from.cullingMode;
+            to.updateMode = from.updateMode;
         }
 
         bool Fail(string key, string why)

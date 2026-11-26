@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace FarmSide.Story
 {
-    /// <summary>P3a: where voice clips live. A line plays Resources/StoryAudio/&lt;lineId&gt; unless its audio column says otherwise.</summary>
+    /// <summary>Story voice paths and category lookup.</summary>
     public static class StoryAudioPaths
     {
         /// <summary>Resources.Load path prefix.</summary>
@@ -15,9 +15,87 @@ namespace FarmSide.Story
         /// <summary>Project folder (AssetPostprocessor, export, validation).</summary>
         public const string AssetFolder = "Assets/Shicheng/Story/Resources/StoryAudio";
         public const string ExportFolder = "Assets/Shicheng/Story/Data/Export";
+        public const string CategoryIndex = "StoryAudioFolders";
+        public const string ManualPrefix = "@";
         public static readonly string[] Extensions = { ".wav", ".mp3", ".ogg" };
 
         public static string ResourcePathFor(string lineId) => ResourcesFolder + "/" + lineId;
+
+        public static bool IsManualStem(string stem) =>
+            !string.IsNullOrEmpty(stem) && stem.Length > ManualPrefix.Length &&
+            stem.StartsWith(ManualPrefix, StringComparison.OrdinalIgnoreCase);
+
+        public static string LineIdFromStem(string stem) => IsManualStem(stem) ? stem.Substring(ManualPrefix.Length) : stem;
+
+        static readonly Dictionary<string, string> resolvedPaths = new Dictionary<string, string>(StringComparer.Ordinal);
+#if !UNITY_EDITOR
+        static readonly HashSet<string> missingManualIds = new HashSet<string>(StringComparer.Ordinal);
+#endif
+        static string folderIndex;
+        static string[] folders = Array.Empty<string>();
+
+        public static AudioClip LoadResource(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return null;
+            if (path.StartsWith(ResourcesFolder + "/", StringComparison.Ordinal) &&
+                path.IndexOf('/', ResourcesFolder.Length + 1) < 0)
+                return LoadById(path.Substring(ResourcesFolder.Length + 1));
+            bool storyAudio = path.StartsWith(ResourcesFolder + "/", StringComparison.Ordinal);
+            string id = storyAudio ? path.Substring(path.LastIndexOf('/') + 1) : null;
+            if (storyAudio)
+            {
+                var manual = LoadManualById(id);
+                if (manual != null) return manual;
+            }
+            var clip = Resources.Load<AudioClip>(path);
+            return clip != null || !storyAudio ? clip : LoadStem(LineIdFromStem(id));
+        }
+
+        public static AudioClip LoadById(string id) => LoadManualById(id) ?? LoadStem(LineIdFromStem(id));
+
+        public static AudioClip LoadManualById(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return null;
+            id = LineIdFromStem(id);
+#if !UNITY_EDITOR
+            if (missingManualIds.Contains(id)) return null;
+#endif
+            var clip = LoadStem(ManualPrefix + id);
+#if !UNITY_EDITOR
+            if (clip == null) missingManualIds.Add(id);
+#endif
+            return clip;
+        }
+
+        static AudioClip LoadStem(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return null;
+            if (resolvedPaths.TryGetValue(id, out var saved))
+            {
+                var clip = Resources.Load<AudioClip>(saved);
+                if (clip != null) return clip;
+                resolvedPaths.Remove(id);
+            }
+            var rootClip = Resources.Load<AudioClip>(ResourcePathFor(id));
+            if (rootClip != null) return rootClip;
+
+            string index = Resources.Load<TextAsset>(CategoryIndex)?.text;
+            if (index != folderIndex)
+            {
+                folderIndex = index;
+                folders = index == null ? Array.Empty<string>() :
+                    index.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+            }
+            foreach (string folder in folders)
+            {
+                string path = ResourcesFolder + "/" + folder + "/" + id;
+                var clip = Resources.Load<AudioClip>(path);
+                if (clip == null) continue;
+                resolvedPaths[id] = path;
+                return clip;
+            }
+            return null;
+        }
     }
 
     /// <summary>One row of tts_export.csv.</summary>
@@ -252,7 +330,7 @@ namespace FarmSide.Story
             var missing = new List<string>();
             foreach (var line in lines.All)
             {
-                if (line.Draft || !LineTable.IsVoiced(line)) continue;   // P0: the player's inner voice has no clip
+                if (line.Draft || !LineTable.IsVoiced(line)) continue;
                 if (!string.IsNullOrEmpty(line.Tone) && (line.Tone.IndexOf('[') >= 0 || line.Tone.IndexOf(']') >= 0))
                     issues.Add(new StoryError(line.File, line.Line,
                         $"line '{line.Id}': tone \"{line.Tone}\" must not contain '[' or ']' (it is exported as the [tone] prompt)", StorySeverity.Warning));

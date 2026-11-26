@@ -329,7 +329,7 @@ namespace FarmSide.Story.Tests
             Assert.AreEqual(-6f, table.ByName["cook"].EnergyPerHour);
 
             var lib = new StoryLibrary();
-            lib.AddScript("reactions.story", File.ReadAllText(Path.Combine(dataFolder, "reactions.story")));
+            lib.AddScript("reactions.story", File.ReadAllText(Path.Combine(dataFolder, "Scripts/reactions.story")));
             lib.LoadLines(File.ReadAllText(Path.Combine(dataFolder, "lines.csv")), "lines.csv");
             foreach (var id in new[] { "routine_invite_tea", "routine_invite_stargaze" })
             {
@@ -600,7 +600,7 @@ namespace FarmSide.Story.Tests
             Assert.IsFalse(table.Rules.Any(r => r.Pattern == "story:caught"), "caught writes suspicion by behaviour now");
             Assert.IsTrue(table.Rules.All(r => r.Trust >= 0f && r.Suspicion >= 0f), "one-way stats cannot be lowered");
 
-            foreach (var file in new[] { "reactions.story", "Scripts/day1.story" })
+            foreach (var file in new[] { "Scripts/reactions.story", "Scripts/day1.story" })
             {
                 var code = File.ReadAllLines(Path.Combine(dataFolder, file)).Select(l => l.Split('#')[0]);
                 Assert.IsFalse(code.Any(l => l.Contains("longing") || l.Contains("mask_crack")), file + " still uses a removed key");

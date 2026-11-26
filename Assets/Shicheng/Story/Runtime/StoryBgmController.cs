@@ -28,6 +28,11 @@ namespace FarmSide.Story.Runtime
     ///                    cues, resets and clock changes are only remembered. Afterwards the music
     ///                    that fits NOW fades in (a cue that was on before the song is forgotten).
     ///   back to default on: death (DeathCoordinator.Died, except a Finale round), a scene unload (return to the menu / restart), any resetSignals match.
+    ///   priority (S-C)  = scene songs (stargazing, study, basement, fireside) &gt; the other story cues &gt; the night song &gt; daytime songs. At night
+    ///                    (nightFrom..dayFrom) a daytime cue (MusicPriority.DaytimeCues: farm_work = Day 1 Daoxiang, sheep_care = Day 2) may not
+    ///                    start, is dropped when the night begins and never comes back in the night; only the sustained Day 1 Daoxiang plays on
+    ///                    until stargaze:start. Every switch is a crossfade of 2-3 s (MusicPriority.Crossfade) and is logged once (development
+    ///                    builds): old cue, new cue, reason, tier / priority.
     /// Cues without a clip are ignored. Signals come from StoryBus (GameEvents); nothing here raises signals.
     /// </summary>
     [DisallowMultipleComponent]
@@ -292,10 +297,11 @@ namespace FarmSide.Story.Runtime
         void OnSignal(string signal)
         {
             if (!ready || string.IsNullOrEmpty(signal)) return;
-            if (!string.IsNullOrEmpty(resetSignals) && SignalPattern.Match(resetSignals, signal)) { ResetToDefault(); return; }
+            if (!string.IsNullOrEmpty(resetSignals) && SignalPattern.Match(resetSignals, signal)) { ResetToDefault("reset signal '" + signal + "'"); return; }
             if (signal == StudyGramophoneTrigger.SignalPlay) gramophoneOn = true;
             else if (signal == StudyGramophoneTrigger.SignalStop) gramophoneOn = false;
             bool changed = false;
+            string why = $"signal '{signal}'";
             // Q1: sleeping / a new day drops the sustained farm-work song and an unfinished stargazing song (nothing is carried into Day 2)
             if (Day1Music.IsDropSignal(signal)) changed |= DropDay1Music();
             // Q1: stargaze:start hands the sustained farm-work song over (it fades out with its own fadeOut / the crossfade time)
@@ -321,10 +327,14 @@ namespace FarmSide.Story.Runtime
                 if (onlyInStory && !InStory()) continue;
                 // Q1: First Step plays once, to its natural end, as a lock (its end signal is not used)
                 if (Day1Music.IsSongCue(cue.name)) { StartStargazeSong(cue); continue; }
-                if (ZoneBgm.IsSuppressed(cue.name, gramophoneOn)) continue;   // R2-F: the study song stays out while the gramophone plays
+                if (ZoneBgm.IsSuppressed(cue.name, gramophoneOn)) { BgmTrace($"cue '{cue.name}' ({signal}) held back: the study gramophone plays"); continue; }   // R2-F
+                if (!ZoneBgm.DayAllows(cue.name, CurrentDay())) { BgmTrace($"cue '{cue.name}' ({signal}) refused: not its day (study song = Day 2 night only; from Day 3 the gramophone plays)"); continue; }   // S-E
+                bool sustainStart = Day1Music.IsSustainStart(cue.name, signal) && !arbiter.Locked;
+                // S-C: a daytime song may not start at night (the sustained Day 1 Daoxiang excepted)
+                if (!MusicPriority.Eligible(cue.name, IsNightNow(), sustain.Holds(cue) || sustainStart)) { BgmTrace($"cue '{cue.name}' ({signal}) refused: a daytime song at night"); continue; }
                 if (cue.startDelay > 0f && !arbiter.IsOn(cue)) { delayedStarts.Schedule(cue, Time.unscaledTime + cue.startDelay); continue; }
-                if (Day1Music.IsSustainStart(cue.name, signal) && !arbiter.Locked) { sustain.Begin(cue); holds.Cancel(cue); }
-                changed |= StartCue(cue);
+                if (sustainStart) { sustain.Begin(cue); holds.Cancel(cue); }
+                if (StartCue(cue)) { changed = true; why = $"'{cue.name}' started by '{signal}'"; }
             }
             // Q1: with "resume after override" off a covered sustained cue is forgotten (the higher cue ends, the daily music returns)
             if (sustain.Active && sustain.ShouldDrop(arbiter.Best(), farmWorkResumeAfterOverride))
@@ -334,7 +344,7 @@ namespace FarmSide.Story.Runtime
                 arbiter.End(covered);
                 changed = true;
             }
-            if (changed) Evaluate(false);
+            if (changed) Evaluate(false, why);
         }
 
         bool StartCue(Cue cue)
@@ -350,7 +360,7 @@ namespace FarmSide.Story.Runtime
         /// <summary>The song of the stargazing cue: once, to its natural end, fades in like a cue, still ducks for voices, then the daily music fades in over afterSongFadeInSeconds.</summary>
         void StartStargazeSong(Cue cue)
         {
-            float fadeIn = cue.fadeIn >= 0f ? cue.fadeIn : crossfadeSeconds;
+            float fadeIn = cue.fadeIn >= 0f ? cue.fadeIn : MusicPriority.Crossfade(crossfadeSeconds);   // S-C: crossfades over the Daoxiang
             PlayExclusiveOnce(cue.clip, Day1Music.StargazeLockId, cue.volume, fadeIn, true, afterSongFadeInSeconds);
         }
 
@@ -386,36 +396,89 @@ namespace FarmSide.Story.Runtime
 
         // a death inside the Finale is a round restart: the finale cue keeps its music (the others go back to the default).
         // V1.0: a Chase 1 death is a retry of the same chase (she goes out again from the checkpoint): the chase music stays, the farm music never returns in between.
-        void OnDied(DeathCause cause, IdentityRecord record) { if (cause != DeathCause.Finale && cause != DeathCause.Chase1) ResetToDefault(); }
+        void OnDied(DeathCause cause, IdentityRecord record) { if (cause != DeathCause.Finale && cause != DeathCause.Chase1) ResetToDefault("death " + cause); }
 
         void OnSceneUnloaded(Scene scene)
         {
             voiceDuck.Clear();
-            ResetToDefault();
+            ResetToDefault($"scene '{scene.name}' unloaded");
         }
 
-        public void ResetToDefault()
+        public void ResetToDefault() => ResetToDefault("reset");
+
+        /// <summary>
+        /// U-E: the story was jumped to another beat (Story Debug Panel) and the clock with it. The old beat's music (sustained farm-work song,
+        /// unfinished stargazing song, cues) is forgotten and the daily music is judged again at once for the new hour and place: night song
+        /// &gt; outdoors &gt; indoors (V1.0 / Q6-C order), without the settle delay.
+        /// </summary>
+        public void ReevaluateAfterJump(string why)
         {
             if (!ready) return;
+            DropDay1Music();
+            voiceDuck.Clear();
+            wasNight = IsNightNow();
+            dailySettle.Reset();   // the first step after a reset is accepted at once
+            UpdateDailyKind();
+            ResetToDefault("story jump to '" + why + "'");
+            nextDailyCheck = 0f;
+        }
+
+        void ResetToDefault(string why)
+        {
+            if (!ready) return;
+            if (sustain.Active || current != null) BgmTrace($"reset to the daily music: {why} (cue '{(current != null ? current.name : "-")}', Day 1 sustain {(sustain.Active ? "dropped" : "off")})");
             arbiter.Clear();
             holds.Clear();
             delayedStarts.Clear();
             sustain.Clear();
             lingering = false;
-            Evaluate(true);
+            Evaluate(true, why);
         }
 
         // ------------------------------------------------------------------ choosing
 
-        void Evaluate(bool forceDefault)
+        void Evaluate(bool forceDefault, string why = null)
         {
             if (arbiter.Locked) return;   // S2: the exclusive song; the request is remembered and judged again when it ends
-            var best = forceDefault ? null : (Cue)arbiter.Best();
-            if (best == null && !forceDefault && lingering && current != null) return;   // restoreDefaultOnEnd off: keep the music
+            DropIneligible();
+            var best = forceDefault ? null : (Cue)arbiter.Best(IsEligible);
+            if (best == null && !forceDefault && lingering && current != null && IsEligible(current)) return;   // restoreDefaultOnEnd off: keep the music
             if (best != null) lingering = false;
             if (best == current && (best != null || IsDefaultPlaying())) return;
-            SwitchTo(best);
+            SwitchTo(best, why);
         }
+
+        /// <summary>S-C: may this cue play now (night rule; the sustained Day 1 Daoxiang plays on until stargaze:start).</summary>
+        bool IsEligible(object cue) => cue is Cue c && MusicPriority.Eligible(c.name, IsNightNow(), sustain.Holds(c));
+
+        /// <summary>S-C: at night the daytime cues are forgotten, so they can never come back in the night (nor the next morning).</summary>
+        void DropIneligible()
+        {
+            if (!IsNightNow()) return;
+            foreach (var o in arbiter.OnNow())
+            {
+                if (IsEligible(o)) continue;
+                var cue = (Cue)o;
+                arbiter.End(cue);
+                holds.Cancel(cue);
+                delayedStarts.Cancel(cue);
+                BgmTrace($"cue '{cue.name}' dropped: a daytime song at night");
+            }
+        }
+
+        bool wasNight;
+
+        /// <summary>S-C: name of the daily song for the switch log.</summary>
+        string DailyName(AudioClip clip = null)
+        {
+            if (clip == null) clip = active != null && active.Source != null ? active.Source.clip : null;
+            var kind = (DailyKind)dailySettle.Value;
+            return "daily:" + kind.ToString().ToLowerInvariant() + (clip != null ? ":" + clip.name : "");
+        }
+
+        /// <summary>S-C (development builds): one line per decision. Release builds: nothing.</summary>
+        [System.Diagnostics.Conditional("UNITY_EDITOR"), System.Diagnostics.Conditional("DEVELOPMENT_BUILD")]
+        void BgmTrace(string message) => Debug.Log("[BGM] " + message, this);
 
         bool IsDefaultPlaying() => current == null && active != null && active.Target > 0f && active.Source.clip == Daily(out _);
 
@@ -623,17 +686,18 @@ namespace FarmSide.Story.Runtime
             if (!ready || !MenuMode || menuLeaving) return;
             menuLeaving = true;
             leaveFade = Mathf.Max(0.01f, seconds);
-            if (!arbiter.Locked && current == null) SwitchTo(null);
+            if (!arbiter.Locked && current == null) SwitchTo(null, "menu fades out");
         }
 
         bool ambientSwitch;
 
-        void SwitchTo(Cue next)
+        void SwitchTo(Cue next, string why = null)
         {
             AudioClip clip = Daily(out float volume);
             if (next != null) { clip = next.clip; volume = next.volume; }
             // V1.0: a change of the daily song because of the place / the clock (ambientSwitch) uses the longer ambient crossfade
-            float baseFade = ambientSwitch && next == null && !MenuMode ? ambientCrossfadeSeconds : crossfadeSeconds;
+            // S-C: every switch is a real crossfade of 2-3 s (the scene's 1.5 s is lifted to 2 s)
+            float baseFade = MusicPriority.Crossfade(ambientSwitch && next == null && !MenuMode ? ambientCrossfadeSeconds : crossfadeSeconds);
             ambientSwitch = false;
             float fadeIn = next != null && next.fadeIn >= 0f ? next.fadeIn : MenuMode && next == null && menuFade >= 0f ? menuFade : baseFade;
             float fadeOut = current != null && current.fadeOut >= 0f ? current.fadeOut : baseFade;
@@ -642,6 +706,9 @@ namespace FarmSide.Story.Runtime
             if (nextFadeIn >= 0f) fadeIn = nextFadeIn;
             if (nextFadeOut >= 0f) fadeOut = nextFadeOut;
             nextFadeIn = nextFadeOut = -1f;
+            BgmTrace(MusicPriority.SwitchLine(current != null ? current.name : DailyName(), next != null ? next.name : DailyName(clip), why,
+                                              next != null ? MusicPriority.TierOf(next.name).ToString() : "daily music", next != null ? next.layer : MusicLayer.Daily,
+                                              next != null ? next.priority : -1, IsNightNow(), Mathf.Max(fadeIn, fadeOut)).Substring(6));
 
             // P2: the very clip that plays on the active channel just goes on (Ending A song -> Menu layer): same position, new level.
             if (clip != null && active != null && active.Target > 0f && active.Source.clip == clip && active.Source.isPlaying)
@@ -696,7 +763,8 @@ namespace FarmSide.Story.Runtime
             exclusiveDucks = duckForVoice;
             exclusiveAfterFadeIn = afterFadeIn;
 
-            float fadeOut = current != null && current.fadeOut >= 0f ? current.fadeOut : crossfadeSeconds;
+            float fadeOut = current != null && current.fadeOut >= 0f ? current.fadeOut : MusicPriority.Crossfade(crossfadeSeconds);
+            BgmTrace($"switch '{(current != null ? current.name : DailyName())}' -> exclusive '{clip.name}' (lock {lockId}; crossfade out {fadeOut:0.#} s, in {fadeIn:0.#} s)");
             var old = active;
             old.Target = 0f;
             old.Seconds = Mathf.Max(0.01f, fadeOut);
@@ -748,7 +816,8 @@ namespace FarmSide.Story.Runtime
             source.clip = null;
             if (exclusiveAfterFadeIn >= 0f) nextFadeIn = exclusiveAfterFadeIn;   // Q1: the daily music comes in softly
             ReleaseExclusive();
-            SwitchTo((Cue)arbiter.Best());   // judged now; nothing from before the song is replayed
+            DropIneligible();
+            SwitchTo((Cue)arbiter.Best(IsEligible), "exclusive song " + (step == ExclusiveStep.Lost ? "lost" : "finished"));   // judged now; nothing from before the song is replayed
         }
 
         /// <summary>Gives up the exclusive lock and its per-song settings; the channel itself is left as it is (the caller silences or fades it).</summary>
@@ -779,32 +848,40 @@ namespace FarmSide.Story.Runtime
                 bool any = false;
                 foreach (Cue cue in expired)
                     if (sustain.MayEnd(cue, false) && arbiter.End(cue)) { OnEnded(cue); any = true; }
-                if (any) Evaluate(false);
+                if (any) Evaluate(false, "hold time ran out");
             }
             // V1.0: cues whose start waits (the chase music after the alarm)
             var due = delayedStarts.TakeDue(Time.unscaledTime);
             if (due != null)
             {
                 bool any = false;
-                foreach (Cue cue in due) if (cue != null && cue.clip != null && !ZoneBgm.IsSuppressed(cue.name, gramophoneOn)) any |= StartCue(cue);
-                if (any) Evaluate(false);
+                foreach (Cue cue in due) if (cue != null && cue.clip != null && !ZoneBgm.IsSuppressed(cue.name, gramophoneOn) && IsEligible(cue) && ZoneBgm.DayAllows(cue.name, CurrentDay())) any |= StartCue(cue);
+                if (any) Evaluate(false, "delayed start");
             }
             // S2: day / night change (P1: and Menu <-> game; V1.0: indoors <-> outdoors) while the daily music plays (never under the lock)
             if (Time.unscaledTime >= nextDailyCheck)
             {
                 nextDailyCheck = Time.unscaledTime + 0.25f;
                 UpdateDailyKind();
+                // S-C: the night began / ended: a daytime cue that plays is dropped (the night song takes over), then judged as usual
+                bool night = IsNightNow();
+                if (night != wasNight)
+                {
+                    wasNight = night;
+                    if (!arbiter.Locked && current != null) Evaluate(false, night ? "night began" : "day began");
+                }
+                else if (!arbiter.Locked && current != null && !IsEligible(current)) Evaluate(false, "a daytime song may not play at night");
                 if (!arbiter.Locked && current == null)
                 {
                     var want = Daily(out _);
-                    if (active.Source.clip != want && !(want == null && active.Target <= 0f)) { ambientSwitch = true; SwitchTo(null); }
+                    if (active.Source.clip != want && !(want == null && active.Target <= 0f)) { ambientSwitch = true; SwitchTo(null, night ? "daily music: night" : "daily music: place / clock"); }
                 }
             }
             // a clip that does not loop has ended: the cue is over
             if (current != null && !current.loop && active != null && active.Source != null)
             {
                 if (active.Source.isPlaying) active.Heard = true;
-                else if (active.Heard && active.Level >= 1f) { var done = current; arbiter.End(done); OnEnded(done); Evaluate(false); }
+                else if (active.Heard && active.Level >= 1f) { var done = current; arbiter.End(done); OnEnded(done); Evaluate(false, $"'{done.name}' clip ended"); }
             }
         }
 

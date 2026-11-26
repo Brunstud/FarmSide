@@ -14,6 +14,8 @@ namespace FarmSide.Story
         {
             /// <summary>1-based line where the record starts.</summary>
             public int Line;
+            /// <summary>Offsets in the original text, including the record terminator when present.</summary>
+            public int Start, End;
             public List<string> Fields = new List<string>();
 
             public string Get(int index) => index >= 0 && index < Fields.Count ? Fields[index] : "";
@@ -32,7 +34,7 @@ namespace FarmSide.Story
 
             int line = 1;
             var field = new StringBuilder();
-            var record = new Record { Line = 1 };
+            var record = new Record { Line = 1, Start = i };
             bool inQuotes = false;
             bool fieldStarted = false;   // any character (or a quote) seen in this field
             int quoteLine = 0;
@@ -44,11 +46,12 @@ namespace FarmSide.Story
                 fieldStarted = false;
             }
 
-            void EndRecord()
+            void EndRecord(int end)
             {
+                record.End = end;
                 bool empty = record.Fields.Count == 1 && record.Fields[0].Length == 0;
                 if (!empty) records.Add(record);
-                record = new Record { Line = line };
+                record = new Record { Line = line, Start = end };
             }
 
             while (i < text.Length)
@@ -90,7 +93,7 @@ namespace FarmSide.Story
                     i++;
                     EndField();
                     line++;
-                    EndRecord();
+                    EndRecord(i);
                     continue;
                 }
                 field.Append(c);
@@ -106,7 +109,7 @@ namespace FarmSide.Story
             if (fieldStarted || field.Length > 0 || record.Fields.Count > 0)
             {
                 EndField();
-                EndRecord();
+                EndRecord(i);
             }
             return records;
         }

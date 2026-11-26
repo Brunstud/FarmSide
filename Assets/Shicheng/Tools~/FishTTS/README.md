@@ -1,7 +1,16 @@
-# Fish TTS batch
+# Fetch TTS by category
 
-1. Set your key (never commit it): `setx FISH_API_KEY "..."` (new terminal), and put her voice id in `fish_tts.json` > `reference_id`. `model` `s2.1-pro-free` = $0 for tests.
-2. In Unity run FarmSide > Tools > Build > Story > Export TTS Script (refreshes `tts_export.csv`), then: `python .\Assets\Shicheng\Tools~\FishTTS\fish_tts.py --dry-run`
-3. Try a few: `python fish_tts.py --only "L_d1_wake_*"` (listen first), then `--limit 10`, then `--day day1`, `--day day2`, `--day d3`.
-4. `L_d3_shout_*` / `L_d3_base_*` are the chase / crying lines: audition the tone before generating them in bulk.
-5. Output goes to `Story/Resources/StoryAudio/<id>.mp3` (cached in `manifest.json`; `--force` redoes). Flags: `--all` (think lines), `--source scripts`.
+In Unity, run **FarmSide → Tools → Build → Story → Export TTS Script** to read the current scripts and automatically classify lines. Open `Story/Data/Export/Category/index.csv` to find a scene and its matching TXT. For your paid generator, copy the prompt after `|` and save the result as `@<id>.mp3`, `@<id>.wav`, or `@<id>.ogg` under `Story/Resources/StoryAudio/<tier>_<group>/`. Unity plays the manual clip first when both versions exist.
+
+Run Fetch TTS over the full export, or use `--category` to limit it to a selection:
+
+```powershell
+python .\Assets\Shicheng\Tools~\FishTTS\fish_tts.py --dry-run
+python .\Assets\Shicheng\Tools~\FishTTS\fish_tts.py --category 3_Routine --limit 5
+```
+
+Fetch TTS reads the category TXT files and their export metadata. It reports missing audio, missing standard audio, manual overrides, text or tone changes, unverified clips, and duplicates. Group names such as `Stargazing`, folder names such as `1_Stargazing`, and patterns such as `1_*` are accepted. `--only` and `--day` further narrow the work. Existing `skip_categories` settings and `--skip-category` remain optional audit-only filters.
+
+A generation run requires `FISH_API_KEY` in the environment and `reference_id` in the config. Fetch TTS fills missing unprefixed audio, including lines that already have an `@` override. It preserves both existing versions. Generated clips use unprefixed filenames in their category folders. Run **Sync Generation Status** to record imported audio and lock matching lines.
+
+After editing a story, the line table, or grouping rules, rerun **Export TTS Script** to refresh the audit and the generated prompts.

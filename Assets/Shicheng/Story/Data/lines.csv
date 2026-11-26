@@ -238,6 +238,7 @@ L_d2_talk_careful,kuri,[shy]You make even the little everyday things feel import
 L_d2_talk_this,kuri,"[think]The fire. The radio. You, right here.",StoryAudio/L_d2_talk_this,inline: day2.story:408,"slow, savouring each word"
 L_d2_talk_forever,kuri,[shy]If only it could stay like this forever.,StoryAudio/L_d2_talk_forever,inline: day2.story:409,"soft, longing, completely sincere"
 P_d2_study_blocked,player_voice,…Not now. I shouldn't leave her alone.,,code: Runtime/StudyEntryBlocker.cs (inner voice at the blocked study door),"uneasy, quiet"
+P_study_blocked,player_voice,It's her study… I shouldn't just walk in.,,code: Runtime/StudyEntryBlocker.cs (inner voice each time the sealed study door blocks the player: Day 1 and Day 2 before the evening; no TTS yet),"hesitant, quiet"
 L_d2_talk_sentimental,kuri,[joy]…Hehe. The fire's making me sentimental.,StoryAudio/L_d2_talk_sentimental,inline: day2.story:415,"light again, a little embarrassed"
 L_d2_talk_thanks,kuri,"[shy]Thank you for tonight, Sunshine.",StoryAudio/L_d2_talk_thanks,inline: day2.story:416,"warm, quiet, heartfelt"
 L_d2_leave_graves,kuri,"[joy]Mm… I'm going to visit the graves on the hill. You go on to bed, okay?",StoryAudio/L_d2_leave_graves,inline: day2.story:431,"sleepy, gentle, matter-of-fact"
@@ -249,7 +250,6 @@ L_d2_hint_musicbox,player_voice,The music box in my room… it's still playing.,
 L_d2_hint_study,player_voice,This key… it has to be for her study.,,inline: day2.story:492,
 L_d2_think_study,player_voice,It's getting late… she'll be back soon. I shouldn't be poking around her room. Just a quick look.,,inline: day2.story:497,
 L_d2_hint_safe,player_voice,A safe… the numbers must be written down somewhere in here.,,inline: day2.story:503,
-L_d2_hint_note,player_voice,There's a folded note under the photos.,,disabled R2-E (replaced by L_d2_hint_magnifier; id kept): day2.story,
 L_d2_note_head,player_voice,There are three things you need to do:,,inline: day2.story:514,
 L_d2_note_one,player_voice,One. Keep what you found in the study a secret.,,inline: day2.story:515,
 L_d2_note_two,player_voice,Two. Put the fuse back in the cellar.,,inline: day2.story:516,
@@ -263,6 +263,11 @@ L_d2_caught_watch,kuri,[neutral]Go on. I'll wait.,StoryAudio/L_d2_caught_watch,i
 L_d2_goodnight_soft,kuri,"[shy]Goodnight, Sunshine.",StoryAudio/L_d2_goodnight_soft,inline: day2.story:617,"whispering, tender, careful not to wake them"
 L_d1_talk_graves_farm,kuri,[think]It gets so peaceful out here after sunset.,,inline: day1.story:348,"easy, almost incidental walking chatter, no melancholy"
 L_d1_talk_stars_night,kuri,[shy]There's a little spot behind the house where the stars look especially bright.,,inline: day1.story:376,"contained excitement, a small secret to share"
+L_d1_talk_stars_step,kuri,[think]Mind the roots here. The path's a bit uneven in the dark.,StoryAudio/L_d1_talk_stars_step,pending: day1.story P2-10,"gentle, caring, an easy reminder, unhurried"
+L_d1_talk_stars_breeze,kuri,[shy]Feel that breeze? It always smells like hay out here at night.,StoryAudio/L_d1_talk_stars_breeze,pending: day1.story P2-10,"relaxed, quietly content, enjoying the night air"
+L_d1_talk_stars_memory,kuri,[think]I fell asleep out here once. My family carried me home.,StoryAudio/L_d1_talk_stars_memory,pending: day1.story P2-10,"fond, soft, a faint smile, wistful but light"
+L_d1_talk_stars_hope,kuri,[shy]I hope the sky's clear tonight. It's the best part of the farm.,StoryAudio/L_d1_talk_stars_hope,pending: day1.story P2-10,"hopeful anticipation, soft excitement"
+L_d1_talk_stars_thanks,kuri,"[joy]Thank you for listening to me back there, Sunshine.",StoryAudio/L_d1_talk_stars_thanks,pending: day1.story P2-10,"sincere, warm, a little shy"
 L_d1_talk_home_thanks,kuri,[shy]Thank you for helping today. It meant a lot.,StoryAudio/L_d1_talk_home_thanks,inline: day1.story:409,"sincere, soft"
 L_d1_talk_home_tomorrow,kuri,"[joy]I hope tomorrow we can do it all again, together.",StoryAudio/L_d1_talk_home_tomorrow,inline: day1.story:410,"warm, drowsy, hopeful"
 L_d2_cook_table,kuri,[joy]Now let's put it on the table — the placemat's all set~,StoryAudio/L_d2_cook_table,inline: day2.story:244,"gentle, inviting, a little proud of the setup"
@@ -333,3 +338,9 @@ L_d2_harvest_basket,kuri,"[fun]The vegetables on the table can go into the baske
 L_d2_cook_salt,kuri,"[joy]Next, a little salt. The shaker's in the cabinet beside the stove.",,inline: day2.story | pending (no TTS yet),"gentle, guiding"
 L_d2_cook_nudge_salt,kuri,"[fun]Just a sprinkle of salt over the pot before you stir~",,inline: day2.story | pending (no TTS yet),"patient, gentle"
 L_d2_hint_magnifier,player_voice,The print on this is tiny… maybe the magnifying glass on the desk would help.,,inline: day2.story | pending (caption only),
+L_endb_forever,kuri,[joy]Forever.,StoryAudio/L_endb_forever,inline: ending_b.story | pending (no TTS yet),"soft and slow, a smile with quiet pressure underneath, the word lingers"
+L_d3_key_ask,kuri,"[neutral]Oh, Sunshine... what are you going to do with that?",StoryAudio/L_d3_key_ask,inline: kuri_social.story | pending (no TTS yet),"light, curious, friendly on the surface, careful underneath"
+L_d3_key_demand,kuri,"[sad]Put it down, Sunshine. Please. Right now.",StoryAudio/L_d3_key_demand,inline: kuri_social.story | pending (no TTS yet),"quiet, firm, controlled, a thin edge of pleading"
+L_d3_key_press,kuri,[neutral]I said put it down. Don't make me ask again.,StoryAudio/L_d3_key_press,inline: kuri_social.story | pending (no TTS yet),"low, flat, patient on the surface, heavier than before, an edge underneath"
+L_d3_key_release,kuri,"[joy]There. Thank you, Sunshine. See? That wasn't so hard.",StoryAudio/L_d3_key_release,inline: kuri_social.story | pending (no TTS yet),"soft relief, warm, the smile coming back, easing the tension"
+L_d1_outfit_ask,kuri,[shy]So... what do you think of this one? I hardly ever wear it.,StoryAudio/L_d1_outfit_ask,inline: day1.story | pending (no TTS yet),"a little shy, head tilted, a light hopeful question; smoothing her sleeve, not fishing hard"

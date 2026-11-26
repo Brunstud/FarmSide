@@ -190,6 +190,7 @@ namespace FarmSide.Story
         void OnTaskEnded(TaskRunner runner, StoryTask task, RunnerState state)
         {
             lastEnded[task.Id] = Actor.Now;
+            if (runner == Routine && task == handStartedRoutine) RestoreRoutineProvider($"hand-started routine task '{task.Id}' ended ({state})");
             Layer layer = runner == Story ? Layer.Story : runner == Reaction ? Layer.Reaction : Layer.Routine;
             savedBody.Remove(layer);
             if (state != RunnerState.Finished) return;
@@ -338,6 +339,9 @@ namespace FarmSide.Story
                 }
             }
 
+            // S-D: safety net: the hand-started routine task is gone without an end callback (replaced in the same frame)
+            if (RoutineProvider == null && parkedRoutineProvider != null && (!Routine.IsActive || Routine.Task != handStartedRoutine))
+                RestoreRoutineProvider("hand-started routine task no longer runs");
             if (offstage)
             {
                 if (Routine.IsActive)
@@ -506,9 +510,38 @@ namespace FarmSide.Story
             var t = Library.Find(id);
             if (t == null) { StoryLog.Warn($"[Story] no task '{id}'."); return false; }
             var runner = t.Priority == TaskPriority.Story ? Story : t.Priority == TaskPriority.Reaction ? Reaction : Routine;
-            if (runner == Routine) RoutineProvider = null;   // a hand-started routine task would be replaced at once otherwise
+            if (runner == Routine) ParkRoutineProvider(t);   // a hand-started routine task would be replaced at once otherwise
             StartTask(runner, t);
             return true;
+        }
+
+        // ------------------------------------------------------------------ S-D: hand-started routine tasks
+
+        Func<StoryTask> parkedRoutineProvider;
+        StoryTask handStartedRoutine;
+
+        /// <summary>S-D: the routine provider is parked while a routine task started by hand (debug jump / by id) runs.</summary>
+        public bool RoutineProviderParked => parkedRoutineProvider != null;
+
+        /// <summary>
+        /// S-D (Day 3 "she just stands there"): a routine task started by hand used to set <see cref="RoutineProvider"/> to null for good,
+        /// so after one debug jump to a routine-priority task the daily routine never ran again (Day 3+ included). Now the provider is
+        /// parked and comes back as soon as that task ends (finished, aborted or replaced).
+        /// </summary>
+        void ParkRoutineProvider(StoryTask task)
+        {
+            if (RoutineProvider != null) parkedRoutineProvider = RoutineProvider;
+            RoutineProvider = null;
+            handStartedRoutine = task;
+        }
+
+        void RestoreRoutineProvider(string why)
+        {
+            handStartedRoutine = null;
+            if (parkedRoutineProvider == null) return;
+            if (RoutineProvider == null) RoutineProvider = parkedRoutineProvider;
+            parkedRoutineProvider = null;
+            StoryLog.Info($"[Story] routine provider back: {why}.");
         }
 
         /// <summary>
@@ -579,7 +612,7 @@ namespace FarmSide.Story
                 completed.Remove(target.Id);
             }
             var runner = RunnerOf(target.Priority == TaskPriority.Story ? Layer.Story : target.Priority == TaskPriority.Reaction ? Layer.Reaction : Layer.Routine);
-            if (runner == Routine) RoutineProvider = null;
+            if (runner == Routine) ParkRoutineProvider(target);
             StartTask(runner, target);
             string summary = $"jump to '{target.Id}'" + (notes.Count > 0 ? ": " + string.Join(", ", notes) : "");
             StoryLog.Info("[Story] " + summary);

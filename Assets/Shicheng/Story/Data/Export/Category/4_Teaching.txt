@@ -1,0 +1,65 @@
+# 4_Teaching
+# Lines: 61
+# Scene: 庄园 · 家务、田间与烹饪
+# 操作说明、演示和催促提示。
+L_d1_dress_nudge|[patient, light] Your work clothes are in the wardrobe, whenever you're ready~
+L_d1_dress_nudge_wardrobe|[encouraging, playful] Your work clothes are waiting in the wardrobe!
+L_d1_sweep_nudge|[easygoing, warm] Take your time! The broom's leaning by the door, whenever you're ready.
+L_d1_windows_nudge|[light, helpful] A spray of cleaner first, then the sponge~
+L_d1_sweep_intro|[cheerful, energetic] Let's start with the floor! The broom's leaning by the door. I'll take this side.
+L_d1_sweep_good|[impressed, happy] The floor's spotless! Not a speck left.
+L_d1_windows_intro|[light, encouraging] The windows next? Give them a spray of cleaner first, then wipe them with the sponge.
+L_d1_windows_good|[impressed, delighted] Look how clear they are!
+L_d1_plants_hint|[casual, light, no pressure] Oh, and the plants look a little thirsty… the watering can's by the window, if you feel like it.
+L_d1_plants_good|[pleased, warm] Look at them perk up! Thank you.
+L_d1_till_nudge|[encouraging, light] The hoe's by the seed table. Just a few swings is plenty!
+L_d1_fert_nudge|[helpful, light] The fertilizer's on the other side of the seed table~
+L_d1_fert_untilled|[playful, gentle correction] Till it first~
+L_d1_sow_nudge|[sweet, hopeful] Carrots and tomatoes, both on the seed table. I'd love to have both!
+L_d1_water_nudge|[playful, conspiratorial] Just toss some water onto the soil — that counts!
+L_d1_till|[inviting, warm] The hoe's right next to the seed table. Want to try tilling? It makes the soil nice and soft.
+L_d1_till_good|[pleased] Look at that, nice and soft!
+L_d1_sow|[excited, fond] Seeds are on the seed table — carrots and tomatoes. Let's plant both! I love both.
+L_d1_fert|[light, cheerful] The fertilizer's on the other side. A little goes a long way!
+L_d1_water|[playful, matter-of-fact] The watering can's by the seed table too. Just toss it onto the soil — that counts!
+L_d1_tea_nudge_kettle|[patient, gentle] The kettle's sitting on the stove~
+L_d1_tea_nudge_fill|[patient, gentle] The tap's just by the stove. Hold the kettle under it~
+L_d1_tea_nudge_stove|[patient, gentle] The knob's on the front of the stove — turn it to the right~
+L_d1_tea_nudge_pour|[patient, gentle] The cups are on the table, right here with me~
+L_d1_tea_nudge_give|[soft, hopeful] I'm right here at the table~
+L_d1_tea_kettle|[gentle, guiding] The kettle's on the stove.
+L_d1_tea_fill|[gentle, guiding] Now let's fill it — the tap's right by the stove.
+L_d1_tea_stove|[gentle, guiding] Lovely. Back on the stove, then turn the knob to the right.
+L_d1_tea_boil|[cosy, playful] Now we wait for it to boil. It sings when it's ready~
+L_d1_tea_pour|[caring, soft] Could you pour it into a cup? Careful, it's hot.
+L_d2_harvest_nudge|[encouraging, light] Just grab them by the leaves and give a little tug~ Carrots and tomatoes!
+L_d2_cook_nudge_chop|[patient, gentle] The knife's right beside the board~
+L_d2_cook_nudge_pot|[patient, gentle] Into the pot on the stove — both of them~
+L_d2_cook_nudge_stir|[patient, gentle] Just a few slow circles with the ladle~
+L_d2_cook_nudge_stove|[patient, gentle] The knob on the front of the stove — to the right, like yesterday~
+L_d2_cook_nudge_wash|[patient, gentle] Two plates, by the sink. A quick rinse is plenty~
+L_d2_cook_fridge|[helpful, light] There's carrot and tomato in the fridge too~
+L_d2_cook_chop|[gentle, guiding] Let's start by chopping them on the board here. Little pieces, so they cook fast.
+L_d2_cook_chop_good|[pleased] Oh, nice and even!
+L_d2_cook_pot|[gentle, guiding] Now into the pot — it's on the stove.
+L_d2_cook_stove|[warm, remembering] Then the knob to the right, just like the tea yesterday.
+L_d2_cook_stir|[light, guiding] Give it a little stir? The ladle's hanging right by the pot.
+L_d2_cook_wash|[gentle, asking a small favour] Could you rinse two plates for us first? They're by the sink.
+L_d2_fire_nudge_candle|[soft, patient] There's a candle on the mantel, and matches right beside it~
+L_d2_fire_nudge_fire|[soft, patient] The fireplace too, if you don't mind? The logs are already in~
+L_d2_fire_nudge_radio|[soft, patient] The radio, too? It's just over there on the shelf~
+L_d2_fire_ask|[small hopeful request, ordinary farm-life tone, not too coy] Could you light the candle? And the fire, too?
+L_d2_fire_radio|[relaxation on better, small inviting lift at the end] There. That's much better. Shall we have the radio on?
+L_d2_cook_nudge_table|[soft, hopeful] The bowl by the stove — the placemat's just there on the table~
+L_d2_shear_ask|[shy, inviting] Would you like to shear one? Any of them will do~
+L_d2_shear_nudge|[patient, gentle] Take your time — just pick whichever one is closest~
+L_d2_shear_done|[delighted, warm] Oh, look how soft! Thank you~
+L_d2_shear_later|[easy, covering gracefully] Maybe later~
+L_d2_shear_already|[pleased, a little surprised] Oh, you've already sheared one? Look how soft that wool is~
+L_d1_all_done|[surprised, delighted] Oh, you've already done all of that!
+L_d1_all_done_2|[impressed, warm] You've been busy! That's all done already.
+L_d2_all_done|[delighted, a little sheepish] Oh, you got ahead of me — that's all done!
+L_d2_all_done_2|[soft, pleasantly surprised] You've even got the room all cosy already.
+L_d1_fert_sun|[teaching, smiling, matter-of-fact; sunshine stressed naturally, no wink] A little fertilizer helps them grow strong. And a good bit of sunshine, of course.
+L_d2_cook_salt|[gentle, guiding] Next, a little salt. The shaker's in the cabinet beside the stove.
+L_d2_cook_nudge_salt|[patient, gentle] Just a sprinkle of salt over the pot before you stir~

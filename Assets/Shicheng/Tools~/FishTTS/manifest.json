@@ -1502,5 +1502,49 @@
  "L_d2_cook_nudge_salt": {
   "hash": "ec2e440d76f4bb049a419ff32aee1514323d2d55",
   "file": "L_d2_cook_nudge_salt.mp3"
+ },
+ "L_endb_forever": {
+  "hash": "546144c65572405930d9dbae7fe5f37675e11870",
+  "file": "L_endb_forever.mp3"
+ },
+ "L_d3_key_ask": {
+  "hash": "68885f50ee9513c55e2b2e1762a8451669c97f2e",
+  "file": "L_d3_key_ask.mp3"
+ },
+ "L_d3_key_demand": {
+  "hash": "4bc3fe7608809c8caafe200cb95b7b6b9700e2ea",
+  "file": "L_d3_key_demand.mp3"
+ },
+ "L_d3_key_press": {
+  "hash": "922dd2a7737de7a18ceff79a34c8503efe9dfc94",
+  "file": "L_d3_key_press.mp3"
+ },
+ "L_d3_key_release": {
+  "hash": "d47fd6b7df3832d5bd8bc37be7191960f0a2064a",
+  "file": "L_d3_key_release.mp3"
+ },
+ "L_d1_outfit_ask": {
+  "hash": "4b74cdab288540d23b20a0d9576f1ac20344ca11",
+  "file": "L_d1_outfit_ask.mp3"
+ },
+ "L_d1_talk_stars_step": {
+  "hash": "2e7e20cea4641e85e4729acd699d6b923c8430bd",
+  "file": "L_d1_talk_stars_step.mp3"
+ },
+ "L_d1_talk_stars_breeze": {
+  "hash": "6442d56b1f11fc4f440d406ea27e47a07d2d2e6a",
+  "file": "L_d1_talk_stars_breeze.mp3"
+ },
+ "L_d1_talk_stars_memory": {
+  "hash": "0917822a7dd9c639f57c39442fe96cc2100c1d42",
+  "file": "L_d1_talk_stars_memory.mp3"
+ },
+ "L_d1_talk_stars_hope": {
+  "hash": "ed98448af37377db2f334ed06b8684926d405732",
+  "file": "L_d1_talk_stars_hope.mp3"
+ },
+ "L_d1_talk_stars_thanks": {
+  "hash": "7d756f9d3eaed41bed4848b193906157a8a67618",
+  "file": "L_d1_talk_stars_thanks.mp3"
  }
 }

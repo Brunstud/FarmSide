@@ -20,6 +20,7 @@ var endb.cellar_said false
 line L_endb_welcome_1 "[surprised]You came back." tone="breathless, disbelieving, then soft"   # 你回来了。
 line L_endb_welcome_2 "[fun]I'm so glad." tone="warm, relieved, a little shaky"   # 我好高兴。
 line L_endb_welcome_3 "[joy]Let's live like this, together." tone="tender, quietly certain"   # 我们就这样一起生活吧。
+line L_endb_forever "[joy]Forever." tone="soft and slow, a smile with quiet pressure underneath, the word lingers"   # 永远。（单独一句：welcome_3 之后停顿约 1 s 再说，MenuSceneFlow.Endings；之后才是封门 / 标题 / Credits）
 
 # ---------------------------------------------------------------- the cellar, after the credits
 

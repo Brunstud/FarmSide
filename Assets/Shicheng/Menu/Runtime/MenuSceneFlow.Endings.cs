@@ -27,6 +27,8 @@ namespace FarmSide.Menu
         const float CellarFadeOutSeconds = 1.5f, HomeEyeOpenSeconds = 1.6f, HomeEpilogueTimeout = 60f;
         /// <summary>P1: the song sits this many dB lower under the welcome lines and the sealing sounds.</summary>
         const float EndingBDuckDb = 3f;
+        /// <summary>U-C: the pause between "Let's live like this, together." and the single line "Forever." (real seconds).</summary>
+        const float ForeverPauseSeconds = 1f;
         public EndingStage Ending { get; private set; }
         bool revealedThisSession;
 
@@ -201,6 +203,11 @@ namespace FarmSide.Menu
             {
                 foreach (string line in new[] { "L_endb_welcome_1", "L_endb_welcome_2", "L_endb_welcome_3" })
                     yield return SayLine(actor, line);
+                // U-C: one more line of her own after "Let's live like this, together.": a ~1 s breath, then "Forever." (soft, slow, a smile with
+                // pressure under it). It sits BEFORE PlanSealing below, so the extra seconds are simply part of "now" in the song timeline;
+                // the song, the first-vocal sync, the title and the Credits are untouched (only the existing waits can compress).
+                yield return Realtime(ForeverPauseSeconds);
+                yield return SayLine(actor, "L_endb_forever");
                 actor.linePlayer.expressions?.SetExpression("joy", 0.45f);
                 Ending = EndingStage.Sealing;
                 var sealClips = new[] { config.sealDoorClose, config.sealHammer, config.sealHammer,

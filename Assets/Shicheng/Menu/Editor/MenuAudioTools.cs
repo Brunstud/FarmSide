@@ -132,15 +132,7 @@ namespace FarmSide.Menu
             Debug.Log($"[Menu] Assign Menu Voices: {assigned} assigned, {missing} of {total} lines have no voice file yet (they use subtitles only; export with Export TTS Script).\n{report}{lip}\n  Save the Menu scene and the assets now.");
         }
 
-        static AudioClip FindVoice(string id)
-        {
-            foreach (string ext in StoryAudioPaths.Extensions)
-            {
-                var clip = AssetDatabase.LoadAssetAtPath<AudioClip>(StoryAudioPaths.AssetFolder + "/" + id + ext);
-                if (clip != null) return clip;
-            }
-            return null;
-        }
+        static AudioClip FindVoice(string id) => StoryAudioPaths.LoadById(id);
 
         /// <summary>
         /// Lip sync (uLipSync + LipSyncDriver on the Menu voice source) is only built when a line has a voice; scenes generated before the

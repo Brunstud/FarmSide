@@ -662,3 +662,151 @@
 8. 文档：Music.md §9、Day2_BeatSheet（收菜 / 做饭台词）；新文件 `LivingRoomAmbience`（Core + Runtime）、`R2MusicTests`（15）、`R2StoryTests`（3）。
 
 **R2 补充 · E 保险箱后的顺序（2026-11-25，覆盖上面第 6 条的"修法"）**：开保险箱后 6 s 内没读到小字 → 玩家心声 `L_d2_hint_magnifier`（"The print on this is tiny… maybe the magnifying glass on the desk would help."，仅字幕，待审英文）；玩家用放大镜读完（`clue:safe_note` 或 `task_done:read_map`）→ 同一刻 `sfx:front_door`（她开始往回走，同时结束书房潜行曲）→ 三件事（head / one / two / three）→ 心声 `L_d2_think_back`（文字改为 "She's back. I'd better not let her find me."，id 不变）→ `d2.note_read` → `d2_return`（不再重复开门声和那句心声，直接开始回场路线）。一直没读：提示后再等 120 s 也照常继续（跳过三件事）。旧 `L_d2_hint_note` 禁用（只留 csv 行）。EditMode 749 过 / 8 败＝同基线；`R2StoryTests` 校验了这个顺序。
+
+## S · P0 坐躺回归 / 书房地下室区域与心声 / 音乐优先级 / Day 3 发呆（2026-11-25；未开 Unity；离线 6 程序集 0 错；EditMode 761 过 / 8 败＝同基线 8 败（+12 新测试）；全部未实机）
+
+### A · 所有坐下 / 躺下失效（P0）
+
+1. **排查过的提交**（N2 = `9d4a990` 之后，`git log/diff` 只读）：`e660a8e`（P3：NPCMotor 门口路点、NpcDoorGate、NpcActor `IsClose` 一行）、`5393bb8`（NpcActor 去掉 DuckForVoice 一行）、`7880a02`（Q3/Q4/R2：NpcSeatController 只加日志与座位高度兜底、SeatPoint `Explain`、NpcActor.Body 日志、FreeTime `via=`）、`f69130d` / `a782044` / `5308538`（只动场景点位 / 地下室区域）、Yunfan `27e0f5b`（室内重建：Chair_Kuri / Chair_Player / Sofa_Fireplace 预制体、House_NavMesh 重烘）。`NPC_Locomotion.controller` 在 N2 之后**没有再被改过**；离线解析控制器：StandToSit / SitToStand / LieDown（速度 -1）/ LieUp / Sit / Lie 六个状态和 Sit / Lie / Stand 触发器都在、clip 都能找到。N1 的 Warp 白名单只记录、不拦截（`NpcTeleport.Report` 违规也照样执行），挡不了 MatchTarget。换装（`NpcOutfit.Swap`）会把控制器拷给新模型、`NPCMotor.RebindAnimator`、`NpcActor.RebindModel`，座位代码每次都读 `motor.animator`，**换装本身不是根因**。
+2. **根因（断点 = 第 0 步）**：`NpcSeatController` 是 N2 的 Create Seat Points 序列化在 Shicheng_NPC 的 NPC 上的，它在 `Awake` 里缓存 `actor = GetComponent<NpcActor>()`；但 **NpcActor 是运行时才加的**（`FarmNpcContent.Bind`：菜单流程在 `sceneLoaded` 里调、直接 Play 时 `SandboxAutoDirector` 等 3 帧后调），都晚于场景的 Awake → `actor` 永远是 null → `Enter` 第一行 `actor == null` 直接拒绝（日志 `[Seat] sit refused: … actor False`），PoseRoutine 结束、她站着继续下一步。所以午餐、沙发、观星、Day 2 每一处有 SeatPoint 的坐 / 躺都失效；没有 SeatPoint 的普通姿势（书房 `study_room`）不受影响。`NpcActor.UseSeat` 用 `TryGetComponent` 拿到的正是这个场景组件，所以运行时也不会再新建一个好的。
+3. **修复**：`NpcSeatController` 改为懒解析（`Actor` / `Motor` / `Animator` 属性 + `EnsureRefs()`，每个入口都补），`NpcActor.UseSeat` 每次先 `seats.Bind(this, motor)`；`Play()` 每帧重读 `motor.animator`，换装发生在坐下动画中途也跟到新 Animator（原来拿的是旧的、已销毁的 Animator → 协程抛异常、座位状态永远 Busy）。换装拷贝抽成 `NpcOutfit.CopyAnimatorSetup`。纯逻辑 `SeatChecks.EntryProblem`（Core/SeatLogic.cs）给出拒绝原因。
+4. **全链路日志**（编辑器 / 开发构建）：`[Story] … pose sit at=X: seat sequence / plain pose`（PoseStep，已有）→ `[Pose] SetPose … accepted / refused（无 motor / 无 Sit 触发器）/ already` → `[Pose] sit at 'X': seat 'Seat_…' -> NpcSeatController.SitAt`（或 plain pose + 原因）→ `[Seat] step 0 ok/FAIL`（SeatPoint 是否解析到、Animator / 控制器名）→ `step 1`（站位来源、离 approach 多远、要走多远）→ `step 2`（走路结束状态、离站位距离；`FAIL` = 被别的命令打断 / 没走到）→ `step 3`（到位、锁身体）→ `step 4`（播哪个状态、能否播）→ `<状态>: state switch ok after x s` 或 `FAIL the state never became current` → `step 5 FAIL`（动画被打断）→ `step 6 ok: seated, loop 'Sit' (in state: True)`。
+5. **测试**：离线 `S_P0FixTests.SeatEntryNamesTheMissingBody`；Unity 内 EditMode（离线只编译、不跑）`Scripts/Editor/Tests/SeatBindingTests.cs` 4 个：座位组件先于 NpcActor 加上仍能找到它、`Bind`、**换装后 Animator 与控制器是新的且座位引用仍有效**、控制器仍有六个姿势状态 / 三个触发器且都有 clip。
+6. **菜单** `FarmSide/Tools/Validate/Validate Seat Points`（`Scripts/Editor/SeatPointsValidate.cs`，只报告不改）：每个 SeatPoint 一行：approach 到 NavMesh 的距离（≤0.35 ok / ≤2.5 偏离 / 无）、从 `kitchen_stove` 和 `WakeSpawn` 到站位的 `CalculatePath` 状态与长度、站位是否落在椅子拉出 `pullDistance` 后的 NavMeshObstacle 盒内（按 NpcChair 运行时的建法：renderer 包围盒 + 0.25 m 代理半径）。要先打开 Shicheng_NPC 和带 NavMesh 的场景（Open All Scenes）。**点位离线读到的现状（只报告）**：Seat_Lunch_Kuri approach (5.72,0,-4.82) → seat (4.76,0,-4.83)，相距 0.96 m（N2 设计约 0.3 m，坐下时 MatchTarget 会拖动约 1 m）；Seat_Sofa approach (-4.99,0,-1.99) → seat (-4.15,0,-2.54)，相距 1.0 m；Seat_Stargaze approach (17.27,1.26,-1.21) / seat (17.28,1.26,-0.38)（Q3 报的 y=0 已被你改成 1.26）。是否在 NavMesh 上 / 是否被椅子挖掉，请跑一次菜单看表。
+
+### B · 书房 / 地下室区域、心声、BGM
+
+1. **StoryZones（离线解析 Shicheng_NPC）**：`study` 已 Confirm，盒 (5.03,0,2.92) 4.7×3×5.7；`basement` 已 Confirm，两个盒 (4.24,-2.8,-3.03) 5.6×2.8×6 + (2.0,-2.8,2.25) 1×2.8×4.7（楼梯）；`bedroom` 已 Confirm，(-4.6,0,2.96) 5.4×3×5.7；另有 `farmhouse` 16×10×12、`estate` 55×20×46。**没有一个是原点 1×1×1 的默认值，不需要你手摆**；只是地下室盒是否盖住整个地窖离线无法对照，进去时看 Console 有没有 `enter:basement`。
+2. **`enter:study` 链路**：NpcDirector `TrackZones`（头位置、0.3 s 去抖）→ `enter:study`。①**被挡在外时的心声**：断点在 `StudyEntryBlocker` 只在 `d2.study_blocked`（Day 2 壁炉那段）才说话，Day 1 和 Day 2 白天被挡从来没有心声；②**书房 BGM** `zone_study`（Sleep，开始延迟 0.6 s）：Day 1 / Day 2 晚上之前书房是封的，头一进区域 0.3 s 去抖后就被 eject 淡出带走，`exit:study` 取消了还在等的 0.6 s 开始 → 这两天**按设计**放不出来；Day 2 夜里调查期间 `investigation` cue 本来就在放同一首；Day 3+ 进书房时 `StudyGramophoneTrigger` 先发 `study_gramophone:play`，`zone_study` 让位给唱片机（R2 设计）→ 所以书房 BGM 实际上只在"书房开放且唱片机不放"时出现。若你希望 Day 3 进书房也放 Sleep 而不是唱片机，告诉我；③**地下室 BGM** `zone_basement`（Double Back，优先级 35，Story 层）：链路代码完整（任何天、任何时刻；只会被追逐 40/45、Finale 50+ 或独占锁＝观星曲 / Ending B 盖住），离线找不到断点；现在每次切换 / 被拒都有 `[BGM]` 日志，进地下室没响请把那几行给我。
+3. **书房规则（已实现）**：Day 1、Day 2（拿钥匙 / 开保险箱之前）封书房、身体被盒子挡住；**每次被挡都出玩家心声**（贴到盒子 ≤0.45 m，或在 1.2 m 内还往里走；被 eject 也算），冷却 8 s（`StudyGate.ThoughtCooldown`）；壁炉那段仍说原来的 `P_d2_study_blocked`，其余时候新句 `P_study_blocked`："It's her study… I shouldn't just walk in."（lines.csv 已加，**无 TTS**，audio 列空）。纯逻辑在 `StudyGate`（`BlockedThought` / `IsBlockedPush` / `ShouldThink`）。
+4. **Day 3 起书房门上锁——不是 Shicheng 范围**：Day 3+ `StudyGate.IsSealed` 返回 false（Q2 设计，Blocker 不再挡）；门本身是 **Yunfan 的 `KeyLock`**（StudyDoor.prefab，`requiredTool: study_key`，`openEvent: anomaly:study_opened`）：门是 kinematic、抓取关闭，插钥匙开门后 `Release` 永久放开，**没有任何 `TaskTracker.NewDay` / `day_tick` 重新上锁的代码**。所以 Day 2 夜里开过门，Day 3 门一直开着。要"Day 3 起锁上"需要 Yunfan 在 KeyLock / StudyDoor 上加按天重锁（例如订阅 `day_tick:3`）；注意它和现有 Day 3 唱片机彩蛋（进书房才放）冲突，请先定哪个为准。
+5. **地下室 BGM 任意天**：`ZoneBgm` 不看天数（R2），本批把它归为"场景专属曲"，夜里也合格；离开后按优先级恢复（夜里白天曲不会回来）。测试 `ZoneEntryStartsItsSceneSongOnAnyDayAndAtNight`（study / basement × Day 1–6 × 白天 / 夜晚）。
+
+### C · 音乐优先级与交叠
+
+1. **"晚上还在放稻香 / 白天曲"的具体原因**：①`farm_work` cue（稻香，Daily 层）的开始信号是 `farm_work:start|tilled:plot_*|sowed:plot_*|fertilized:plot_*|watered:plot_*|harvested:plot_*`，**任何一天、任何时刻**锄地 / 浇水 / 收菜都会把它拉起来（hold 45 s），而任何 cue 都高于"每日音乐"（夜晚曲就是每日音乐的夜晚档）→ 夜里一碰农田就放稻香；②`sheep_care`（Cattails，Day 2 守护曲，Story 层）从 `sheep_care:start` 放到 `task_done:d2_sheep`，羊圈没做完就会一直放进夜里；③Day 1 19:00–21:00 墓地前后的稻香是 Q1 的 sustain（`farm_work:start` → `stargaze:start`），这是你这次第 3 条要的，保留。
+2. **实现**：纯逻辑 `MusicPriority`（Core/MusicLogic.cs）：三档 Scene（stargaze / fireside / zone_study / zone_basement / gramophone）> Story（其余 cue）> Daytime（farm_work / sheep_care）；夜晚（沿用 `nightFrom` 19 – `dayFrom` 6）`Eligible` 对 Daytime 一律 false，唯一例外是 Day 1 被 sustain 的稻香（到 `stargaze:start` 为止）。`StoryBgmController`：夜里白天 cue 不能开始；夜晚开始的那一刻正在放的白天 cue 被丢掉（`DropIneligible`，从仲裁表删除，所以夜里、第二天早上都不会"恢复"）；`MusicArbiter.Best(eligible)` 只在合格 cue 里选；观星曲结束后 → 夜晚曲。夜晚曲在白天曲之上、场景曲之下由这条规则自然成立。
+3. **交叠**：`SwitchTo` 本来就是新曲淡入与旧曲淡出同时进行（两个声道），不是先静音再起；场景里 `crossfadeSeconds` = 1.5 s，现统一夹到 2–3 s（`MusicPriority.Crossfade`：cue 切换、昼夜 / 室内外切换 2.5 s、进入观星独占曲的淡出淡入）。cue 自己写了 fadeIn / fadeOut（≥0）的仍按它自己的；Ending B 的"0 s 满音量起"不变。
+4. **日志**（开发构建）：每次切换一行 `[BGM] switch '旧' -> '新' (原因; tier, layer, priority, day/night, crossfade x s)`；另有 `cue … refused: a daytime song at night`、`cue … dropped`、`held back: the study gramophone plays`、`reset to the daily music: <原因>（含 scene 'X' unloaded / death）`。
+5. **测试**：`DaytimeSongsAreNotEligibleAtNight`、`Day1DaoxiangLastsUntilTheStargazingStarts`（13:00 开始 → 19:00 入夜不断 → 墓地盖住后回来 → `stargaze:start` 交接 → 观星曲后是夜晚曲）、`SwitchesCrossfadeTwoToThreeSeconds`。
+
+### D · Day 3 起她发呆
+
+1. **查过**：`mode.free` = `StoryMode.Compute`（day ≥ 3）在 Day 3 为真；`DailyPlanner` 在 `ChooseRoutine` 里启动（`routineEnabled` 默认 true）；`d2_return` 在 `day >= 3` 后结束；日程点位：activities.csv / NpcStatsConfig 用到的 9 个点（cemetery、dining_table、farm_field、fireplace、kitchen_stove、living_room、sheep_pen、stargazing_kuri、study_room）在 Shicheng_NPC 里都有 NPCPoint + 已 Confirm 的 StoryPointPlacement（是否在 NavMesh 0.25 m 内离线查不了，缺的话 Console 有 `Routine skipped '<id>'`）。
+2. **占着身体的元凶（代码确认）**：Day 3 醒来第一个是 `react_good_morning`（reaction、interrupt=story）：`goto bedroom_door` → `seek player`；seek 走不到玩家 15 s 后进入"原地等玩家走过来"，**这个等待没有任何出口**，reaction 一直占着身体，日常永远轮不到 → 她站在卧室门口不动，直到玩家走到 3 m 内。`react_good_night` 同样问题（夜里会一直不去睡）。
+3. **第二个隐患**：`Director.StartTaskById` / 调试 `Jump To Task` 启动任何 `priority=routine` 的任务时把 `RoutineProvider` 置 null，**之后再也不恢复** → 调试跳过一次 routine 任务（如 d2_spotted / d2_goodnight_soft / routine_invite_*）后，整局包括 Day 3 都不会再有日常。另：用 debugStart 进的会话本来就关日常（面板 "Routine" 开关），这是原设计。
+4. **修复**：seek 新增 `wait=<秒>`（等够就放弃、任务继续；不写 = 旧行为），`react_good_morning` / `react_good_night` 改为 `seek player wait=20`；Director 改为"暂存"provider，手动启动的 routine 任务结束（完成 / 中止 / 被替换）即恢复（`RoutineProviderParked`）。新增 `[Routine]` 开发日志：每当"她为什么（不）在日常"变化时一行（非自由模式 / 日常被关 / provider 暂存 / 被 hold 多少秒 / 哪个 story 或 reaction 任务占着身体及其等待原因 / 没事可做 / 当前活动），纯逻辑 `RoutineGate.Why`（Core/DailyRoutine.cs）。
+5. **测试**：`AHandStartedRoutineTaskGivesTheDailyRoutineBack`、`SeekWaitGivesUpOnAnUnreachablePlayer`（有 wait= 20 s 内结束；无 wait= 120 s 仍在等）、`GoodMorningAndGoodNightCapTheirWait`（读真实 reactions.story）、`Day3IsFreeModeAndThePlannerPicksAnActivity`（真实 activities.csv，8:30 / 10 / 15 / 19 点都有活动）、`RoutineGateSaysWhoHoldsHer`。
+
+### 文件 / 手动步骤
+
+- 改：`Scripts/NPC/NpcSeatController.cs`、`Story/Runtime/{NpcActor.Body,NpcOutfit,StoryBgmController,StudyEntryBlocker,NpcDirector}.cs`、`Story/Core/{SeatLogic,StudyGate,MusicLogic,Director,FreeTime,StoryParser,DailyRoutine}.cs`、`Story/Data/reactions.story`、`Story/Data/lines.csv`（+1 行）。新：`Scripts/Editor/SeatPointsValidate.cs`、`Scripts/Editor/Tests/SeatBindingTests.cs`、`Story/Tests/EditMode/S_P0FixTests.cs`（三个新 .cs 的 .meta 由 Unity 打开时生成）。没动场景 / 预制体 / 队友目录 / git 状态；`Docs/Systems/StorySystem.md` 未改（只许 grep），seek 的 `wait=` 只写在代码注释和这里，需要时请让我补进命令表。
+- **★手动（Unity）**：①Test Runner 跑 EditMode `SeatBindingTests`；②`Validate Seat Points` 看表；③Play：午餐 / 沙发 / 观星各坐躺一次，Console 应看到 `[Seat] step 0 ok … step 6 ok`，若断在某步把那几行发我；④Day 1 / Day 2 白天推书房门：每 8 s 最多一次心声；⑤夜里浇水 / 锄地：不再出稻香，`[BGM] cue 'farm_work' … refused`；Day 1 稻香到观星那一刻才交叉淡出；⑥进地下室任意天有 Double Back；⑦Day 3 醒来：`[Routine]` 日志从 `reaction 'react_good_morning' holds her` 变成 `routine: 'daily:…'`，玩家躲着不见她时最多约 35 s（15 s 寻找 + 20 s 等）后她去做事。
+
+## U · 字幕俯仰 / 她看到钥匙 / 结局 B 一句 Forever / 观星高潮 / Debug 跳转同步时间（2026-11-25；未开 Unity；离线 6 程序集 0 错；EditMode 768 过 / 8 败＝同基线 8 败（+6 新测试）；全部未实机）
+
+### A · NPC 字幕上下俯仰
+
+- `NpcSubtitleAnchor` 新增 `tiltToHead`（默认开）/ `maxPitchUp` / `maxPitchDown`（各 25°）/ `pitchFollowSpeed`（6）。俯仰角 = 字幕到玩家头显的仰角（头在字幕上方 → 字幕脸朝上），夹在 [-maxDown, +maxUp]，指数平滑；每句开头 `Place()` 直接取值（不从上一句晃过来）。水平朝向（LockPerSentence / FollowAround）不变，只在其上叠俯仰；天空字幕（观星）不用；玩家心声 `PlayerVoiceSubtitle` 没动。
+- 字幕字母沿倾斜的画布往下掉，`FloorOverride` 乘 `1/cos(俯仰)`，仍落到地面。纯数学 `Core/SubtitleTilt.cs`（`Elevation / Smooth / Rotation / FallCompensation`），测试 `SubtitleTiltTests`（1 个）。
+
+### B · 她看到玩家拿着钥匙（仅自由模式）
+
+- 纯逻辑 `Core/KeyWatch.cs`（`KeyWatchSettings` 在 NpcStatsConfig > settings > keyWatch；状态机 `KeyWatch`；规则 `KeyWatchRules`）+ `Runtime/KeyWatchCoordinator.cs`（`NpcDirector.KeyWatch`）+ `kuri_social.story` 的 `d3_key_hold`（占住 Story 层，`keywatch:done` 结束）。
+- 触发：Day 3 起正式自由模式（`StatPhase.Free`），Farm Life / Sandbox（`Settled`，`allowSettled`）；不在追逐 / 危险茶 / Chase 1 循环 / `MainLineLogic.Blocked`（结局 B 完成、Finale）/ 结局 B 生活；她看得见玩家且 `held.<id>` 为真持续 `noticeSeconds`（0.8 s）。钥匙列表 `keyItems` = study_key、gate_key（old_door_key 没加）。进行中的 find / check / stalk 会让位（`SocialCoordinator.Yield`）。
+- 分档（Control）：<40 询问并留在 2.2 m 内；40–69 明确要求、跟到 1.5 m；≥70 近距离 1.1 m，距离 > 3 m 时慢跑追。会话中 Control 升高则补说一次"要求"；档位不回落。
+- 不放：每 `escalateSeconds`（20 s，她说话时不计）升一级（`maxLevel` 3）：suspicion +`suspicionPerLevel`（5）、一句更重的 `L_d3_key_press`，每升一级她也站得更近（`tightenPerLevel`，不小于 `minDistance`）。封顶后只是留在附近，**不锁玩家移动 / 视角**。
+- 放下（item_drop → `held` 变假）：说一句 `L_d3_key_release` 再恢复日常；`cooldownSeconds`（20 s）内不再触发。她还没开口玩家就放下：静默结束。走不到玩家 45 s：放弃。
+- 新台词 4 句（英文，tone，pending，lines.csv 音频列空）：`L_d3_key_ask` / `_demand` / `_press` / `_release`（id 带 `L_d3_` 前缀：`D3DSocialTests` 要求 kuri_social.story 的台词都以它开头）。新信号 `keywatch:done`（SignalCatalog 已登记并重新导出 SignalCatalog.md）。
+- 测试 `KeyWatchTests`（3 个）：何时触发 / 何时升级 / 何时解除。
+
+### C · 结局 B 加一句 Forever.
+
+- `ending_b.story` 声明 `L_endb_forever`（"[joy]Forever."，tone：soft and slow, a smile with quiet pressure underneath）+ lines.csv 一行（pending）。`MenuSceneFlow.Endings.cs`：`L_endb_welcome_3` 播完 → `Realtime(1 s)` → `SayLine(L_endb_forever)` → 之后原有的封门 / 黑场 / 标题 / Credits，一行没动。它插在 `PlanSealing` 之前，所以 P1 的歌曲时间线（`EndingBPacing`）把这几秒当作"现在"来算；只会压缩已有的等待（封门间隔、封门停留、黑场心跳段），歌曲 / firstVocal 同步 / Credits 不变。总时长增加 ≈ 1 s 停顿 + 这句的字幕时长（无音频时按估计 ≈ 1–1.5 s；有语音后 = 语音长度）。
+
+### D · 观星高潮：星空为你闪耀
+
+- 纯逻辑 `Core/StargazeClimax.cs`：`StargazeClimaxSettings`（C# 默认值）/ `StargazeClimaxCurve`（smoothstep 上升 → 高潮帧闪 → 回落 → 缓降 → 回退曲线 / 涟漪延迟 / 流星时间）/ `StargazeClimaxTimeline`（状态机）/ `DialogueGate`。运行时 `Scripts/Comfort/StargazeClimaxRig.cs`（由 `StargazeTwinkle` 持有）+ 可选资产 `StargazeClimaxConfig`（`Resources/StargazeClimaxConfig`，只放两个采样点和调过的数）。
+- 默认：`peakBoost` 2、`flashBoost` 3、`flashSeconds` 0.4、`settleSeconds` 20、落到 `settleBoost` 1.2、`maxBoost` 3.5（HDR 上限）；`riseStartSample` / `climaxSample` = -1（未设置）；运行时秒数 = 采样 / `clip.frequency`，没有写死的秒。
+- 取数：`stargaze:start` 后每帧读 `StoryBgmController` 的观星独占曲（锁 `stargaze_song`）的 `timeSamples`。上升段 smoothstep 1 → 2；第一次 `timeSamples ≥ climaxSample` 的那一帧冲到 3 并 0.4 s 内回到 2，每个观星只一次（时间单调不回退）；之后 2 → 1.2（20 s），保持到 `stargaze:end`（原 1 s 淡出）。暂停 / 失焦：dt = 0、曲子不动，恢复后继续。**这条曲线替代 S6 的常量 1.8**（`StargazeTwinkle.stargazeStarBoost` 只在 `enabled` 关掉时用）。
+- 涟漪 `rippleSeconds`（3，0 = 关）：星的延迟 = 3 s × 离天顶角度 / 90°。着色器只有全局 `_Fade`、顶点色不能超过 1，所以全局 `_Fade` 带最亮那颗的值，各星颜色按 `g_i / g_max` 往下缩；天空拉平后不再写粒子。
+- 附加（配置里各有开关）：天空曝光 +15%（`skyExposure` / `skyExposureGain`，在 SkyController 之后乘；项目里没有单独的银河物体，所以只有程序天空曝光）；高潮后 10 s 内 3–5 颗慢流星（5 个 TrailRenderer 池、不带光源、`Sprites/Default` 材质、绝不进入视线正前方 30° 内——出生时检查整条路径，每帧再按夹角淡出）；高潮前后各 8 s（歌曲时间）NPC 台词被 `DialogueGate` 门控：`SayStep` 在门关着时**延后**（不跳过、不改脚本），门开才开口，最多等 40 s。
+- 回退：缺 clip / 观星曲没在播 / 采样未设置 / 采样属于别的 clip → 从 `stargaze:start` 起 60 s 缓升到 `peakBoost`，无闪烁，Warn 一次（日志 `[StargazeClimax]`），不报错。`bindGraceSeconds`（6 s）内先等歌曲起播。
+- 还原：`stargaze:end`、`sleep:start`、`player_awake`、300 s 保险、StarField 被销毁（重载）、Debug 跳转都会走 `Restore`：星点颜色、天空曝光、台词门、流星全部复位。舒适度：全局只有高潮那一次瞬间跳变（≤ 1 次，远低于 3 次 / s），其余全是平滑；只改亮度和大小，不动相机。
+- 编辑器：Song Cue Marker 加两个按钮"Set as stargaze rise start / climax"，写回 `StargazeClimaxConfig`（第一次按会在 `Assets/Shicheng/Story/Resources/` 创建资产并记下 clip）。
+- 测试 `StargazeClimaxTests`（1 个）：采样序列 → 上升段单调、高潮帧闪一次、回到 peakBoost、之后不低于 settleBoost；涟漪延迟；静音窗口；回退；暂停不重复闪。
+
+### E · Story Debug Panel 跳转同步时间
+
+- `Core/StoryNodeTime.cs`：每个节点的开始时间按 ①任务自己第一个设置时间的步骤（`clock jump H` 或 `free_time ... from=H`，DSL 里仅有的两种）②`when` 里的 `hour >= / >` 门槛 ③兜底表（Day 1 / 2 / 3+，见任务单）④不在表里的取同文件上一节点的开始时间。Day：day1 = 1、day2 = 2、d3_* / ending_b = 3（只升不降）；时钟模式 Day 1–2 Fixed、Day 3+ Flow；`kuri_social.story` 的任务是身体占位，不改时间。
+- `NpcDirector.JumpToNode`（调试面板 / `StoryDebugController.JumpTo` 现在走它）：先停她的话、玩家心声、find / key-watch、观星 / 锚点、所有任务（锁和流动窗口随任务清掉）→ 写黑板 `day`、`GameClock.JumpTo(hour, 0)`、时钟模式（`Days.Resync` + state 不模拟跳过的小时）→ `Director.JumpToTask` → 衣服阶段 `SyncToStageNow`、日常 `Daily.Reset`、音乐 `StoryBgmController.ReevaluateAfterJump`（夜 > 室外 > 室内，不等 settle）。天空 / 光照每帧自己跟时钟。JumpTo 触发的那一次 `OnHourPassed` 在 NpcDirector 里被屏蔽（不自动存档、不记日程、不数 08:00）。
+- 面板：下拉里每项前缀 "Day N hh:mm"，Jump 按钮旁显示 "→ Day N hh:mm · fixed/flow"。
+- 测试 `JumpTimeTests`（1 个）。
+
+### 文件 / 手动步骤
+
+- 新：`Story/Core/{SubtitleTilt,KeyWatch,StargazeClimax,StoryNodeTime}.cs`、`Story/Runtime/KeyWatchCoordinator.cs`、`Scripts/Comfort/{StargazeClimaxRig,StargazeClimaxConfig}.cs`、Tests `{SubtitleTilt,KeyWatch,StargazeClimax,JumpTime}Tests.cs`。改：`Scripts/Performance/NpcSubtitleAnchor.cs`、`Scripts/Comfort/StargazeTwinkle.cs`、`Menu/Runtime/MenuSceneFlow.Endings.cs`、`Finale/Editor/SongCueMarkerWindow.cs`、`Story/Core/{NpcState,Steps,SignalCatalog}.cs`、`Story/Runtime/{NpcDirector,SocialCoordinator,StoryBgmController,StoryDebugController}.cs`、`Story/Editor/StorySignalPanel.cs`、`Story/Data/Scripts/{ending_b,kuri_social}.story`、`lines.csv`、`Docs/SignalCatalog.md`。
+- **★手动（Unity）**：①打开项目让 Unity 给新文件生成 .meta；②Test Runner 跑 EditMode 全部（离线只能跑纯逻辑）；③**D**：`FarmSide/Tools/Debug/Song Cue Marker` → Song 选观星曲（Day 1 观星 cue 的 clip）→ 听到上升段起点点"Set as stargaze rise start"、高潮第一拍点"Set as stargaze climax"（会自动创建 `Resources/StargazeClimaxConfig.asset`）；没做之前走 60 s 缓升回退 + 一条 Warn；④**D**：Day 1 观星实机看：上升是否够慢够明显、闪光是否太亮（`flashBoost` / `maxBoost`）、涟漪、流星；⑤**B**：面板 Held 勾上 study_key，站在她视线里看她走过来 / 追 / 升级 / 放下；提高 Control（Shift+n 或面板）看分档；⑥**A**：站高处（台阶 / 坐下）看字幕是否朝向你、字母落地；⑦**C**：结局 B 听 / 看 Forever. 的停顿，确认标题仍落在首句人声上（日志里的 Ending B song timeline）；⑧**E**：面板 Jump 到各节点看时间 / 天空 / 音乐。
+
+## U2 · 椅子坐下只推一半 / 星空高潮 5 倍版（2026-11-26；未开 Unity；离线 6 程序集 0 错；EditMode 769 过 / 8 败＝同基线 8 败；全部未实机）
+
+- **椅子**：她拉开椅子坐下后，椅子只推回到离原位 `SeatPoint.seatedPullDistance`（默认 0.12 m，不超过 pullDistance，0 = 旧行为全推进去），留出坐的空间；坐着时椅子的 NavMeshObstacle 关掉（只是个道具，玩家碰撞照旧忽略）。起身时先把椅子再拉出到 pullDistance，等她和玩家都让开后完整推回原位（旧逻辑，没动）。对所有 Chair 类座位生效（午餐、Day 1 泡茶都是）。`NpcChair.SlideSeated`、`ChairRest.SeatedOffset`，测试 `ChairRestTests`。
+- **星空高潮**（`StargazeClimaxSettings` 默认值）：`peakBoost` 5（从 riseStart 的 1 倍一路升到 climax 的 5 倍；riseStart 就标"她上一句话说完"的那一刻，climax 标最高点）、`flashBoost` 6.5、`flashSeconds` 0.5、之后 `settleSeconds` 24 s 缓降到 1.2、`maxBoost` 8（HDR 上限）。上升曲线 `riseExponent` 1.8：前慢后陡（仍单调）。
+- **更震撼**（都在配置里，0 = 关）：星星本体变大 `sizeGrowth` 0.9（峰值时 +90%，光晕出不了面片，所以要靠粒子本身变大）；高峰时偏向暖白金色 `tint` / `tintStrength` 0.35；闪烁速度随亮度 +80%（`twinkleGain`）；涟漪 `rippleSeconds` 3.5，高潮那一闪变成从天顶向地平线扫过去的光环；天空曝光 `skyExposureGain` 0.3（闪的时候再高一点）；流星 5–8 颗、12 s 内、更宽更长的尾（池 8 个，仍不进正前方 30°）。
+- 手动：Song Cue Marker 里 rise start 现在应标"她最后一句话结束"处；实机看 5 倍是否过曝（`peakBoost` / `flashBoost` / `maxBoost`、`sizeGrowth` 往下调）。
+
+## U3 · 观星铺垫 / 调试跳转按正式规则 / 墓地曲续到观星 / 换衣服一句（2026-11-26；未开 Unity；EditMode 770 过 / 8 败＝同基线 8 败；全部未实机）
+
+- **星空旧数值冻在资产里**：`StargazeClimaxConfig.asset` 创建时把当时的整套数值（2×、3×、曝光 0.15、流星 3–5……）序列化进去了，之后改 C# 默认值不生效。现在资产只提供两个采样点（`overrideSettings` 默认关），数值走 C# 默认值；想在 Inspector 里调就勾 `overrideSettings`。你的采样点（rise 3042900 / climax 3761730）保留。
+- **铺垫**：观星开始到 riseStart 之间是平常夜空，闪烁幅度 / 速度都跟亮度走（速度 = 亮度能量的 4 次方，只有最高点几秒到 5 倍速）；原来的"一开始就强闪烁"在高潮开启时不再用。
+- **调试面板跳转**：Sandbox 会话里 story 没有时钟控制权、也不自动接下一个任务，所以跳过去时间不流、任务自己演完就停。现在跳到剧情节点时按正式规则：关 `freeSession`、打开时钟控制（`Clock.ControlClock`）、`AutoRunStory`（后面的任务自动接上：墓地 → 观星 → 晚安 ……）；Day 3+ 节点同时打开日常。
+- **墓地曲**：`graves` cue 和稻香一样被"持续"：从 `cemetery_talk:start` 起，不被 `task_done:d1_graves` 结束，一直到 `stargaze:start`（观星曲开始，之前她走到观星点、躺下、等你抬头都是墓地曲）；睡觉 / 醒来会丢掉。
+- **台词**：`L_d1_outfit_ask`（d1_graves，换完衣服回到玩家面前、领路之前；英文 + tone，pending）。不叫名字（Sunshine 在墓地才第一次出现）。
+- **流星诊断**：开始 / 高潮 / 每颗流星都有 `[StargazeClimax]` 日志；路径选择改成"取最远离视线的那条"，不再因为挑不到干净路径而丢流星（正前方 30° 内仍由逐帧淡出隐藏）。
+- 文档：`Docs/Systems/StargazeClimax.md`。
+
+## P2-10 · Day 1 墓地→观星走路台词补充（2026-11-26；未开 Unity、未跑测试；新台词均 pending，无 TTS）
+- **估算**：NavMesh 不能离线算；用场景点位直线距离：cemetery→house_rear_right 14.1 m→house_rear_left 17.0 m→stargazing_kuri 12.4 m，共 ≈43.5 m，绕房/障碍按 ×1.2 ≈ 52 m；NPC.prefab walkSpeed 1.206 m/s → 约 43 s（取 45 s，落后等玩家会更长）。要求 ≥ 45/10 ≈ 5 句。
+- **机制不变**：3 段 `lead … chat=L_d1_talk_stars_` 共用一个池（每句每次任务只说一次、8–12 s 一句）。池原来只有 `L_d1_talk_stars_night` 1 句；新增 5 句，池共 6。到达观星点那句 `L_d1_stars_lie` 与 `stars_follow` 没动。
+- **新台词（英文，待审；day1.story + lines.csv 已加，audio 空）**：
+  `L_d1_talk_stars_step` [think] "Mind the roots here. The path's a bit uneven in the dark." ·
+  `L_d1_talk_stars_breeze` [shy] "Feel that breeze? It always smells like hay out here at night." ·
+  `L_d1_talk_stars_memory` [think] "I fell asleep out here once. My family carried me home." ·
+  `L_d1_talk_stars_hope` [shy] "I hope the sky's clear tonight. It's the best part of the farm." ·
+  `L_d1_talk_stars_thanks` [joy] "Thank you for listening to me back there, Sunshine."（全池只此一句带 Sunshine）
+- 测试 1 个：`P0Day1Tests.GravesToStargazeWalkHasEnoughChatLines`（池 ≥ 45/12 且 ≥5）。tts_export / manifest 未重生成。
+
+## NpcFaceLightGuard · 栗子面部采光护栏（2026-11-26）
+- 开工核对：四套 VRM 的 Face/Body `_SKIN` 使用 `VRM10/Universal Render Pipeline/MToon10` 的 `_Color`、`_ShadeColor`、`_EmissionColor`、`_EmissionMap`（原自发光贴图为黑）。URP 17.5 线性色彩，PC/Mobile 主光与附加灯均逐像素并支持阴影，资产附加灯上限均为 4。
+- 每 0.5 秒按头部朝向估算 Y，叠加环境 SH、主方向光和附近点光／聚光，灯表每秒刷新。软膝与 0.5 秒指数平滑驱动皮肤材质槽的运行时属性，暗处用底色贴图做微量自发光，换装后重新绑定。
+- 取包含栗子身体采样点的最小区域盒，玩家隔门看她时仍按她所在房间的灯光意图处理。无区域及未配置区域为 Auto，`basement` 默认 Off，采样到 Off 时立即恢复原材质属性，k=1。
+- 运行 `FarmSide/Tools/Build/NPC/Setup Face Light Guard` 并保存 `Shicheng_NPC`，支持重复运行和 Undo。Play 中 F1 显示 Y、k、模式，`FarmSide/Tools/Debug/Log Face Light` 连续记录 10 秒。
+- 头显里对照正午户外、室内转身和夜间的 Y。`FaceLightConfig` 默认区间 [0.35, 1.20]，k 为 [0.65, 1.15]。太亮先降上限，仍过亮再降 kMin。太暗先升下限，再小幅升 `liftStrength` 或 kMax。进地下室核对 Off。
+- Y 是单点估算，省略遮挡、局部探针、灯光 Cookie 和后处理。实际 URP 附加灯筛选也会影响观感。区界切换最多等一次采样，皮肤材质槽的属性块可能影响 SRP 合批。
+- 4 个程序集离线编译通过，1 个纯逻辑测试通过，覆盖单调、边界、平滑无超调和 Off。Unity 菜单与头显待验证。新台词 pending 清单为空。
+
+## 台词分组导出与归档预览（2026-11-26）
+- 分类读 `Assets/Shicheng/Story/Data/TtsGroups.csv`，从上到下取第一条命中的规则。可按台词 ID 前缀、任务 ID 前缀、来源脚本、任务优先级或教学习骤匹配。比如 `d1_stars` 归 `Stargazing`，午餐教做菜的步骤先归 `Teaching`，午餐剧情对话归 `Lunch`。
+- Tier 1 有墓地（含 Sora）10 条、观星 20 条、菜单 27 条、午餐 12 条、壁炉长谈 25 条、结局 A 0 条、结局 B 10 条。
+- Tier 2 有 Day 3 主线（危险茶、旧门挽留）7 条、追逐战 10 条、终局 0 条。Tier 3 有 Routine 29 条、Reaction 19 条、Social 62 条。Tier 4 教学 61 条。
+- `Ungrouped`（53 条）收录未命中规则的台词。`L_d1_chores_done`、`L_d1_dress_better`、`L_d1_dress_clothes`、`L_d1_dress_follow`、`L_d1_dress_found`、`L_d1_dress_light`、`L_d1_echo_found`、`L_d1_echo_light`、`L_d1_echo_plants`、`L_d1_field_done`、`L_d1_field_sun`、`L_d1_free_clover`、`L_d1_free_intro`、`L_d1_free_list`、`L_d1_list_board`、`L_d1_list_help`、`L_d1_plants_talk`、`L_d1_sheep`、`L_d1_sheep_cute`、`L_d1_sheep_oops`、`L_d1_tea_ask`、`L_d1_tea_bring`、`L_d1_tea_home`、`L_d1_tea_honey`、`L_d1_tea_somewhere`、`L_d1_tea_taste`、`L_d1_wake_intro`、`L_d1_wake_morning`、`L_d1_wake_oh`、`L_d1_walk_go`、`L_d2_echo_both`、`L_d2_echo_found`、`L_d2_free_intro_am`、`L_d2_free_intro_pm`、`L_d2_free_list`、`L_d2_harvest_already`、`L_d2_harvest_bag`、`L_d2_harvest_basket`、`L_d2_harvest_first`、`L_d2_harvest_good`、`L_d2_harvest_kitchen`、`L_d2_harvest_later`、`L_d2_harvest_water`、`L_d2_leave_goodnight`、`L_d2_leave_graves`、`L_d2_sheep_call`、`L_d2_sheep_easy`、`L_d2_sheep_fav`、`L_d2_sheep_fetch`、`L_d2_sheep_field`、`L_d2_wake_clothes`、`L_d2_wake_morning`、`L_d2_wake_oh`。
+- 台词原文写在 `Assets/Shicheng/Story/Data/lines.csv` 或同目录下 `Scripts/*.story`，新台词用英文、给稳定 ID，可加 tone。`Data/TtsManifest.csv` 当前有 345 条 `locked`、0 条 `pending`。本次未新增台词。
+- 在 `FarmSide/Tools/Build/Story` 运行 `Export TTS Script`，从 `Assets/Shicheng/Story/Data/TTS_Export/index.csv` 找目标组，打开 `<tier>_<group>/script.txt`。脚本只含待配音且无现有音频的行，每行 `id|台词`。审过后在外部生成，按 `<id>.wav`、`<id>.mp3` 或 `<id>.ogg` 存入 `Assets/Shicheng/Story/Resources/StoryAudio/`，然后运行 `Sync Generation Status` 锁定。修改锁定行的文本或 tone 时，`Validate All Scripts` 会报错。
+- 归档仍待确认。`L_d2_hint_note` 已被 `L_d2_hint_magnifier` 替换，无音频。`L_r_longing` 的旧反应已停用，注释注明留给未来 check-in，有同名 MP3。确认后 `Archive Retired Lines` 将台词行移到 `Data/lines_archive.csv`，专属音频移到 `Resources/StoryAudio/_Archive/<日期>/`。离线编译及两项纯逻辑测试通过，Unity 菜单未实测。
+
+## 按场景导出与 Fetch TTS 分流（2026-11-26）
+- 现有 8 个 `.story` 全在 `Assets/Shicheng/Story/Data/Scripts/`，含已迁入的 `reactions.story`。删除 `test_p1.story` 和 13 条仅供该样本使用的台词，另删已被 `L_d2_hint_magnifier` 替换的 `L_d2_hint_note`。`L_r_longing` 保留供未来 check-in。
+- `Story/Data/Export/Category/` 已生成 15 个按 `<tier>_<group>` 命名的 TXT，每个开头有台词数、场景、简介。原总表移到 `Export/Legacy/`。分类按 `TtsGroups.csv` 首条匹配，简介可改 `TtsCategoryInfo.csv`。
+- Tier 1：墓地 10、观星 20、菜单 27、午餐 12、壁炉长谈 25、结局 A 0、结局 B 10。Tier 2：Day 3 主线 7、追逐战 10、终局 0。Tier 3：Routine 29、Reaction 19、Social 62。Tier 4：Teaching 61。Ungrouped 53。
+- 付费音频：打开目标 TXT，送出 `|` 后的提示与台词，按 `<id>.mp3`、`.wav` 或 `.ogg` 存到 `Story/Resources/StoryAudio/<tier>_<group>/`。345 个现有音频和 `.meta` 已按组迁移，播放按同一 ID 查找。
+- 免费工具：在 `Tools~/FishTTS/fish_tts.json` 的 `skip_categories` 填 `"1_Stargazing"` 等重点组，或运行 `fish_tts.py --dry-run --skip-category 1_Stargazing`。略过的组仍查缺失、文本或 tone 变更、未锁定音频和重复文件。其余组只生成缺音的 `pending`，保留所有同 ID 已有音频。改完台词先重导出，放入音频后执行 `Sync Generation Status`。
+- 删除的 23 个无现行引用音频 ID：`L_d1_graves_glad`、`L_d1_plants_leave`、`L_d1_talk_graves_land`、`L_d1_talk_stars_like`、`L_d2_cook_nudge_serve`、`L_d2_cook_serve`、`L_d2_fire_candle`、`L_d2_fire_cosy`、`L_d2_lunch_while`、`L_d2_radio_better`、`L_d2_talk_honey`、`L_d2_talk_lamb_night`、`L_d2_talk_list`、`L_d2_talk_radio_sleep`、`L_d2_talk_smiled`、`L_d2_talk_snow`、`L_d2_talk_stars`、`L_d2_talk_tea`、`L_d2_talk_winter`、`L_d2_wake_pen`、`L_endb_cellar_3`、`L_endb_cellar_4`、`L_endb_house_3`。
+- 离线编译、两项纯逻辑测试、Fetch TTS dry-run 和模拟生成通过。当前 345 条已锁定，缺音、文本变化、重复和 pending 均为 0。本次未新增台词，未调用 TTS API，未在 Unity 实测。
+
+## `@` 人工配音与自动更新（2026-11-26）
+- 人工文件名用单字符 `@`，例如 `@L_d1_stars_come.mp3`，放在 `Story/Resources/StoryAudio/1_Stargazing/`。播放优先选择人工版，普通版可并存。
+- Unity 拦截移动、重命名或删除 `@` 音频和包含它的目录。归档跳过对应台词和文件。
+- Fetch TTS 默认扫描全部分类，补缺少的无前缀普通版。只有 `@` 版时也会补普通版，已有两种文件均保留，无需为人工版设置跳过。
+- 改台本后运行 `FarmSide/Tools/Build/Story/Export TTS Script`。它自动重读、重新分类并刷新 `Story/Data/Export/Category/`。规则首条命中，未匹配进 `5_Ungrouped`；日常重导出无需运行 `Export Inline Lines To CSV`。
+- 标记为脚本副本的 CSV 行跟随台本的文字和 tone，保留音频路径。台本删去且无引用的副本退出导出。锁定后的文字变更仍会在校验中报告。
+- 已离线重导出并核对 345 条。模拟补普通版、重复执行、台本增删改及人工版归档检查通过。未运行 Unity 播放，未调用 TTS API。

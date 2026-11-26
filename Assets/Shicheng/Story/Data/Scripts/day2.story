@@ -562,7 +562,7 @@ task d2_investigate once when d2.left and !d2.note_read
   set d2.note_read true
 end
 
-# R2-E: the old hint L_d2_hint_note ("a folded note under the photos") is disabled: only its lines.csv row stays; L_d2_hint_magnifier replaces it.
+# R2-E: L_d2_hint_magnifier cues the next investigation step.
 
 # ---------------------------------------------------------------- D2-08 她回来（00:10）
 # 路线 cemetery → farmhouse_door → bed_side（先看一眼玩家）→ study_room。路上一直看（goto … on_see=d2_spotted）：

@@ -18,7 +18,6 @@ namespace FarmSide.Story.Tests
             var lib = new StoryLibrary();
             foreach (var file in Directory.GetFiles(Path.Combine(DataFolder, "Scripts"), "*.story").OrderBy(f => f))
                 lib.AddScript(Path.GetFileName(file), File.ReadAllText(file));
-            lib.AddScript("reactions.story", File.ReadAllText(Path.Combine(DataFolder, "reactions.story")));
             lib.LoadLines(File.ReadAllText(Path.Combine(DataFolder, "lines.csv")), "lines.csv");
             return lib;
         }

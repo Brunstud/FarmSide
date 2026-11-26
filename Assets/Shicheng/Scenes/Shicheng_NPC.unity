@@ -232,7 +232,7 @@ Transform:
   m_GameObject: {fileID: 69709772}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.955, y: 0, z: 0.005}
+  m_LocalPosition: {x: 0.8, y: 0, z: -0.3}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -389,8 +389,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Unity.AI.Navigation::Unity.AI.Navigation.NavMeshLink
   m_SerializedVersion: 1
   m_AgentTypeID: 0
-  m_StartPoint: {x: 0, y: 0, z: -0.7}
-  m_EndPoint: {x: 0, y: 0, z: 0.7}
+  m_StartPoint: {x: 0, y: 0, z: -1}
+  m_EndPoint: {x: 0, y: 0, z: 1}
   m_StartTransform: {fileID: 0}
   m_EndTransform: {fileID: 0}
   m_Activated: 1
@@ -409,7 +409,7 @@ Transform:
   m_GameObject: {fileID: 139168081}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.04, y: 0, z: -6.823}
+  m_LocalPosition: {x: -0.002, y: 0, z: -6.619}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -562,7 +562,7 @@ Transform:
   m_GameObject: {fileID: 230371992}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 1, z: 0, w: 0}
-  m_LocalPosition: {x: 17.28, y: 1.26, z: -0.414}
+  m_LocalPosition: {x: 17.28, y: 1.26, z: -1.23}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -648,7 +648,8 @@ MonoBehaviour:
   - fireplace
   furniture: {fileID: 0}
   furnitureName: 
-  pullDistance: 0.35
+  pullDistance: 0.4
+  seatedPullDistance: 0.25
   pullPlayerChair: 0
   playerChairName: 
   playerPullDistance: 0.35
@@ -3035,7 +3036,7 @@ Transform:
   m_GameObject: {fileID: 1384917983}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0.7071068, z: 0, w: 0.7071068}
-  m_LocalPosition: {x: -3.934, y: 0, z: -2.54}
+  m_LocalPosition: {x: -4.87, y: 0, z: -1.242}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -3093,7 +3094,7 @@ Transform:
   m_GameObject: {fileID: 1419148666}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.551, y: 0, z: 0.842}
+  m_LocalPosition: {x: 0.4, y: 0, z: 0.6}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -3236,7 +3237,7 @@ Transform:
   m_GameObject: {fileID: 1664974751}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 4.76, y: 0, z: -4.829}
+  m_LocalPosition: {x: 4.76, y: 0, z: -4.46}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -3263,7 +3264,8 @@ MonoBehaviour:
   - dining_table
   furniture: {fileID: 0}
   furnitureName: Chair_Kuri
-  pullDistance: 0.35
+  pullDistance: 0.4
+  seatedPullDistance: 0.25
   pullPlayerChair: 1
   playerChairName: Chair_Player
   playerPullDistance: 0.35
@@ -3354,7 +3356,7 @@ Transform:
   m_GameObject: {fileID: 1683614774}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0.258819, z: 0, w: 0.9659259}
-  m_LocalPosition: {x: -1.196, y: 0, z: -4.427}
+  m_LocalPosition: {x: -0.638, y: 0, z: -4.862}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -4098,7 +4100,8 @@ MonoBehaviour:
   - stargazing_kuri
   furniture: {fileID: 0}
   furnitureName: 
-  pullDistance: 0.35
+  pullDistance: 0.4
+  seatedPullDistance: 0.25
   pullPlayerChair: 0
   playerChairName: 
   playerPullDistance: 0.35

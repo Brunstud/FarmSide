@@ -1,0 +1,11 @@
+# 2_Day3
+# Lines: 7
+# Scene: Day 3 · 厨房与旧门
+# 危险茶事件与旧门边挽留。
+L_d3_tea_offer|[sweet, soft] You look tired, Sunshine. I made you some tea.
+L_d3_tea_sugar|[quick natural realization, smiling reassurance; after the line she goes silent and serious] Oh! I forgot the honey. Just a moment, Sunshine~
+L_d3_base_core|[out of breath, voice trembling but trying to speak clearly, not theatrical crying] Please… it's dangerous out there. Don't go.
+L_d3_base_aff_high|[fragile hope, remembering something warm, gentle sincere plea] We could go home. I'll light the fire… and we can just sit together.
+L_d3_base_aff_other|[careful, vulnerable pleading] Please, Sunshine. Just stay for a little while. We can talk.
+L_d3_base_anx_high|[quiet breaking voice, exhausted, near tears but not screaming] I don't know what I'll do without you…
+L_d3_base_anx_low|[hurt and confused, restrained] I thought we were happy together…

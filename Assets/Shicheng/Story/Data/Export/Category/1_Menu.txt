@@ -1,0 +1,31 @@
+# 1_Menu
+# Lines: 27
+# Scene: 主菜单 · 庄园入口
+# 首次和回访欢迎词、悬停、退出及制作名单对话。
+L_menu_welcome_initial|[warm, soft, a quiet hint of longing, unhurried] Welcome to FarmSide. I've been waiting for you so long.
+L_menu_welcome_revealed|[warm, fond, quietly pleased] Welcome back, Sunshine.
+L_menu_m01_hello|[bright, genuinely pleased, buoyant start, gentle landing on the farm name] Oh! Hello there! Welcome to Sunshine Farm!
+L_menu_m02_goods|[proud of ordinary farm work, playful lift on milk and wool, no sales pitch] These tomatoes and carrots are fresh from the field. And the milk and wool are from our animals!
+L_menu_m03_inside|[sincere anticipation, softer on the second sentence, inviting never needy] There's so much to do inside. I've been looking forward to sharing it with you.
+L_menu_m04_farewell|[light upward energy on Ready, a short happy exhale] Ready? Then let's make a lovely day of it!
+L_menu_m05_settings|[casual personal tip, brisk, a tiny smile at the end] Oh, the settings? If you're playing in VR, try turning the FOV up a little. It can feel much nicer that way~
+L_menu_m06_credits_first|[quiet pride and gratitude, stress on helped and without them] These are the people who helped me build this little farm. I couldn't have done it without them.
+L_menu_m07_credits_cleared_1|[first sentence fond; second flat, precise, matter-of-fact, not sinister] These were the first people to visit our farm. I caught every single one of them.
+L_menu_m08_credits_cleared_2|[a small natural giggle, teasing warmth returns quickly, not villainous] ...Hehe. I'm kidding! I didn't scare you, did I?
+L_menu_m09_quit_1|[brightness drops at once, a short breath, low and unforced, not angry] Oh... leaving already?
+L_menu_m10_quit_2|[tender disappointment, no crying, no guilt-trip] I was hoping we'd have a little more time.
+L_menu_m11_quit_3|[quiet recovery, a faint smile, tiny weight on here, no ominous reverb] It's alright. I'll be right here.
+L_menu_m12_quit_cleared_1|[familiar, a small disappointed dip, no accusation] Going so soon, Sunshine?
+L_menu_m13_quit_cleared_2|[a small sincere promise rather than a threat, slow but not creepy] Then... I'll see you again.
+L_menu_m14_ending_welcome_1|[real delighted relief, brighter than the ordinary welcome] You made it, Sunshine! I'm so proud of you.
+L_menu_m15_ending_welcome_2|[soft, intimate, a small warm smile] Welcome back.
+L_menu_hover_initial_start|[bright, eager, a small smile] Ready, Sunshine?
+L_menu_hover_initial_settings|[relaxed, encouraging] Take your time!
+L_menu_hover_initial_credits|[shy, warm, a little proud] We made this with love.
+L_menu_hover_initial_quit|[brightness drops, soft, low and unforced] Oh... leaving already?
+L_menu_hover_revealed_start|[warm, hopeful, easy] Another day together?
+L_menu_hover_revealed_settings|[calm, gentle, at ease] Make yourself comfortable.
+L_menu_hover_revealed_credits|[proud, fond, reminiscing] That was quite an adventure, wasn't it?
+L_menu_hover_revealed_quit|[quiet, serious, a little wistful] Leaving again?
+L_menu_hover_revealed_farmlife|[cheerful and welcoming at first; a tiny mischievous pause before ours; followed by a soft, genuine giggle] The whole farm is yours! ...Well, ours. Hehe~
+L_menu_farmlife_unlock|[bright, playful, pleasantly excited; genuinely happy to offer the player something relaxing; a light smile at the end] Oh, and one more thing, Sunshine! I've saved a little something for you — Farm Life! A little peace and quiet. You've earned it~

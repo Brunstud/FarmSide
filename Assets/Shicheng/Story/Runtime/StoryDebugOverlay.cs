@@ -199,6 +199,9 @@ namespace FarmSide.Story.Runtime
             scroll = GUILayout.BeginScrollView(scroll);
 
             GUILayout.Label("STORY  <color=#aaa>F1 hide · F2 skip · F3 restart · F4 next · 1-6 signals · F6 clock x" + fastFactor + "</color>", header);
+            var faceActor = HasDirector ? director.actor : runner != null ? runner.actor : null;
+            if (faceActor != null)
+                GUILayout.Label(faceActor.TryGetComponent<NpcFaceLightGuard>(out var guard) ? guard.DebugStatus : "Face light: unavailable", style);
 
             if (HasDirector)
             {

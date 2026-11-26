@@ -78,6 +78,12 @@ namespace FarmSide.Story
     /// N2: one chair's slide along its back direction. The offset is absolute (0 = home), never accumulated, and the last step
     /// lands exactly on the target, so home is always exactly the saved position.
     /// </summary>
+    public static class ChairRest
+    {
+        /// <summary>Where a chair rests while she sits on it: pushed in from the pulled-out distance, but never past the gap that leaves her room (0..pull).</summary>
+        public static float SeatedOffset(float pull, float seatedGap) => Mathf.Clamp(seatedGap, 0f, Mathf.Max(0f, pull));
+    }
+
     public sealed class ChairSlide
     {
         float from, to, seconds, time;
@@ -115,6 +121,25 @@ namespace FarmSide.Story
 
         /// <summary>World position of the chair for the current offset.</summary>
         public Vector3 Position(Vector3 home, Vector3 back) => Offset == 0f ? home : home + back * Offset;
+    }
+
+    /// <summary>
+    /// S-A (P0 sit / lie regression): why a seat sequence cannot start, in the order NpcSeatController checks it. Null = it can.
+    /// The regression was "no story body": NpcSeatController lives in the scene (Create Seat Points) and cached NpcActor in Awake,
+    /// but NpcActor is added at run time by FarmNpcContent.Bind after the scene's Awake, so the cache stayed null for the whole game.
+    /// </summary>
+    public static class SeatChecks
+    {
+        public static string EntryProblem(bool hasSeat, bool seatPlaced, bool hasMotor, bool hasActor, bool hasController, bool busy)
+        {
+            if (!hasSeat) return "no SeatPoint";
+            if (!seatPlaced) return "the SeatPoint is not placed (approach / seat missing or at the origin)";
+            if (!hasMotor) return "no NPCMotor on the NPC";
+            if (!hasActor) return "no NpcActor bound (component order: NpcActor is added at run time)";
+            if (!hasController) return "the Animator has no controller (outfit swap lost it?)";
+            if (busy) return "a seat sequence is still running";
+            return null;
+        }
     }
 
     /// <summary>N2: pure helpers of the seat sequence.</summary>

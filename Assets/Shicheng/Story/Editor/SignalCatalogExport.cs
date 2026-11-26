@@ -16,17 +16,15 @@ namespace FarmSide.Story.EditorTools
     /// </summary>
     public static class SignalCatalogExport
     {
-        const string StoryRoot = "Assets/Shicheng";
         const string OutputPath = "Assets/Shicheng/Docs/SignalCatalog.md";
 
         [MenuItem("FarmSide/Tools/Story/Export Signal Catalog", false, 1020)]
         public static void Export()
         {
             var files = new List<KeyValuePair<string, string>>();
-            foreach (var f in Directory.GetFiles(StoryRoot, "*.story", SearchOption.AllDirectories).OrderBy(x => x, StringComparer.Ordinal))
+            foreach (var f in Directory.GetFiles(TtsDisk.ScriptDirectory, "*.story").OrderBy(x => x, StringComparer.Ordinal))
             {
                 string path = f.Replace('\\', '/');
-                if (path.StartsWith(StoryRoot + "/Story/Tests/", StringComparison.Ordinal)) continue;
                 files.Add(new KeyValuePair<string, string>(Path.GetFileName(path), File.ReadAllText(path)));
             }
             var catalog = SignalCatalog.Scan(files);
