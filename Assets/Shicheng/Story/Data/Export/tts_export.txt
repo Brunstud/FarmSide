@@ -303,6 +303,9 @@ L_d3_busy_1|[busy yet happy to see the player, simple and direct] Just a moment,
 L_d1_free_clover|[light affectionate promise, no big revelation] I'm going to look after Clover for a while. Maybe I'll introduce you properly tomorrow.
 L_d1_talk_home_air|[hushed, relaxed walking small-talk] The air's cooler now. I always like the walk back at night.
 L_d2_harvest_bag|[practical, useful prompt, not a command] You can carry the vegetables to the kitchen in that bag, if you like.
+L_d2_harvest_basket|[practical, useful prompt, not a command] The vegetables on the table can go into the basket, so you can carry them back.
+L_d2_cook_salt|[gentle, guiding] Next, a little salt. The shaker's in the cabinet beside the stove.
+L_d2_cook_nudge_salt|[patient, gentle] Just a sprinkle of salt over the pot before you stir~
 L_menu_welcome_initial|[warm, soft, a quiet hint of longing, unhurried] Welcome to FarmSide. I've been waiting for you so long.
 L_menu_welcome_revealed|[warm, fond, quietly pleased] Welcome back, Sunshine.
 L_menu_m01_hello|[bright, genuinely pleased, buoyant start, gentle landing on the farm name] Oh! Hello there! Welcome to Sunshine Farm!

@@ -304,6 +304,9 @@ L_d3_busy_1,kuri,"[busy yet happy to see the player, simple and direct] Just a m
 L_d1_free_clover,kuri,"[light affectionate promise, no big revelation] I'm going to look after Clover for a while. Maybe I'll introduce you properly tomorrow.",joy
 L_d1_talk_home_air,kuri,"[hushed, relaxed walking small-talk] The air's cooler now. I always like the walk back at night.",think
 L_d2_harvest_bag,kuri,"[practical, useful prompt, not a command] You can carry the vegetables to the kitchen in that bag, if you like.",fun
+L_d2_harvest_basket,kuri,"[practical, useful prompt, not a command] The vegetables on the table can go into the basket, so you can carry them back.",fun
+L_d2_cook_salt,kuri,"[gentle, guiding] Next, a little salt. The shaker's in the cabinet beside the stove.",joy
+L_d2_cook_nudge_salt,kuri,"[patient, gentle] Just a sprinkle of salt over the pot before you stir~",fun
 L_menu_welcome_initial,kuri,"[warm, soft, a quiet hint of longing, unhurried] Welcome to FarmSide. I've been waiting for you so long.",neutral
 L_menu_welcome_revealed,kuri,"[warm, fond, quietly pleased] Welcome back, Sunshine.",neutral
 L_menu_m01_hello,kuri,"[bright, genuinely pleased, buoyant start, gentle landing on the farm name] Oh! Hello there! Welcome to Sunshine Farm!",joy

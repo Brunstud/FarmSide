@@ -5,1993 +5,2011 @@
             "id": "L_d1_all_done",
             "hash": "b405666ce422341d",
             "text": "Oh, you've already done all of that!",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_all_done_2",
             "hash": "c056d1f4354e507d",
             "text": "You've been busy! That's all done already.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_change",
             "hash": "af266183f11601ee",
             "text": "Just a moment. I'd like to get changed before we go.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_chat_lambs",
             "hash": "cfe50bcf1047b688",
             "text": "The lambs were born this spring. You'll love them.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_chat_step",
             "hash": "c0c98478d85ec6f1",
             "text": "Watch your step! The path gets a little bumpy here.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_chores_done",
             "hash": "75c171cac794b9af",
             "text": "Hehe. The field's waiting for us!",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_dress_better",
             "hash": "7ce8d1c43a5e4789",
             "text": "Much better! Now, the wardrobe~",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_dress_clothes",
             "hash": "0dcb02538f893388",
             "text": "And your work clothes are in the wardrobe. Want to change? We've got a fun day ahead!",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_dress_follow",
             "hash": "2a7b82645cf2f83b",
             "text": "Perfect! Follow me~",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_dress_found",
             "hash": "492b04ed3c012542",
             "text": "Oh, you found them already!",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_dress_light",
             "hash": "28b41b9b97f8838f",
             "text": "It's a little dim in here. Feel free to turn on a light.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_dress_nudge",
             "hash": "c33eb4686bac4481",
             "text": "Your work clothes are in the wardrobe, whenever you're ready~",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_dress_nudge_wardrobe",
             "hash": "fb497d10502b290b",
             "text": "Your work clothes are waiting in the wardrobe!",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_echo_found",
             "hash": "39ee3f8e3c2c8684",
             "text": "I'm glad you came looking for me.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_echo_light",
             "hash": "7476357ee802dbf8",
             "text": "You got the lights on first thing — I love a bright start to the day.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_echo_plants",
             "hash": "f610d9fcfb7a1a3a",
             "text": "The plants by the window look so perky since you watered them.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_fert",
             "hash": "541edf862f08b69e",
             "text": "The fertilizer's on the other side. A little goes a long way!",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_fert_nudge",
             "hash": "3fb43eb39cca78d7",
             "text": "The fertilizer's on the other side of the seed table~",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_fert_sun",
             "hash": "c18a3ab0d6c6523c",
             "text": "A little fertilizer helps them grow strong. And a good bit of sunshine, of course.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_fert_untilled",
             "hash": "12b2f27a6476c8d8",
             "text": "Till it first~",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_field_done",
             "hash": "dc244666aca418bf",
             "text": "Look! We did it. They'll be ready by tomorrow.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_field_sun",
             "hash": "cb4eb26d3da5049c",
             "text": "Isn't the sunshine lovely today? The vegetables always look happier in it.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_free_clover",
             "hash": "0403adbe7c68aa02",
             "text": "I'm going to look after Clover for a while. Maybe I'll introduce you properly tomorrow.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_free_found",
             "hash": "9da6b0272d9403b7",
             "text": "Oh! You came to find me~",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_free_intro",
             "hash": "d9d2200840c6c3e7",
             "text": "That's the main work done! Have a wander — and if you get bored, come find me~",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_free_invite",
             "hash": "955b7905454adb15",
             "text": "There you are! The sheep are all settled for the evening. Shall we head in for some tea?",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_free_list",
             "hash": "353ea26f353066fc",
             "text": "The list on the board has a few small things, if you get bored.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_goodnight",
             "hash": "a8efc66008c0e107",
             "text": "Sleep well, Sunshine. See you in the morning~",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_graves_alone",
             "hash": "76cee98c23c1b47d",
             "text": "I like coming here. I feel less alone.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_graves_family",
             "hash": "7b7c65119fc85073",
             "text": "My family farmed here for ages. Now it's just me.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_graves_flowers",
             "hash": "429d41c17423c0e6",
             "text": "She loved these little blue flowers. I still bring her fresh ones.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_graves_friends",
             "hash": "409eeaa91146ceb8",
             "text": "…Friends. Good friends.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_graves_sora",
             "hash": "dc5e3fa536b340de",
             "text": "She stayed till the very end. She was the kindest person I ever knew.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_graves_today",
             "hash": "281549d121739bd0",
             "text": "I'm glad you're here… Sunshine.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_graves_tonight",
             "hash": "c2cd62d35ba3a9f7",
             "text": "But tonight feels different.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_lead_back",
             "hash": "eb596eff0b49738f",
             "text": "There you are! Let's go together.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_lead_wait",
             "hash": "f28e42cf5007577b",
             "text": "Over here! Take your time~",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_light_thanks",
             "hash": "06a680162d26e96b",
             "text": "Thanks!",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_list_board",
             "hash": "661669a398fafe0b",
             "text": "I keep a little list on the board by the door. Just a few things that help around the farm.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_list_help",
             "hash": "9460b63d420d5b73",
             "text": "If you find time to help with one or two, I'd really appreciate it.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_mirror_found",
             "hash": "66e573f2c3a027b7",
             "text": "My mirror! You found it! Oh, thank you!",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_mirror_place",
             "hash": "c46d360b51966523",
             "text": "Could you put it on the fireplace for now? We'll find it a proper home later.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_mirror_there",
             "hash": "b14905bf0e85421c",
             "text": "There it is, right on the mantel. Thank you so much!",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_plants_good",
             "hash": "dfc8d4d50addb773",
             "text": "Look at them perk up! Thank you.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_plants_hint",
             "hash": "b3421d3bcced54d6",
             "text": "Oh, and the plants look a little thirsty… the watering can's by the window, if you feel like it.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_plants_talk",
             "hash": "06f6d42ded50e112",
             "text": "I talk to them sometimes. They never talk back… but they never leave either.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_sheep",
             "hash": "e88d39114fbac599",
             "text": "And these are Clover and Mallow!",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_sheep_cute",
             "hash": "f3291722746bde00",
             "text": "The sheep are so cute!",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_sheep_oops",
             "hash": "80554f4844f79f06",
             "text": "…Oh wait, the field's the other way. Hehe.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_sow",
             "hash": "2693969a284e3802",
             "text": "Seeds are on the seed table — carrots and tomatoes. Let's plant both! I love both.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_sow_nudge",
             "hash": "39ed6db818239494",
             "text": "Carrots and tomatoes, both on the seed table. I'd love to have both!",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_stars_come",
             "hash": "dc38a000f8ea816e",
             "text": "There's room right here next to me~",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_stars_distance",
             "hash": "2eb7fa35023f849b",
             "text": "All that light… crossing such a long distance.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_stars_follow",
             "hash": "ae3923e100ad3958",
             "text": "One more place. It's my favourite.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_stars_glad",
             "hash": "56fb72960c078ec9",
             "text": "I'm glad we saw it together, Sunshine.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_stars_here",
             "hash": "420166fd3c23478a",
             "text": "And tonight, it reaches this little farm. Right here, with you and me.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_stars_home",
             "hash": "b9665748c4968822",
             "text": "Let's go home.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_stars_lie",
             "hash": "a563a731d7d362f3",
             "text": "Lie down with me?",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_stars_light",
             "hash": "a831bea9f8db3a01",
             "text": "Did you know their light has been traveling for a long, long time?",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_stars_look",
             "hash": "58cc5f00db489d8e",
             "text": "Look up… the sky's lovely tonight~",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_stars_names",
             "hash": "7939fd05d0fd98e9",
             "text": "See that bright one? I call it Biscuit. And the little one? Crumb.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_stars_past",
             "hash": "8514db362ecba91d",
             "text": "So when we look up, we're seeing little pieces of the past.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_stars_terrible",
             "hash": "71b00035d462f1ad",
             "text": "Hehe. I know. They're terrible names.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_stars_wonderful",
             "hash": "ca8c1a84ca395947",
             "text": "Isn't that… kind of wonderful?",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_stars_years",
             "hash": "3fa24b728dfd36f9",
             "text": "Some of it took years to reach us. Some of it… hundreds.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_sweep_good",
             "hash": "d7c2b9a35f7d9a59",
             "text": "The floor's spotless! Not a speck left.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_sweep_intro",
             "hash": "6e59d7eb9607354a",
             "text": "Let's start with the floor! The broom's leaning by the door. I'll take this side.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_sweep_nudge",
             "hash": "1c5aea6a12875639",
             "text": "Take your time! The broom's leaning by the door, whenever you're ready.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_talk_graves_farm",
             "hash": "6fea0a02460ad1ee",
             "text": "It gets so peaceful out here after sunset.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_talk_home_air",
             "hash": "7489b3aa1c4778e2",
             "text": "The air's cooler now. I always like the walk back at night.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_talk_home_thanks",
             "hash": "cde0c2b3c1400262",
             "text": "Thank you for helping today. It meant a lot.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_talk_home_tomorrow",
             "hash": "c16e68910a3ccc1a",
             "text": "I hope tomorrow we can do it all again, together.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_talk_stars_night",
             "hash": "1ee5a6a901dfdbc1",
             "text": "There's a little spot behind the house where the stars look especially bright.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_tea_ask",
             "hash": "d717db5509ca1869",
             "text": "Would you… make me some tea? I'd really like that.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_tea_boil",
             "hash": "3fa7b319405e9f90",
             "text": "Now we wait for it to boil. It sings when it's ready~",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_tea_bring",
             "hash": "ef96c2c5631bf58e",
             "text": "Is that for me?",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_tea_fill",
             "hash": "b835af471398bb3f",
             "text": "Now let's fill it — the tap's right by the stove.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_tea_home",
             "hash": "34b43460dded11aa",
             "text": "The sun's getting low. Let's head back inside.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_tea_honey",
             "hash": "9c9aa9b46c6caeee",
             "text": "Honey would make it perfect — but this is perfect too.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_tea_kettle",
             "hash": "2cf6dbf450df812a",
             "text": "The kettle's on the stove.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_tea_nudge_fill",
             "hash": "ee803203d5a79145",
             "text": "The tap's just by the stove. Hold the kettle under it~",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_tea_nudge_give",
             "hash": "c9e81686eafc3ba1",
             "text": "I'm right here at the table~",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_tea_nudge_kettle",
             "hash": "db57d76cf54b6a4d",
             "text": "The kettle's sitting on the stove~",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_tea_nudge_pour",
             "hash": "204cded9194dcda4",
             "text": "The cups are on the table, right here with me~",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_tea_nudge_stove",
             "hash": "8e2398fb57bf93fd",
             "text": "The knob's on the front of the stove — turn it to the right~",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_tea_pour",
             "hash": "f1859945b11284a4",
             "text": "Could you pour it into a cup? Careful, it's hot.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_tea_somewhere",
             "hash": "e95ad61b39b10ba6",
             "text": "There's somewhere I'd like to show you.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_tea_stove",
             "hash": "273eeefb57418459",
             "text": "Lovely. Back on the stove, then turn the knob to the right.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_tea_taste",
             "hash": "71e281c3c97144fa",
             "text": "…Oh! This is lovely.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_till",
             "hash": "5e963ac45320fb79",
             "text": "The hoe's right next to the seed table. Want to try tilling? It makes the soil nice and soft.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_till_good",
             "hash": "83f0e2e745d1a583",
             "text": "Look at that, nice and soft!",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_till_nudge",
             "hash": "1dd965cee0463373",
             "text": "The hoe's by the seed table. Just a few swings is plenty!",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_wake_intro",
             "hash": "93cd8998025f5380",
             "text": "I'm Kuri. This is my farm.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_wake_morning",
             "hash": "c5f8c864e8e43778",
             "text": "Good morning!",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_wake_oh",
             "hash": "b4bff387a7efec11",
             "text": "Oh! You're awake!",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_walk_go",
             "hash": "cd1e67c835911c71",
             "text": "Come on, I'll show you the way!",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_water",
             "hash": "3b2692c5cc95fbe8",
             "text": "The watering can's by the seed table too. Just toss it onto the soil — that counts!",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_water_nudge",
             "hash": "7bd9d993426fd059",
             "text": "Just toss some water onto the soil — that counts!",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_windows_good",
             "hash": "30d5399c0a8d4f33",
             "text": "Look how clear they are!",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_windows_intro",
             "hash": "d58c61efd53c096d",
             "text": "The windows next? Give them a spray of cleaner first, then wipe them with the sponge.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d1_windows_nudge",
             "hash": "e6c23921345f8cf1",
             "text": "A spray of cleaner first, then the sponge~",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_all_done",
             "hash": "b0ace2403454a75b",
             "text": "Oh, you got ahead of me — that's all done!",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_all_done_2",
             "hash": "8bba22938d2f7ba1",
             "text": "You've even got the room all cosy already.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_caught_hall",
             "hash": "2311a65ee889616c",
             "text": "Sunshine? It's so late. Off to bed, okay?",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_caught_late",
             "hash": "2dbdf766df755b32",
             "text": "It's late. You should be asleep.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_caught_watch",
             "hash": "d059fd797685615e",
             "text": "Go on. I'll wait.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_caught_what",
             "hash": "5323d0852147d64f",
             "text": "…What are you doing in here?",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_chat_basket",
             "hash": "71636cdff2601d75",
             "text": "I'd carry the basket, but I think you'd beat me there anyway~",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_chat_birds",
             "hash": "345031b843297bc0",
             "text": "The birds are loud today. I think they're happy you're here too.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_chat_morning",
             "hash": "f0c9bed3d36be805",
             "text": "Smell that? The grass is still wet with dew.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_cook_chop",
             "hash": "c421dd6c5a72117c",
             "text": "Let's start by chopping them on the board here. Little pieces, so they cook fast.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_cook_chop_good",
             "hash": "2a38a191385ddab1",
             "text": "Oh, nice and even!",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_cook_done",
             "hash": "7f1592e69d095b11",
             "text": "Oh, look at that! It turned out wonderful. I can't wait to try it!",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_cook_fridge",
             "hash": "8e8e23f4cc68775d",
             "text": "There's carrot and tomato in the fridge too~",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_cook_intro",
             "hash": "b2ae7b5c94ac59f9",
             "text": "Lunch! I'll tell you each step — you do the cooking, and I'll be your assistant.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_cook_nudge_chop",
             "hash": "49a5677772c597cd",
             "text": "The knife's right beside the board~",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_cook_nudge_pot",
             "hash": "55f158a1152055f1",
             "text": "Into the pot on the stove — both of them~",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
+        },
+        {
+            "id": "L_d2_cook_nudge_salt",
+            "hash": "69a971b32a6a6b8a",
+            "text": "Just a sprinkle of salt over the pot before you stir~",
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_cook_nudge_stir",
             "hash": "b844df9a491d0fd4",
             "text": "Just a few slow circles with the ladle~",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_cook_nudge_stove",
             "hash": "6cfc0ec401a5a17c",
             "text": "The knob on the front of the stove — to the right, like yesterday~",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_cook_nudge_table",
             "hash": "e0c9703b075bcbfe",
             "text": "The bowl by the stove — the placemat's just there on the table~",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_cook_nudge_wash",
             "hash": "769f610b09c12c21",
             "text": "Two plates, by the sink. A quick rinse is plenty~",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_cook_pot",
             "hash": "e540f28c881f7191",
             "text": "Now into the pot — it's on the stove.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
+        },
+        {
+            "id": "L_d2_cook_salt",
+            "hash": "f4523ac809cc02fc",
+            "text": "Next, a little salt. The shaker's in the cabinet beside the stove.",
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_cook_stir",
             "hash": "940d74800b1f7821",
             "text": "Give it a little stir? The ladle's hanging right by the pot.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_cook_stove",
             "hash": "4f6c1578796987fb",
             "text": "Then the knob to the right, just like the tea yesterday.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_cook_table",
             "hash": "7dfa9edc2dce78ec",
             "text": "Now let's put it on the table — the placemat's all set~",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_cook_table_skip",
             "hash": "605515df05bc44be",
             "text": "The placemat's right in front of you. That's where the dish goes~",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_cook_wash",
             "hash": "66851956bcf061cd",
             "text": "Could you rinse two plates for us first? They're by the sink.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_echo_both",
             "hash": "d15722ac1418ad56",
             "text": "Carrots and tomatoes, side by side… I've been dreaming about both since yesterday!",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_echo_found",
             "hash": "b25de0c3197c7c58",
             "text": "I hoped you'd come early. The lambs did too~",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_fire_ask",
             "hash": "b0cb3a7bb92065fd",
             "text": "Could you light the candle? And the fire, too?",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_fire_come",
             "hash": "117935ddc7b8f250",
             "text": "Come sit by the fire with me?",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_fire_evening",
             "hash": "eece9f986a723413",
             "text": "The sun's gone down already. Where did the day go?",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_fire_nudge_candle",
             "hash": "28ae015d7c0e65c0",
             "text": "There's a candle on the mantel, and matches right beside it~",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_fire_nudge_fire",
             "hash": "e8ba9b00dd98712a",
             "text": "The fireplace too, if you don't mind? The logs are already in~",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_fire_nudge_radio",
             "hash": "cf9a7b5f446c293a",
             "text": "The radio, too? It's just over there on the shelf~",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_fire_radio",
             "hash": "00f20622810bcb66",
             "text": "There. That's much better. Shall we have the radio on?",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_free_found_am",
             "hash": "dc8beaa1854fe076",
             "text": "Oh, you came! The lambs were wondering where you were~",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_free_found_pm",
             "hash": "b0b3a198155d4cee",
             "text": "Oh! You came to get me? Hehe… I must have lost track of time.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_free_intro_am",
             "hash": "b4c24e07f938a7aa",
             "text": "Come find me at the pen. Clover and Mallow are waiting to meet you!",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_free_intro_pm",
             "hash": "28e349bca900b5c2",
             "text": "Mm… I think I'll rest in my study for a little while. I had a lovely time, Sunshine.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_free_invite_am",
             "hash": "d2532f6d2a24aca6",
             "text": "There you are~ The lambs are so sweet this morning. Come and see them with me?",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_free_invite_pm",
             "hash": "b1a44731e217dbf3",
             "text": "There you are~ I rested longer than I meant to. Come sit by the fire with me?",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_free_list",
             "hash": "17c519eb06148e3d",
             "text": "There are a few new things on the list today, if you feel like it.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_goodnight_soft",
             "hash": "bc493c32ed6c4427",
             "text": "Goodnight, Sunshine.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_harvest_already",
             "hash": "e8be48f89bea4084",
             "text": "You've already brought the harvest in? Look at you, Sunshine!",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_harvest_bag",
             "hash": "9aa6d7f953f5c22a",
             "text": "You can carry the vegetables to the kitchen in that bag, if you like.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
+        },
+        {
+            "id": "L_d2_harvest_basket",
+            "hash": "f33cb52e55818fad",
+            "text": "The vegetables on the table can go into the basket, so you can carry them back.",
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_harvest_first",
             "hash": "ad8c4f1995d13d17",
             "text": "Our first harvest!",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_harvest_good",
             "hash": "c9c68dd01e77bc02",
             "text": "Look at the size of them! You grew these, Sunshine.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_harvest_kitchen",
             "hash": "9dce58709a4fe14a",
             "text": "Let's take them to the kitchen!",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_harvest_later",
             "hash": "9ae58948f8914c7b",
             "text": "Hmm, they might need one more night. We can use the vegetables in the fridge instead.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_harvest_nudge",
             "hash": "ae4519052b8edee9",
             "text": "Just grab them by the leaves and give a little tug~ Carrots and tomatoes!",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_harvest_water",
             "hash": "b6f14a400751c592",
             "text": "Give them a little water first, then see if they're ready to come up~",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_leave_goodnight",
             "hash": "e8ce4bf74bdc0052",
             "text": "I like to say goodnight to them. Don't wait up~",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_leave_graves",
             "hash": "ade4cbce4b0c54c8",
             "text": "Mm… I'm going to visit the graves on the hill. You go on to bed, okay?",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_lunch_come",
             "hash": "6a80ba2b52ef4f69",
             "text": "Come sit with me? The food's getting cold~",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_lunch_more",
             "hash": "e01406f0bc721452",
             "text": "Hehe. Listen to me, getting sentimental over soup.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_lunch_nice",
             "hash": "d8f36242b34696ff",
             "text": "I'd almost forgotten how nice it feels.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_lunch_sit",
             "hash": "ef3fbdaa5f60bc64",
             "text": "Come sit with me. I saved you a place.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_lunch_sweet",
             "hash": "dee890c704509aaa",
             "text": "The carrots are sweet, and the tomatoes give it just the right little tang.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_lunch_taste",
             "hash": "b2296c4a4481af58",
             "text": "Mmm… That's really good!",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_lunch_thanks",
             "hash": "ba80b44edd956ea7",
             "text": "Thank you for making lunch with me, Sunshine. Really.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_lunch_two",
             "hash": "c1172a9fb7459c89",
             "text": "I haven't had lunch like this with someone in a long time.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_radio_notthis",
             "hash": "98a8d2f0b42425d1",
             "text": "Oh… not this one.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_return_room",
             "hash": "126d06208bb5ece8",
             "text": "Oh — still up? Into bed with you, sleepyhead~",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_shear_already",
             "hash": "0e64e1f7ee09990e",
             "text": "Oh, you've already sheared one? Look how soft that wool is~",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_shear_ask",
             "hash": "650655ea66d7cb05",
             "text": "Would you like to shear one? Any of them will do~",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_shear_done",
             "hash": "625f1df103ed7f78",
             "text": "Oh, look how soft! Thank you~",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_shear_later",
             "hash": "6da10cb0e0d5d23d",
             "text": "Maybe later~",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_shear_nudge",
             "hash": "94cd50e34fb74e20",
             "text": "Take your time — just pick whichever one is closest~",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_sheep_call",
             "hash": "1582b46a36eb0015",
             "text": "Over here, Sunshine! By the sheep pen~",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_sheep_easy",
             "hash": "e6d0f6381fb0db5c",
             "text": "Sheep are easy to love. They never wander off.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_sheep_fav",
             "hash": "4020feb68e060e88",
             "text": "This is Clover. She follows me everywhere. And Mallow's the quiet one.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_sheep_fetch",
             "hash": "d7e51014edda8926",
             "text": "There you are! Come on, they're waiting for you.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_sheep_field",
             "hash": "22f72041ca275078",
             "text": "Now — our field! I bet the carrots are ready.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_talk_careful",
             "hash": "185eb84c2c5bf7c4",
             "text": "You make even the little everyday things feel important.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_talk_cups",
             "hash": "b5638d78d37cb593",
             "text": "I used to set out two cups for tea… then quietly put one away.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_talk_deer_1",
             "hash": "21ae4878813d9809",
             "text": "There's a story I loved when I was little. About a deer who lived in a chestnut forest.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_talk_deer_2",
             "hash": "82905078f4e58a77",
             "text": "She kept two little bowls by her door. One for herself… and one for whoever might come by.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_talk_deer_3",
             "hash": "ff9aa7d52fc1fa36",
             "text": "She met all sorts of animals. And even when the forest was quiet, she kept that second bowl ready.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_talk_deer_4",
             "hash": "2f3242a1f2c11eb8",
             "text": "I think I liked that part best.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_talk_didnt",
             "hash": "8629c22b0d1f345b",
             "text": "Today, I didn't have to.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_talk_forever",
             "hash": "c88ea2538cc1e160",
             "text": "If only it could stay like this forever.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_talk_hill",
             "hash": "da3549de3b05e3d8",
             "text": "She's up on the hill now. With the flowers.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_talk_hill_night",
             "hash": "a428b459c87909a4",
             "text": "I still go up there to say goodnight.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_talk_lunch",
             "hash": "91a3db7287425a1b",
             "text": "This afternoon, I kept thinking about our lunch.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_talk_nice",
             "hash": "3506e4a94d593b67",
             "text": "These two days have been… really nice.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_talk_sentimental",
             "hash": "47ea2150297c18d5",
             "text": "…Hehe. The fire's making me sentimental.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_talk_someone",
             "hash": "1317469e6825152d",
             "text": "Someone once stayed here with me for a very long time.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_talk_stayed",
             "hash": "ef49317d6b122ebb",
             "text": "She could have gone anywhere, you know. But she stayed.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_talk_teatime",
             "hash": "199a534f57b132af",
             "text": "When I was little, tea was always far too sweet. My family loved honey.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_talk_thanks",
             "hash": "5643d837ca6859cf",
             "text": "Thank you for tonight, Sunshine.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_talk_then_you",
             "hash": "bdb4a2a333c355d8",
             "text": "But then you came.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_talk_this",
             "hash": "cd8810dfa1150b4f",
             "text": "The fire. The radio. You, right here.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_talk_toobig",
             "hash": "8ebffc1de46219d1",
             "text": "Some evenings, this house feels a little too big.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_talk_warmer",
             "hash": "349fbb8fb0394952",
             "text": "Do you hear that? The radio makes the whole room feel warmer.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_wake_clothes",
             "hash": "2ba7ebff5bbd8c92",
             "text": "Clothes!",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_wake_morning",
             "hash": "d47888016de2766f",
             "text": "Good morning, Sunshine! Did you sleep well?",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d2_wake_oh",
             "hash": "583bb42f86f732e9",
             "text": "Oh! You're up already!",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_base_aff_high",
             "hash": "50b24f7e3436b051",
             "text": "We could go home. I'll light the fire… and we can just sit together.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_base_aff_other",
             "hash": "58a2e84ec9036f50",
             "text": "Please, Sunshine. Just stay for a little while. We can talk.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_base_anx_high",
             "hash": "b66c28fc5e675c3d",
             "text": "I don't know what I'll do without you…",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_base_anx_low",
             "hash": "8079c4a1e0ea9928",
             "text": "I thought we were happy together…",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_base_core",
             "hash": "4b58b03e802ef02e",
             "text": "Please… it's dangerous out there. Don't go.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_boundary_1",
             "hash": "2a42597b18f0e3d4",
             "text": "I'd rather you didn't go in there, Sunshine.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_busy_1",
             "hash": "581ea6a31ce87dfe",
             "text": "Just a moment, Sunshine. I'm almost done here.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_chat_c_1",
             "hash": "794fbcdb7b9e4d7b",
             "text": "I was just thinking about you, Sunshine.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_chat_c_2",
             "hash": "ab068584f9a4cbae",
             "text": "Is it silly that I walked all this way just to say hi?",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_chat_c_3",
             "hash": "77841d541298715f",
             "text": "The house feels warmer when you're around, you know.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_chat_c_4",
             "hash": "42053feba163d2be",
             "text": "I made a little list of things I want to do with you. Don't laugh.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_chat_c_5",
             "hash": "8387fda773184a2e",
             "text": "Stay close for a bit, okay? Just a little while.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_chat_f_1",
             "hash": "b7b91b9406e5ff6c",
             "text": "Oh, hi there. Enjoying the farm?",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_chat_f_3",
             "hash": "5a90aa44985e8cf9",
             "text": "I was passing by. Need anything, Sunshine?",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_chat_f_4",
             "hash": "f9b399e0ca2643bf",
             "text": "The sheep are in a good mood today. You could visit them.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_chat_f_5",
             "hash": "9cff4c59d7b4e38c",
             "text": "Just checking you're still in one piece!",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_chat_f_6",
             "hash": "b1d6fd5edfbee1d7",
             "text": "Work hard, rest well. That's the farm way.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_chat_fire",
             "hash": "f7ef1163bf81ce94",
             "text": "I still think about that evening by the fire sometimes.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_chat_g_1",
             "hash": "a5b984ec8cbe6e21",
             "text": "Oh, there you are! Everything alright?",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_chat_sheep",
             "hash": "517fff95f89cfa9d",
             "text": "Clover's been following me around all day. She's such a sweetheart!",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_check_ok_1",
             "hash": "00acdf6099ccd58e",
             "text": "Just making sure you're alright. Carry on!",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_check_ok_2",
             "hash": "077353445d8ae9de",
             "text": "Don't mind me. I'm only looking.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_check_ok_3",
             "hash": "fb6a60be36c93a9c",
             "text": "All good here? Good.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_check_rem_1",
             "hash": "22f39a54f18537a3",
             "text": "Sunshine. I asked you nicely. Don't make me ask again.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_check_rem_2",
             "hash": "8f5f6c827ab62b6d",
             "text": "Why do you keep doing that? You know it hurts me.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_check_rem_3",
             "hash": "b5f59616cdb7ab81",
             "text": "That isn't yours to touch. Come away from there.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_check_req_1",
             "hash": "2691bf0e77869e6b",
             "text": "Could you not...? For me?",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_check_req_2",
             "hash": "49a3f1041327b393",
             "text": "I'd feel better if you stayed away from there. Please?",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_check_req_3",
             "hash": "370abd37e67b7617",
             "text": "Hey... could you put that down? It makes me nervous.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_cover_1",
             "hash": "b4ef501419d21a9a",
             "text": "Oh! There you are, Sunshine.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_cover_2",
             "hash": "b50232652cc3d72f",
             "text": "Oh! I was just looking for you!",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_cover_3",
             "hash": "c29ca89a4069d420",
             "text": "Ah, Sunshine! There you are. I've been all over.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_done_dish",
             "hash": "b4f0d383c25381ec",
             "text": "That smells wonderful. Thank you for cooking!",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_done_harvest",
             "hash": "48eb053f76b85c42",
             "text": "What a haul! You did great.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_done_houseplant",
             "hash": "b7a0485bb1fb5aa4",
             "text": "Look at it perk up. Thank you for remembering.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_done_houseplant_2",
             "hash": "725fc652be247e54",
             "text": "You remembered to water the little plant. Thank you!",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_done_milk",
             "hash": "d77a7e45d550eb8a",
             "text": "Fresh milk! You're a natural, Sunshine.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_done_shear",
             "hash": "06cebe9927573830",
             "text": "She looks so light now. I think she's smiling.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_done_sheep",
             "hash": "6310a2c15c03a1ba",
             "text": "The sheep are happy. So am I.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_done_sweep",
             "hash": "2e40a41e7063a4db",
             "text": "It's so clean in here now. Thank you!",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_done_tea",
             "hash": "f4178002709174c5",
             "text": "Oh, tea for me? You're so sweet.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_done_till",
             "hash": "dfc14663de1638bb",
             "text": "Nice and soft again. Thank you for the hard work!",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_done_water",
             "hash": "710192c58e9ef454",
             "text": "The field looks so green. Thank you, Sunshine!",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_hm",
             "hash": "b821e3ef8efd6067",
             "text": "Hm?",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_post_dish_1",
             "hash": "fef306c41d71d42b",
             "text": "Maybe you could cook something for us? I'd love to taste it.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_post_dish_2",
             "hash": "cd8e50fbd936c860",
             "text": "I'm curious what you'd make for dinner. Care to try a dish?",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_post_harvest_1",
             "hash": "dd3c6579c2ea6208",
             "text": "The vegetables look ready. Could you bring in the harvest?",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_post_harvest_2",
             "hash": "1ad9b783c2024940",
             "text": "The field is full of ripe things. Harvest day, maybe?",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_post_houseplant_1",
             "hash": "4a23b9eafe3f0a46",
             "text": "The plant by the window looks thirsty again. Could you water it?",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_post_houseplant_2",
             "hash": "f48cbb52a4d7589e",
             "text": "Would you give the house plant a drink? It perks up for you.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_post_milk_1",
             "hash": "6de9fce71dcfd2fb",
             "text": "The cow's ready for milking. Would you give it a try?",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_post_milk_2",
             "hash": "eaf460e1e9c046c4",
             "text": "Fresh milk would be lovely today, if you have a moment~",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_post_shear_1",
             "hash": "463a626a331734e5",
             "text": "One of the sheep is getting so woolly. Would you shear her?",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_post_shear_2",
             "hash": "128306e07349410e",
             "text": "A little trim would keep them cool. Only if you like~",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_post_sheep_1",
             "hash": "7c4eadfd387aafb2",
             "text": "The sheep might be hungry. Would you feed them for me?",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_post_sheep_2",
             "hash": "92d8bca0dd94e546",
             "text": "The little ones would love some food from you.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_post_sweep_1",
             "hash": "ff6963605193d97b",
             "text": "The floors could use a sweep, if you feel like it.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_post_sweep_2",
             "hash": "6aa5691ccdafbbcc",
             "text": "Dust everywhere! Would you mind sweeping up a little?",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_post_tea_1",
             "hash": "37b85c649f43afba",
             "text": "Would you make me a cup of tea sometime? I'd love that.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_post_tea_2",
             "hash": "0e93c1b430e507fb",
             "text": "I've been craving tea. Maybe you could make me some?",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_post_till_1",
             "hash": "502790885192e4ed",
             "text": "Could you till a bed in the field? The soil's gone hard again.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_post_till_2",
             "hash": "390d65aa7fdb4154",
             "text": "The hoe misses you. Maybe turn over a bed or two?",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_post_water_1",
             "hash": "0256d4ea34992fec",
             "text": "Could you water the field today? The plants look thirsty.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_post_water_2",
             "hash": "2956fe2e412b00fc",
             "text": "If you have a moment, the crops could use some water.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_shout_0_1",
             "hash": "98b129aae90d2911",
             "text": "Sunshine, come back. Please.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_shout_0_2",
             "hash": "367844abb84e5c3e",
             "text": "I only want to talk. Please, don't run.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_shout_0_3",
             "hash": "232aad540d7345dd",
             "text": "You'll get hurt out there. Come back to me.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_shout_1_1",
             "hash": "d3742c09d4592b6a",
             "text": "Where are you going?! SUNSHINE!",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_shout_1_2",
             "hash": "ac3904737b11f9bb",
             "text": "Stop! Why do you keep running from me?!",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_shout_1_3",
             "hash": "5535fa6b2aeca5a9",
             "text": "Don't leave me! Don't you dare!",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_shout_1_4",
             "hash": "5cad9e91ef33dc1b",
             "text": "Sunshine?! Answer me!",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_shout_2_1",
             "hash": "1a36f4f051e591e0",
             "text": "Please… please don't go… I can't lose you…",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_shout_2_2",
             "hash": "7d30daa94ac333e0",
             "text": "Sunshine! SUNSHINE! Why won't you listen to me?!",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_shout_2_3",
             "hash": "86096b81b445edcd",
             "text": "I'll do anything! Just stop, stop running!",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_tea_offer",
             "hash": "9932ff8c8418764f",
             "text": "You look tired, Sunshine. I made you some tea.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_d3_tea_sugar",
             "hash": "6d994edbaa6d377d",
             "text": "Oh! I forgot the honey. Just a moment, Sunshine~",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_endb_cellar_1",
             "hash": "990f20b1e771bb2e",
             "text": "It's late, Sunshine. You must be tired.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_endb_cellar_2",
             "hash": "40e782498f135a46",
             "text": "Come on. Let's go home.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_endb_cellar_door",
             "hash": "ed6b0f441ec829d4",
             "text": "Nobody goes down there anymore, Sunshine.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_endb_cellar_door_quiet",
             "hash": "6894671991326704",
             "text": "…",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_endb_gate",
             "hash": "d8f28b41670bd014",
             "text": "Going somewhere, Sunshine? I was hoping we'd spend a little time together.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_endb_house_1",
             "hash": "ccbe0480d1fba7d1",
             "text": "Good morning, Sunshine. Did you sleep well?",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_endb_house_2",
             "hash": "78b320992c15b582",
             "text": "It's nice knowing we'll have mornings like this every day.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_endb_welcome_1",
             "hash": "9957fe3dc60b1771",
             "text": "You came back.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_endb_welcome_2",
             "hash": "6313f61c2b819d49",
             "text": "I'm so glad.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_endb_welcome_3",
             "hash": "d2ba7e8478fa9828",
             "text": "Let's live like this, together.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_menu_farmlife_unlock",
             "hash": "92cd9115b6da95ba",
             "text": "Oh, and one more thing, Sunshine! I've saved a little something for you — Farm Life! A little peace and quiet. You've earned it~",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_menu_hover_initial_credits",
             "hash": "69fa9fa22244a31f",
             "text": "We made this with love.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_menu_hover_initial_quit",
             "hash": "5c41a7eaa16e5fd0",
             "text": "Oh... leaving already?",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_menu_hover_initial_settings",
             "hash": "23ef9cfa7906d573",
             "text": "Take your time!",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_menu_hover_initial_start",
             "hash": "e60053572fb8fa15",
             "text": "Ready, Sunshine?",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_menu_hover_revealed_credits",
             "hash": "68ad093550b3deaa",
             "text": "That was quite an adventure, wasn't it?",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_menu_hover_revealed_farmlife",
             "hash": "30d6430c2cf8c46c",
             "text": "The whole farm is yours! ...Well, ours. Hehe~",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_menu_hover_revealed_quit",
             "hash": "558fc6411747b5be",
             "text": "Leaving again?",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_menu_hover_revealed_settings",
             "hash": "b7038f79af65f634",
             "text": "Make yourself comfortable.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_menu_hover_revealed_start",
             "hash": "561c0d600e115ae8",
             "text": "Another day together?",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_menu_m01_hello",
             "hash": "920ac6c67d442564",
             "text": "Oh! Hello there! Welcome to Sunshine Farm!",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_menu_m02_goods",
             "hash": "34970f9eba9726b4",
             "text": "These tomatoes and carrots are fresh from the field. And the milk and wool are from our animals!",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_menu_m03_inside",
             "hash": "7716fc76cee0a24d",
             "text": "There's so much to do inside. I've been looking forward to sharing it with you.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_menu_m04_farewell",
             "hash": "b8147515268925bf",
             "text": "Ready? Then let's make a lovely day of it!",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_menu_m05_settings",
             "hash": "20f31dd9d8853319",
             "text": "Oh, the settings? If you're playing in VR, try turning the FOV up a little. It can feel much nicer that way~",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_menu_m06_credits_first",
             "hash": "72134dc54fd364b2",
             "text": "These are the people who helped me build this little farm. I couldn't have done it without them.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_menu_m07_credits_cleared_1",
             "hash": "d3e4f5e0317efaee",
             "text": "These were the first people to visit our farm. I caught every single one of them.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_menu_m08_credits_cleared_2",
             "hash": "1a7423612d40f399",
             "text": "...Hehe. I'm kidding! I didn't scare you, did I?",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_menu_m09_quit_1",
             "hash": "731bcdcab79c3bb1",
             "text": "Oh... leaving already?",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_menu_m10_quit_2",
             "hash": "321d09db94e28eb4",
             "text": "I was hoping we'd have a little more time.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_menu_m11_quit_3",
             "hash": "16c2c28606b201e0",
             "text": "It's alright. I'll be right here.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_menu_m12_quit_cleared_1",
             "hash": "78d4a2538978388a",
             "text": "Going so soon, Sunshine?",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_menu_m13_quit_cleared_2",
             "hash": "5c860f1647aa50fb",
             "text": "Then... I'll see you again.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_menu_m14_ending_welcome_1",
             "hash": "439b3774b9de4c41",
             "text": "You made it, Sunshine! I'm so proud of you.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_menu_m15_ending_welcome_2",
             "hash": "8282d85d2143ed94",
             "text": "Welcome back.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_menu_welcome_initial",
             "hash": "a9201127847a66ca",
             "text": "Welcome to FarmSide. I've been waiting for you so long.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_menu_welcome_revealed",
             "hash": "4c8f05100c52dfe7",
             "text": "Welcome back, Sunshine.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_r_caught",
             "hash": "afbb754ccbe03b7b",
             "text": "…What are you doing here?",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_r_door",
             "hash": "7f44e2d740ba7459",
             "text": "Why is the door open… did you touch it?",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_r_exit",
             "hash": "226aeba3c135b3b9",
             "text": "Don't go too far, okay? It gets dark out there fast.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_r_forbid_again",
             "hash": "e26a8fb8c01ffa1f",
             "text": "I told you. You can't go in there.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_r_forbid_cold",
             "hash": "44417d1d132fb668",
             "text": "…What are you doing in there. Come out.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_r_forbid_gentle",
             "hash": "016c30bbf4d6fc01",
             "text": "You can't go over there… the cellar's dangerous. Come back, okay?",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_r_gift",
             "hash": "7225fdd4e25cf455",
             "text": "For me? Thank you!",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_r_gift_close",
             "hash": "7aa594ec83077f4f",
             "text": "You always remember what I like… I'll keep it safe.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_r_goodnight",
             "hash": "5ededa2c97812344",
             "text": "Good night, Sunshine. Don't stay up too late.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_r_idle_warm",
             "hash": "68c88aaca56d49dd",
             "text": "Spacing out? I've got fresh-baked cookies. Want one?",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_r_invite_stargaze",
             "hash": "13af26816b71b220",
             "text": "The sky's so clear tonight… Want to look at the stars with me?",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_r_invite_tea",
             "hash": "db6de4070512ca35",
             "text": "I'm making tea by the fire, Sunshine. Want to sit with me for a bit?",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_r_longing",
             "hash": "a9953feb1dab8f7b",
             "text": "It's nothing… I just wanted to see what you were up to.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_r_morning",
             "hash": "1ec5b0b4c18471e4",
             "text": "Good morning, Sunshine!",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_r_morning_after",
             "hash": "012b13c438d7da7d",
             "text": "Good morning, Sunshine.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_r_noise",
             "hash": "af704f0d0fd8bef9",
             "text": "What was that sound?",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_r_study_back",
             "hash": "e7dd89b85b29b981",
             "text": "Well… I'll go back to my book.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_r_study_need",
             "hash": "3534f2240fa04969",
             "text": "Hm? Did you need something?",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_r_study_rest",
             "hash": "f0bb889825bb7a5e",
             "text": "I'll rest a little longer. Make yourself at home.",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_r_study_this_way",
             "hash": "6d22ba06568385cf",
             "text": "Come on, this way~",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         },
         {
             "id": "L_seek_call",
             "hash": "0393e86e4cde8ae7",
             "text": "Hello~? Over here!",
-            "exported": "2026-11-25 19:32"
+            "exported": "2026-11-25 21:20"
         }
     ]
 }
