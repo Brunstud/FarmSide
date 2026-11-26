@@ -72,7 +72,9 @@ public sealed class FarmCareSite : MonoBehaviour
     {
         if (kind == Kind.Wood && state.collectedLogs != 0)
         {
-            // Pick one missing log for this morning. Uncollected logs stay where they fell.
+            // Leave uncollected timber in place and guarantee five available logs after depletion.
+            int available = System.Array.FindAll(logs, log => log.gameObject.activeSelf).Length;
+            int toReturn = Mathf.Max(1, 5 - available);
             int first = Random.Range(0, logs.Length);
             for (int n = 0; n < logs.Length; n++)
             {
@@ -82,9 +84,10 @@ public sealed class FarmCareSite : MonoBehaviour
                 PlaceLog(i);
                 vacantLogSpots.Add(previousSpot);
                 state.collectedLogs &= ~(1 << i);
-                break;
+                if (--toReturn == 0) break;
             }
         }
+        if (kind == Kind.Rock && state.remaining == 0) state.remaining = 3;
         if (kind != Kind.Bed) return;
         if (state.planted && !state.mature)
         {
@@ -110,6 +113,7 @@ public sealed class FarmCareSite : MonoBehaviour
         if ((state.collectedLogs & bit) != 0) return;
         state.collectedLogs |= bit;
         farm.CollectWood();
+        GameEvents.Raise("collected:wood");
         PlayHarvestBurst(logs[index].GetComponent<MeshRenderer>());
         FarmActionAudio.Play(FarmActionAudio.Cue.CollectLog, this, logs[index].transform.position);
         farm.Refresh();
@@ -255,6 +259,7 @@ public sealed class FarmCareSite : MonoBehaviour
                 if (state.remaining <= 0) return;
                 state.remaining--;
                 farm.CollectStone();
+                GameEvents.Raise("mined:stone");
                 PlayHarvestBurst(model.GetComponentInChildren<MeshRenderer>());
                 FarmActionAudio.Play(FarmActionAudio.Cue.Mine, this, modelAnchor.position);
                 break;

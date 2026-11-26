@@ -21,6 +21,16 @@ public static class FarmPalettePlayValidation
         EditorSceneManager.OpenScene("Assets/Yunfan/Scenes/Yunfan_Indoor.unity", OpenSceneMode.Additive);
         EditorSceneManager.OpenScene("Assets/Shicheng/Scenes/Shicheng_NPC.unity", OpenSceneMode.Additive);
         EditorSceneManager.OpenScene("Assets/Zijian/Scenes/Zijian_Outdoor.unity", OpenSceneMode.Additive);
+        void OnlyMain<T>() where T : Component
+        {
+            var matches = UnityEngine.Object.FindObjectsByType<T>(FindObjectsInactive.Include);
+            Require(matches.Length == 1 && matches[0].gameObject.scene.path == "Assets/Scenes/Main.unity",
+                "Expected exactly one " + typeof(T).Name + " across all scenes, owned by Main");
+        }
+        OnlyMain<XROrigin>();
+        OnlyMain<AudioListener>();
+        OnlyMain<UnityEngine.EventSystems.EventSystem>();
+        Debug.Log("R2_SHARED_XR_PASS");
         SessionState.SetBool(Pending, true);
         EditorApplication.EnterPlaymode();
     }
@@ -56,7 +66,7 @@ public static class FarmPalettePlayValidation
             if (!more) break;
             yield return checks.Current;
         }
-        Debug.Log("FARM_PALETTE_PASS: combined rig binding, both physical tools, release, doorway and indoor input.");
+        Debug.Log("FARM_PALETTE_PASS: combined rig, physical tools, doorway and indoor input.");
         EditorApplication.Exit(0);
     }
 
@@ -80,7 +90,12 @@ public static class FarmPalettePlayValidation
             isTracked = true, trackingState = 3, devicePosition = new Vector3(.2f, 1.2f, .3f),
             deviceRotation = Quaternion.identity
         };
-        void MoveHead(Vector3 position) => rig.transform.position += position - rig.Camera.transform.position;
+        void MoveHead(Vector3 position)
+        {
+            rig.MoveCameraToWorldLocation(position);
+            UnityEngine.Object.FindAnyObjectByType<FarmSimulatorCollision>().ResetCollisionPose();
+            Physics.SyncTransforms();
+        }
         void X(bool down) => InputSystem.QueueStateEvent(left, Pose().WithButton(ControllerButton.PrimaryButton, down));
         var rightPosition = Pose().devicePosition;
         void Grip(bool down, bool trigger = false)
@@ -98,7 +113,9 @@ public static class FarmPalettePlayValidation
         var bound = InputSystem.ListEnabledActions().Where(a => a.controls.Contains(left.primaryButton))
             .Where(a => !(a.actionMap?.name == "XRI Left" && a.name == "Haptic Device" &&
                 a.bindings.All(b => b.effectivePath == "<XRController>{LeftHand}/*"))).ToArray();
-        Require(bound.Length == 1 && bound[0].name == "Farm tool palette",
+        // Finale registers its own button and gates its response on the held flashlight.
+        Require(bound.Count(a => a.name == "Farm tool palette") == 1 &&
+            bound.All(a => a.name == "Farm tool palette" || a.name == "FlashlightLeftPrimary"),
             "Unexpected enabled left X bindings: " + string.Join(", ", bound.Select(a => a.ToString())));
         Require(!menu.gameObject.activeSelf, "Palette starts closed");
         foreach (var name in new[] { "Hoe", "Watering can" })
@@ -193,21 +210,24 @@ public static class FarmPalettePlayValidation
         Require(Vector2.Distance(new Vector2(before.x, before.z),
             new Vector2(rig.Camera.transform.position.x, rig.Camera.transform.position.z)) < .08f, "Moved onto an occupied landing");
         UnityEngine.Object.Destroy(obstacle);
-        foreach (var local in new[] { new Vector3(0, 1.6f, 79), new Vector3(14, 1.6f, 65) })
+        foreach (var local in new[] { new Vector3(0, 1.6f, 79), new Vector3(9, 1.6f, 63.4f), new Vector3(22, 1.6f, 63.9f) })
         {
             MoveHead(farm.TransformPoint(local));
             rightController.position = rig.Camera.transform.position + new Vector3(.25f, -.3f, .45f);
             Physics.SyncTransforms();
             Stick(Vector2.up);
             for (int i = 0; i < 8; ++i) yield return null;
-            Require(!ray.IsSelecting(area), "Invalid teleport at " + local);
-            var blocked = rig.Camera.transform.position;
+            bool inPen = local.x > 0;
+            Require(ray.IsSelecting(area) == inPen, "Unexpected teleport preview at " + local + "; hit " + (ray.TryGetCurrent3DRaycastHit(out var penHit) ? penHit.collider.name + " at " + penHit.point : "none"));
+            var startPosition = rig.Camera.transform.position;
             Stick(Vector2.zero);
             for (int i = 0; i < 8; ++i) yield return null;
-            Require(Vector2.Distance(new Vector2(blocked.x, blocked.z),
-                new Vector2(rig.Camera.transform.position.x, rig.Camera.transform.position.z)) < .08f, "Blocked release moved rig");
+            if (inPen) yield return new WaitForSeconds(.4f);
+            float moved = Vector2.Distance(new Vector2(startPosition.x, startPosition.z),
+                new Vector2(rig.Camera.transform.position.x, rig.Camera.transform.position.z));
+            Require(inPen ? moved >= .08f : moved < .08f, "Unexpected teleport movement at " + local + " from " + startPosition + " to " + rig.Camera.transform.position);
         }
-        Debug.Log("FARM_TELEPORT_PASS: right stick previews and lands at meadow hit; house and paddock releases rejected.");
+        Debug.Log("FARM_TELEPORT_PASS: right stick previews and lands at meadow hit; house rejected and clear paddock accepted.");
         InputSystem.RemoveDevice(right);
         InputSystem.RemoveDevice(left);
     }
