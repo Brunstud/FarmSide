@@ -242,7 +242,7 @@ namespace FarmSide.Story.Tests
         static readonly string[] Points =
         {
             "bedroom_door", "bed_side", "living_room", "fireplace", "farmhouse_door", "sheep_pen", "sheep_fence", "farm_junction", "farm_field", "stargaze_return",
-            "kitchen_stove", "kitchen_counter", "dining_table", "house_back", "stargazing_kuri", "cemetery", "study_room",
+            "kitchen_stove", "kitchen_counter", "dining_table", "stargazing_kuri", "cemetery", "study_room",
             "knife_rack", "task_board_kuri", "basement_entrance", "maze_entrance", "maze_return_gate", "Chase1_Checkpoint", "ending_b_kuri_wait",
         };
 
@@ -251,7 +251,7 @@ namespace FarmSide.Story.Tests
         static StoryLibrary LoadShipped()
         {
             var lib = new StoryLibrary();
-            lib.AddScript("reactions.story", Read("reactions.story"));
+            lib.AddScript("reactions.story", Read("Scripts/reactions.story"));
             lib.AddScript("day1.story", Read("Scripts/day1.story"));
             lib.AddScript("day2.story", Read("Scripts/day2.story"));
             lib.AddScript("d3_main.story", Read("Scripts/d3_main.story"));
@@ -294,7 +294,7 @@ namespace FarmSide.Story.Tests
             for (int tier = 0; tier < 3; tier++)
                 Assert.GreaterOrEqual(Enumerable.Range(1, 3).Count(n => lib.Lines.Contains(ChaseShoutRules.LineId(tier, n))), 2, "tier " + tier);
             Assert.IsTrue(voiced.Any(l => l.Text.Contains("You look tired, Sunshine. I made you some tea.")));
-            Assert.IsTrue(voiced.Any(l => l.Text.Contains("Hmm? Not sweet enough? Let me add some sugar~")));
+            Assert.IsTrue(voiced.Any(l => l.Text.Contains("Oh! I forgot the honey. Just a moment, Sunshine~")));
             Assert.IsTrue(voiced.Any(l => l.Text.Contains("Please… it's dangerous out there. Don't go.")));
         }
 

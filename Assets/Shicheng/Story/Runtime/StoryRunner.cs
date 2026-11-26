@@ -65,7 +65,7 @@ namespace FarmSide.Story.Runtime
 
             // Only check point ids when the scene has points (they may live in another, not yet loaded scene).
             ICollection<string> points = NPCPoint.All.Count > 0 ? NPCPoint.All.Keys : null;
-            issues = StoryValidator.Validate(Library, points, p => Resources.Load<AudioClip>(p) != null, externalKeys);
+            issues = StoryValidator.Validate(Library, points, p => StoryAudioPaths.LoadResource(p) != null, externalKeys);
             int errors = StoryValidator.CountErrors(issues);
             foreach (var e in issues)
             {

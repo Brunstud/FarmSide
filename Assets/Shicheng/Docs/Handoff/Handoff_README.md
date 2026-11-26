@@ -1,5 +1,7 @@
 # 队友交接总览（给 Shicheng 自己看）
 
+> **R2（2026-11-24）**：R1 的 Handoff / Return 已移入 [../_Archive/Handoff_R1/](../_Archive/Handoff_R1/)（队友已完成，细节去那里查）。现行清单只含本批新增任务：[Handoff_Yunfan.md](Handoff_Yunfan.md)、[Handoff_Zijian.md](Handoff_Zijian.md)。R2 回传请用模板另存为 `Return_R2_Yunfan.md` / `Return_R2_Zijian.md`。下文是 R1 时期的总览（信号总表仍有效）。
+
 2026-11-22（F2b 修订）· 以代码为准（SignalCatalog.cs、SignalAliases.cs、day1/day2/d3_*.story、MainLineCoordinator、ItemCatalog、Yunfan / Zijian 目录，均只读）。队友文档：[Handoff_Yunfan.md](Handoff_Yunfan.md)、[Handoff_Zijian.md](Handoff_Zijian.md)；回传模板：[Handoff_Return_Template.md](Handoff_Return_Template.md)（队友填好后命名 `Return_Yunfan.md` / `Return_Zijian.md`，放本目录）。
 
 > **G（2026-11-22，两人已回传并合入）**：§0–§5 是交接前的记录，其中"面板模拟 / 待回答 / 队友未交付"已过时——**两人的信号现在全部是真实的**（§7）。接入后的逐项验证看 **§6 连接验证**，需要队友做的事看 **§8**。登记表：`Story/Core/TeammateSignals.cs`；导出：`Docs/SignalCatalog.md` §4。
@@ -152,4 +154,4 @@
 目前**没有必须项**（发现的问题都在我方解决了：重名点位运行时用我方点、活板门用它自己的合页马达翻开、茶杯用 SendMessage 调 `SetFull`）。以下两条是**条件项**，在 Unity 里验证后才决定：
 
 1. **Yunfan · 暗门**：若 Integration Check 的"路线不穿暗门"为 FAIL（她的室内路线贴着 / 穿过 `Study/SecretDoor`），请在暗门处把 NavMesh 挖掉（Not Walkable 或 Carve）。证据：回传 §2"暗门没挂感应器，她不能开"，而 House_NavMesh 未说明暗门处是否可走。
-2. **Yunfan · 活板门**：若 Play 里活板门被马达翻开时抖动 / 翻不到位，请给 `NPCDoorSensor` 加"固定开启方向"并挂到 `Cellar/StairCover/CellarHatch`（回传 §8 已说明方向不可靠），我方再删掉运行时开门逻辑（`TeammateBridge.cs` 第 3 部分）。
+2. **Yunfan · 活板门**：若 Play 里活板门被马达翻开时抖动 / 翻不到位，请给 `NPCDoorSensor` 加"固定开启方向"（活板门现路径 `Cellar/CellarHatch`，R2 已挂感应器、方向未实测，见 `_Archive/Handoff_R2/Return_R2_Yunfan.md` §2a）。挂了感应器后 `TeammateBridge` 的运行时开门（第 3 部分）自动不介入，不用再删。

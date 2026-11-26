@@ -1,6 +1,8 @@
 using System;
 using System.Collections;
 using FarmSide.Menu;
+using FarmSide.Story;
+using FarmSide.Story.Runtime;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Audio;
@@ -11,7 +13,10 @@ namespace FarmSide.Finale
     /// Session E: Ending B's full-screen credits. Built by FarmSide/Tools/Build/Finale/Setup Ending B Credits Rig as
     /// Finale/Prefabs/EndingB_CreditsRig.prefab (FinaleConfig.endingBCreditsRig); MenuSceneFlow instantiates it after the
     /// sealing, places it at the head facing the player's flat forward and never moves it again (world-fixed, no head follow).
-    ///   Phase 0 black (endingBBlackSeconds, heartbeat at 60 bpm, optional)
+    ///   Phase 0 black (endingBBlackSeconds, heartbeat at 60 bpm, optional). S2, with the Ending B song (started by MenuSceneFlow at the
+    ///           teleport back, P1; already running when this rig starts; StoryBgmController lock): then slow petals / dust carry the rest of
+    ///           the prelude until the first vocal (the song's own progress decides), and the title starts on
+    ///           the first frame whose timeSamples reach CreditsConfig.firstVocalSample. This rig never stops, seeks or ducks the song.
     ///   Phase 1 title card: candy "FarmSide" over a struck-out chalk "Sunshine Farm" (endingBTitleSeconds, fade in / hold / out)
     ///   Phase 2 scroll: CreditsPlayer.BuildText(revealed) on a cylinder (endingBRadius, endingBArcDegrees) with soft top / bottom
     ///           edges, slow petals / light dust behind it (one particle system, no flicker)
@@ -61,6 +66,7 @@ namespace FarmSide.Finale
         public bool CanSkip => credits == null || credits.allowEndingBSkip;
 
         Action onComplete;
+        float blackOverride = -1f;   // P1: >= 0 = MenuSceneFlow compressed the black part (EndingBPacing step 3)
         Material dustMaterial;
         Coroutine routine;
         static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
@@ -69,7 +75,7 @@ namespace FarmSide.Finale
         /// Start the sequence. head / forward = where the player is and looks now (the rig stays there).
         /// referenceFontSize = the board's font size (scrollSpeed is in board units, kept here as lines per second).
         /// </summary>
-        public bool Play(CreditsConfig config, Vector3 head, Vector3 forward, float referenceFontSize, AudioMixerGroup mixer, Action completed)
+        public bool Play(CreditsConfig config, Vector3 head, Vector3 forward, float referenceFontSize, AudioMixerGroup mixer, Action completed, float blackSeconds = -1f)
         {
             if (IsPlaying) return false;
             if (config != null) credits = config;
@@ -86,6 +92,7 @@ namespace FarmSide.Finale
 
             Layout(referenceFontSize, out float scrollSpeed, out float scrollFrom, out float scrollTo);
             onComplete = completed;
+            blackOverride = blackSeconds;
             IsPlaying = true;
             routine = StartCoroutine(Run(scrollSpeed, scrollFrom, scrollTo));
             return true;
@@ -204,11 +211,40 @@ namespace FarmSide.Finale
 
         IEnumerator Run(float speed, float from, float to)
         {
-            // Phase 0: black, heartbeat at 60 bpm (the first beat after a short breath).
-            float black = Mathf.Max(0f, credits.endingBBlackSeconds);
+            // S2: the song is optional. Without it (or with an unmarked vocal) the timing below is the old one.
+            var bgm = StoryBgmController.Instance;
+            bool song = bgm != null && bgm.IsExclusive(CreditsConfig.EndingBSongLock) && bgm.ExclusiveClip != null;
+            int vocal = song && credits.firstVocalSample < bgm.ExclusiveClip.samples ? credits.firstVocalSample : 0;
+            bool sync = vocal > 0;
+            float vocalSeconds = sync ? (float)vocal / bgm.ExclusiveClip.frequency : 0f;
+            if (song && !sync)
+                Debug.LogWarning("[Finale] CreditsConfig.firstVocalSample is not set (or past the end): the title keeps the old timing. Use FarmSide/Tools/Debug/Song Cue Marker.", credits);
+            var card = erased != null ? new[] { title, erased } : new[] { title };
+            if (sync)   // build the title meshes now, invisible, so the vocal frame has nothing left to load
+                foreach (var part in card) part.gameObject.SetActive(true);
+
+            // Phase 0: black, heartbeat at 60 bpm (the first beat after a short breath); with the song, petals until the first vocal.
+            float black = Mathf.Max(0f, blackOverride >= 0f ? blackOverride : credits.endingBBlackSeconds);
+            // P1: the song already plays when the rig starts (it began at the teleport): what is left of the prelude is vocal - progress now.
+            float vocalLeft = sync ? Mathf.Max(0f, vocalSeconds - (float)bgm.ExclusiveTimeSamples / bgm.ExclusiveClip.frequency) : 0f;
+            var dustPlan = EndingBPacing.DustPlan(vocalLeft, black);
+            float dustIn = 0f, dustSeconds = dustPlan.Seconds;
+            bool dustOn = false;
             int beats = credits.endingBHeartbeat != null ? Mathf.Clamp(credits.endingBHeartbeats, 0, 6) : 0;
-            for (float t = 0f, next = 0.5f; t < black; t += Dt())
+            if (blackOverride >= 0f) beats = Mathf.Min(beats, Mathf.CeilToInt(black));
+            for (float t = 0f, next = 0.5f; ; t += Dt())
             {
+                if (!sync) { if (t >= black) break; }
+                else
+                {
+                    // the song's own position decides; leave also when the song is gone or (audio device trouble) never advances
+                    if (!bgm.IsExclusive(CreditsConfig.EndingBSongLock) || bgm.ExclusiveTimeSamples >= vocal || t > vocalLeft + 5f) break;
+                    if (t >= dustPlan.From)
+                    {
+                        if (!dustOn) { dustOn = true; StartDust(); }
+                        SetDustAlpha(dustIn = Mathf.Min(1f, dustIn + Dt() / dustSeconds));
+                    }
+                }
                 if (beats > 0 && t >= next && heartbeatSource != null)
                 {
                     heartbeatSource.PlayOneShot(credits.endingBHeartbeat);
@@ -219,19 +255,31 @@ namespace FarmSide.Finale
             }
 
             // Phase 1: title card.
-            StartAmbience();
-            float titleTotal = Mathf.Max(cardFade * 2f + 0.5f, credits.endingBTitleSeconds);
-            var card = erased != null ? new[] { title, erased } : new[] { title };
-            yield return Fade(card, 0f, 1f, cardFade);
-            yield return Wait(titleTotal - cardFade * 2f);
+            if (!song) StartAmbience();   // the song replaces the ambience bed
+            if (sync)
+            {
+                if (Debug.isDebugBuild && bgm.ExclusiveClip != null)
+                {
+                    float shown = (float)bgm.ExclusiveTimeSamples / bgm.ExclusiveClip.frequency;
+                    Debug.Log($"[Finale] title shown at {shown:0.000} s, vocal at {vocalSeconds:0.000} s, delta {(shown - vocalSeconds) * 1000f:0.0} ms (frame {Time.unscaledDeltaTime * 1000f:0.0} ms).", this);
+                }
+                yield return Fade(card, 0f, 1f, Mathf.Max(0.02f, credits.titleFadeIn), true);
+                yield return Wait(credits.endingBTitleSeconds);
+            }
+            else
+            {
+                float titleTotal = Mathf.Max(cardFade * 2f + 0.5f, credits.endingBTitleSeconds);
+                yield return Fade(card, 0f, 1f, cardFade);
+                yield return Wait(titleTotal - cardFade * 2f);
+            }
             yield return Fade(card, 1f, 0f, cardFade);
             foreach (var part in card) part.gameObject.SetActive(false);
 
             // Phase 2: scroll (petals fade in with the first lines).
             body.Alpha = 1f;
             body.gameObject.SetActive(true);
-            if (dust != null && dust.gameObject.activeSelf) dust.Play(true);
-            float y = from, dustIn = 0f;
+            if (!dustOn) StartDust();
+            float y = from;
             while (y < to)
             {
                 float dt = Dt();
@@ -258,14 +306,20 @@ namespace FarmSide.Finale
             Finish();
         }
 
-        IEnumerator Fade(CurvedCreditsText[] parts, float from, float to, float seconds)
+        void StartDust()
+        {
+            if (dust != null && dust.gameObject.activeSelf) dust.Play(true);
+        }
+
+        /// <summary>visibleAtOnce: the first step is applied in the frame of the call (the title must start on the vocal's own frame).</summary>
+        IEnumerator Fade(CurvedCreditsText[] parts, float from, float to, float seconds, bool visibleAtOnce = false)
         {
             foreach (var part in parts)
             {
                 part.Alpha = from;
                 part.gameObject.SetActive(true);
             }
-            for (float t = 0f; t < seconds; t += Dt())
+            for (float t = visibleAtOnce ? Dt() : 0f; t < seconds; t += Dt())
             {
                 float k = Mathf.SmoothStep(from, to, t / seconds);
                 foreach (var part in parts) part.Alpha = k;

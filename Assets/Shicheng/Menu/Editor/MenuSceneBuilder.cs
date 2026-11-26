@@ -291,7 +291,9 @@ namespace FarmSide.Menu
                         Debug.LogWarning("[Menu] Weight Shift has no compatible Humanoid clip. Standing Idle will continue.", model);
                         shift = null;
                     }
-                    animator.runtimeAnimatorController = BuildIdleController(standing, shift);
+                    var idleController = BuildIdleController(standing, shift);
+                    EnsureWaveState(idleController);   // S6: M01 / M04 / M14 right-hand wave
+                    animator.runtimeAnimatorController = idleController;
                 }
                 else if (config.kuriAnimator != null)
                     animator.runtimeAnimatorController = config.kuriAnimator;
@@ -436,11 +438,13 @@ namespace FarmSide.Menu
 
             var lines = new[] { config.initialWelcome, config.revealedWelcome }
                 .Concat(config.endingAWelcome)
+                .Concat(config.ScriptedLines())
                 .Concat(new[] { config.initial.start, config.initial.settings, config.initial.credits, config.initial.quit,
                     config.revealed.start, config.revealed.settings, config.revealed.credits, config.revealed.quit,
                     config.initial.farmLife, config.revealed.farmLife }
                     .Select(performance => performance?.line));
-            if (lines.Any(line => line != null && line.voice != null))
+            // P2: a generated voice file under StoryAudio/<menu id> also counts (the line's own clip is empty until Assign Menu Voices)
+            if (lines.Any(line => line != null && line.voice != null) || MenuAudioTools.AnyMenuVoiceFile())
             {
                 var profile = AssetDatabase.LoadAssetAtPath<uLipSync.Profile>(
                     "Packages/com.hecomi.ulipsync/Assets/Profiles/uLipSync-Profile-Sample-Female.asset");

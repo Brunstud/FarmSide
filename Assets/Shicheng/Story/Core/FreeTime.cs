@@ -120,9 +120,12 @@ namespace FarmSide.Story.Steps
     ///   - stops at the talk distance (<see cref="ITalkDistanceActor"/>; dist= overrides; 2.5 m without either) and faces
     ///     the player; the talk distance is re-read every tick (affection / control may change);
     ///   - no progress (path unreachable / standing still) for <see cref="CallAfter"/> s: she calls out once from where
-    ///     she is (call=, default <see cref="DefaultCallLine"/> "Sunshine~? Over here!") and keeps trying;
+    ///     she is (call=, default <see cref="DefaultCallLine"/> "Hello~? Over here!") and keeps trying;
     ///   - no progress for timeout= s (default the runner's unreachable timeout, 15 s): she stops and waits where she is,
-    ///     facing the player (calling first if she has not yet), until the player comes within <see cref="WaitNear"/> m.
+    ///     facing the player (calling first if she has not yet), until the player comes within <see cref="WaitNear"/> m;
+    ///   - S-D: wait=&lt;s&gt; caps that wait: after so many seconds of waiting the step ends anyway (she gives up and the task goes on).
+    ///     Without wait= the wait has no end (the old behaviour). A reaction that holds her body (react_good_morning) must set it,
+    ///     or the routine never comes back while the player cannot be reached.
     /// Never teleports the player, never warps her. Walk gait for the step (restored afterwards).
     /// TODO jog: use the Jog gait once R1-A #010 adds it (never Run here).
     /// </summary>
@@ -144,10 +147,12 @@ namespace FarmSide.Story.Steps
         public string CallLine;
         /// <summary>timeout=; negative = the runner's unreachable timeout.</summary>
         public float Timeout = -1f;
+        /// <summary>S-D: wait=; seconds she waits in place before giving up (negative = no limit).</summary>
+        public float WaitLimit = -1f;
 
         public override StepStatus Enter(StepContext c)
         {
-            var run = new SeekRun(Distance, CallLine, Timeout);
+            var run = new SeekRun(Distance, CallLine, Timeout, WaitLimit);
             c.State = run;
             run.Begin(c);
             return Tick(c);
@@ -156,7 +161,9 @@ namespace FarmSide.Story.Steps
         public override StepStatus Tick(StepContext c)
         {
             if (!(c.State is SeekRun run)) return StepStatus.Done;
-            if (run.Tick(c, this) != SeekRun.Result.Arrived) return StepStatus.Running;
+            var result = run.Tick(c, this);
+            if (result == SeekRun.Result.GaveUp) return StepStatus.Done;
+            if (result != SeekRun.Result.Arrived) return StepStatus.Running;
             c.Actor.Face(TargetNames.Player);
             return StepStatus.Done;
         }
@@ -185,12 +192,14 @@ namespace FarmSide.Story.Steps
     /// <summary>The seek logic, shared by <see cref="SeekStep"/> and the time-out exit of free_time.</summary>
     public sealed class SeekRun
     {
-        public enum Result { Moving, Waiting, Arrived }
+        public enum Result { Moving, Waiting, Arrived, GaveUp }
         public enum Phase { Seeking, Waiting }
 
         readonly float requested;
         readonly string callLine;
         readonly float timeout;
+        readonly float waitLimit;
+        double waitingSince = -1;
 
         public Phase Current { get; private set; } = Phase.Seeking;
         public float Stop { get; private set; } = SeekStep.DefaultDistance;
@@ -202,11 +211,12 @@ namespace FarmSide.Story.Steps
         double stuckSince = -1;
         int handle;
 
-        public SeekRun(float distance, string callLine, float timeout)
+        public SeekRun(float distance, string callLine, float timeout, float waitLimit = -1f)
         {
             requested = distance;
             this.callLine = string.IsNullOrEmpty(callLine) ? SeekStep.DefaultCallLine : callLine;
             this.timeout = timeout;
+            this.waitLimit = waitLimit;
         }
 
         /// <summary>dist= when given, else the body's talk distance, else 2.5 m.</summary>
@@ -246,7 +256,13 @@ namespace FarmSide.Story.Steps
             if (Current == Phase.Waiting)
             {
                 if (d <= Math.Max(Stop + SeekStep.ArriveMargin, SeekStep.WaitNear) && handle == 0) return Result.Arrived;
-                c.WaitReason = $"seek: waiting where she is for the player to come ({Format(d)}, done within {SeekStep.WaitNear:0.#} m)";
+                if (waitingSince < 0) waitingSince = c.Now;
+                if (waitLimit >= 0f && c.Now - waitingSince >= waitLimit && handle == 0)
+                {
+                    StoryLog.Info($"[Story] {step.Location} seek: waited {waitLimit:0} s, the player did not come; she gives up (wait=).");
+                    return Result.GaveUp;
+                }
+                c.WaitReason = $"seek: waiting where she is for the player to come ({Format(d)}, done within {SeekStep.WaitNear:0.#} m{(waitLimit >= 0f ? $", gives up after {waitLimit:0} s" : "")})";
                 return Result.Waiting;
             }
 
@@ -308,7 +324,7 @@ namespace FarmSide.Story.Steps
 
     /// <summary>
     /// R1: free_time &lt;id&gt; from=&lt;h&gt; to=&lt;h&gt; at=&lt;point&gt; act=&lt;activity&gt; [pose=sit|lie] [on_contact=&lt;task&gt;]
-    /// [on_timeout=&lt;task&gt;] [contact=2.5] [seen=1] [no_contact_in=&lt;zoneId&gt;] [blend=3]
+    /// [on_timeout=&lt;task&gt;] [via=&lt;point&gt;] [contact=2.5] [seen=1] [no_contact_in=&lt;zoneId&gt;] [contact_on=&lt;signal&gt; [contact_from=&lt;h&gt;]] [blend=3] [outfit=&lt;key&gt;]
     ///
     /// A free-time block inside a story task (Pacing_Plan 1 / 6.2). Entering: the clock jumps to from (smooth blend, only
     /// when it is not there yet) and flows at the game's one flow speed (D3-A: StoryClock.FlowMinutesPerSecond, 3 game min/s) (<see cref="ClockWindow"/>); she walks to at and
@@ -319,13 +335,15 @@ namespace FarmSide.Story.Steps
     ///            the player is inside no_contact_in=). Armed only once she is at her spot (doing act) and the player has
     ///            been more than contact= + <see cref="ArmMargin"/> m away at least once since the block started, so the
     ///            face-to-face talk that opens the block does not end it at once. Also npc:click (she was clicked, any
-    ///            time) or the debug request "contact":
+    ///            time), contact_on= (V0.2 B21: e.g. knock:study, only from the hour contact_from= on) or the debug request "contact":
     ///            she stops, faces the player and the clock is fixed again where it is; then call on_contact.
     ///   time-out the clock reaches to (or the debug request "timeout", which jumps the clock there): the clock is fixed
     ///            at to; she seeks the player (<see cref="SeekRun"/>: walk, talk distance, no sight check, call-out and
     ///            wait in place when unreachable), faces them, then call on_timeout.
     /// A pause (reaction) re-enters the step: the block resumes (no second jump) and she walks back to at.
     /// Blackboard: free.active = id while it runs (system key).
+    /// O2 outfit=: once she has ARRIVED at her spot she asks for that outfit (non-blocking; NpcOutfit waits for the shut study door and
+    /// keeps the old outfit after its time-out). Asked again after every resume. A contact before she arrives never changes clothes.
     /// </summary>
     public sealed class FreeTimeStep : Step, ISignalWait
     {
@@ -336,15 +354,22 @@ namespace FarmSide.Story.Steps
         public string Id;
         public float From, To;
         public string At;
+        /// <summary>Q4: optional waypoint walked past (no stop, no idle) before heading to <see cref="At"/>; skipped when unreachable.</summary>
+        public string Via;
         public string Activity;
         public NpcPose? Pose;
         public string OnContact, OnTimeout;
         public float ContactDistance = DefaultContact;
         public float SeenSeconds = DefaultSeen;
         public string NoContactZone;
+        /// <summary>V0.2 B21: a signal that counts as finding her (a knock on the study door), from <see cref="ContactFrom"/> on.</summary>
+        public string ContactOn;
+        public float? ContactFrom;
         public float Blend = DefaultBlend;
+        /// <summary>O2: outfit requested when she arrives at <see cref="At"/> (see the class summary), or null.</summary>
+        public string OutfitKey;
 
-        public string WaitPattern => FreeTime.ClickSignal;
+        public string WaitPattern => ContactOn != null ? FreeTime.ClickSignal + "|" + ContactOn : FreeTime.ClickSignal;
         public override bool WantsSignals => true;
 
         public enum Phase { Going, Doing, Seeking }
@@ -358,6 +383,8 @@ namespace FarmSide.Story.Steps
             /// <summary>The player has been out of range once (see the class summary).</summary>
             public bool Armed;
             public double UnreachableSince = -1;
+            /// <summary>Q4: still walking to <see cref="Via"/>.</summary>
+            public bool InVia;
             /// <summary>R2-P1: the time-out exit's search (talk distance, call-out, wait in place).</summary>
             public SeekRun Seek;
         }
@@ -388,7 +415,13 @@ namespace FarmSide.Story.Steps
             c.Board.SetSystem(FreeTime.ActiveKey, StoryValue.From(Id));
             c.State = new Run { Window = window, Phase = Phase.Going };
             if (window.Closed || window.Reached) return EnterSeeking(c, R(c), "time is up");
-            c.Actor.GoToPoint(At);
+            if (Via != null)
+            {
+                R(c).InVia = true;
+                if (c.Actor is IViaGoalActor viaBody) viaBody.NextGoalIsVia = true;
+                c.Actor.GoToPoint(Via);
+            }
+            else c.Actor.GoToPoint(At);
             return Tick(c);
         }
 
@@ -459,6 +492,26 @@ namespace FarmSide.Story.Steps
             if (r.Phase == Phase.Going)
             {
                 var status = c.Actor.MoveStatus;
+                if (r.InVia)
+                {
+                    // Q4: pass the waypoint without stopping; each leg has its own unreachable timer
+                    bool passed = status == MoveStatus.Arrived || (c.Actor is IWaypointActor way && way.DistanceToPoint(Via) <= LeadStep.ViaRadius);
+                    bool stuck = false;
+                    if (!passed && (status == MoveStatus.Unreachable || status == MoveStatus.Idle))
+                    {
+                        if (r.UnreachableSince < 0) r.UnreachableSince = c.Now;
+                        stuck = c.Now - r.UnreachableSince >= c.Runner.UnreachableTimeout;
+                        if (stuck) StoryLog.Warn($"[Story] {Location} free time: via '{Via}' not reachable for {c.Runner.UnreachableTimeout:0} s; going straight to '{At}'.");
+                    }
+                    else r.UnreachableSince = -1;
+                    if (passed || stuck)
+                    {
+                        r.InVia = false;
+                        r.UnreachableSince = -1;
+                        c.Actor.GoToPoint(At);
+                    }
+                    status = MoveStatus.Moving;
+                }
                 if (status == MoveStatus.Arrived) StartActivity(c, r);
                 else if (status == MoveStatus.Unreachable || status == MoveStatus.Idle)
                 {
@@ -487,6 +540,7 @@ namespace FarmSide.Story.Steps
             if (Pose.HasValue && c.Actor is IPoseActor body && !body.SetPose(Pose.Value, arrived ? At : null))
                 StoryLog.Warn($"[Story] {Location} free time: pose {PoseStep.Tag(Pose.Value)} refused, standing.");
             c.Actor.BeginActivity(Activity, 0f);
+            if (arrived && OutfitKey != null && c.Actor is IOutfitActor outfits) outfits.RequestOutfit(OutfitKey);
         }
 
         bool Contact(StepContext c, Run r)
@@ -535,7 +589,17 @@ namespace FarmSide.Story.Steps
         public override void OnSignal(StepContext c, string signal)
         {
             var r = R(c);
-            if (r != null && r.Phase != Phase.Seeking && SignalPattern.Match(FreeTime.ClickSignal, signal)) r.Clicked = true;
+            if (r == null || r.Phase == Phase.Seeking) return;
+            if (SignalPattern.Match(FreeTime.ClickSignal, signal)) r.Clicked = true;
+            else if (ContactOn != null && SignalPattern.Match(ContactOn, signal) && LateEnough(c, r)) r.Clicked = true;
+        }
+
+        bool LateEnough(StepContext c, Run r)
+        {
+            if (!ContactFrom.HasValue) return true;
+            var clock = c.Runner.Clock;
+            double passed = clock != null && clock.Available ? StoryClock.Forward(From, clock.Hour) : r.Window.Elapsed;
+            return passed >= StoryClock.Forward(From, ContactFrom.Value) - ClockWindow.Epsilon && passed <= StoryClock.Forward(From, To) + 0.1;
         }
 
         public override void Exit(StepContext c, bool interrupted)
@@ -553,6 +617,8 @@ namespace FarmSide.Story.Steps
             if (OnContact != null) refs.Call(OnContact, this);
             if (OnTimeout != null) refs.Call(OnTimeout, this);
             refs.WaitSignal(FreeTime.ClickSignal, this);
+            if (ContactOn != null) refs.WaitSignal(ContactOn, this);
+            if (OutfitKey != null) refs.EmitSignal(OutfitKeys.SignalChangedPrefix + OutfitKey, this);
         }
     }
 }

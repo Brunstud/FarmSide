@@ -1,0 +1,33 @@
+# 3_Routine
+# Lines: 29
+# Scene: 庄园 · 日常路线
+# 日常走路聊天、领路、邀请和晚安。
+L_r_invite_tea|[warm, hopeful] I'm making tea by the fire, Sunshine. Want to sit with me for a bit?
+L_r_invite_stargaze|[soft, a little shy] The sky's so clear tonight… Want to look at the stars with me?
+L_r_study_this_way|[soft, gently guiding] Come on, this way~
+L_r_study_need|[mildly surprised, gentle, not annoyed] Hm? Did you need something?
+L_r_study_back|[soft, mild, a little wistful, not upset] Well… I'll go back to my book.
+L_r_study_rest|[soft, a little sleepy, warm] I'll rest a little longer. Make yourself at home.
+L_d1_lead_wait|[cheerful, calling softly] Over here! Take your time~
+L_d1_lead_back|[relieved, warm] There you are! Let's go together.
+L_d1_chat_step|[playful, caring] Watch your step! The path gets a little bumpy here.
+L_d1_chat_lambs|[fond, a little proud] The lambs were born this spring. You'll love them.
+L_d1_free_found|[pleasantly surprised, happy] Oh! You came to find me~
+L_d1_free_invite|[warm, cheerful, inviting] There you are! The sheep are all settled for the evening. Shall we head in for some tea?
+L_d1_goodnight|[warm, a little sleepy] Sleep well, Sunshine. See you in the morning~
+L_d2_chat_morning|[light, breathing in the morning air] Smell that? The grass is still wet with dew.
+L_d2_chat_basket|[playful, teasing] I'd carry the basket, but I think you'd beat me there anyway~
+L_d2_chat_birds|[soft, a little shy] The birds are loud today. I think they're happy you're here too.
+L_d2_free_found_am|[happy, warm, a little teasing] Oh, you came! The lambs were wondering where you were~
+L_d2_free_invite_am|[soft, gentle, inviting] There you are~ The lambs are so sweet this morning. Come and see them with me?
+L_d2_free_found_pm|[genuine delighted surprise, light sleepy embarrassment] Oh! You came to get me? Hehe… I must have lost track of time.
+L_d2_free_invite_pm|[soft affectionate relief, one invitation only] There you are~ I rested longer than I meant to. Come sit by the fire with me?
+L_d2_caught_what|[very quiet, flat, completely still] …What are you doing in here?
+L_d2_caught_late|[calm, serious, no smile at all] It's late. You should be asleep.
+L_d2_return_room|[soft, sleepy, teasing] Oh — still up? Into bed with you, sleepyhead~
+L_d2_caught_hall|[gentle, a little surprised, soft] Sunshine? It's so late. Off to bed, okay?
+L_d2_caught_watch|[soft but flat, watching closely] Go on. I'll wait.
+L_d2_goodnight_soft|[whispering, tender, careful not to wake them] Goodnight, Sunshine.
+L_d1_talk_home_thanks|[sincere, soft] Thank you for helping today. It meant a lot.
+L_d1_talk_home_tomorrow|[warm, drowsy, hopeful] I hope tomorrow we can do it all again, together.
+L_d1_talk_home_air|[hushed, relaxed walking small-talk] The air's cooler now. I always like the walk back at night.

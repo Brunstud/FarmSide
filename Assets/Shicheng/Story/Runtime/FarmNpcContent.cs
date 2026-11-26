@@ -11,6 +11,9 @@ namespace FarmSide.Story.Runtime
         [SerializeField] TextAsset storySchedule, storyRoutes;
         [SerializeField] NpcStatsConfig stats;
 
+        /// <summary>P2: the story scripts, so the Menu (no Director) can read menu.story.</summary>
+        internal TextAsset[] ScriptAssets => scripts;
+
         internal static NpcDirector Bind(NPCMotor motor, bool storyMode)
         {
             var content = Resources.Load<FarmNpcContent>("FarmNpcContent");

@@ -5,6 +5,43 @@ using FarmSide.Story.Steps;
 namespace FarmSide.Story
 {
     /// <summary>
+    /// S-D (pure logic): why she is or is not in her daily routine right now, as one stable line (NpcDirector logs it when it changes).
+    /// Order = the order the director decides in: free mode, routine switch, provider, hold, story layer, chase, reaction, planner.
+    /// Wait reasons are cut at their first '(' so a changing distance does not make a new line every frame.
+    /// </summary>
+    public static class RoutineGate
+    {
+        public static string Why(bool freeMode, bool enabled, bool hasProvider, bool parked, float holdLeft,
+                                 string storyTask, string storyWait, string reactionTask, string reactionWait, bool chase,
+                                 string dailyReason, string routineTask)
+        {
+            if (!freeMode) return "not free mode (Day 1-2: the story drives her)";
+            if (!enabled) return "routine switched off (debug start / sandbox / panel 'Routine')";
+            if (!hasProvider) return parked ? "routine parked: a routine task started by hand is running" : "no routine provider";
+            if (holdLeft > 0f) return $"routine held for {holdLeft:0} s more (social session / Finale / debug)";
+            if (storyTask != null) return $"story task '{storyTask}' holds her{Wait(storyWait)}";
+            if (chase) return "a chase holds her";
+            if (reactionTask != null) return $"reaction '{reactionTask}' holds her{Wait(reactionWait)}";
+            if (routineTask != null) return $"routine: '{Strip(routineTask)}'";
+            return dailyReason == "nothing available" ? "routine: nothing to do now (no activity window / point reachable)" : $"routine: idle ({dailyReason ?? "-"})";
+        }
+
+        static string Wait(string wait)
+        {
+            if (string.IsNullOrEmpty(wait)) return "";
+            int cut = wait.IndexOf('(');
+            return " (" + (cut > 0 ? wait.Substring(0, cut).TrimEnd() : wait) + ")";
+        }
+
+        /// <summary>daily:read#12 -&gt; daily:read (the serial changes with every pick).</summary>
+        static string Strip(string id)
+        {
+            int hash = id.IndexOf('#');
+            return hash > 0 ? id.Substring(0, hash) : id;
+        }
+    }
+
+    /// <summary>
     /// P1 (StoryMasterOutline section 8): the free-mode daily routine. Needs first — sleep when the state model wants
     /// sleep (energy / bedtime rules, <see cref="NpcStateModel.WantsSleep"/>), cook + eat when hungry outside 22:00-05:00 —
     /// otherwise a weighted random pick among the activities of activities.csv whose window contains the hour (never the

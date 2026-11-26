@@ -88,6 +88,7 @@ namespace FarmSide.Story
             sb.Append("- 参数里的 `<n>` 是地块编号（`plot_1`、`plot_2`…），`<crop>` 是 `carrot` / `tomato`，`<itemId>` 用小写加下划线（`tea_cup`、`hand_mirror`）。\n");
             sb.Append("- `item_pickup:<itemId>` / `item_drop:<itemId>`：拿起 / 放下时各发一次（剧情据此维护 `held.<itemId>`）。\n");
             sb.Append("- `gift:<itemId>` 由栗子的接物（`receive`）自动发出，队友不需要发。\n");
+            sb.Append("- `outfit:changed:<key>`（key = work / stargazing / kitchen / sleepwear）：O1，NpcOutfit 真的换了栗子的衣服之后发一次（`outfit <key>`、`free_time … outfit=<key>`（O2，她到达书房后请求）或黑屏阶段换装）；超时 / 已经穿着不发，不记入 `seen.*`，队友不需要发。和旧名 `outfit:work`（玩家穿衣，= `task_done:get_dressed`）无关。\n");
             sb.Append("- 床：玩家**每次**抓枕头 Yunfan 发 `player_in_bed:<n>`（n = 当天剧情天数；不带天数的写法也认；连抓连发，Shicheng 1 s 去抖；**没有** `player_out_of_bed`，被拒绝的一次和醒来时由 Shicheng 复位）；能不能睡由 Shicheng 判断；`bed_refused` / `bed_too_early` 由 Shicheng 的 SleepController 发出。\n");
             sb.Append("- `task_done:<剧情任务 id>`、`lesson_done:*` 由剧情系统自己发出；室内家务完成用 Yunfan 已在发的名字（`task_done:sweep_dust` 等，见 SignalAliases；我们旧用的 `task_done:indoor_*` 等仍被接受）。\n");
             // P1-b: signals the outline does not define yet.

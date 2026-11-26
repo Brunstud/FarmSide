@@ -72,7 +72,7 @@ namespace FarmSide.Story.Tests
         static (Director D, FakeActor A, Blackboard B) Day2Harvest()
         {
             var lib = new StoryLibrary();
-            lib.AddScript("reactions.story", File.ReadAllText(Path.Combine(DataFolder, "reactions.story")));
+            lib.AddScript("reactions.story", File.ReadAllText(Path.Combine(DataFolder, "Scripts/reactions.story")));
             lib.AddScript("day1.story", File.ReadAllText(Path.Combine(DataFolder, "Scripts/day1.story")));
             lib.AddScript("day2.story", File.ReadAllText(Path.Combine(DataFolder, "Scripts/day2.story")));
             lib.LoadLines(File.ReadAllText(Path.Combine(DataFolder, "lines.csv")), "lines.csv");

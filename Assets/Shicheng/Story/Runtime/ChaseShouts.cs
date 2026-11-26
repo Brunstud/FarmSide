@@ -7,8 +7,10 @@ namespace FarmSide.Story.Runtime
     /// <summary>
     /// D3-C: she calls out while she hunts (the chase core of D3-B has no voice). Listens to chase:state:*; while the state is
     /// Chase / Lost / Search / Patrol she says one line every 8-15 s, picked by the current Anxiety tier (&lt; 34 pleading,
-    /// 34-66 frantic, &gt; 66 sobbing: lines L_d3_shout_&lt;tier&gt;_&lt;n&gt; in d3_main.story). Never talks over herself and never
-    /// repeats the previous line of the tier. ChaseTask is not touched.
+    /// 34-66 frantic, &gt; 66 sobbing: lines L_d3_shout_&lt;tier&gt;_&lt;n&gt; in d3_main.story). Never talks over herself.
+    /// Batch V03-R (R08): lines that imply she sees the player ("don't run", "where are you going") are only said while she
+    /// really sees them (Chase state + a clear line); in Lost / Search / Patrol only the calls that name no place or action.
+    /// No line is said again within 45 s while another one is left, and never the previous one. ChaseTask is not touched.
     /// </summary>
     public sealed class ChaseShouts : MonoBehaviour
     {
@@ -17,10 +19,22 @@ namespace FarmSide.Story.Runtime
         [Min(1f)] public float maxSeconds = ChaseShoutRules.MaxSeconds;
 
         readonly int[] lastPick = { -1, -1, -1 };
+        // when each line (tier, n - 1) was last said; very old = never
+        readonly double[][] saidAt =
+        {
+            NewSaid(), NewSaid(), NewSaid(),
+        };
         System.Random rng = new System.Random(Environment.TickCount);
         ChaseState state = ChaseState.None;
         double nextAt;
         int handle;
+
+        static double[] NewSaid()
+        {
+            var a = new double[ChaseShoutRules.PerTier];
+            for (int i = 0; i < a.Length; i++) a[i] = -1e9;
+            return a;
+        }
 
         public static ChaseShouts Attach(NpcDirector director)
         {
@@ -67,16 +81,12 @@ namespace FarmSide.Story.Runtime
             if (handle != 0 && actor.IsSpeaking(handle)) return;   // never over her own line
             ScheduleNext();
             int tier = ChaseShoutRules.Tier(director.State.Get(NpcStat.Anxiety));
-            // two or three lines per tier; take one that exists and differs from the last
-            int pick = -1;
-            int start = rng.Next(1, 4);
-            for (int i = 0; i < 3 && pick < 0; i++)
-            {
-                int n = (start - 1 + i) % 3 + 1;
-                if (n != lastPick[tier] && director.Library.Lines.Contains(ChaseShoutRules.LineId(tier, n))) pick = n;
-            }
+            bool sees = ChaseShoutRules.Sees(state, director.SeesPlayerRaw);
+            int pick = ChaseShoutRules.Pick(tier, sees, lastPick[tier], saidAt[tier], Now,
+                n => director.Library.Lines.Contains(ChaseShoutRules.LineId(tier, n)), rng.NextDouble());
             if (pick < 0) return;
             lastPick[tier] = pick;
+            saidAt[tier][pick - 1] = Now;
             if (actor.Say(ChaseShoutRules.LineId(tier, pick), out int h)) handle = h;
         }
     }

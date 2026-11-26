@@ -1,6 +1,6 @@
 {
  "L_d1_wake_morning": {
-  "hash": "7aaab309eb279c647c4bf612499fd43330ea1450",
+  "hash": "d56c210078b1891e9a91d508a2d3aaea8f874842",
   "file": "L_d1_wake_morning.mp3"
  },
  "L_d1_wake_oh": {
@@ -16,7 +16,7 @@
   "file": "L_d1_wake_name.mp3"
  },
  "L_d1_wake_intro": {
-  "hash": "8809fcbad7a252c2af9def0ec9972c039d97b64c",
+  "hash": "829e206892b570885ed92f43048978fd0e613a0c",
   "file": "L_d1_wake_intro.mp3"
  },
  "L_r_idle_warm": {
@@ -64,7 +64,7 @@
   "file": "L_r_exit.mp3"
  },
  "L_seek_call": {
-  "hash": "c2d99ce7e9d16b092d32cc76efd1f0458e939a2e",
+  "hash": "2d9ec694fb724bd100a26f7d509c5a53b3ac066f",
   "file": "L_seek_call.mp3"
  },
  "L_r_morning_after": {
@@ -136,11 +136,11 @@
   "file": "L_d3_shout_1_2.mp3"
  },
  "L_d3_shout_1_3": {
-  "hash": "785510491df3115b9d2c0221482c3df4cd1fb003",
+  "hash": "b19836c5e09277677ab5c3e154ffa95ab35321ad",
   "file": "L_d3_shout_1_3.mp3"
  },
  "L_d3_shout_2_1": {
-  "hash": "33a9ca333b98402d93a095a6ee195290f2465ef3",
+  "hash": "27a2ebb3b31b955a1d370026f3484c69430b3f21",
   "file": "L_d3_shout_2_1.mp3"
  },
  "L_d3_shout_2_2": {
@@ -376,11 +376,11 @@
   "file": "L_d3_tea_offer.mp3"
  },
  "L_d3_tea_sugar": {
-  "hash": "4fbbc0270dd68af007f5e660cd0475561f4389e0",
+  "hash": "159eb9e8460e397a17a522291b6d6b471893f729",
   "file": "L_d3_tea_sugar.mp3"
  },
  "L_d1_lead_wait": {
-  "hash": "7d09c8195075d983a93bbd0cd8fddb55910c70eb",
+  "hash": "6f5b629ddbefd912b6ea0a4968fb29b61c1ddfc8",
   "file": "L_d1_lead_wait.mp3"
  },
  "L_d1_lead_back": {
@@ -408,7 +408,7 @@
   "file": "L_d1_dress_nudge.mp3"
  },
  "L_d1_dress_light": {
-  "hash": "f6dd18f31d385fa6c6dd98451ed248996a46e9c4",
+  "hash": "27cdabed2cae65f1af3bb343a34931dd23aca2c3",
   "file": "L_d1_dress_light.mp3"
  },
  "L_d1_dress_clothes": {
@@ -480,15 +480,15 @@
   "file": "L_d1_chores_done.mp3"
  },
  "L_d1_list_help": {
-  "hash": "9b3e700ae90d3c9cbc4c3ae51d251155f3d7cb03",
+  "hash": "a008592c6113ce6135214b3cc3d4f64a382ab88c",
   "file": "L_d1_list_help.mp3"
  },
  "L_d1_list_board": {
-  "hash": "e48d7998e6c45597992a4f5c6c9cac45ba2625e8",
+  "hash": "20afccd2d88e63a4ed4283ae9fc969f464004985",
   "file": "L_d1_list_board.mp3"
  },
  "L_d1_mirror_found": {
-  "hash": "597553532d7b35f28291acf638d275e94af56220",
+  "hash": "e49c823b1136f6e19c9270116c9f8f0684911c3e",
   "file": "L_d1_mirror_found.mp3"
  },
  "L_d1_mirror_place": {
@@ -504,7 +504,7 @@
   "file": "L_d1_walk_go.mp3"
  },
  "L_d1_sheep": {
-  "hash": "47385b853b3e7a327ddfc7bfdb539ad539f22fce",
+  "hash": "580fa3e6f966dd8a3e761794b8104d9a7e94ec6e",
   "file": "L_d1_sheep.mp3"
  },
  "L_d1_sheep_cute": {
@@ -564,7 +564,7 @@
   "file": "L_d1_free_list.mp3"
  },
  "L_d1_free_intro": {
-  "hash": "e6bfcd91f9899648f9ebf3961c076d80ddf2d6a3",
+  "hash": "1ae8b724911548ff6d47375372b93094aad69116",
   "file": "L_d1_free_intro.mp3"
  },
  "L_d1_free_found": {
@@ -668,7 +668,7 @@
   "file": "L_d1_graves_glad.mp3"
  },
  "L_d1_graves_today": {
-  "hash": "166e47d67ad31681e42324938aa58ed555cb69b9",
+  "hash": "ed046bd61382538ea0cddd5696959a1430ac0597",
   "file": "L_d1_graves_today.mp3"
  },
  "L_d1_stars_come": {
@@ -692,11 +692,11 @@
   "file": "L_d1_stars_before.mp3"
  },
  "L_d1_stars_names": {
-  "hash": "7781e14fdcfd38ceb36e20544c9cc38bbd1c7026",
+  "hash": "a1f6f14ebe39f6f7a2aaa89e5e227bb9c573daec",
   "file": "L_d1_stars_names.mp3"
  },
  "L_d1_stars_glad": {
-  "hash": "d7ed9753a0670f8401ec64ed5980766d0734acad",
+  "hash": "80b7a0d54ac245c7730d59c1dc28ababca91da01",
   "file": "L_d1_stars_glad.mp3"
  },
  "L_d1_stars_home": {
@@ -736,7 +736,7 @@
   "file": "L_d2_free_list.mp3"
  },
  "L_d2_free_intro_am": {
-  "hash": "87df048bdf8a0e6661e3155762582b09650bccb2",
+  "hash": "74d17ceda694d461090fff0764fde145d74cd655",
   "file": "L_d2_free_intro_am.mp3"
  },
  "L_d2_wake_pen": {
@@ -768,7 +768,7 @@
   "file": "L_d2_sheep_easy.mp3"
  },
  "L_d2_sheep_fav": {
-  "hash": "6cc02ce4ad303195eb7fdc37ea01ec30b0522571",
+  "hash": "21070f82e0b05a8e751d64b1ad2935f18197cf1b",
   "file": "L_d2_sheep_fav.mp3"
  },
  "L_d2_sheep_field": {
@@ -800,7 +800,7 @@
   "file": "L_d2_harvest_good.mp3"
  },
  "L_d2_harvest_later": {
-  "hash": "3d059674eabb03a194a0dd1d36d4ea2811320e48",
+  "hash": "b4926572157b0aa1eb9126467f702ca82595789b",
   "file": "L_d2_harvest_later.mp3"
  },
  "L_d2_harvest_kitchen": {
@@ -868,7 +868,7 @@
   "file": "L_d2_cook_simmer.mp3"
  },
  "L_d2_cook_wash": {
-  "hash": "0f00a85e715a2389643b318bf4b046676539dd84",
+  "hash": "ed4b03eb06c09e315822c0901774678100c5c923",
   "file": "L_d2_cook_wash.mp3"
  },
  "L_d2_cook_serve": {
@@ -876,15 +876,15 @@
   "file": "L_d2_cook_serve.mp3"
  },
  "L_d2_cook_done": {
-  "hash": "b76806388bf8c18661970e015007d85d5b329f5e",
+  "hash": "0a1877883fbd08a8656b303338d4813ebb0d06c7",
   "file": "L_d2_cook_done.mp3"
  },
  "L_d2_lunch_taste": {
-  "hash": "75b4d3c09d10bf68828741b6ee0772e3ea551b67",
+  "hash": "1cf740245e21d1d2e8abcc7045a1d6d7c80bcd88",
   "file": "L_d2_lunch_taste.mp3"
  },
  "L_d2_lunch_two": {
-  "hash": "488a2bdae55177c69ad4ec7ee2ac22ca018c8cb0",
+  "hash": "77282b74f52f36883a8b25deccf3882538a10150",
   "file": "L_d2_lunch_two.mp3"
  },
  "L_d2_lunch_while": {
@@ -892,15 +892,15 @@
   "file": "L_d2_lunch_while.mp3"
  },
  "L_d2_lunch_more": {
-  "hash": "03644a16e3116d1213d850314be32370ee7e5e91",
+  "hash": "32759d4ca072fe82a7488e44f0aade2042b7c58d",
   "file": "L_d2_lunch_more.mp3"
  },
  "L_d2_free_intro_pm": {
-  "hash": "6ba96b47f9a6f943030b9b30ae27bb0ee03ee8b2",
+  "hash": "e4d8fd4ff744bde8c9a787b92448c8ab7fc97aa8",
   "file": "L_d2_free_intro_pm.mp3"
  },
  "L_d2_free_found_pm": {
-  "hash": "8f82a214912b99d4dc5197c222e7c878d6213a26",
+  "hash": "28486a4779adccc42df3d8e2fc31d914d1a81074",
   "file": "L_d2_free_found_pm.mp3"
  },
  "L_d2_fire_come": {
@@ -908,7 +908,7 @@
   "file": "L_d2_fire_come.mp3"
  },
  "L_d2_free_invite_pm": {
-  "hash": "3c5a5a12efeee67222ec29db2f41affb545d764e",
+  "hash": "3eb3b9f6c3a802f84b6d4b76b0da92a780ff2e08",
   "file": "L_d2_free_invite_pm.mp3"
  },
  "L_d2_fire_nudge_candle": {
@@ -924,11 +924,11 @@
   "file": "L_d2_fire_nudge_radio.mp3"
  },
  "L_d2_fire_evening": {
-  "hash": "2406edb025af7c9ab88cbf0c0ac21f2f78d73353",
+  "hash": "93e35aa6605a039b5b0d05b7e75b75f5e3a44d12",
   "file": "L_d2_fire_evening.mp3"
  },
  "L_d2_fire_ask": {
-  "hash": "676a857d12376232609d09ae0c769a0815e36398",
+  "hash": "56b99af46d2687ab40d40992b1099acfbed45128",
   "file": "L_d2_fire_ask.mp3"
  },
  "L_d2_fire_candle": {
@@ -940,11 +940,11 @@
   "file": "L_d2_fire_cosy.mp3"
  },
  "L_d2_radio_notthis": {
-  "hash": "55f4b87447d07450b018c028cb959e0ef6fb54da",
+  "hash": "9b617e0a7c3a8397bb9a4a1e4a673f359e5c6110",
   "file": "L_d2_radio_notthis.mp3"
  },
  "L_d2_fire_radio": {
-  "hash": "c4794b645f193d284777426740f16979c38609dd",
+  "hash": "f8f8754e16625d2db7973f24555903b6457c00d0",
   "file": "L_d2_fire_radio.mp3"
  },
  "L_d2_radio_better": {
@@ -984,7 +984,7 @@
   "file": "L_d2_talk_list.mp3"
  },
  "L_d2_talk_teatime": {
-  "hash": "87d205a06df6e348080174ad5bb5b8f02b5bd07b",
+  "hash": "3b70427ae1108c40219cb8405304498497632be3",
   "file": "L_d2_talk_teatime.mp3"
  },
  "L_d2_talk_honey": {
@@ -1008,7 +1008,7 @@
   "file": "L_d2_talk_winter.mp3"
  },
  "L_d2_talk_cups": {
-  "hash": "b85fabe7cdf3be102ea61b5ce3a2daa1174bcf71",
+  "hash": "16c086b4423212075983dc590daf18da0b3a10dd",
   "file": "L_d2_talk_cups.mp3"
  },
  "L_d2_talk_snow": {
@@ -1020,7 +1020,7 @@
   "file": "L_d2_talk_used.mp3"
  },
  "L_d2_talk_someone": {
-  "hash": "98957a421b6f62bd840f70b4f6b7f807f2d4cb5f",
+  "hash": "c8f50db4f6f786615f8fe766ea88e801bb353cec",
   "file": "L_d2_talk_someone.mp3"
  },
  "L_d2_talk_stayed": {
@@ -1044,7 +1044,7 @@
   "file": "L_d2_talk_smiled.mp3"
  },
  "L_d2_talk_careful": {
-  "hash": "7334c21afe14604c6de36834a2544a95597caa42",
+  "hash": "5cdb64830db79952ad492c0b1f2ab7ed70a76ecd",
   "file": "L_d2_talk_careful.mp3"
  },
  "L_d2_talk_strange": {
@@ -1100,7 +1100,7 @@
   "file": "L_d2_goodnight_soft.mp3"
  },
  "L_d1_talk_graves_farm": {
-  "hash": "b4f154e6336fe15f6494949841c47ab153f16271",
+  "hash": "fa57681b7b647f8a9bcb4ebf9995563a69ed0529",
   "file": "L_d1_talk_graves_farm.mp3"
  },
  "L_d1_talk_graves_land": {
@@ -1108,7 +1108,7 @@
   "file": "L_d1_talk_graves_land.mp3"
  },
  "L_d1_talk_stars_night": {
-  "hash": "f11985d34c9b963c2cddaae146549db0a85a0815",
+  "hash": "3040bf7ffe661a61eaed8023e32a409e3d5275a3",
   "file": "L_d1_talk_stars_night.mp3"
  },
  "L_d1_talk_stars_like": {
@@ -1124,7 +1124,7 @@
   "file": "L_d1_talk_home_tomorrow.mp3"
  },
  "L_d1_mirror_there": {
-  "hash": "f597157fa3769ef1ed3a319797199ca042075327",
+  "hash": "b8970f039690402620c95d2fedc8dce2e2a03152",
   "file": "L_d1_mirror_there.mp3"
  },
  "L_d2_cook_table": {
@@ -1132,7 +1132,7 @@
   "file": "L_d2_cook_table.mp3"
  },
  "L_d2_cook_table_skip": {
-  "hash": "aa815d2b72f814169484cc65a07bacb785b15f15",
+  "hash": "5528fdb468c460024bfebb2cb572147a1c52f753",
   "file": "L_d2_cook_table_skip.mp3"
  },
  "L_d2_cook_nudge_table": {
@@ -1188,11 +1188,11 @@
   "file": "L_endb_welcome_3.mp3"
  },
  "L_endb_cellar_1": {
-  "hash": "37840adc2366fc2e49f92452ebba93321192918e",
+  "hash": "0b8eb69965725a91ec3ecfe2a4d6b91d1379794e",
   "file": "L_endb_cellar_1.mp3"
  },
  "L_endb_cellar_2": {
-  "hash": "a68e3bfeb6df8ee2fc4617b29ea3aeefe9d8b020",
+  "hash": "47e31b94b387ab17ff417111cfcb1c6e846528ad",
   "file": "L_endb_cellar_2.mp3"
  },
  "L_endb_cellar_3": {
@@ -1204,11 +1204,11 @@
   "file": "L_endb_cellar_4.mp3"
  },
  "L_endb_house_1": {
-  "hash": "0241f595b05c7dd2977b98b24674540668ea3885",
+  "hash": "093fb843db039ca66380706c2d6130fd1c6f07e8",
   "file": "L_endb_house_1.mp3"
  },
  "L_endb_house_2": {
-  "hash": "3293feaff44f8be5b997a8164c6ffe5593dd80cf",
+  "hash": "78fac8a0474095201a34d756849bf65753f0e22d",
   "file": "L_endb_house_2.mp3"
  },
  "L_endb_house_3": {
@@ -1216,11 +1216,335 @@
   "file": "L_endb_house_3.mp3"
  },
  "L_endb_gate": {
-  "hash": "ba995e82af96e92580b7ee5842d560d5cef75f61",
+  "hash": "10c4643aab104c8394dd756043484354edc53264",
   "file": "L_endb_gate.mp3"
  },
  "L_endb_cellar_door": {
-  "hash": "93f2b5b1bbf3cc28e44a7a5701e204b161e26040",
+  "hash": "d26c424abb3ae0f303b5873d554dfd3abd9397ab",
   "file": "L_endb_cellar_door.mp3"
+ },
+ "L_d1_fert_sun": {
+  "hash": "8230a29e6a366d1437b51d323f611f9a26c81192",
+  "file": "L_d1_fert_sun.mp3"
+ },
+ "L_d1_field_sun": {
+  "hash": "02b0479b003f151b6607ed3c490e54b8cb47d914",
+  "file": "L_d1_field_sun.mp3"
+ },
+ "L_d1_graves_tonight": {
+  "hash": "c0c86fb6e5dd3c32e972b471e69f87c070be034b",
+  "file": "L_d1_graves_tonight.mp3"
+ },
+ "L_d1_stars_terrible": {
+  "hash": "4036c7eb4d4bb0a6a7d9f475c9625b5db7a38b11",
+  "file": "L_d1_stars_terrible.mp3"
+ },
+ "L_d1_stars_light": {
+  "hash": "d6104243ebf07213f5ae4f6849103994f9e0dcd5",
+  "file": "L_d1_stars_light.mp3"
+ },
+ "L_d1_stars_years": {
+  "hash": "1d2a93375142498cca18ffb5e4b132208200c30e",
+  "file": "L_d1_stars_years.mp3"
+ },
+ "L_d1_stars_past": {
+  "hash": "eb7c532056339bd31bf929f59c88c6e9c3f542c1",
+  "file": "L_d1_stars_past.mp3"
+ },
+ "L_d1_stars_distance": {
+  "hash": "7ba664024aa32ce52d60e253a79b9b55bab14386",
+  "file": "L_d1_stars_distance.mp3"
+ },
+ "L_d1_stars_here": {
+  "hash": "a323e674d2187a4049e534061dcac6a02e110005",
+  "file": "L_d1_stars_here.mp3"
+ },
+ "L_d1_stars_wonderful": {
+  "hash": "37aa80cb210fa83aa3fca6392a65a3008daec4e2",
+  "file": "L_d1_stars_wonderful.mp3"
+ },
+ "L_d2_lunch_sit": {
+  "hash": "8d46c4d393c8ed96a81570ec86eec47fa1134a60",
+  "file": "L_d2_lunch_sit.mp3"
+ },
+ "L_d2_lunch_sweet": {
+  "hash": "cecbc2789c8f9394e34461193fb44a0967b8e4c2",
+  "file": "L_d2_lunch_sweet.mp3"
+ },
+ "L_d2_lunch_nice": {
+  "hash": "f2a71c1104e19593a14d6c09b3dc86a93cac7995",
+  "file": "L_d2_lunch_nice.mp3"
+ },
+ "L_d2_lunch_thanks": {
+  "hash": "ba1bc0b114b9d142d60a1a8593a6f0d4372cf880",
+  "file": "L_d2_lunch_thanks.mp3"
+ },
+ "L_d2_talk_warmer": {
+  "hash": "59f80b97e6e99d190b484d4a28b27074bf220ba8",
+  "file": "L_d2_talk_warmer.mp3"
+ },
+ "L_d2_talk_lunch": {
+  "hash": "ef29be2b1c4f149790cff61ad932bf81559bd6dd",
+  "file": "L_d2_talk_lunch.mp3"
+ },
+ "L_d2_talk_didnt": {
+  "hash": "16ef4b75fbdccc01de451754d07faa1d4555fb53",
+  "file": "L_d2_talk_didnt.mp3"
+ },
+ "L_d2_talk_deer_1": {
+  "hash": "f35229df7cee7a97d53da26ebecc580d10668b78",
+  "file": "L_d2_talk_deer_1.mp3"
+ },
+ "L_d2_talk_deer_2": {
+  "hash": "de94a5c72ed834ef426f6c3c30f0adc117fc0a62",
+  "file": "L_d2_talk_deer_2.mp3"
+ },
+ "L_d2_talk_deer_4": {
+  "hash": "bb8ccc13a1e6b327f94b6a6b5d42d3db13e8b45b",
+  "file": "L_d2_talk_deer_4.mp3"
+ },
+ "L_d2_talk_deer_3": {
+  "hash": "faa721e64529f2edbb442759e10ea91e7cc67613",
+  "file": "L_d2_talk_deer_3.mp3"
+ },
+ "L_d2_talk_hill_night": {
+  "hash": "6225393f619d0cb4b5c82b7ba6bf7d9dfc9b8c9d",
+  "file": "L_d2_talk_hill_night.mp3"
+ },
+ "L_d2_talk_toobig": {
+  "hash": "55433b21e3131d264b0a677054abc0348b3573ec",
+  "file": "L_d2_talk_toobig.mp3"
+ },
+ "L_d3_base_core": {
+  "hash": "96b411f77df97e31e3100482156bfcbd4e31c405",
+  "file": "L_d3_base_core.mp3"
+ },
+ "L_d3_base_aff_high": {
+  "hash": "749306c1da59ad4a44b225256ee809d2fe51400a",
+  "file": "L_d3_base_aff_high.mp3"
+ },
+ "L_d3_base_aff_other": {
+  "hash": "39e0034985567d5db0cb35b79f024b6f77699852",
+  "file": "L_d3_base_aff_other.mp3"
+ },
+ "L_d3_base_anx_high": {
+  "hash": "dfa8975457716fe69fe69a1b3e6ca555a06b7e3e",
+  "file": "L_d3_base_anx_high.mp3"
+ },
+ "L_d3_base_anx_low": {
+  "hash": "f3f22610ba85604fac6d0492dddace1607b47106",
+  "file": "L_d3_base_anx_low.mp3"
+ },
+ "L_d3_shout_1_4": {
+  "hash": "4d819ef3cd58c7972982f3cfcba401e37a0d5b73",
+  "file": "L_d3_shout_1_4.mp3"
+ },
+ "L_d3_chat_g_1": {
+  "hash": "90ea0556804efdf08762456eb93b4702922370b0",
+  "file": "L_d3_chat_g_1.mp3"
+ },
+ "L_d3_chat_sheep": {
+  "hash": "a7b017fce60a5c85f43c03ae6e1bfd427f6931a0",
+  "file": "L_d3_chat_sheep.mp3"
+ },
+ "L_d3_chat_fire": {
+  "hash": "0cf5684e2c00abf3404357e2fe87f9b93cefc878",
+  "file": "L_d3_chat_fire.mp3"
+ },
+ "L_d3_done_houseplant_2": {
+  "hash": "c39ba4be3bfdc12908e6f24958f63fa0f340d3f5",
+  "file": "L_d3_done_houseplant_2.mp3"
+ },
+ "L_d3_boundary_1": {
+  "hash": "662f738f33946abf7662bad798e810054e22cef5",
+  "file": "L_d3_boundary_1.mp3"
+ },
+ "L_d3_busy_1": {
+  "hash": "5dd6c24f4d1aa8ea8636f8ba0043cf2f4e12d38d",
+  "file": "L_d3_busy_1.mp3"
+ },
+ "L_d1_free_clover": {
+  "hash": "fd51bb0c7347413adab0eb9da46628d8d5da2fce",
+  "file": "L_d1_free_clover.mp3"
+ },
+ "L_d1_talk_home_air": {
+  "hash": "8cc0ba82392c7a6e7f7253e70622f65c41dad805",
+  "file": "L_d1_talk_home_air.mp3"
+ },
+ "L_d2_harvest_bag": {
+  "hash": "68c124734a36781ccc43f4bd31135592fc9256bc",
+  "file": "L_d2_harvest_bag.mp3"
+ },
+ "L_menu_welcome_revealed": {
+  "hash": "de87efccc4e2608eb43433d7702fd12a9910a9f1",
+  "file": "L_menu_welcome_revealed.mp3"
+ },
+ "L_menu_welcome_initial": {
+  "hash": "eeabed0232df57edd38627ca2844e90c306dfb4b",
+  "file": "L_menu_welcome_initial.mp3"
+ },
+ "L_menu_m01_hello": {
+  "hash": "943cf506413a2b786767ff882df40ccafc18101f",
+  "file": "L_menu_m01_hello.mp3"
+ },
+ "L_menu_m02_goods": {
+  "hash": "32a71ee331d7cc411ffc87d307d02248874cd541",
+  "file": "L_menu_m02_goods.mp3"
+ },
+ "L_menu_m03_inside": {
+  "hash": "86f8acf6106dc46d1d4bfae2e30eb390fdedf243",
+  "file": "L_menu_m03_inside.mp3"
+ },
+ "L_menu_m04_farewell": {
+  "hash": "42208293d1a1f404d334d5cd0e249763d69c2b13",
+  "file": "L_menu_m04_farewell.mp3"
+ },
+ "L_menu_m06_credits_first": {
+  "hash": "6f7f75acb6aedf463716cf62458fe24d763aa089",
+  "file": "L_menu_m06_credits_first.mp3"
+ },
+ "L_menu_m05_settings": {
+  "hash": "30a4ae8297d39a54af64beef3418b1392e6ec0ef",
+  "file": "L_menu_m05_settings.mp3"
+ },
+ "L_menu_m07_credits_cleared_1": {
+  "hash": "b4b7eed82172be1fa830d89ffe56316e2a84ab67",
+  "file": "L_menu_m07_credits_cleared_1.mp3"
+ },
+ "L_menu_m08_credits_cleared_2": {
+  "hash": "dd2ea7247d768152b951e81e22aa36343b80a529",
+  "file": "L_menu_m08_credits_cleared_2.mp3"
+ },
+ "L_menu_m09_quit_1": {
+  "hash": "40073a3f32c292b0afb60a21f5618857f1ecb260",
+  "file": "L_menu_m09_quit_1.mp3"
+ },
+ "L_menu_m10_quit_2": {
+  "hash": "b070033f671870b617a8f1a05dfd29bf74b7900e",
+  "file": "L_menu_m10_quit_2.mp3"
+ },
+ "L_menu_m11_quit_3": {
+  "hash": "66f7587e2bb044207c9d18f64d6e6e386aa28b40",
+  "file": "L_menu_m11_quit_3.mp3"
+ },
+ "L_menu_m12_quit_cleared_1": {
+  "hash": "234c35a036ed03f72780564bdec64de1b4358bfa",
+  "file": "L_menu_m12_quit_cleared_1.mp3"
+ },
+ "L_menu_m13_quit_cleared_2": {
+  "hash": "87334609b056e3fab736ddb8417d12a27c568b5c",
+  "file": "L_menu_m13_quit_cleared_2.mp3"
+ },
+ "L_menu_m14_ending_welcome_1": {
+  "hash": "44ddd8c3ef96c2ef024f0ab62b2fd9983e6c6b41",
+  "file": "L_menu_m14_ending_welcome_1.mp3"
+ },
+ "L_menu_m15_ending_welcome_2": {
+  "hash": "6d8e6a4fcae6efc0ffb7819d71128e82c7baaf63",
+  "file": "L_menu_m15_ending_welcome_2.mp3"
+ },
+ "L_menu_hover_initial_start": {
+  "hash": "3c7e8273ebced077e89f9b041328549d0b644d62",
+  "file": "L_menu_hover_initial_start.mp3"
+ },
+ "L_menu_hover_initial_settings": {
+  "hash": "3b3480da5ac45ac30beab560a35c4294b227fe41",
+  "file": "L_menu_hover_initial_settings.mp3"
+ },
+ "L_menu_hover_initial_credits": {
+  "hash": "5bb9de60df1f9f9627e903f92ee2ee22ba4e1e65",
+  "file": "L_menu_hover_initial_credits.mp3"
+ },
+ "L_menu_hover_initial_quit": {
+  "hash": "62fe9a816abbd444de1897c8d9ceb784038447fb",
+  "file": "L_menu_hover_initial_quit.mp3"
+ },
+ "L_menu_hover_revealed_start": {
+  "hash": "5cd5d5945f8848bdc82c6082d665618197bcbb14",
+  "file": "L_menu_hover_revealed_start.mp3"
+ },
+ "L_menu_hover_revealed_settings": {
+  "hash": "24664496c0934418f5fd57bcbceddbf91b406147",
+  "file": "L_menu_hover_revealed_settings.mp3"
+ },
+ "L_menu_hover_revealed_quit": {
+  "hash": "4a668994a7b9d5a0ddc09784f3a0304bcf6d0ab1",
+  "file": "L_menu_hover_revealed_quit.mp3"
+ },
+ "L_menu_hover_revealed_credits": {
+  "hash": "34b920a0f7afef56824d21c6c4f8ae27302561e5",
+  "file": "L_menu_hover_revealed_credits.mp3"
+ },
+ "L_menu_hover_revealed_farmlife": {
+  "hash": "0c98d1fd322e5efdf1883990e3eda006a8bbb0d3",
+  "file": "L_menu_hover_revealed_farmlife.mp3"
+ },
+ "L_menu_farmlife_unlock": {
+  "hash": "d4d7dd6dc956414a0bba09cb38e16482b202eb62",
+  "file": "L_menu_farmlife_unlock.mp3"
+ },
+ "L_d1_change": {
+  "hash": "567d3a69791384a19989e177a822badf149fcc48",
+  "file": "L_d1_change.mp3"
+ },
+ "L_d1_graves_flowers": {
+  "hash": "35d500ac3f0abbc7f968f56cfba447029c3efc8e",
+  "file": "L_d1_graves_flowers.mp3"
+ },
+ "L_d2_harvest_basket": {
+  "hash": "af777123fe385609600828df592fb979d6e731fd",
+  "file": "L_d2_harvest_basket.mp3"
+ },
+ "L_d2_cook_salt": {
+  "hash": "936b10647092337a5153b81fdf6cd136ea2534e0",
+  "file": "L_d2_cook_salt.mp3"
+ },
+ "L_d2_cook_nudge_salt": {
+  "hash": "ec2e440d76f4bb049a419ff32aee1514323d2d55",
+  "file": "L_d2_cook_nudge_salt.mp3"
+ },
+ "L_endb_forever": {
+  "hash": "546144c65572405930d9dbae7fe5f37675e11870",
+  "file": "L_endb_forever.mp3"
+ },
+ "L_d3_key_ask": {
+  "hash": "68885f50ee9513c55e2b2e1762a8451669c97f2e",
+  "file": "L_d3_key_ask.mp3"
+ },
+ "L_d3_key_demand": {
+  "hash": "4bc3fe7608809c8caafe200cb95b7b6b9700e2ea",
+  "file": "L_d3_key_demand.mp3"
+ },
+ "L_d3_key_press": {
+  "hash": "922dd2a7737de7a18ceff79a34c8503efe9dfc94",
+  "file": "L_d3_key_press.mp3"
+ },
+ "L_d3_key_release": {
+  "hash": "d47fd6b7df3832d5bd8bc37be7191960f0a2064a",
+  "file": "L_d3_key_release.mp3"
+ },
+ "L_d1_outfit_ask": {
+  "hash": "4b74cdab288540d23b20a0d9576f1ac20344ca11",
+  "file": "L_d1_outfit_ask.mp3"
+ },
+ "L_d1_talk_stars_step": {
+  "hash": "2e7e20cea4641e85e4729acd699d6b923c8430bd",
+  "file": "L_d1_talk_stars_step.mp3"
+ },
+ "L_d1_talk_stars_breeze": {
+  "hash": "6442d56b1f11fc4f440d406ea27e47a07d2d2e6a",
+  "file": "L_d1_talk_stars_breeze.mp3"
+ },
+ "L_d1_talk_stars_memory": {
+  "hash": "0917822a7dd9c639f57c39442fe96cc2100c1d42",
+  "file": "L_d1_talk_stars_memory.mp3"
+ },
+ "L_d1_talk_stars_hope": {
+  "hash": "ed98448af37377db2f334ed06b8684926d405732",
+  "file": "L_d1_talk_stars_hope.mp3"
+ },
+ "L_d1_talk_stars_thanks": {
+  "hash": "7d756f9d3eaed41bed4848b193906157a8a67618",
+  "file": "L_d1_talk_stars_thanks.mp3"
  }
 }

@@ -6,9 +6,9 @@
   "speed": 1.0,
   "concurrency": 2,
   "out_dir": "../../Story/Resources/StoryAudio",
-  "export_csv": "../../Story/Data/Export/tts_export.csv",
-  "lines_csv": "../../Story/Data/lines.csv",
+  "category_dir": "../../Story/Data/Export/Category",
   "story_dir": "../../Story/Data",
+  "skip_categories": [],
   "skip_ids": ["L_d1_stars_hum"],
   "speed_overrides": {
     "L_d3_shout_*": 1.08,

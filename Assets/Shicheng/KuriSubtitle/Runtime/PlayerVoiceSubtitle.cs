@@ -96,6 +96,9 @@ namespace KuriSubtitle
         /// <summary>True while the line with this handle is still typing or holding (not yet falling).</summary>
         public bool IsShowing(int handle) => handle != 0 && handle == currentHandle && player != null && player.HasCurrent;
 
+        /// <summary>Q3: any inner-voice line is on screen (typing or holding); her sky caption steps aside.</summary>
+        public bool Showing => player != null && player.HasCurrent;
+
         /// <summary>Drop the current line at once.</summary>
         public void Hide()
         {

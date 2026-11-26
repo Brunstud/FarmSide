@@ -62,6 +62,8 @@ namespace FarmSide.Story.Steps
         public string PointId;
         /// <summary>Safety limit for the sit-down / stand-up animation (seconds).</summary>
         public const float SettleTimeout = 8f;
+        /// <summary>N2: the same with a real seat (walking to it, chairs and the sit / lie clip included).</summary>
+        public const float SeatSettleTimeout = 45f;
 
         static bool warned;
 
@@ -78,7 +80,7 @@ namespace FarmSide.Story.Steps
                 return StepStatus.Done;
             }
             if (body.Pose == Pose && !body.PoseChanging) return StepStatus.Done;   // already in that pose
-            if (PointId != null && Pose != NpcPose.Stand)
+            if (PointId != null && Pose != NpcPose.Stand && !HasSeat(c))
             {
                 c.Counter = 0;   // walking (a movement command stands her up first)
                 c.Actor.GoToPoint(PointId);
@@ -88,10 +90,15 @@ namespace FarmSide.Story.Steps
             return Tick(c);
         }
 
+        bool HasSeat(StepContext c) => PointId != null && c.Actor is ISeatActor s && s.HasSeat(Pose, PointId);
+
         void Begin(StepContext c, IPoseActor body, string point)
         {
             c.Counter = 1;   // posing
             c.TimerStart = c.Now;
+            // Q3: which branch this pose takes (seat sequence or the plain slide-and-trigger pose)
+            StoryLog.Info($"[Story] {Location} pose {Tag(Pose)}{(point != null ? " at=" + point : "")}: " +
+                          (Pose == NpcPose.Stand ? "standing up" : PoseRules.UsesSeat(Pose, point, HasSeat(c)) ? "seat sequence (NpcSeatController)" : "plain pose (no placed SeatPoint for this point)"));
             if (!body.SetPose(Pose, point)) StoryLog.Warn($"[Story] {Location} pose {Tag(Pose)}: the body refused (no animator state?), continuing.");
         }
 
@@ -108,9 +115,12 @@ namespace FarmSide.Story.Steps
                 Begin(c, body, arrived ? PointId : null);
             }
             if (body == null || !body.PoseChanging) return StepStatus.Done;
-            if (c.Now - c.TimerStart > SettleTimeout)
+            float limit = PoseRules.SettleLimit(Pose, HasSeat(c));
+            if (c.Now - c.TimerStart > limit)
             {
-                StoryLog.Warn($"[Story] {Location} pose {Tag(Pose)}: still changing after {SettleTimeout:0} s, continuing.");
+                StoryLog.Warn($"[Story] {Location} pose {Tag(Pose)}: still changing after {limit:0} s, continuing.");
+                // Q3: a get-up that never ends must not leave her half-lying while the next step walks: up at once
+                if (PoseRules.ForceStandOnTimeout(Pose) && c.Actor is IForceStandActor force) force.ForceStandNow("pose stand timeout");
                 return StepStatus.Done;
             }
             c.WaitReason = Pose == NpcPose.Stand ? "standing up" : Pose == NpcPose.Sit ? "sitting down" : "lying down";
@@ -119,7 +129,7 @@ namespace FarmSide.Story.Steps
 
         public override void Exit(StepContext c, bool interrupted)
         {
-            if (interrupted && c.Counter == 0) c.Actor.StopMoving();
+            if (interrupted && (c.Counter == 0 || (c.Actor is ISeatActor s && s.SeatWalking))) c.Actor.StopMoving();
         }
 
         public override void CollectRefs(StoryRefs refs)

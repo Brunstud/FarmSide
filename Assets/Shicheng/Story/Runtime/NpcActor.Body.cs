@@ -14,14 +14,45 @@ namespace FarmSide.Story.Runtime
     ///     Add Poses To Locomotion Animator). Sitting down: lock the motor, slide (0.5 s) onto the point's position and
     ///     forward (+ per-pose yaw offset), trigger. Standing up: trigger Stand, then slide back to where she stood and unlock.
     ///     Any movement command stands her up first; a teleport ends the pose at once.
+    ///     N2: a story point with a placed SeatPoint uses NpcSeatController instead (walk to the approach point, real sit / lie clips).
     ///   - Hands (IHoldActor): attach points created on the humanoid RightHand / LeftHand bones (palm centre = towards the
     ///     middle finger). hold puts an ItemCatalog item / Resources prefab / scene object there (physics off), release lets
     ///     it go (physics restored; spawned props are destroyed).
     ///   - Receive (IReceiveActor): she faces and looks at the player; a zone in front of her hand takes the matching item
     ///     out of the player's hand (forced select exit), attaches it to hers and raises gift:&lt;itemId&gt;.
     /// </summary>
-    public partial class NpcActor : IPoseActor, IHoldActor, IReceiveActor
+    public partial class NpcActor : IPoseActor, IHoldActor, IReceiveActor, ISeatActor, IForceStandActor, ISubtitleSpotActor
     {
+        /// <summary>Q3: "subtitle auto|npc|sky"; NpcSubtitleAnchor reads it at each sentence start.</summary>
+        public SubtitleMode SubtitleMode { get; set; } = SubtitleMode.Auto;
+
+        /// <summary>Q3: a get-up that timed out: end the pose now (seat: no clip, agent back on the NavMesh).</summary>
+        public void ForceStandNow(string why)
+        {
+            if (pose == NpcPose.Stand && !poseChanging) return;
+            Debug.LogWarning($"[Story] {name}: {why}: she stands up at once (pose {pose}).", this);
+            ForceStand();
+        }
+
+        /// <summary>S-A diagnosis (editor / development builds): one line per decision of the pose entry.</summary>
+        [System.Diagnostics.Conditional("UNITY_EDITOR"), System.Diagnostics.Conditional("DEVELOPMENT_BUILD")]
+        void PoseTrace(string message) => Debug.Log($"[Pose] {name}: {message}", this);
+
+        /// <summary>Q3 diagnosis (editor / development builds): who ends a lying / sitting pose.</summary>
+        [System.Diagnostics.Conditional("UNITY_EDITOR"), System.Diagnostics.Conditional("DEVELOPMENT_BUILD")]
+        void LogPoseEnd(string how)
+        {
+            if (pose == NpcPose.Stand && !poseChanging) return;
+            var trace = new System.Diagnostics.StackTrace(2, false);
+            var sb = new System.Text.StringBuilder();
+            for (int i = 0; i < trace.FrameCount && i < 4; i++)
+            {
+                var m = trace.GetFrame(i).GetMethod();
+                if (m != null) sb.Append(i == 0 ? "" : " <- ").Append(m.DeclaringType != null ? m.DeclaringType.Name + "." : "").Append(m.Name);
+            }
+            Debug.Log($"[Pose] {name}: {how} (pose {pose}{(poseChanging ? ", changing" : "")}{(seats != null ? ", seat " + seats.Phase : "")}) from {sb}", this);
+        }
+
         [Header("B2: poses")]
         [Tooltip("Seconds to slide onto the point before sitting / lying down.")]
         public float poseAlignSeconds = 0.5f;
@@ -70,15 +101,23 @@ namespace FarmSide.Story.Runtime
 
         public bool SetPose(NpcPose target, string pointId)
         {
-            if (motor == null) return false;
+            if (motor == null) { PoseTrace($"SetPose {target} at '{pointId}' refused: no NPCMotor"); return false; }
             if (target != NpcPose.Stand) EnsureOnstage("pose");   // P1-b
             if (target != NpcPose.Stand && !HasTrigger(target == NpcPose.Sit ? SitHash : LieHash))
             {
+                PoseTrace($"SetPose {target} at '{pointId}' refused: the Animator '{(motor.animator != null ? motor.animator.name : "none")}' has no '{(target == NpcPose.Sit ? "Sit" : "Lie")}' trigger");
                 if (!warnedNoPose) Debug.LogWarning($"[Story] {name}: the Animator has no '{(target == NpcPose.Sit ? "Sit" : "Lie")}' trigger. Run FarmSide/Tools/Build/NPC/Add Poses To Locomotion Animator.", this);
                 warnedNoPose = true;
                 return false;
             }
-            if (target == pose && !poseChanging) return true;
+            if (target == pose && !poseChanging) { PoseTrace($"SetPose {target} at '{pointId}': already in that pose"); return true; }
+            if (target == NpcPose.Stand) LogPoseEnd("stand requested");
+            PoseTrace($"SetPose {target} at '{pointId}': accepted (pose {pose}{(poseChanging ? ", changing" : "")}, seat {(seats != null ? seats.Phase.ToString() : "none yet")})");
+            if (poseChanging && seats != null && seats.Busy && target == wantedPose && pointId == wantedPoint) return true;   // N2: already on it
+            // N2: cut a pose that is still changing; left half-way the motor would stay locked
+            if (poseChanging && (pose == NpcPose.Stand || (seats != null && seats.Busy))) ForceStand();
+            wantedPose = target;
+            wantedPoint = pointId;
             if (poseRoutine != null) StopCoroutine(poseRoutine);
             poseRoutine = StartCoroutine(PoseRoutine(target, pointId));
             return true;
@@ -88,9 +127,65 @@ namespace FarmSide.Story.Runtime
         {
             poseChanging = true;
             if (pose != NpcPose.Stand) yield return StandUp();
-            if (target != NpcPose.Stand) yield return SitOrLie(target, pointId);
+            if (target != NpcPose.Stand)
+            {
+                var seat = SeatPoint.Find(pointId, target == NpcPose.Lie);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                Debug.Log($"[Pose] {name}: {(target == NpcPose.Lie ? "lie" : "sit")} at '{pointId}': " +
+                          (seat != null ? $"seat '{seat.name}' -> NpcSeatController.{(target == NpcPose.Lie ? "LieDownAt" : "SitAt")}" : "plain pose (" + SeatPoint.Explain(pointId, target == NpcPose.Lie) + ")"), this);
+#endif
+                if (seat != null) yield return UseSeat(seat, target, pointId);
+                else yield return SitOrLie(target, pointId);
+            }
             poseChanging = false;
             poseRoutine = null;
+        }
+
+        // ------------------------------------------------------------------ N2: seats
+
+        NpcSeatController seats;
+        bool seatIssue;   // the seat sequence itself issues a movement command
+        NpcPose wantedPose;
+        string wantedPoint;
+
+        public bool HasSeat(NpcPose wanted, string pointId) =>
+            wanted != NpcPose.Stand && SeatPoint.Find(pointId, wanted == NpcPose.Lie) != null;
+
+        public bool SeatWalking => seats != null && seats.Walking;
+
+        IEnumerator UseSeat(SeatPoint seat, NpcPose target, string pointId)
+        {
+            if (seats == null && !TryGetComponent(out seats)) seats = gameObject.AddComponent<NpcSeatController>();
+            seats.Bind(this, motor);   // S-A: the scene's controller woke up before this run-time component existed
+            standPosition = transform.position;
+            void Seating() { pose = target; posePoint = pointId; }
+            yield return target == NpcPose.Lie ? seats.LieDownAt(seat, Seating) : seats.SitAt(seat, Seating);
+        }
+
+        /// <summary>The seat sequence walks (any other movement command cancels it).</summary>
+        internal void SeatWalk(Vector3 position)
+        {
+            seatIssue = true;
+            GoToPosition(position, 0.05f);
+            seatIssue = false;
+        }
+
+        internal void SeatWalkEnd()
+        {
+            seatIssue = true;
+            StopMoving();
+            seatIssue = false;
+        }
+
+        /// <summary>She is still walking to a seat: forget the seat (chairs go home by themselves).</summary>
+        void CancelSeatWalk()
+        {
+            if (seatIssue || seats == null || !seats.Walking) return;
+            LogPoseEnd("walk to the seat cancelled by another movement command");
+            if (poseRoutine != null) StopCoroutine(poseRoutine);
+            poseRoutine = null;
+            poseChanging = false;
+            seats.Interrupt();
         }
 
         IEnumerator SitOrLie(NpcPose target, string pointId)
@@ -130,6 +225,14 @@ namespace FarmSide.Story.Runtime
 
         IEnumerator StandUp()
         {
+            if (seats != null && seats.Seated)   // N2
+            {
+                yield return seats.StandFrom();
+                pose = NpcPose.Stand;
+                posePoint = null;
+                StoryLog.Info($"[Story] {name}: stands up.");
+                yield break;
+            }
             var anim = motor.animator;
             if (anim != null)
             {
@@ -157,19 +260,27 @@ namespace FarmSide.Story.Runtime
         bool ReadyToWalk()
         {
             if (pose == NpcPose.Stand && !poseChanging) return true;
+            if (SeatWalking) return true;   // N2: the walk to the seat itself (any other command has cancelled it)
             if (!poseChanging) SetPose(NpcPose.Stand, null);
             return false;
         }
 
-        /// <summary>End the pose immediately (teleports, loads).</summary>
-        void ForceStand()
+        /// <summary>End the pose immediately (teleports, loads, a chase).</summary>
+        internal void ForceStand()
         {
             if (pose == NpcPose.Stand && !poseChanging) return;
+            LogPoseEnd("force stand (instant)");
             if (poseRoutine != null) StopCoroutine(poseRoutine);
             poseRoutine = null;
             poseChanging = false;
+            bool atSeat = seats != null && seats.Busy;
+            if (atSeat)
+            {
+                if (seats.Walking) SeatWalkEnd();
+                seats.Interrupt();   // N2: no clip, agent back, on the NavMesh
+            }
             var anim = motor != null ? motor.animator : null;
-            if (anim != null)
+            if (anim != null && !atSeat)
             {
                 anim.ResetTrigger(SitHash);
                 anim.ResetTrigger(LieHash);
@@ -197,6 +308,12 @@ namespace FarmSide.Story.Runtime
         {
             if (wanted == pose) return;
             if (wanted == NpcPose.Stand) { SetPose(NpcPose.Stand, null); return; }
+            var seat = SeatPoint.Find(point, wanted == NpcPose.Lie);   // N2
+            if (seat != null)
+            {
+                if ((seat.seatPoint.position - transform.position).sqrMagnitude <= 2.5f * 2.5f) SetPose(wanted, point);
+                return;
+            }
             if (point != null && NPCPoint.All.TryGetValue(point, out var p) && p != null &&
                 (p.transform.position - transform.position).sqrMagnitude <= 1f)
                 SetPose(wanted, point);
@@ -219,13 +336,15 @@ namespace FarmSide.Story.Runtime
         readonly Dictionary<NpcHand, HeldProp> held = new Dictionary<NpcHand, HeldProp>();
         readonly Dictionary<NpcHand, Transform> holdPoints = new Dictionary<NpcHand, Transform>();
 
+        static HumanBodyBones HandBone(NpcHand hand) => hand == NpcHand.Right ? HumanBodyBones.RightHand : HumanBodyBones.LeftHand;
+
         /// <summary>Attach point on the hand bone (created on first use); null without a humanoid hand.</summary>
         public Transform HoldPoint(NpcHand hand)
         {
             if (holdPoints.TryGetValue(hand, out var t) && t != null) return t;
             var anim = motor != null ? motor.animator : null;
             if (anim == null || !anim.isHuman) return null;
-            var bone = anim.GetBoneTransform(hand == NpcHand.Right ? HumanBodyBones.RightHand : HumanBodyBones.LeftHand);
+            var bone = anim.GetBoneTransform(HandBone(hand));
             if (bone == null) return null;
             var middle = anim.GetBoneTransform(hand == NpcHand.Right ? HumanBodyBones.RightMiddleProximal : HumanBodyBones.LeftMiddleProximal);
             var go = new GameObject(hand == NpcHand.Right ? "HoldPoint_R" : "HoldPoint_L");

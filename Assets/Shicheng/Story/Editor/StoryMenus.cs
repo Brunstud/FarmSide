@@ -11,7 +11,6 @@ namespace FarmSide.Story.EditorTools
     /// <summary>FarmSide/Story menus: story script validation.</summary>
     public static class StoryMenus
     {
-        const string SearchRoot = "Assets/Shicheng";
         const string DataFolder = "Assets/Shicheng/Story/Data";
         const string LinesPath = DataFolder + "/lines.csv";
         // P2
@@ -21,10 +20,9 @@ namespace FarmSide.Story.EditorTools
         const string ConfigPath = DataFolder + "/NpcStatsConfig.asset";
         // P3a
         internal const string RewardsPath = DataFolder + "/rewards.csv";
-        internal const string ManifestPath = StoryAudioPaths.ExportFolder + "/tts_manifest.json";
 
         /// <summary>
-        /// P3a: every .story under Assets/Shicheng (and lines.csv when withLines) read straight from disk.
+        /// Reads shipped scripts from Data/Scripts and optionally the line table.
         /// assetOf maps the file names used in messages to asset paths.
         /// </summary>
         internal static StoryLibrary LoadLibraryFromDisk(bool withLines, Dictionary<string, string> assetOf, out int scriptCount)
@@ -43,12 +41,12 @@ namespace FarmSide.Story.EditorTools
                 }
             }
 
-            var files = Directory.GetFiles(SearchRoot, "*.story", SearchOption.AllDirectories);
+            var files = Directory.GetFiles(TtsDisk.ScriptDirectory, "*.story");
+            System.Array.Sort(files, System.StringComparer.Ordinal);
             scriptCount = 0;
             foreach (var f in files)
             {
                 string path = f.Replace('\\', '/');
-                if (path.StartsWith("Assets/Shicheng/Story/Tests/", System.StringComparison.Ordinal)) continue;
                 scriptCount++;
                 string name = Path.GetFileName(path);
                 if (assetOf.ContainsKey(name)) Debug.LogWarning($"[Story] Two scripts named {name}; messages will be ambiguous ({path}).");
@@ -61,22 +59,14 @@ namespace FarmSide.Story.EditorTools
         /// <summary>P3a: ids (file names without extension) of the clips in Resources/StoryAudio.</summary>
         internal static HashSet<string> VoiceFileIds()
         {
-            var set = new HashSet<string>();
-            if (!Directory.Exists(StoryAudioPaths.AssetFolder)) return set;
-            foreach (var f in Directory.GetFiles(StoryAudioPaths.AssetFolder))
-            {
-                string ext = Path.GetExtension(f).ToLowerInvariant();
-                if (System.Array.IndexOf(StoryAudioPaths.Extensions, ext) >= 0) set.Add(Path.GetFileNameWithoutExtension(f));
-            }
+            var set = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
+            foreach (var file in TtsDisk.AudioFiles()) set.Add(StoryAudioPaths.LineIdFromStem(Path.GetFileNameWithoutExtension(file)));
             return set;
         }
 
         /// <summary>P3a: does the line have a clip (audio column path under Resources, or StoryAudio/&lt;id&gt;)?</summary>
         internal static System.Func<LineEntry, bool> HasVoice(HashSet<string> voiceIds) => line =>
-            voiceIds.Contains(line.Id) || (!string.IsNullOrEmpty(line.Audio) && Resources.Load<AudioClip>(line.Audio) != null);
-
-        internal static TtsManifest LoadManifest() =>
-            File.Exists(ManifestPath) ? TtsManifest.FromJson(File.ReadAllText(ManifestPath)) : new TtsManifest();
+            voiceIds.Contains(line.Id) || StoryAudioPaths.LoadResource(line.Audio) != null;
 
         // ------------------------------------------------------------------ Validate All Scripts
 
@@ -87,7 +77,7 @@ namespace FarmSide.Story.EditorTools
             var lib = LoadLibraryFromDisk(true, assetOf, out int scriptCount);
 
             var points = CollectPointIds();
-            var issues = StoryValidator.Validate(lib, points.Count > 0 ? points : null, p => Resources.Load<AudioClip>(p) != null);
+            var issues = StoryValidator.Validate(lib, points.Count > 0 ? points : null, p => StoryAudioPaths.LoadResource(p) != null);
 
             // P2: routine tables
             var routine = LoadRoutine(issues, assetOf);
@@ -111,7 +101,13 @@ namespace FarmSide.Story.EditorTools
                 }
             }
             var voiceIds = VoiceFileIds();
-            issues.AddRange(VoiceCheck.Validate(lib.Lines, HasVoice(voiceIds), voiceIds, LoadManifest()));
+            issues.AddRange(VoiceCheck.Validate(lib.Lines, HasVoice(voiceIds), voiceIds, null));
+            assetOf["TtsManifest.csv"] = TtsDisk.ManifestPath;
+            try { TtsDisk.ReadManifest().Validate(lib.Lines, lib.InlineLines, issues); }
+            catch (System.Exception ex) when (ex is IOException || ex is System.FormatException)
+            {
+                issues.Add(new StoryError("TtsManifest.csv", 0, ex.Message));
+            }
 
             int errors = StoryValidator.CountErrors(issues);
             int warnings = issues.Count - errors;

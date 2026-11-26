@@ -1,0 +1,29 @@
+# 1_Fireside
+# Lines: 25
+# Scene: Day 2 · 客厅壁炉
+# 炉火旁的长谈及收音机、回忆和情感铺垫。
+L_d1_mirror_there|[tender gratitude, a small touched pause after mantel] There it is, right on the mantel. Thank you so much!
+L_d2_fire_come|[soft, inviting] Come sit by the fire with me?
+L_d2_fire_evening|[softly surprised by the time, warmly present, unhurried] The sun's gone down already. Where did the day go?
+L_d2_radio_notthis|[brief understated discomfort, low, careful, then quickly moving on] Oh… not this one.
+L_d2_talk_nice|[soft, a little nervous, sincere] These two days have been… really nice.
+L_d2_talk_teatime|[brief sunny family memory, a faint smile] When I was little, tea was always far too sweet. My family loved honey.
+L_d2_talk_cups|[warm memory turning gently hollow, pause after tea, fall on away, no sobbing] I used to set out two cups for tea… then quietly put one away.
+L_d2_talk_someone|[lower register, quiet tenderness, words weighed carefully, no dramatic whisper] Someone once stayed here with me for a very long time.
+L_d2_talk_stayed|[quiet, proud, holding on to it] She could have gone anywhere, you know. But she stayed.
+L_d2_talk_hill|[very soft, calm, not crying] She's up on the hill now. With the flowers.
+L_d2_talk_then_you|[warm, the mood lifting] But then you came.
+L_d2_talk_careful|[admiration for their company, gentle and intimate, no manipulation] You make even the little everyday things feel important.
+L_d2_talk_this|[slow, savouring each word] The fire. The radio. You, right here.
+L_d2_talk_forever|[soft, longing, completely sincere] If only it could stay like this forever.
+L_d2_talk_sentimental|[light again, a little embarrassed] …Hehe. The fire's making me sentimental.
+L_d2_talk_thanks|[warm, quiet, heartfelt] Thank you for tonight, Sunshine.
+L_d2_talk_warmer|[gentle conversational opening, relaxing into the rhythm of the room] Do you hear that? The radio makes the whole room feel warmer.
+L_d2_talk_lunch|[simple everyday recollection, as if surprising herself] This afternoon, I kept thinking about our lunch.
+L_d2_talk_didnt|[a whisper of happy realization, a tiny breath afterward] Today, I didn't have to.
+L_d2_talk_deer_1|[gentle nostalgia, slightly brighter at deer, bedtime-story invitation] There's a story I loved when I was little. About a deer who lived in a chestnut forest.
+L_d2_talk_deer_2|[soft storybook cadence without childish affectation, gentle emphasis on whoever] She kept two little bowls by her door. One for herself… and one for whoever might come by.
+L_d2_talk_deer_3|[warm on animals, more private and lower at quiet, no menace in second bowl] She met all sorts of animals. And even when the forest was quiet, she kept that second bowl ready.
+L_d2_talk_deer_4|[almost a confession, small self-conscious smile] I think I liked that part best.
+L_d2_talk_hill_night|[habitual affection, not a revelation] I still go up there to say goodnight.
+L_d2_talk_toobig|[understatement, calm with a faint hollow note] Some evenings, this house feels a little too big.

@@ -396,12 +396,18 @@ namespace FarmSide.Story
             // D3-C: Day 3 main line (MainLineCoordinator). The real sources of the rest are still the panel (see Handoff).
             ("tea:", "Shicheng（危险茶 D3-C；tea:accepted 的真实来源 = 玩家抓杯子）"), ("drank:", "Shicheng（危险茶 D3-C）"), ("d3:", "Shicheng（D3-C 内部）"),
             ("social:", "Shicheng（找人 / 查看 / 尾随 D3-D 内部）"),
+            // S6: VR player anchors (PlayerAnchorController)
+            ("anchor:", "Shicheng（S6 PlayerAnchorController：anchor:enter:<名> 请求，anchor:ready:<名> 回答）"),
             // F1: registered so the flow lint finds an owner (NpcState emits kuri:hm; NpcDirector.ObserveDay emits day_tick:<n>)
             ("kuri:", "Shicheng（NpcState：detection 到 50）"), ("day_tick:", "Shicheng（A：每天经过 08:00 一次）"),
             // I-B: day1 d1_stars emits stargaze:start / stargaze:end; StargazeTwinkle (stronger star twinkle) subscribes
             ("stargaze:", "Shicheng（StargazeTwinkle 订阅）"),
             // I-C: day2 d2_fireside emits fireside:start / fireside:end (StoryBgmController cue "fireside")
             ("fireside:", "Shicheng（StoryBgmController 订阅）"),
+            // P1: wake:start (day1 intro_wake) / ending_a:start|end (MenuSceneFlow) are read by StoryBgmController cues wake_box / ending_a
+            ("wake:", "Shicheng（StoryBgmController 订阅）"), ("ending_a:", "Shicheng（StoryBgmController 订阅）"),
+            // V0.2 B21: Yunfan has not returned it yet (Handoff_Yunfan R2 g); free_time d2_afternoon contact_on=
+            ("knock:", "待队友（Yunfan R2 g：knock:study，16:00–18:00 敲书房门）"),
             // I-C: Day 1-2 task board counters; Zijian has not sent these two yet (Handoff_Zijian "木头与石头")
             ("collected:", "Zijian（待实现：collected:wood，见 Handoff_Zijian）"), ("mined:", "Zijian（待实现：mined:stone，见 Handoff_Zijian）"),
             ("board_done:", "Shicheng（I-C：任务板固定清单完成，只喂奖励表）"),
@@ -410,6 +416,8 @@ namespace FarmSide.Story
             // R1: clicking her; V0.2 B04: KuriClickTarget (XR select on her body capsule) raises it; during the tea offer a click is tea:accepted instead
             ("npc:click", "Shicheng（KuriClickTarget：XR 点击栗子；递茶时点击 = 接茶喝下）"),
             // indoor interactions (Yunfan)
+            // O1: NpcOutfit, after a swap that really happened (before the old "outfit:" rule)
+            (OutfitKeys.SignalChangedPrefix, "Shicheng（NpcOutfit 换装完成）"),
             ("light_on:", "Yunfan"), ("light_off:", "Yunfan"), ("outfit:", "Yunfan（旧名，已改认 task_done:get_dressed）"), ("item_found:", "Yunfan"),
             ("item_placed:", "Yunfan"),
             // P1-a patch: the NPC director reads the XR selection itself (ItemCatalog); a teammate's signal is de-duplicated.
@@ -444,16 +452,38 @@ namespace FarmSide.Story
             [ChaseTask.SignalLost] = "D3-B：连续 6 s 看不见玩家，转入局部搜索",
             [ChaseTask.SignalCaught] = "D3-B：抓到玩家（1 m 内连续 0.4 s 且无遮挡），之后调 DeathCoordinator.Die(cause)",
             [ChaseTask.SignalEnd] = "D3-B：追逐结束（抓到、chase stop 或导演中止）",
-            ["tea:offer"] = "D3-C：她左手把杯子递出（reaching out；10 s 计时开始，点击栗子或杯子 = 接茶）",
+            ["tea:offer"] = "D3-C：她左手把杯子递出且邀请台词说完（reaching out；V03-R 起 10 s 计时从这里开始，点击栗子或杯子 = 接茶）",
             ["tea:accepted"] = "D3-C / V0.2 B04：玩家点击栗子或杯子 = 接茶喝下（面板也可发）；杯子 0.8 s 缩小消失后 drank:tea 与 DeathCoordinator.Die(Tea)",
             ["tea:expired"] = "D3-C：递杯 10 s 未接（面板发也按同一次结算）；之后加糖台词、杯子放在原地、取刀、Tea 追逐",
-            ["story:farm_life_begin"] = "会话 E：结局 B 早餐结束（ending_b_house 最后一步），囚禁版 Farm Life 开始；目前无人订阅，供队友 / 音乐接入",
-            ["alarm:on"] = "B01：正门警报开始（AlarmPlayer 循环播放，旧门解锁后停止）",
+            ["story:farm_life_begin"] = "会话 E / S2：结局 B 晨起两句说完（ending_b_house 最后一步；任务没跑成时由 MenuSceneFlow 补发），Farm Life 开始；目前无人订阅；不会停《夢灯籠》",
+            ["farm_work:start"] = "V03-B：B03 农场劳动音乐开始（day1 d1_field 到达农田后发；StoryBgmController cue farm_work 订阅，Q1：Day 1 起这首稻香一直续播到 stargaze:start（不吃 task_done:d1_field / 迟滞，睡觉丢掉）；Day 2/3 另认任何 tilled/sowed/fertilized/watered/harvested:plot_*，迟滞 45 s，锄一下不重播）",
+            ["farm_work:end"] = "V03-B：B03 农场劳动音乐结束（预留，目前无人发；Day 2/3 的 cue 在 45 s 无农活后自己结束；Day 1 续播中忽略它）",
+            ["cemetery_talk:start"] = "V03-B：B05 墓地谈话音乐开始（day1 d1_graves 到墓地后发；cue graves，task_done:d1_graves 结束）",
+            ["lunch:seated"] = "V03-B：B07 午餐音乐开始（day2 d2_lunch 玩家坐定后发；cue lunch，task_done:d2_lunch 结束）",
+            ["wake:start"] = "P1：起床八音盒开始（day1 intro_wake 开头发；之后每次起床用 player_awake，死亡后的新复制体醒来也一样；cue wake_box，player_out_of_bed / task_done:intro_wake 淡出，40 s 迟滞兜底）",
+            ["ending_a:start"] = "P1：Ending A 歌曲开始（MenuSceneFlow：进入菜单场景后；cue ending_a）",
+            ["ending_a:end"] = "P1：Ending A 歌曲结束，交给菜单曲（MenuSceneFlow：名单后回到 Revealed 菜单，或结局失败 / 跳过时）",
+            ["ending_b:welcome"] = "V03-B：B12 重逢短 cue 开始（MenuSceneFlow.Endings，Kuri 说第一句重逢前；cue reunion）",
+            ["ending_b:blackout"] = "V03-B：B12 重逢 cue 结束（MenuSceneFlow.Endings，黑幕与《夢灯籠》启动前一刻）",
+            ["study_gramophone:play"] = "V03-B：B09-S 书房留声机开始播放（Yunfan 的留声机 AudioSource 发；这里只有 cue gramophone 的接口，目前没有人发）",
+            ["study_gramophone:stop"] = "V03-B：B09-S 书房留声机停止 / 玩家离开（Yunfan 发；目前没有人发）",
+            ["alarm:on"] ="B01：正门警报开始（AlarmPlayer 循环播放，旧门解锁后停止）",
+            ["alarm:loop_on"] = "V1.0：警报状态开始（AlarmPlayer 状态边沿，读档回来也会发；StoryBgmController cue chase1 订阅，延迟 1.2 s 后 Chase Pulse 淡入，警报自己在 solo 之后淡出）",
+            ["alarm:loop_off"] = "V1.0：警报状态结束（旧门解锁 / Finale / 结局 B；cue chase1 结束）。追逐 1 死亡重试不发（状态没变）",
+            ["finale:deep"] = "V1.0：Finale 入口已在身后关闭（玩家首次越过 returnDoorLightZ，返回门亮起；每次死亡 / 放弃重来后再发一次）；cue basement_explore（Double Back）结束，cue finale（Nightmare Assembly Line）开始",
+            ["tea_evening:start"] = "V1.0：Day 1 傍晚沏茶音乐开始（day1 d1_tea 开头发；cue tea_evening，task_done:d1_tea 结束）",
+            ["sheep_care:start"] = "V1.0：Day 2 打理羊圈音乐开始（day2 d2_sheep 开头发；cue sheep_care，task_done:d2_sheep 结束）",
             ["d3:face_angry"] = "D3-C：凶狠表情（NpcFaceDriver.Override；红光暂缺）",
+            ["d3:plea_start"] = "V03-R：旧门核心句说完（d3_basement 发出），MainLineCoordinator 开始看玩家是否停留：停留则按 Affection / Anxiety 各补一句（玩家离开即停）",
             ["social:arrived"] = "D3-D：找人 / 查看走到位（d3_social_find / d3_social_check 发出，SocialCoordinator 接着说话）",
             ["kuri:hm"] = "D3-D：detection 到 50，她「Hm?」（d3_hm 反应；只在 Day 3+ 正式自由模式由 NpcState 发出）",
             ["day_tick:*"] = "D3-A：每天经过 08:00 一次（睡眠跳时 / 自然流逝 / 死亡后 08:30 共用；同时写黑板 day）",
+            ["anchor:enter:*"] = "S6：剧情请求把玩家吸附到 PlayerAnchor_<Stargaze|Lunch|Fireside>（stargaze / lunch / fireside；day1 d1_stars、day2 d2_lunch / d2_fireside 发出）。点位缺失 / 未确认 / 玩家太远 / 无 XR rig 时跳过，但照样回 anchor:ready",
+            ["anchor:ready:*"] = "S6：吸附完成（或被跳过）：PlayerAnchorController 回答 anchor:enter；脚本 wait_signal 它再开音乐 / 对话",
+            ["anchor:release"] = "S6：剧情结束这一幕，让玩家站回原位并解锁移动 / 传送（也由结束信号、追逐、睡眠、死亡、场景卸载、看门狗触发）",
+            ["anchor:released"] = "S6：解锁完成（PlayerAnchorController 发出，目前无人订阅）",
             ["social:done"] = "D3-D：这次找人 / 查看 / 尾随结束（SocialCoordinator 发出，d3_social_* 任务随之结束）",
+            ["keywatch:done"] = "U-B：她看到玩家拿着钥匙的这一次结束（放下 / 被别的事接管；KeyWatchCoordinator 发出，d3_key_hold 任务随之结束）",
             [ChaseTask.SignalStatePrefix + "*"] = "D3-B：追逐状态切换 chase:state:<prepare|chase|lost|search|patrol|guard|caught|exit>",
         };
 

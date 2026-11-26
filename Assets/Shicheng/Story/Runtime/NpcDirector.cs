@@ -146,6 +146,8 @@ namespace FarmSide.Story.Runtime
         public MainLineCoordinator MainLine { get; private set; }
         /// <summary>D3-D: her active social behaviour (find / check / stalk) and the task board (Day 3+ free mode); null before Start.</summary>
         public SocialCoordinator Social { get; private set; }
+        /// <summary>U-B: "she sees the player holding a key" (Day 3+ free mode).</summary>
+        public KeyWatchCoordinator KeyWatch { get; private set; }
 
         List<StoryError> issues = new List<StoryError>();
         readonly RaycastHit[] hits = new RaycastHit[16];
@@ -275,7 +277,7 @@ namespace FarmSide.Story.Runtime
             c.ParseErrors = StoryValidator.CountErrors(c.Library.Issues) + StoryValidator.CountErrors(tableIssues);
 
             ICollection<string> points = managedFarmSession || NPCPoint.All.Count > 0 ? NPCPoint.All.Keys : null;
-            c.Issues = StoryValidator.Validate(c.Library, points, p => Resources.Load<AudioClip>(p) != null, externalKeys);
+            c.Issues = StoryValidator.Validate(c.Library, points, p => StoryAudioPaths.LoadResource(p) != null, externalKeys);
             c.Issues.AddRange(tableIssues);
             c.Routine.Validate(managedFarmSession ? null : points, c.Issues, Settings.sleepPoint);
             return c;
@@ -400,6 +402,7 @@ namespace FarmSide.Story.Runtime
             if (sleepTransition) SleepController.Attach(this);   // B2
             MainLine = MainLineCoordinator.Attach(this);          // D3-C (acts only in the formal story from Day 3)
             Social = SocialCoordinator.Attach(this);               // D3-D (Day 3+ free mode; Sandbox only with the panel switch)
+            KeyWatch = KeyWatchCoordinator.Attach(this);           // U-B (she sees a key in the player's hand; free mode only)
             if (wristBand) FarmSide.Finale.WristTag.EnsureAmbient(transform, wristBandConfig);   // R2-P1 (was the B2 watch)
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             StoryDebugController.Attach(this);   // P0 wrap-up: signal panel (Editor window + VR panel)
@@ -533,7 +536,7 @@ namespace FarmSide.Story.Runtime
                 case DeathCause.Chase1:
                     if (!SleepController.TeleportPlayerToPoint(Chase1CheckpointId))
                         Debug.LogWarning($"[Story] Chase1 death: StoryPoint '{Chase1CheckpointId}' not found; the player stays.", this);
-                    actor.WarpToPoint(Settings.cookPoint, false);   // B/C: she waits there a moment before going out again
+                    actor.WarpToPoint(Settings.cookPoint, false, WarpReason.DeathReset);   // B/C: she waits there a moment before going out again
                     StorySignalLog.RaiseSystem(SignalChase1Reset);
                     break;
             }
@@ -605,11 +608,96 @@ namespace FarmSide.Story.Runtime
 
         void OnHourPassed(int hour)
         {
+            if (jumpingTime) return;   // U-E: the one hour event of a debug-panel jump: no autosave, no schedule line
             if (Planner == null) return;
             var e = Routine.Schedule.Find(hour + 0.001f);
             StoryLog.Info($"[Story] {hour:00}:00 -> {(e != null ? e.ToString() : "no slot")}");
             // A clock jump crosses many hours in one go: save at most every 2 real seconds.
             if (autoSave && Time.realtimeSinceStartup - lastAutoSave > 2f) AutoSave($"hour {hour:00}:00");
+        }
+
+        // ------------------------------------------------------------------ U-E: jump to a story node (Story Debug Panel)
+
+        bool jumpingTime;
+
+        /// <summary>
+        /// U-E: the panel's "jump to task". Besides the quests (Director.JumpToTask) the TIME comes back to what the node looked like at its
+        /// start: day (blackboard 'day'), hour and clock mode (Day 1-2 Fixed, Day 3+ Flow) from <see cref="StoryNodeTime"/>. Order, as for a load:
+        ///   1. stop her line, the player's caption, the find / key-watch sessions, a stargazing / anchor, every running task (locks and flow
+        ///      windows go with the aborted tasks);
+        ///   2. day, clock hour (one JumpTo without a blend; the one OnHourPassed it raises does not autosave) and clock mode; the day service
+        ///      forgets its last hour (no 08:00 crossing is counted) and the state model sees no clock jump (no sleep simulation);
+        ///   3. Director.JumpToTask (keys of the earlier tasks, the task itself);
+        ///   4. everything that depends on the time judges again at once: outfit stage, daily routine, the daily music (night / day song).
+        /// The sky and the lighting follow the clock every frame. Helper tasks (kuri_social.story) leave day and clock alone.
+        /// Returns the summary line (null = no such task).
+        /// </summary>
+        public string JumpToNode(string taskId, bool prepare = true)
+        {
+            if (Core == null || Library == null) return null;
+            var task = Library.Find(taskId);
+            if (task == null) return Core.JumpToTask(taskId, prepare);   // warns, returns null
+
+            var node = StoryNodeTime.Resolve(Library, task);
+
+            // 0. from here on the story runs by the FORMAL rules, whatever session the panel was opened in (a Sandbox session has no story
+            //    clock control and no auto-run: the jumped task would play alone, the clock would never flow and nothing would follow it)
+            if (node.HasTime)
+            {
+                if (freeSession) SetFreeSession(false);
+                controlClock = true;
+                if (Clock != null) Clock.ControlClock = true;
+                Core.AutoRunStory = autoRunStory = true;   // the next task starts by itself when this one is done (graves -> stars -> goodnight ...)
+                if (node.Day >= StoryMode.FreeFromDay) routineEnabled = true;
+            }
+
+            // 1. stop what runs
+            actor.StopSpeaking();
+            if (KuriSubtitle.PlayerVoiceSubtitle.Exists) KuriSubtitle.PlayerVoiceSubtitle.Instance.Hide();
+            Social?.Yield("story jump");
+            KeyWatch?.AbortNow("story jump");
+            if (FarmSide.Comfort.StargazeTwinkle.Active) StorySignalLog.RaiseSystem("stargaze:end");   // brightness back, song clock, anchor end signal
+            if (PlayerAnchorController.ActiveName != null) StorySignalLog.RaiseSystem("anchor:release");
+            DialogueGate.Set(false, null);
+            Core.AbortAll();
+
+            // 2. day, clock hour, clock mode
+            string timeNote = node.HasTime ? ApplyNodeStart(node) : "time unchanged (helper task)";
+
+            // 3. the jump
+            string summary = Core.JumpToTask(taskId, prepare);
+
+            // 4. time-dependent systems judge again now
+            MirrorClock();
+            Daily?.Reset();
+            if (actor.TryGetComponent<NpcOutfit>(out var outfit)) outfit.SyncToStageNow();
+            StoryBgmController.Instance?.ReevaluateAfterJump(taskId);
+            return summary == null ? null : summary + " · " + timeNote;
+        }
+
+        string ApplyNodeStart(NodeStart node)
+        {
+            int day = node.Day >= StoryMode.FreeFromDay ? Mathf.Max(node.Day, Board.GetInt(SleepRules.DayKey, 1)) : node.Day;   // a jump never lowers a Day 3+ day
+            Board.Set(SleepRules.DayKey, day);
+            StoryMode.Mirror(Board, freeSession);
+            State.Phase = ComputePhase();
+            State.Day = day;
+
+            if (GameClock.I != null)
+            {
+                jumpingTime = true;
+                try { GameClock.I.JumpTo(node.Hour, 0f); }   // no blend: the hour is there at once (it also stops a blend that was running)
+                finally { jumpingTime = false; }
+                if (controlClock && Clock != null)
+                    Clock.SetIdleMode(node.Mode, node.Mode == IdleClockMode.Flow ? StoryClock.FlowMinutesPerSecond : (float?)null);   // also applied now unless a task freezes it
+                else if (node.Mode == IdleClockMode.Flow) GameClock.I.StartFlow(StoryClock.FlowMinutesPerSecond);
+                else GameClock.I.StopFlow();
+            }
+            Days.Resync();                // the next frame only records the hour: the jump is not an 08:00 crossing
+            lastClockHour = float.NaN;    // and the state model sees no clock jump (no energy / hunger simulation of the skipped hours)
+            string note = $"day {day}, {StoryClock.Format(node.Hour)} {(node.Mode == IdleClockMode.Flow ? "flow" : "fixed")} [{node.Source}: {node.Detail}]";
+            Debug.Log("[Story] jump time: " + note, this);
+            return note;
         }
 
         // ------------------------------------------------------------------ P3b: save / load
@@ -702,8 +790,9 @@ namespace FarmSide.Story.Runtime
                 });
                 Daily.Reset();
                 heldTracker.Clear();   // P1-a patch: held.* is not saved; items still in hand are announced again next frame
-                if (data.hasNpc) actor.WarpTo(data.npcPosition, data.npcYaw);
+                if (data.hasNpc) actor.WarpTo(data.npcPosition, data.npcYaw, WarpReason.SaveLoad);
                 MirrorClock();
+                if (actor.TryGetComponent<NpcOutfit>(out var outfit)) outfit.SyncToStageNow();   // O1
             }
             finally
             {
@@ -893,6 +982,29 @@ namespace FarmSide.Story.Runtime
             Core.AutoRunStory = autoRunStory && (!managedFarmSession || farmStoryStarted);
             Core.AutoRunReactions = autoRunReactions;
             Core.Tick();   // also ticks the StoryClock (time=frozen)
+            TraceRoutineGate();
+        }
+
+        string lastRoutineGate;
+
+        /// <summary>
+        /// S-D diagnosis (editor / development builds): in free mode (Day 3+, Farm Life, Ending B life) one line whenever the reason
+        /// why she is (not) in her daily routine changes: who holds the body, a held / parked provider, nothing to do, or the activity.
+        /// </summary>
+        [System.Diagnostics.Conditional("UNITY_EDITOR"), System.Diagnostics.Conditional("DEVELOPMENT_BUILD")]
+        void TraceRoutineGate()
+        {
+            if (Core == null) return;
+            bool free = postEndingControl || StoryMode.Compute(freeSession, Board);
+            var story = Core.Story.IsActive ? Core.Story.Task : null;
+            var reaction = Core.Reaction.IsActive ? Core.Reaction.Task : null;
+            string why = RoutineGate.Why(free, routineEnabled, Core.RoutineProvider != null, Core.RoutineProviderParked,
+                                         Mathf.Max(0f, routineHoldUntil - Time.time), story?.Id, Core.Story.WaitReason,
+                                         reaction?.Id, Core.Reaction.WaitReason, Core.Chase.IsActive,
+                                         Daily != null ? Daily.Reason : null, Core.Routine.IsActive ? Core.Routine.Task.Id : null);
+            if (why == lastRoutineGate) return;
+            lastRoutineGate = why;
+            Debug.Log($"[Routine] day {Board.GetInt(SleepRules.DayKey, 1)} {StoryClock.Format(CurrentHour)} ({RoutineMode}): {why}", this);
         }
 
         /// <summary>P1: game hours since the last frame; a jump (faster than the flow) is simulated with the sleep rules.</summary>

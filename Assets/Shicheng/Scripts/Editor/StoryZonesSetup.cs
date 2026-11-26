@@ -27,12 +27,17 @@ static class StoryZonesSetup
     const string ConfirmCommand = "FarmSide/Tools/Build/NPC/Confirm Selected Story Zones";
     const string ValidateCommand = "FarmSide/Tools/Validation/Story/Validate Story Zones";
     const string EstateCommand = "FarmSide/Tools/Build/NPC/Add Estate Zone (Chase)";
+    const string FarmhouseCommand = "FarmSide/Tools/Build/NPC/Add Farmhouse Zone (Indoor BGM)";
     /// <summary>
     /// D3-B (D-09): the chase only asks "is the player inside the estate". Kept out of StoryZoneCatalog.Defaults (that list
     /// mirrors the outline's ZONES table); it overlaps every room on purpose, so overlap / "not in the list" checks skip it.
     /// </summary>
     internal const string EstateZoneId = "estate";
     static readonly Vector3 EstatePlaceholderSize = new Vector3(200f, 30f, 200f);
+    /// <summary>V1.0 (music): the whole farmhouse; like the estate it is kept out of StoryZoneCatalog.Defaults and overlaps the rooms on purpose.</summary>
+    internal const string FarmhouseZoneId = "farmhouse";
+    static readonly Vector3 FarmhousePlaceholderSize = new Vector3(20f, 8f, 20f);
+    static bool IsExtraZone(string id) => id == EstateZoneId || id == FarmhouseZoneId;
     internal const string RootName = "StoryZones";
     const string BoxName = "Box";
     const int IgnoreRaycastLayer = 2;
@@ -42,6 +47,7 @@ static class StoryZonesSetup
     [MenuItem(SetupCommand, true)]
     [MenuItem(ValidateCommand, true)]
     [MenuItem(EstateCommand, true)]
+    [MenuItem(FarmhouseCommand, true)]
     static bool CanEdit() => !EditorApplication.isPlayingOrWillChangePlaymode;
 
     /// <summary>
@@ -50,7 +56,20 @@ static class StoryZonesSetup
     /// Undo-able; an existing estate zone is never touched.
     /// </summary>
     [MenuItem(EstateCommand, false, 1021)]
-    static void AddEstateZone()
+    static void AddEstateZone() => AddExtraZone(EstateZoneId, EstatePlaceholderSize, EstatePlaceholderSize.y * 0.5f - 5f, "Estate",
+        "Size / move its box(es) over the whole estate, keep the maze outside, Confirm Selected Story Zones, then save Shicheng_NPC.", false);
+
+    /// <summary>
+    /// V1.0 (music): the 'farmhouse' zone = every room of the farmhouse, floor to ceiling. StoryBgmController plays the indoor daytime song while the
+    /// head is inside it (or in bedroom / study / basement) and the farm-guide song outside. One placeholder box at the origin, NOT confirmed (the
+    /// music ignores an unconfirmed zone, so nothing changes until you size it). Like the estate it overlaps the rooms on purpose.
+    /// </summary>
+    [MenuItem(FarmhouseCommand, false, 1021)]
+    static void AddFarmhouseZone() => AddExtraZone(FarmhouseZoneId, FarmhousePlaceholderSize, FarmhousePlaceholderSize.y * 0.5f - 1f, "Farmhouse",
+        "Add one box per wing (Add Box To Selected Story Zone) so that together they cover EVERY room incl. porch-less doorways, floor to ceiling; " +
+        "leave the yard and the basement stairs' lower half to the other zones; then Confirm Selected Story Zones and save Shicheng_NPC.", true);
+
+    static void AddExtraZone(string id, Vector3 placeholderSize, float centerY, string label, string hint, bool raiseSignals)
     {
         var previousActive = SceneManager.GetActiveScene();
         int undoGroup = -1;
@@ -58,9 +77,9 @@ static class StoryZonesSetup
         {
             var scene = SceneManager.GetSceneByPath(MenuFarmSpawn.NpcScenePath);
             if (!scene.isLoaded) scene = EditorSceneManager.OpenScene(MenuFarmSpawn.NpcScenePath, OpenSceneMode.Additive);
-            if (AllZones(scene).Any(z => z.ZoneId == EstateZoneId))
+            if (AllZones(scene).Any(z => z.ZoneId == id))
             {
-                Debug.Log($"[Story Zones] '{EstateZoneId}' already exists; nothing changed.");
+                Debug.Log($"[Story Zones] '{id}' already exists; nothing changed.");
                 Validate(scene);
                 return;
             }
@@ -68,7 +87,7 @@ static class StoryZonesSetup
 
             Undo.IncrementCurrentGroup();
             undoGroup = Undo.GetCurrentGroup();
-            Undo.SetCurrentGroupName("Add Estate Zone");
+            Undo.SetCurrentGroupName("Add " + label + " Zone");
             var root = scene.GetRootGameObjects().Select(r => r.transform).SingleOrDefault(r => r.name == RootName);
             if (root == null)
             {
@@ -76,33 +95,34 @@ static class StoryZonesSetup
                 Undo.RegisterCreatedObjectUndo(rootObject, "Create Story Zones Root");
                 root = rootObject.transform;
             }
-            var go = new GameObject(EstateZoneId);
-            Undo.RegisterCreatedObjectUndo(go, "Create Estate Zone");
+            var go = new GameObject(id);
+            Undo.RegisterCreatedObjectUndo(go, "Create " + label + " Zone");
             go.transform.SetParent(root, false);
             go.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
             var zone = Undo.AddComponent<StoryZone>(go);
             var data = new SerializedObject(zone);
-            data.FindProperty("zoneId").stringValue = EstateZoneId;
+            data.FindProperty("zoneId").stringValue = id;
             data.FindProperty("severity").floatValue = 0f;
             data.FindProperty("forbidden").boolValue = false;
-            data.FindProperty("raiseEnterSignal").boolValue = false;
-            data.FindProperty("raiseExitSignal").boolValue = false;
+            data.FindProperty("raiseEnterSignal").boolValue = raiseSignals;
+            data.FindProperty("raiseExitSignal").boolValue = raiseSignals;
             data.FindProperty("configured").boolValue = false;
             data.ApplyModifiedPropertiesWithoutUndo();
             var box = AddBox(go.transform, null);
-            box.size = EstatePlaceholderSize;
-            box.center = new Vector3(0f, EstatePlaceholderSize.y * 0.5f - 5f, 0f);
+            box.size = placeholderSize;
+            box.center = new Vector3(0f, centerY, 0f);
             EditorSceneManager.MarkSceneDirty(scene);
             Undo.CollapseUndoOperations(undoGroup);
             undoGroup = -1;
-            Debug.Log($"[Story Zones] Created '{EstateZoneId}' (200 x 30 x 200 m placeholder at the origin). Size / move its box(es) over the " +
-                      "whole estate, keep the maze outside, Confirm Selected Story Zones, then save Shicheng_NPC.", go);
+            Selection.activeGameObject = go;      // select + ping it so it is easy to find in the Hierarchy
+            EditorGUIUtility.PingObject(go);
+            Debug.Log($"[Story Zones] Created '{id}' ({placeholderSize.x:0} x {placeholderSize.y:0} x {placeholderSize.z:0} m placeholder at the origin). {hint}", go);
             Validate(scene);
         }
         catch (Exception error)
         {
             if (undoGroup >= 0) Undo.RevertAllDownToGroup(undoGroup);
-            Debug.LogWarning($"[Story Zones] Add Estate Zone stopped: {error.Message}");
+            Debug.LogWarning($"[Story Zones] Add {label} Zone stopped: {error.Message}");
         }
         finally
         {
@@ -188,7 +208,7 @@ static class StoryZonesSetup
                     changed |= FixBox(box);
             }
 
-            foreach (var zone in zones.Where(z => StoryZoneCatalog.DefaultOf(z.ZoneId) == null && z.ZoneId != EstateZoneId))
+            foreach (var zone in zones.Where(z => StoryZoneCatalog.DefaultOf(z.ZoneId) == null && !IsExtraZone(z.ZoneId)))
                 Debug.LogWarning($"[Story Zones] '{zone.ZoneId}' is not in the zone list (StoryPoints.md \"StoryZones\"). " +
                                  "Add it to StoryMasterOutline section 13 + StoryPoints.md + StoryZoneCatalog.Defaults, or delete it.", zone);
 
@@ -327,7 +347,7 @@ static class StoryZonesSetup
         foreach (var zone in zones)
         {
             if (string.IsNullOrWhiteSpace(zone.ZoneId)) { Warn($"'{zone.name}' has no zone id.", zone); continue; }
-            if (StoryZoneCatalog.DefaultOf(zone.ZoneId) == null && zone.ZoneId != EstateZoneId)
+            if (StoryZoneCatalog.DefaultOf(zone.ZoneId) == null && !IsExtraZone(zone.ZoneId))
                 Warn($"'{zone.ZoneId}' is not in the zone list (StoryPoints.md \"StoryZones\" / StoryZoneCatalog.Defaults).", zone);
             var boxes = zone.GetComponentsInChildren<BoxCollider>(true);
             if (boxes.Length == 0) Warn($"'{zone.ZoneId}' has no box. Run {SetupCommand} or {AddBoxCommand}.", zone);
@@ -357,9 +377,20 @@ static class StoryZonesSetup
                     Warn($"'{EstateZoneId}/{box.name}' is still the 200 x 30 x 200 m placeholder at the origin.", box);
         }
 
+        // V1.0 (music): the farmhouse zone (indoor / outdoor daytime music): missing / unconfirmed / still the placeholder box.
+        var house = zones.FirstOrDefault(z => z.ZoneId == FarmhouseZoneId);
+        if (house == null) Warn($"'{FarmhouseZoneId}' (music: indoors vs outdoors in the daytime) is missing; the indoor song plays everywhere until it exists. Run {FarmhouseCommand}.", null);
+        else
+        {
+            if (!house.Configured) Warn($"'{FarmhouseZoneId}' is not confirmed (the music ignores it). Cover every room of the house, then Confirm Selected Story Zones.", house);
+            foreach (var box in house.GetComponentsInChildren<BoxCollider>(true))
+                if (box.transform.position.sqrMagnitude < 1e-4f && Vector3.Scale(box.size, box.transform.lossyScale) == FarmhousePlaceholderSize)
+                    Warn($"'{FarmhouseZoneId}/{box.name}' is still the placeholder at the origin.", box);
+        }
+
         // Overlapping zones: the head can be in both at once (allowed, but usually a box that went too far).
-        // D3-B: the estate covers the rooms on purpose and is left out.
-        var bounds = zones.Where(z => !string.IsNullOrWhiteSpace(z.ZoneId) && z.ZoneId != EstateZoneId)
+        // D3-B / V1.0: the estate and the farmhouse cover the rooms on purpose and are left out.
+        var bounds = zones.Where(z => !string.IsNullOrWhiteSpace(z.ZoneId) && !IsExtraZone(z.ZoneId))
             .Select(z => (z, b: z.GetComponentsInChildren<BoxCollider>(true).Select(WorldBounds).ToArray())).ToArray();
         for (int i = 0; i < bounds.Length; i++)
             for (int j = i + 1; j < bounds.Length; j++)

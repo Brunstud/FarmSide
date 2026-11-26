@@ -182,10 +182,13 @@ namespace FarmSide.Story.Runtime
             {
                 afterDeath = false;
                 // D-05 Tea: she is already standing by the bed when the eyes open (react_good_morning also warps her).
-                if (director != null && director.actor != null) director.actor.WarpToPoint("bed_side", true);
+                if (director != null && director.actor != null) director.actor.WarpToPoint("bed_side", true, FarmSide.Story.WarpReason.DeathReset);
             }
             double until = Time.realtimeSinceStartupAsDouble + blackSeconds;
             while (Time.realtimeSinceStartupAsDouble < until) yield return null;
+            // O1: she greets the player in the new day's outfit; give a slow load up to 3 s more of black.
+            until += 3.0;
+            while (NpcOutfit.BlackSyncPending && Time.realtimeSinceStartupAsDouble < until) yield return null;
             // Still black: the good-morning reaction may warp her next to the bed before the eyes open.
             StorySignalLog.RaiseSystem(SignalMemory.SignalAwake);
             yield return null;

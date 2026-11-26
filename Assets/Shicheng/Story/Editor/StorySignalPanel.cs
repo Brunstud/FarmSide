@@ -53,11 +53,10 @@ namespace FarmSide.Story.EditorTools
         void Rescan()
         {
             var files = new List<KeyValuePair<string, string>>();
-            if (Directory.Exists(StoryRoot))
-                foreach (var f in Directory.GetFiles(StoryRoot, "*.story", SearchOption.AllDirectories).OrderBy(x => x, StringComparer.Ordinal))
+            if (Directory.Exists(TtsDisk.ScriptDirectory))
+                foreach (var f in Directory.GetFiles(TtsDisk.ScriptDirectory, "*.story").OrderBy(x => x, StringComparer.Ordinal))
                 {
                     string path = f.Replace('\\', '/');
-                    if (path.StartsWith(StoryRoot + "/Story/Tests/", StringComparison.Ordinal)) continue;
                     files.Add(new KeyValuePair<string, string>(Path.GetFileName(path), File.ReadAllText(path)));
                 }
             diskCatalog = SignalCatalog.Scan(files);
@@ -289,10 +288,14 @@ namespace FarmSide.Story.EditorTools
             }
 
             var tasks = live ? c.StoryTasks() : new List<StoryTask>();
-            var names = tasks.Select(t => $"{t.File} / {t.Id}").ToArray();
+            // U-E: every entry shows the day and time a jump to it restores, so the pick tells where the clock will be
+            var starts = tasks.Select(t => c.StartOf(t)).ToArray();
+            var names = tasks.Select((t, i) => $"{(starts[i].HasTime ? starts[i].Label : "no time")}  ·  {t.File} / {t.Id}").ToArray();
             using (new EditorGUILayout.HorizontalScope())
             {
                 jumpIndex = Mathf.Clamp(EditorGUILayout.Popup("Jump To Task", jumpIndex, names.Length > 0 ? names : new[] { "-" }), 0, Math.Max(0, names.Length - 1));
+                if (tasks.Count > 0 && jumpIndex < starts.Length)
+                    GUILayout.Label("→ " + starts[jumpIndex].LabelWithMode, GUILayout.Width(150));   // U-E: next to the button
                 if (GUILayout.Button("Jump", GUILayout.Width(60)) && tasks.Count > 0) c.JumpTo(tasks[jumpIndex].Id, prepareJump);
             }
             prepareJump = EditorGUILayout.ToggleLeft("prepare: earlier tasks of the file count as done, later ones reset, its 'when' made true", prepareJump);

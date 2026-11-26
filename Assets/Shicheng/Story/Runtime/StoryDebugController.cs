@@ -285,7 +285,7 @@ namespace FarmSide.Story.Runtime
             if (!Ready) return null;
             BeforeStart();
             director.actor.StopSpeaking();
-            string summary = Core.JumpToTask(taskId, prepare);
+            string summary = director.JumpToNode(taskId, prepare);   // U-E: quests AND day / time / clock mode of the node
             timer.Reset();
             Report(summary ?? $"no task '{taskId}'");
             return summary;
@@ -311,6 +311,9 @@ namespace FarmSide.Story.Runtime
             else ok = FinalePlayer.TeleportTo(feet, -fwd);
             Report(ok ? $"player moved {distance:0.0} m in front of {actor.name}" : "could not move the player (no rig)");
         }
+
+        /// <summary>U-E: the day and start time a jump to this task restores ("Day 1 21:00 · fixed").</summary>
+        public NodeStart StartOf(StoryTask task) => director != null && director.Library != null ? StoryNodeTime.Resolve(director.Library, task) : default;
 
         public List<StoryTask> StoryTasks()
         {

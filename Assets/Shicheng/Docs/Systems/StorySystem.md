@@ -55,12 +55,12 @@ Assets/Shicheng/Story/
 └─ Data/
     ├─ lines.csv                台词表
     ├─ rewards.csv              奖励表（P3a）
-    ├─ reactions.story          反应规则（P2）
     ├─ schedule.csv / routes.csv / activities.csv   日程（P2）
     ├─ NpcStatsConfig.asset     状态数值（菜单 Create Story Test Scene 自动创建）
     ├─ StoryAudioConfig.asset   情绪 → TTS 前缀（P3a，第一次 Export TTS Script 时自动创建）
-    ├─ Export/                  P3a：tts_export.csv / tts_export.txt / tts_manifest.json（不在 Resources 里）
-    └─ Scripts/*.story          day1（正式 Day 1 草稿，P0；节拍表见 Docs/Day1_BeatSheet.md）、day2（P1-b；Docs/Day2_BeatSheet.md）
+    ├─ TtsGroups.csv / TtsManifest.csv  配音分组规则与生成状态
+    ├─ Export/Category/        场景 TXT、总览 index.csv 和 Fetch TTS 清单
+    └─ Scripts/*.story          正式剧情、菜单和 reactions.story 反应脚本
 ```
 
 ### 1.1 三层导演（P2）
@@ -152,13 +152,15 @@ GameEvents ►│ NpcStateModel.OnSignal / Tick  → 镜像到 Blackboard  │�
 | `say <lineId> [nowait]`                                    | 播放 lines.csv（或脚本内联定义）的台词（字幕+表情+语音），默认等说完。                                      |
 | `say <lineId> "<带标签文本>" [nowait] [tone="…"]`          | （P3a）**内联台词**：在脚本里直接定义并播放。id 规则见下。P0：`tone=` 语气（Fish Audio S2 提示），见 16.3。 |
 | `think <lineId> ["文本"] [nowait]`                         | （P0）玩家心声（淡蓝字幕，不配音），见 16.6。 |
+| `subtitle auto|npc|sky`                                    | （Q3）她的字幕位置：auto（默认）= 玩家在 `PlayerAnchor_Stargaze` 上时进天空，否则在她胸前；npc / sky 强制。见 16.6。 |
 | `say "<带标签文本>" [nowait]`                              | （P3a）**草稿台词**：自动 id `draft_<文件名>_<任务id>_<序号>`，校验警告「草稿台词无稳定 id，不能配音」。 |
 | `wait <秒>`                                                | 等待。                                                                                                      |
 | `wait_player <米> [timeout=秒] [else=lineId] [nudges=n]`   | 等玩家进入水平距离 ≤ 米。                                                                                  |
 | `wait_signal <模式> [timeout=秒] [else=lineId] [nudges=n]` | 等信号，支持通配 `*` `?`。只计步骤开始之后到达的信号（P3a：加上暂停期间缓冲的信号）。P0：`A\|B` 多选一，命中的信号写进 `wait.matched`。 |
 | `offstage` / `onstage <pointId> [face=player\|point] [onlyUnseen=true\|false]` | （P1-b）离场 / 回场，见 18.1。 |
 | `wait_gaze [angle=20] [hold=0.5] [timeout=秒] [else=lineId] [nudges=n]` | （P1-b）等玩家看向她（她的头在玩家视线中心 angle° 内持续 hold 秒），见 18.3。 |
-| `warp <pointId> [face=player\|point] [onlyUnseen=true\|false]` | （B1 补丁）把她瞬移到点位（`NavMeshAgent.Warp`）。`face=point`（默认）取点位的蓝轴朝向，`face=player` 朝向玩家。`onlyUnseen=true`（默认）：只有她当前位置**和**目标点都不在玩家视野里（视锥 ±55°，视线无遮挡）才执行；不满足每 0.25 s 重试，最长 5 s，超时后 warning 并改为走过去。`onlyUnseen=false` 立刻瞬移（用在黑屏中）。身体没有 `IWarpActor` 时直接走过去（警告一次）。 |
+| `warp <pointId> [face=player\|point] [onlyUnseen=true\|false] [reason=Day1Morning\|…]` | （B1 补丁；N1：`reason=` 是 `NpcTeleport` 白名单里的原因，缺省或不在白名单时开发构建 LogError、仍照常执行）把她瞬移到点位（`NavMeshAgent.Warp`）。`face=point`（默认）取点位的蓝轴朝向，`face=player` 朝向玩家。`onlyUnseen=true`（默认）：只有她当前位置**和**目标点都不在玩家视野里（视锥 ±55°，视线无遮挡）才执行；不满足每 0.25 s 重试，最长 5 s，超时后 warning 并改为走过去。`onlyUnseen=false` 立刻瞬移（用在黑屏中）。身体没有 `IWarpActor` 时直接走过去（警告一次）。 |
+| `outfit <work\|stargazing\|kitchen\|sleepwear>` | （O1）栗子换衣服，阻塞到换好；只在玩家看不见时换，最长等 20 s，超时警告、保持原服装、继续；已穿着立刻过。换好发 `outfit:changed:<key>`。见 [Outfit.md](Outfit.md)。 |
 | `wait_until <条件> [timeout=秒] [else=lineId] [nudges=n]` | （P0）等条件成立（每帧判断）。条件是自由文本，只有末尾的 `timeout=` / `else=` / `nudges=` 是选项。常配合 `seen.*` / `held.*`。 |
 | `anim <tag>`                                               | 动作标签，转发给 `NpcLinePlayer.onAction`；P2：Animator 有同名 Trigger / 状态时也会播放（B2 起 Trigger 名不区分大小写：`anim stab` → Stab，`anim cry` → Cry）。`anim sit/lie/stand` 等同于 `pose`。 |
 | `pose sit\|lie\|stand [at=<pointId>]`                        | （B2）姿态。带 `at=`：先走到点位（坐着时先站起来），按点位位置和蓝轴对齐后坐下 / 躺下；`pose stand` 原地站起。姿态中不能移动，下一个移动指令会先自动站起。见 17.2。 |
@@ -447,22 +449,15 @@ D3-01 将正式自由模式改为 3 游戏分钟/真实秒；22:00 至次日 08:
 
 ## 8. 配音流程（P3a）
 
-1. **写台词**：脚本里 `say L_d1_xxx "[joy]……"`（或写进 lines.csv）。草稿 `say "…"` 不能配音。
-2. **FarmSide/Tools/Build/Story/Export TTS Script**：**每次全量覆盖**（P1-a 补丁）——先删除输出目录 `Assets/Shicheng/Story/Data/Export/` 里的所有旧文件（`.gitkeep` 除外），再导出全部台词：
-   - `tts_export.csv`：`id,speaker,text,emotion`——text 去掉所有 `[标签]` 和多余空格；emotion = 该句第一个情绪标签
-     （neutral / joy / fun / sad / angry / surprised / shy / think，没有则 neutral）。带 BOM，Excel 直接打开不乱码。
-   - `tts_export.txt`：每行 `id|text`，方便复制到批量工具。
-   - `tts_manifest.json`：每条 id 导出时的文本哈希（情绪 + 去标签文本），每次重新生成。
-   - 导出全部有配音的台词（心声、草稿不导出）。原来的「只导出改过的」和 **Export TTS Script (All)** 已删除。不提供其他格式，也没有 API / 批量生成脚本。
-   - `Data/StoryAudioConfig.asset`：情绪 → TTS 前缀（默认全空，例如以后可填 joy → `(happy)`），非空时加在 text 前。
-3. **用 Fish Audio 批量生成**，把文件命名为 `<id>.wav`（或 `.mp3` / `.ogg`）。
-4. **放进 `Assets/Shicheng/Story/Resources/StoryAudio/`**。导入设置自动改为 Force To Mono、Vorbis 质量 0.7、Decompress On Load、Preload Audio Data（StoryAudioPostprocessor）。
-5. **FarmSide/Tools/Validation/Story/Validate All Scripts**：
-   - 缺语音的台词数量（一条汇总警告，列出前 20 个 id）；
-   - 已有语音但文本在导出后改过 → 警告「需要重新生成」（重新 Export 后该警告消失，所以先生成再导出下一批）；
-   - StoryAudio 里有但台词表没有的孤儿文件 → 警告。
+1. 台词原文保存在 `Story/Data/Scripts/*.story` 或 `Story/Data/lines.csv`。用稳定 ID 写英文台词，可以附上 tone。已标记为脚本副本的 CSV 行沿用脚本中的文本和 tone，保留 CSV 的音频路径。
+2. 在 **FarmSide/Tools/Build/Story/Export TTS Script** 刷新 `Story/Data/Export/Category/`。每个 `<tier>_<group>.txt` 开头有条数、场景和简介，正文每行是 `id|[tone] text`。TXT 收录该组可配音的现行台词，包括已锁定的台词，方便挑选付费重录。心声、草稿和静默停顿跳过。总览见 `index.csv`。
+3. 每次按 **Export TTS Script** 都自动重读台本和台词表，并取 `TtsGroups.csv` 第一条命中的规则。未匹配的台词进 `5_Ungrouped`。删掉脚本台词后，无引用的 CSV 副本会从导出中省去。**Export Inline Lines To CSV** 用于另行把内联台词补到表里，日常导出可直接用 **Export TTS Script**。
+4. 人工或付费生成可直接取目标组 TXT 中 `|` 后的内容。给音频文件名加 `@`，例如 `@L_d1_stars_come.mp3`，存入 `Story/Resources/StoryAudio/<tier>_<group>/`。有人工版时会优先播放，也可以同时保留无前缀版。
+5. Fetch TTS 默认扫描全部分类，为缺少无前缀普通版的现行台词补音频。只有人工版的台词也会补普通版，已有普通版则沿用。它分别报告人工版、缺普通版、缺所有音频和文本或 tone 更新；运行 `--dry-run` 可以预览。
+6. 导入音频后运行 **Sync Generation Status**，按 ID 记录路径并锁定。**Validate All Scripts** 在锁定文本或 tone 改动时报告 `text changed after audio generated: <id>`，保留原锁定记录。
+7. **Archive Retired Lines** 跳过带人工音频的行；Unity 拦截移动、重命名或删除这些音频及其所在目录。普通归档候选经确认后移入 `lines_archive.csv` 和 `StoryAudio/_Archive/<日期>/`。
 
-播放时：lines.csv 的 `audio` 列非空时优先用该 Resources 路径；否则 `Resources.Load<AudioClip>("StoryAudio/" + id)`。
+播放先查台词 ID 对应的 `@` 音频，再检查显式配音或普通音频。目录索引在导出和同步时刷新。
 找不到就只放字幕与表情（不报错）。有语音时 NpcLinePlayer 同时驱动口型。
 
 ---
@@ -476,7 +471,7 @@ D3-01 将正式自由模式改为 3 游戏分钟/真实秒；22:00 至次日 08:
   重复任务 id、未定义黑板键（警告）、只读键写入（警告）、未知活动 / 路线、**CSV 不是 UTF-8（错误：用 VS Code 或 Google Sheets 导出 UTF-8）**、
   语音（见第 8 节）。消息格式 `文件:行 说明`。
 - **Export Inline Lines To CSV**（P3a）：见 2.1。
-- **Export TTS Script**（P3a；P1-a 补丁起每次清空导出目录并全量导出）：见第 8 节。
+- **Export TTS Script**、**Sync Generation Status**、**Archive Retired Lines** 见第 8 节。
 - **Integration Check**（P3a）：汇总所有脚本、日程、路线引用的 NPCPoint、StoryZones / exit_* 区域、需要队友 Raise 的信号
   （wait_signal / on= / rewards.csv + 状态模型监听的信号）、NPC 会发出的信号（emit / unlock / hint / env:flicker …），
   对照**当前已加载的所有场景**标出缺失的点位和区域，检查玩家（Camera.main 的 CharacterController 所在物体）是否有 Player 标签，
@@ -646,7 +641,7 @@ NpcDirector 右键菜单：Start Task、Skip Step、Restart Task、Next Story Ta
 - 头顶标签字体用 KuriSubtitle 的中文占位字体（Windows 有；Quest 需在 ActivityLabel.font 指定字体资产）。
 - P3a：wait_hour 永远向前算（已过的时刻要等到第二天）。F6 ×10 在冻结任务期间会被压回（并警告一次）。
 - P3a：F10 热重载只在 Editor 可用；重建日程会清掉「正在插入的睡觉 / 吃饭」状态（按当前状态重新判断）。
-- P3a：Export TTS Script 更新 manifest 后，「需要重新生成」的警告就消失——请先生成语音再导出下一批。
+- 配音锁定后请用 Validate All Scripts 检查文本和 tone 的变更。
 - P3a：草稿台词（无 id）不导出、不配音。
 - P3b：lesson 每个只有一个 expect 和一个 demo，不能写 if；多段提示用同一句台词（没有逐次不同的提示）；stay_near 只支持 player。
 - P3b：fail_soft 的「她帮忙做完」只是再演示一遍动作和台词，不会替玩家 emit watered:* / fed:*（农田 / 动物状态由队友的系统决定）。
@@ -698,10 +693,10 @@ Director 每收到一个信号（在分发给各层之前）写黑板：
 ### 16.3 台词语气 tone 与 Fish Audio S2 导出
 
 - `say L_x "[sad]Please… don't go." tone="softly, holding back tears"`；`line`、lesson 的 `intro` / `praise` / `fail_soft` 也可以写 `tone=`。tone 只能跟在**本处定义文本**的台词后面（引用 lines.csv 的 `say L_x tone=…` 是错误），不能为空，不能含 `[` `]`。
-- lines.csv 新增可选列 `tone`（旧表没有这一列也能读）。同一 id 的内联文本与 CSV 相同但 tone 不同 → 警告，以先定义的那一行为准。
+- lines.csv 的 `tone` 列可选。已标记为脚本副本的行跟随内联 tone，独立定义的重复 ID 在 tone 不一致时会提示。
 - **Export Inline Lines To CSV** 带出 tone；表头没有 tone 列时自动在表头末尾加上。
-- **Export TTS Script**：有 tone 的台词导出为 Fish Audio S2 格式 `[tone] 去掉标签的文本`（先去掉 `[joy][wave]` 等内部标签，所以不会冲突），此时不再加 StoryAudioConfig 的 S1 情绪前缀；没有 tone 的行为不变。tts_export.csv 的列不变（提示写在 text 列里）。
-- manifest 哈希包含 tone：改 tone 也会提示"需要重新生成"；tone 为空时哈希与旧版完全相同。
+- **Export TTS Script**：有 tone 的台词导出为 Fish Audio S2 格式 `id|[tone] 去掉标签的文本`；没有 tone 时使用 StoryAudioConfig 的 S1 情绪前缀。
+- 清单的文本哈希包含 tone，锁定后改动会触发校验错误。
 - Validate All Scripts：lines.csv 的 tone 含方括号 → 警告。
 
 ### 16.4 领路 lead
@@ -741,6 +736,7 @@ think L_d2_mirror nowait
 - SubtitleStyle 默认说话人表和 Style_En / Style_Zh 新增 `player_voice`（同色）。
 - Finale 适配：`PlayerVoiceSubtitle.Instance.Configure(style, fonts, color)` + `ConfigureLayout(innerVoiceDistance, innerVoiceHeightOffset, forceEnglish: true)` + `Speak(line, view, distance)` 与 EntryGate 现有的心声参数一一对应；EntryGate 暂未改用（行为不变）。
 - 身体通过可选接口 `IInnerVoice`（NpcActor 已实现）；没有时只打日志。
+- **Q3 观星字幕**：玩家被 `stargaze` 锚点固定时（`PlayerAnchorController.ActiveName`），她每句开始时 `NpcSubtitleAnchor` 把她自己的字幕画布放到天空：玩家头部朝向抬高 `skyPitch`（默认 50°，0–80）、距眼 `skyDistance` 1.4 m、再上移 `skyLift` 0.1 m，整句世界固定；心声在屏时多上移 `skyStagger` 0.3 m 错开。用的是她原来的画布，所以颜色 / 字体 / 大小 / 逐字弹出完全相同（`kuri` #FFA83D、Style_En fontSize 40、白→桃渐变、紫描边、画布 0.0015）；字母按样式自带的短距离下落（不落到地面）。声音 / 口型 / 表情仍在她身上。锚点没摆 / 被跳过 / 释放后自动回到胸前。剧本覆盖：`subtitle npc|sky|auto`（ISubtitleSpotActor，参数错误由 StoryValidator 报错）。心声本身样式不变。
 
 ### 16.7 早安 / 晚安 / 睡前犯困（reactions.story）
 
@@ -810,6 +806,7 @@ think L_d2_mirror nowait
 
 - 菜单 **FarmSide → Tools → Build → NPC → Add Poses To Locomotion Animator**（幂等、一步 Undo；Build Locomotion Animator 也会调用）：在 `Animations/` 按名字找 Sitting Idle / Laying Idle / Stabbing / Crying，按 Walk 管线改成 Humanoid（旋转、高度、XZ 都烘焙），加状态 Sit / Lie / Stab / Crying 和 Trigger `Sit` `Lie` `Stab` `Cry` `Stand`：Any State --Trigger--> 状态；Sit / Lie / Crying --Stand--> Idle；Stab 播完回 Idle。
 - `pose sit at=dining_table`：走到点位 → `NPCMotor.SetPoseLock(true)`（不走、不转、不吃根运动）→ 0.5 s 滑到点位位置、朝向 = 蓝轴 + `sitYawOffset` / `lieYawOffset`（NpcActor 上可调，另有 `sitOffset` / `lieOffset`）→ 触发 Sit / Lie → 等 `poseEnterSeconds`。`pose stand`：触发 Stand → 等 `poseExitSeconds` → 滑回坐下前的站立点 → 解锁（重新贴到 NavMesh）。
+- **N2 座位**：点位 id 出现在已摆好的 `SeatPoint.storyPointIds` 里时改走 `NpcSeatController`（不再先走到点位）：走到 approach → 背对座位 → 锁 motor → `StandToSit` + `Animator.MatchTarget` 到 seat（seat = 脚底高度的根位置，蓝轴 = 坐姿朝向 / 躺下后**脚**的方向）→ Sit 循环；起身 `SitToStand` 回 approach 再贴 NavMesh。躺 = `LieDown`（Standing Up 状态 speed −1）再融到 Lie 循环，起身 `LieUp`。椅子按名字找（`Chair_Kuri` / `Chair_Player`），没有就直接坐。追逐开始 / 瞬移 / 离场 = 立即起身。走向座位途中来了别的移动指令 = 取消入座。`PoseStep` 的超时在有座位时为 45 s；**Q3**：`pose stand` 超时 20 s，到时直接瞬间站起（`IForceStandActor`），下一步再走。seat 点离她站的 NavMesh 地面高差 > 0.5 m 时按地面高度躺 / 坐（警告一次）。开发构建日志 `[Pose]` / `[Seat]` 逐步说明走了哪条分支，以及是谁让她站起来的。菜单 `Create Seat Points`；新动画状态由 `Add Poses To Locomotion Animator` 补。（R2：椅子现路径 `Kitchen/Chair_Kuri`、`Kitchen/Chair_Player`，沙发 `LivingRoom/Furniture/Sofa_Fireplace`，挂钟 `LivingRoom/WallClock`，活板门 `Cellar/CellarHatch`；座位坐标见 StoryPoints.md「Yunfan R2 回传坐标」。）
 - 姿态中任何移动指令（goto / approach / lead / 跟随）先自动站起再走；`warp` / 读档瞬移直接结束姿态。到不了点位（15 s）就原地坐下并警告。身体快照记录姿态：被反应打断后恢复，只有她还在点位 1 m 内才重新坐下。
 - `anim stab` / `anim cry` 只接好 Animator（P3 用）。旧脚本的 `anim sit/lie/stand` 等同 `pose`。
 
@@ -845,6 +842,8 @@ NpcDirector 的 `wristWatch`（默认开）生成。挂在左手控制器上（�
 - 她进入范围 → 门朝**离她远的一侧**打开（比较两个方向开门后门扇中心离她的距离）；她离开范围 + 0.4 m 满 `closeDelay` 后关上，**只关自己打开的门**。玩家抓着门（门上任何 `XRBaseInteractable.isSelected`）时不动画，玩家动过的门以后也不会被自动关。门扇有非运动学刚体时，动画期间临时设为 kinematic。
 - **追逐模式**：`NPCDoorSensor.ChaseMode = true`（追逐逻辑设置）→ 门先等 `ChaseOpenDelay`（0.8 s）再开；`NPCDoorSensor.ShouldWait(位置, 方向, out door)` 在门前（范围 + 0.3 m 内、朝门走）且门还没开到 60% 时为 true。`NPCMotor` 每帧读它（`WaitingAtDoor`），为 true 时停下脚步，所以 goto / lead / approach 都会在门前停顿。事件 `NPCDoorSensor.Opening(door, npc)` 可用来放开门音效。
 - 门扇不能用 NavMeshObstacle 挖掉门洞的 NavMesh。给 Yunfan 的配置步骤见 TODO_Shicheng.md。
+- **她过门（N1，普通模式，`Scripts/NPC/NpcDoorGate.cs` + `NpcDoorOpener.cs`，不改 _Shared）**：路径经过门（0.8 m 内、在她前方）且路径剩余距离 ≤ D_open（`max(tuning.doorPreOpenDistance 2 m, 速度×(开门时间+0.1)+0.5)`）时，`NpcDoorOpener` 把该门 `NPCDoorSensor.range` 临时抬到 D_open（公开字段），传感器自己开门，她**不刹车**；门到身后或路径变了就还原 range。起步闸门：要出发时路径上第一扇门（≤ `doorStartGateDistance` 2.5 m）还没开始开，站着等，最多 `doorStartGateSeconds` 1 s，超时照走。旧的"门前刹停—停顿—等门—nudge / 超时"只作兜底，用于锁着的门（门扇刚体为 kinematic 且关着）和玩家抓着的门；追逐模式仍是 `ShouldWait`。开发构建每个事件一行 `[NpcDoorGate] 门名: …`。
+- **瞬移统一入口（N1）**：所有 NPC 瞬移走 `NpcTeleport.Warp(pos, rot, WarpReason)`。白名单 Day1Morning、Day2Morning、EndingB、BeforeFinalRoom、DeathReset、OldDoorFlash、FinaleReset；另有四个机械原因 SaveLoad、Onstage、AppearBehind、Rebind 不报错。其他原因开发构建 LogError 但照常执行。NPCMotor 在开发构建里会对"一帧位移 > 1 m 且没走 NpcTeleport"打 warning，NavMesh 吸附把一步推得比步长多 0.4 m 以上时拒绝（防穿墙闪现）。
 
 ### 17.7 兼容性
 
@@ -952,6 +951,7 @@ set d1.afternoon_done true
 
 - 都是 `interrupt=story`（和 `react_bed_refused` 一样：Day 1–2 一直有剧情任务在跑）；心声只占她的身体 0.3–1.5 s。
 - D2-06 起（`d2.fireside_done`）不再触发：深夜调查要进书房。自由模式（Day 3+、Farm Life）不触发。
+- **Q2 物理禁入**（`StudyEntryBlocker` + `StudyGate`）：Day 1 全天、Day 2 拿到书房钥匙之前（`seen.item_pickup.study_key`，或保险箱已开 `seen.task_done.safe_opened`），玩家身体进不了书房：①门洞处运行时实心盒子（宽 = 门宽 + 0.4、高 2.2、厚 0.3，忽略她所有碰撞体，不进 NavMesh）；②传送：所有 XRI 传送交互物挂了选择过滤器，落点在 `study` 区域内就判无效（无提示）；③头进了 `study` 区域 = 0.3 s 淡黑，把 rig 移到门外 1.0 m，再淡入（不加新台词，沿用上面的反应；所以硬闯只剩探身这一种，来不及走完 `study_walk_out`）；④门板 / 暗门本来就是 kinematic + 抓取关闭，直到 Yunfan 的 KeyLock / Reveal 放开。Day 3 起不启用。`sleep.allowed` 只管床（SleepController），与书房无关；`d2.study_blocked`（壁炉谈话）只剩「走近门时出心声」的作用。调试：Editor 菜单 `FarmSide/Tools/Debug/Unlock Study`（EditorPrefs，打包无效）。
 - Day 1–2 状态系统把 detection 每帧归零（Story 阶段），硬闯的 +10 只出现在调试面板的 recent rewards 里。
 
 ### 19.6 调试面板

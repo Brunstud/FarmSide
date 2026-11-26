@@ -13,7 +13,7 @@ namespace FarmSide.Story.Tests
         static SignalCatalog ShippedCatalog() => SignalCatalog.Scan(new[]
         {
             new KeyValuePair<string, string>("day1.story", File.ReadAllText(Path.Combine(DataFolder, "Scripts/day1.story"))),
-            new KeyValuePair<string, string>("reactions.story", File.ReadAllText(Path.Combine(DataFolder, "reactions.story"))),
+            new KeyValuePair<string, string>("reactions.story", File.ReadAllText(Path.Combine(DataFolder, "Scripts/reactions.story"))),
         });
 
         // ------------------------------------------------------------------ catalog
@@ -262,7 +262,7 @@ namespace FarmSide.Story.Tests
             var board = new Blackboard();
             var lib = new StoryLibrary();
             lib.AddScript("day1.story", File.ReadAllText(Path.Combine(DataFolder, "Scripts/day1.story")));
-            lib.AddScript("reactions.story", File.ReadAllText(Path.Combine(DataFolder, "reactions.story")));
+            lib.AddScript("reactions.story", File.ReadAllText(Path.Combine(DataFolder, "Scripts/reactions.story")));
             lib.LoadLines(File.ReadAllText(Path.Combine(DataFolder, "lines.csv")), "lines.csv");
             lib.ApplyDefaults(board);
             var d = new Director(lib, board, actor) { AutoRunStory = true };

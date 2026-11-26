@@ -54,9 +54,20 @@ namespace FarmSide.Menu
         [Range(1.2f, 4f)] public float endingBRadius = 2.4f;
         [Tooltip("Seconds of black with the heartbeat before the title card.")]
         [Min(0f)] public float endingBBlackSeconds = 4f;
-        [Tooltip("Title card: fade in + hold + fade out, seconds.")]
+        [Tooltip("Title card: fade in + hold + fade out, seconds. With the song: the hold after the title has faded in.")]
         [Min(1f)] public float endingBTitleSeconds = 6f;
         [Tooltip("Closing card hold before the final 2 s fade to black.")]
         [Min(0f)] public float endingBClosingHold = 4f;
+
+        // S2: the Ending B song. Empty song = Ending B without it, with the old timing (black endingBBlackSeconds, then the title).
+        public const string EndingBSongLock = "ending_b_song";
+        [Header("Ending B · song")]
+        [Tooltip("P1: played once from the teleport back (before the welcome lines) to its end, through the sealing, credits, cellar, home and Farm Life. Empty = no song, old timing.")]
+        public AudioClip endingBSong;
+        [Tooltip("Sample of the first sung syllable; the title appears there (the black cut is kept at least 1 s before it). 0 = not marked (old timing). Set it with FarmSide/Tools/Debug/Song Cue Marker.")]
+        [Min(0)] public int firstVocalSample;
+        [Tooltip("Title fade-in at the first vocal, seconds (only with the song).")]
+        [Min(0.02f)] public float titleFadeIn = 0.3f;
+        [Range(0f, 1f)] public float endingBSongVolume = 0.5f;
     }
 }

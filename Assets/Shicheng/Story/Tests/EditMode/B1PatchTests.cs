@@ -259,7 +259,7 @@ namespace FarmSide.Story.Tests
         {
             var lib = new StoryLibrary();
             lib.AddScript("day1.story", File.ReadAllText(Path.Combine(DataFolder, "Scripts/day1.story")));
-            lib.AddScript("reactions.story", File.ReadAllText(Path.Combine(DataFolder, "reactions.story")));
+            lib.AddScript("reactions.story", File.ReadAllText(Path.Combine(DataFolder, "Scripts/reactions.story")));
             lib.LoadLines(File.ReadAllText(Path.Combine(DataFolder, "lines.csv")), "lines.csv");
             return lib;
         }
@@ -327,7 +327,7 @@ namespace FarmSide.Story.Tests
             var issues = StoryValidator.Validate(lib, new[]
             {
                 "bedroom_door", "bed_side", "living_room", "fireplace", "farmhouse_door", "sheep_pen", "sheep_fence", "farm_junction", "farm_field", "stargaze_return",
-                "kitchen_stove", "dining_table", "house_back", "house_rear_right", "house_rear_left", "stargazing_kuri", "cemetery", "study_room",
+                "kitchen_stove", "dining_table", "house_rear_right", "house_rear_left", "stargazing_kuri", "cemetery", "study_room",
                 "task_board_kuri",   // R2-P1: D1-03 task list (goto ... optional)
             });
             var errors = issues.Where(i => i.IsError).Select(i => i.ToString()).ToList();
@@ -360,7 +360,7 @@ namespace FarmSide.Story.Tests
             Assert.IsTrue(death.FacePlayer);
             Assert.IsFalse(death.OnlyUnseen);
 
-            string reactions = File.ReadAllText(Path.Combine(DataFolder, "reactions.story"));
+            string reactions = File.ReadAllText(Path.Combine(DataFolder, "Scripts/reactions.story"));
             foreach (var line in reactions.Split('\n').Where(l => l.TrimStart().StartsWith("task react_good_")))
                 StringAssert.DoesNotContain("day >= 3", line);
         }

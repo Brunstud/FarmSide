@@ -1,0 +1,23 @@
+# 3_Reaction
+# Lines: 19
+# Scene: 庄园 · 触发式反应
+# 玩家靠近、送礼、开门等触发条件下的回应。
+L_r_idle_warm|[warm, cheerful] Spacing out? I've got fresh-baked cookies. Want one?
+L_r_forbid_gentle|[gentle, worried] You can't go over there… the cellar's dangerous. Come back, okay?
+L_r_forbid_again|[soft, firm, a little hurt] I told you. You can't go in there.
+L_r_forbid_cold|[flat, controlled] …What are you doing in there. Come out.
+L_r_noise|[startled, alert] What was that sound?
+L_r_longing|[shy, soft] It's nothing… I just wanted to see what you were up to.
+L_r_gift|[delighted] For me? Thank you!
+L_r_gift_close|[shy, touched] You always remember what I like… I'll keep it safe.
+L_r_caught|[cold, sharp] …What are you doing here?
+L_r_door|[uneasy, probing] Why is the door open… did you touch it?
+L_r_exit|[soft, worried] Don't go too far, okay? It gets dark out there fast.
+L_seek_call|[calling out from a distance, warm, light] Hello~? Over here!
+L_r_morning_after|[warm, perfectly calm] Good morning, Sunshine.
+L_r_morning|[bright, cheerful] Good morning, Sunshine!
+L_r_goodnight|[soft, sleepy, fond] Good night, Sunshine. Don't stay up too late.
+L_d1_light_thanks|[light, grateful] Thanks!
+L_d1_mirror_found|[real sudden excitement, quick joyful breath] My mirror! You found it! Oh, thank you!
+L_d1_mirror_place|[sweet, asking a small favour] Could you put it on the fireplace for now? We'll find it a proper home later.
+L_d3_busy_1|[busy yet happy to see the player, simple and direct] Just a moment, Sunshine. I'm almost done here.

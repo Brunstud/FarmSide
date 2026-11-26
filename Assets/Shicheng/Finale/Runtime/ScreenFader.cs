@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -19,6 +20,28 @@ namespace FarmSide.Finale
         /// <summary>0 = clear, 1 = fully covered.</summary>
         public float Alpha { get; private set; }
         public bool IsFading { get; private set; }
+
+        // O1: every fade to black in the project is one of these, so "the view is fully covered" is asked here.
+        static readonly List<ScreenFader> faders = new List<ScreenFader>();
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetFaders() => faders.Clear();
+
+        void OnEnable() => faders.Add(this);
+        void OnDisable() => faders.Remove(this);
+
+        /// <summary>O1: the opaque cover is in front of the camera the player looks through.</summary>
+        public bool IsCovering => Alpha >= 0.999f && quad != null && quad.activeInHierarchy && attachedTo != null && attachedTo == FinalePlayer.Camera;
+
+        /// <summary>O1: some fader covers the whole view right now (sleep, menu, anchor and ending transitions).</summary>
+        public static bool AnyCovering
+        {
+            get
+            {
+                foreach (var f in faders) if (f != null && f.IsCovering) return true;
+                return false;
+            }
+        }
 
         /// <summary>The quad's normal render queue (the last thing drawn).</summary>
         public const int CoverQueue = 5000;

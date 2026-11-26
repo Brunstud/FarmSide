@@ -12,17 +12,30 @@ namespace FarmSide.Story.Runtime
     ///     and in Menu / Sandbox / Farm Life sessions (director phase is not Free).
     /// The stop signals are also handled directly so the fade-out never waits for the coordinator's next tick.
     /// The clip lives in NpcStatsConfig.alarmClip (Audio/alarm is not under Resources); volume = NpcStatsConfig.alarmVolume.
+    /// V1.0 hand-over to the chase music: the alarm is heard alone for <see cref="soloSeconds"/>, then fades to <see cref="tailLevel"/> (0 =
+    /// silence) over <see cref="fadeAwaySeconds"/> while StoryBgmController's chase1 cue (started by alarm:loop_on, delayed by its startDelay)
+    /// fades Chase Pulse in. The envelope restarts only when the alarm state starts again, never on a Chase 1 death / retry, so a retry never
+    /// stacks a new alarm. Raises alarm:loop_on / alarm:loop_off on every change of the state above (the music cue follows the state, also after a load).
     /// </summary>
     public sealed class AlarmPlayer : MonoBehaviour
     {
         public NpcDirector director;
         [Tooltip("Seconds to fade in / out.")]
         [Min(0.05f)] public float fadeSeconds = 0.6f;
+        [Header("Hand-over to the chase music (V1.0)")]
+        [Tooltip("Seconds the alarm is heard alone at full volume after it starts.")]
+        [Min(0f)] public float soloSeconds = 1.2f;
+        [Tooltip("Seconds the alarm then takes to fade down to the tail level (the chase music fades in meanwhile).")]
+        [Min(0f)] public float fadeAwaySeconds = 4.5f;
+        [Tooltip("Level the alarm settles at after the fade (0 = silent until the state ends).")]
+        [Range(0f, 1f)] public float tailLevel = 0f;
+        /// <summary>Alarm state started / ended (StoryBgmController cue chase1).</summary>
+        public const string SignalLoopOn = "alarm:loop_on", SignalLoopOff = "alarm:loop_off";
         [Tooltip("Overrides NpcStatsConfig.alarmClip when set.")]
         public AudioClip clipOverride;
 
         AudioSource source;
-        float level;
+        float level, wantedSince;
         bool suppressed, wantedLast, warnedNoClip;
 
         public static AlarmPlayer Attach(NpcDirector director)
@@ -80,6 +93,8 @@ namespace FarmSide.Story.Runtime
             {
                 wantedLast = wanted;
                 Debug.Log(wanted ? "[D3] alarm: loop starts." : "[D3] alarm: loop stops.", this);
+                if (wanted) wantedSince = Time.unscaledTime;   // V1.0: the envelope starts over only with a new alarm state
+                StorySignalLog.RaiseSystem(wanted ? SignalLoopOn : SignalLoopOff);
             }
 
             if (wanted && source == null) source = BuildSource();
@@ -99,16 +114,19 @@ namespace FarmSide.Story.Runtime
             float target = wanted ? 1f : 0f;
             if (!Mathf.Approximately(level, target)) level = Mathf.MoveTowards(level, target, Time.unscaledDeltaTime / Mathf.Max(0.05f, fadeSeconds));
 
-            if (wanted)
+            // V1.0: solo -> fade away -> silence while the state lasts; the source is stopped (never restarted) once it is silent
+            float envelope = wanted ? AlarmEnvelope.Level(Time.unscaledTime - wantedSince, soloSeconds, fadeAwaySeconds, tailLevel) : 1f;
+            bool audible = wanted && envelope > 0.001f;
+            if (audible)
             {
                 if (source.clip != clip) source.clip = clip;
                 if (!source.isPlaying) source.Play();
                 RouteMixer();
             }
-            else if (level <= 0f && source.isPlaying) source.Stop();
+            else if ((level <= 0f || wanted) && source.isPlaying) source.Stop();
 
             float volume = director != null && director.config != null ? director.config.alarmVolume : 0.35f;
-            source.volume = level * volume;
+            source.volume = level * envelope * volume;
         }
 
         AudioClip ResolveClip()

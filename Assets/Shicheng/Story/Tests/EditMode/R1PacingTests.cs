@@ -364,7 +364,7 @@ namespace FarmSide.Story.Tests
         static StoryLibrary LoadShipped()
         {
             var lib = new StoryLibrary();
-            lib.AddScript("reactions.story", Read("reactions.story"));
+            lib.AddScript("reactions.story", Read("Scripts/reactions.story"));
             lib.AddScript("day1.story", Read("Scripts/day1.story"));
             lib.AddScript("day2.story", Read("Scripts/day2.story"));
             lib.LoadLines(Read("lines.csv"), "lines.csv");
@@ -480,7 +480,7 @@ namespace FarmSide.Story.Tests
         static StoryLibrary LoadShipped()
         {
             var lib = new StoryLibrary();
-            lib.AddScript("reactions.story", Read("reactions.story"));
+            lib.AddScript("reactions.story", Read("Scripts/reactions.story"));
             lib.AddScript("day1.story", Read("Scripts/day1.story"));
             lib.AddScript("day2.story", Read("Scripts/day2.story"));
             lib.LoadLines(Read("lines.csv"), "lines.csv");
@@ -494,7 +494,7 @@ namespace FarmSide.Story.Tests
         {
             var lib = LoadShipped();
             var d1 = Single<FreeTimeStep>(lib, "d1_afternoon");
-            Assert.AreEqual((14.5f, 17.5f, "sheep_fence", "tend_sheep"), (d1.From, d1.To, d1.At, d1.Activity));
+            Assert.AreEqual((14.5f, 17.5f, "sheep_pen", "tend_sheep"), (d1.From, d1.To, d1.At, d1.Activity));
             var am = Single<FreeTimeStep>(lib, "d2_morning");
             Assert.AreEqual((8.5f, 10.5f, "sheep_pen", "feed"), (am.From, am.To, am.At, am.Activity));
             var pm = Single<FreeTimeStep>(lib, "d2_afternoon");
@@ -561,12 +561,13 @@ namespace FarmSide.Story.Tests
             StringAssert.Contains("seen.served.dish", lunch);
             foreach (var old in new[] { "pot_added", "stirred", "served.plate", "stove_on" })
                 StringAssert.DoesNotContain(old, lunch);
-            Assert.IsFalse(lib.Find("d2_lunch").Steps.OfType<WaitSignalStep>().Any(), "no wait_signal stove_on");
+            // S6: the only wait_signal left is the VR anchor answer (anchor:ready:lunch)
+            Assert.IsFalse(lib.Find("d2_lunch").Steps.OfType<WaitSignalStep>().Any(w => !w.Pattern.StartsWith("anchor:ready:")), "no wait_signal stove_on");
             Assert.IsTrue(lib.Find("d2_lunch").Steps.OfType<ClockStep>().Any(c => c.Mode == ClockStep.Kind.Jump && c.Hour == 12f), "D3-A: lunch ends at 12:00");
 
             var fire = lib.Find("d2_fireside").Steps.OfType<IfStep>().Select(i => i.Condition.ToString()).ToList();
-            CollectionAssert.Contains(fire, "seen.task_done.harvest");
-            Assert.IsFalse(fire.Any(c => c.Contains("harvested")));
+            // S5 (V0.2): the fireside no longer lists the chores of the two days.
+            Assert.IsFalse(fire.Any(c => c.Contains("harvest")));
         }
 
         // ------------------------------------------------------------------ through the director

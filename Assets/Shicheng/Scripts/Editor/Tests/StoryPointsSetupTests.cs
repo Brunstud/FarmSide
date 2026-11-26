@@ -35,13 +35,16 @@ namespace FarmSide.Story.Tests
         public void PointListsAreConsistentInCode()
         {
             var ids = StoryPointsSetup.Points.Select(point => point.Id).ToArray();
-            Assert.AreEqual(29, ids.Length);   // R2-P1: + stargaze_return
+            Assert.AreEqual(29, ids.Length);   // R2-P1: + stargaze_return; O2: + grave_sora_focus; P3: - house_back
             CollectionAssert.Contains(ids, "stargaze_return");
+            CollectionAssert.Contains(ids, StoryPointsSetup.GraveFocusId);
             CollectionAssert.AllItemsAreUnique(ids);
             var retired = StoryPointsSetup.DeprecatedIds.ToArray();
             CollectionAssert.AllItemsAreUnique(retired);
             CollectionAssert.IsEmpty(ids.Intersect(retired), "an ID cannot be both listed and retired");
             CollectionAssert.IsEmpty(ids.Intersect(StoryPointsSetup.MergedSpawnIds));
+            CollectionAssert.IsEmpty(ids.Intersect(StoryPointsSetup.RemovedPointIds), "a removed point cannot still be listed");
+            CollectionAssert.Contains(StoryPointsSetup.RemovedPointIds, "house_back");
         }
 
         [Test]

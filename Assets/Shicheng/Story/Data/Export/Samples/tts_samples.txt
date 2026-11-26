@@ -1,0 +1,9 @@
+L_d1_graves_today|[a sincere soft smile, a tiny shy hesitation before the name, said naturally, not ceremonially] I'm glad you're here… Sunshine.
+L_d1_stars_here|[builds warmth, closes in to an almost private voice for with you and me, not triumphal] And tonight, it reaches this little farm. Right here, with you and me.
+L_d1_stars_glad|[intimate, not loud; smile on together, the name warm at the end] I'm glad we saw it together, Sunshine.
+L_d2_lunch_two|[a tiny unplanned admission, soft trailing edge, no crying] I haven't had lunch like this with someone in a long time.
+L_d2_talk_didnt|[a whisper of happy realization, a tiny breath afterward] Today, I didn't have to.
+L_d2_talk_hill_night|[habitual affection, not a revelation] I still go up there to say goodnight.
+L_d3_base_core|[out of breath, voice trembling but trying to speak clearly, not theatrical crying] Please… it's dangerous out there. Don't go.
+L_endb_house_2|[quietly happy, subtle stress on every day] It's nice knowing we'll have mornings like this every day.
+M07|[pleasant reminiscence] These were the first people to visit our farm. [suddenly quiet, matter-of-fact] I caught every single one of them.

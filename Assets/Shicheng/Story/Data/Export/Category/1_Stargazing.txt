@@ -1,0 +1,24 @@
+# 1_Stargazing
+# Lines: 20
+# Scene: Day 1 · 观星坡
+# 去观星坡路上的闲聊、看星星和告别。
+L_d1_stars_come|[soft, inviting] There's room right here next to me~
+L_d1_stars_look|[soft, inviting, hushed] Look up… the sky's lovely tonight~
+L_d1_stars_follow|[hushed, excited] One more place. It's my favourite.
+L_d1_stars_lie|[soft, inviting, a little shy] Lie down with me?
+L_d1_stars_names|[playful half whisper, a smile on Biscuit and Crumb] See that bright one? I call it Biscuit. And the little one? Crumb.
+L_d1_stars_glad|[intimate, not loud; smile on together, the name warm at the end] I'm glad we saw it together, Sunshine.
+L_d1_stars_home|[soft, content] Let's go home.
+L_d1_talk_stars_night|[contained excitement, a small secret to share] There's a little spot behind the house where the stars look especially bright.
+L_d1_talk_stars_step|[gentle, caring, an easy reminder, unhurried] Mind the roots here. The path's a bit uneven in the dark.
+L_d1_talk_stars_breeze|[relaxed, quietly content, enjoying the night air] Feel that breeze? It always smells like hay out here at night.
+L_d1_talk_stars_memory|[fond, soft, a faint smile, wistful but light] I fell asleep out here once. My family carried me home.
+L_d1_talk_stars_hope|[hopeful anticipation, soft excitement] I hope the sky's clear tonight. It's the best part of the farm.
+L_d1_talk_stars_thanks|[sincere, warm, a little shy] Thank you for listening to me back there, Sunshine.
+L_d1_stars_terrible|[very small embarrassed giggle, quickly moving on] Hehe. I know. They're terrible names.
+L_d1_stars_light|[a quiet discovery she wants to share, gently curious, not teacherly] Did you know their light has been traveling for a long, long time?
+L_d1_stars_years|[slow enough to convey scale, a small pause before hundreds, low falling cadence] Some of it took years to reach us. Some of it… hundreds.
+L_d1_stars_past|[wonder, not melancholy; let past land softly] So when we look up, we're seeing little pieces of the past.
+L_d1_stars_distance|[hushed, nearly breathless, still intelligible] All that light… crossing such a long distance.
+L_d1_stars_here|[builds warmth, closes in to an almost private voice for with you and me, not triumphal] And tonight, it reaches this little farm. Right here, with you and me.
+L_d1_stars_wonderful|[after a long instrumental breath, quietly delighted, almost asking herself] Isn't that… kind of wonderful?

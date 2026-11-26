@@ -8,7 +8,7 @@ namespace FarmSide.Story.Runtime
 {
     /// <summary>
     /// D3-D (D-17 / D-18 / D-19): her active social behaviour in the Day 3+ free mode. The rules and numbers are in
-    /// Core/SocialLogic.cs (NpcStatsConfig &gt; settings &gt; social); the three body tasks and the lines are in d3_social.story.
+    /// Core/SocialLogic.cs (NpcStatsConfig &gt; settings &gt; social); the three body tasks and the lines are in kuri_social.story.
     ///   find timer  (90-240 s by affection)  -> she walks to the player (d3_social_find), a chat line, maybe a commission
     ///   check timer (30-150 s by pressure P) -> she walks to ~5 m (d3_social_check), looks, a request / reminder line if the player
     ///                                           is doing something suspicious (forbidden zone / suspicious item / detection)
@@ -58,6 +58,18 @@ namespace FarmSide.Story.Runtime
         int handle;
         float stalkDistance, nextRetarget;
         string lastBusy = "-";
+        string routineBefore = "";
+        string lastChat;
+        readonly Dictionary<string, double> saidAt = new Dictionary<string, double>();
+
+        // V03-R: chat variety (real seconds). Any chat line is not said again within ChatRepeatSeconds while another is left;
+        // the situational lines (sheep / fireside memory / boundary) are rarer still.
+        const double ChatRepeatSeconds = 300.0;
+        const double SpiceRepeatSeconds = 900.0;
+        public const string LineSheep = "L_d3_chat_sheep";
+        public const string LineFire = "L_d3_chat_fire";
+        public const string LineBoundary = "L_d3_boundary_1";
+        public const string FiresideKey = "d2.fireside_done";
 
         SocialSettings S => director.Settings != null ? director.Settings.social : null;
         NpcActor Actor => director.actor;
@@ -88,17 +100,29 @@ namespace FarmSide.Story.Runtime
         bool Ready => director != null && director.isActiveAndEnabled && director.Core != null && director.State != null &&
                       director.Board != null && director.actor != null && director.Settings != null && director.Library != null;
 
-        /// <summary>The formal story from Day 3 (Free), or a Sandbox / Farm Life session with the panel switch On. Not after ending B / the Finale.</summary>
+        /// <summary>V03-R: script key set by ending_b_house when the morning lines are done (the Ending B Farm Life starts).</summary>
+        public const string EndingBDoneKey = "endb.done";
+
+        /// <summary>
+        /// The formal story from Day 3 (Free), a Sandbox / Farm Life session with the panel switch On, or (V03-R) the Ending B
+        /// Farm Life once its morning scene is over (endb.done): the same social life as Day 3 — chat, finds, the task board
+        /// and commissions — without stalking and without the reminder / request lines. Not during the Finale (Released).
+        /// MainLineLogic.Blocked is true in Ending B (no tea, alarm, Chase 1 or old-door plea there); that must not switch her social life off.
+        /// </summary>
         public bool Active
         {
             get
             {
                 if (!Ready) return false;
-                if (director.MainLine != null && director.MainLine.Logic.Blocked) return false;
                 var phase = director.Phase;
+                if (phase == StatPhase.EndingB) return director.Board.GetBool(EndingBDoneKey);
+                if (director.MainLine != null && director.MainLine.Logic.Blocked) return false;
                 return phase == StatPhase.Free || (phase == StatPhase.Settled && SandboxOn);
             }
         }
+
+        /// <summary>V03-R: the Ending B Farm Life (shares the Day 3 routine and social code, minus the dangerous parts).</summary>
+        bool EndingBLife => director != null && director.Phase == StatPhase.EndingB;
 
         bool HerAsleep() => Actor.CurrentActivity == "sleep" || Actor.Pose == NpcPose.Lie;
 
@@ -172,7 +196,7 @@ namespace FarmSide.Story.Runtime
         {
             Timers.ScheduleFind(S, director.State.Get(NpcStat.Affection), Rand());
             float control = director.State.Get(NpcStat.Control);
-            bool stalk = forceStalk || StalkRules.ShouldStalk(S, control, rng.NextDouble());
+            bool stalk = !EndingBLife && (forceStalk || StalkRules.ShouldStalk(S, control, rng.NextDouble()));   // never in the Ending B life
             StartSession(stalk ? Mode.Stalk : Mode.Find);
         }
 
@@ -187,10 +211,11 @@ namespace FarmSide.Story.Runtime
             string id = mode == Mode.Find ? FindTask : mode == Mode.Check ? CheckTask : HoldTask;
             if (director.Library.Find(id) == null)
             {
-                if (!warnedMissing) Debug.LogError($"[Social] task '{id}' is missing: register d3_social.story (FarmSide/Tools/Build/Story/Register Day 3 Scripts).", this);
+                if (!warnedMissing) Debug.LogError($"[Social] task '{id}' is missing: register kuri_social.story (FarmSide/Tools/Build/Story/Register Day 3 Scripts).", this);
                 warnedMissing = true;
                 return false;
             }
+            routineBefore = director.Board.GetString(NpcKeys.Activity, "");   // what she was doing (V03-R: a sheep remark only after the sheep)
             director.Core.InterruptRoutine();   // Debug-lite entry: stops the routine activity and cleans the body
             director.HoldRoutine(86400f);       // no routine task starts under the session; released in EndSession
             if (!director.Core.StartTaskById(id)) return false;
@@ -335,7 +360,7 @@ namespace FarmSide.Story.Runtime
             pendingReplies.Clear();
             if (coverPending) { list.Add((Pick("L_d3_cover_", 3), null)); coverPending = false; }
             bool close = director.State.Get(NpcStat.Affection) >= S.closeAffection;
-            list.Add((Pick(close ? "L_d3_chat_c_" : "L_d3_chat_f_", 6), null));
+            list.Add((PickChat(close), null));
 
             // a commission when there is room (never at Control 100 / during the tea / a chase)
             var st = director.State;
@@ -350,11 +375,52 @@ namespace FarmSide.Story.Runtime
             return list;
         }
 
+        bool Cooled(string id, double seconds) => !saidAt.TryGetValue(id, out double at) || RealNow - at >= seconds;
+
+        /// <summary>
+        /// V03-R: one chat line. Pool = every existing L_d3_chat_c_* / _f_* (close / familiar) plus the general "there you are"
+        /// line and the situational ones that only use signals / keys that already exist: the sheep remark (she was just with the
+        /// sheep: routine activity feed / tend_sheep), the fireside memory (d2.fireside_done, close only). Never the previous
+        /// line; no line twice within 5 min (15 min for the situational ones) while another is left.
+        /// </summary>
+        string PickChat(bool close)
+        {
+            var lines = director.Library.Lines;
+            var fresh = new List<string>();
+            var any = new List<string>();
+            void Add(string id, double repeat)
+            {
+                if (!lines.Contains(id) || id == lastChat) return;
+                any.Add(id);
+                if (Cooled(id, repeat)) fresh.Add(id);
+            }
+            string prefix = close ? "L_d3_chat_c_" : "L_d3_chat_f_";
+            for (int n = 1; n <= 9; n++) Add(prefix + n, ChatRepeatSeconds);
+            Add("L_d3_chat_g_1", ChatRepeatSeconds);
+            if (routineBefore == "feed" || routineBefore == "tend_sheep") Add(LineSheep, SpiceRepeatSeconds);
+            if (close && director.Board.GetBool(FiresideKey)) Add(LineFire, SpiceRepeatSeconds);
+            var pool = fresh.Count > 0 ? fresh : any;
+            if (pool.Count == 0) return null;
+            string pick = pool[Math.Min(pool.Count - 1, (int)(rng.NextDouble() * pool.Count))];
+            lastChat = pick;
+            saidAt[pick] = RealNow;
+            return pick;
+        }
+
         List<(string, Action)> BuildCheckTalk()
         {
             var list = new List<(string, Action)>();
             var st = director.State;
             bool sees = director.SeesPlayerRaw;
+            if (EndingBLife)
+            {
+                // V03-R: Ending B keeps one soft private boundary (never the request / reminder escalation of Day 3), said rarely
+                bool boundary = sees && st.GetFlag(NpcFlag.InForbiddenZone) && director.Library.Lines.Contains(LineBoundary) && Cooled(LineBoundary, SpiceRepeatSeconds);
+                if (boundary) { list.Add((LineBoundary, null)); saidAt[LineBoundary] = RealNow; }
+                else if (rng.NextDouble() < S.checkRemarkChance) list.Add((Pick("L_d3_check_ok_", 3), null));
+                Debug.Log($"[Social] check (Ending B): sees {sees}, boundary {boundary} -> {(list.Count == 0 ? "silent" : list[0].Item1)}.", this);
+                return list;
+            }
             bool suspicious = sees && IsSuspicious();
             if (suspicious)
             {
@@ -521,7 +587,13 @@ namespace FarmSide.Story.Runtime
                       $"control {(reward.ControlDelta < 0f ? reward.ControlDelta.ToString("0.#") : "unchanged (D-19)")}.", this);
         }
 
-        static string DoneLine(CommissionKind kind) => "L_d3_done_" + CommissionCatalog.Of(kind).Id;
+        /// <summary>The thank-you line of a commission. V03-R: when a second, more specific variant "..._2" exists (the house plant), half the time it is used.</summary>
+        string DoneLine(CommissionKind kind)
+        {
+            string id = "L_d3_done_" + CommissionCatalog.Of(kind).Id;
+            string alt = id + "_2";
+            return director.Library.Lines.Contains(alt) && rng.NextDouble() < 0.5 ? alt : id;
+        }
 
         /// <summary>G: hand-over distance for the tea commission (player's head to her, m).</summary>
         const float TeaHandOverDistance = 1.5f;
@@ -552,7 +624,8 @@ namespace FarmSide.Story.Runtime
             if (pendingReplies.Count == 0 || Actor.IsSpeakingNow || Actor.PlayerDistance > 15f) return;
             var kind = pendingReplies[0];
             pendingReplies.RemoveAt(0);
-            if (director.Library.Lines.Contains(DoneLine(kind))) Actor.Say(DoneLine(kind), out _);
+            string line = DoneLine(kind);
+            if (director.Library.Lines.Contains(line)) Actor.Say(line, out _);
         }
 
         /// <summary>08:00 (day_tick) or the panel: completed lines leave the board, open ones stay.</summary>
@@ -583,6 +656,12 @@ namespace FarmSide.Story.Runtime
             if (View == null) return;
             if (Fixed.Active) View.ShowText(BoardTaskText.Format(Fixed.Entries));
             else View.Show(Board.Entries, Board.Capacity);
+        }
+
+        /// <summary>U-B: the key watch takes her over: a running find / check / stalk ends at once (its routine hold is released here).</summary>
+        public void Yield(string why)
+        {
+            if (Current != Mode.None) EndSession(true, why);
         }
 
         // ------------------------------------------------------------------ debug entries (panel)

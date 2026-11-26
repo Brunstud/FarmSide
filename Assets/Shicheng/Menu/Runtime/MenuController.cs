@@ -1,6 +1,8 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using FarmSide.Story;
+using FarmSide.Story.Runtime;
 using TMPro;
 using UnityEngine;
 
@@ -49,7 +51,16 @@ namespace FarmSide.Menu
         internal Animator KuriAnimator => kuri.GetComponentInChildren<Animator>();
         internal string KuriExpression => kuri.Reaction.ToString();
 
-        internal void RestoreHome() => ShowPage(Page.Home);
+        internal void RestoreHome()
+        {
+            ResetEntryFlags();
+            ShowPage(Page.Home);
+        }
+
+        // S6: each entry to the menu starts with a clean set of one-shot reactions (M05 Settings, M06-M08 Credits, M09-M13 Quit).
+        bool settingsHinted, creditsHinted, quitHinted, farewelling;
+
+        void ResetEntryFlags() => settingsHinted = creditsHinted = quitHinted = false;
 
         /// <summary>
         /// B03: the Ending A credits are over (natural end or skip; both end in CreditsPlayer.Finish). The revealed Home is shown in full:
@@ -140,6 +151,8 @@ namespace FarmSide.Menu
 
         void OnEnable()
         {
+            ResetEntryFlags();
+            farewelling = false;
             foreach (var button in buttons)
             {
                 button.Selected += QueueClick;
@@ -153,6 +166,7 @@ namespace FarmSide.Menu
 
         void OnDisable()
         {
+            farewelling = false;
             foreach (var button in buttons)
             {
                 button.Selected -= QueueClick;
@@ -160,6 +174,8 @@ namespace FarmSide.Menu
             }
             pendingButton = null;
             automaticCredits = false;
+            farmLifeHintPending = false;
+            farmLifeHintSpoken = null;
             if (creditsPlayer != null) creditsPlayer.StopCredits();
             kuri.EndingAWelcomeFinished -= NotifyEndingWelcomeFinished;
             SetHomeInput(true);
@@ -191,13 +207,61 @@ namespace FarmSide.Menu
             hovered.Remove(button);
             if (button.IsHovered) hovered.Add(button);
             ApplyHover();
+            if (button.IsHovered && button.ButtonCommand == MenuButton.Command.Quit) PlayQuitHint();
+        }
+
+        /// <summary>M09-M11 (or M12-M13 after clearing): the first touch of Quit per entry. Quit still works at any moment.</summary>
+        void PlayQuitHint()
+        {
+            if (quitHinted || farewelling || automaticCredits || endingArrival) return;
+            bool cleared = TitleMode == MenuTitleMode.Revealed;
+            if (kuri.PlayScript(cleared ? config.QuitClearedLines : config.QuitFirstLines,
+                cleared ? KuriMenuReaction.Calm : KuriMenuReaction.Disappointed, config.idleSmile))
+                quitHinted = true;
         }
 
         void ApplyHover()
         {
             hovered.RemoveAll(button => !button.IsHovered);
             var performances = TitleMode == MenuTitleMode.Revealed ? config.revealed : config.initial;
-            kuri.SetHover(hovered.Count == 0 ? null : performances.For(hovered[^1].ButtonCommand));
+            var top = hovered.Count == 0 ? null : hovered[^1];
+            // S6: the V0.2 lines are click / first-touch driven; hover only changes her face (the Farm Life plank keeps its line)
+            bool farmLife = top != null && top.ButtonCommand == MenuButton.Command.FarmLife;
+            kuri.SetHover(top == null ? null : performances.For(top.ButtonCommand), config.speakHoverLines || farmLife,
+                farmLife ? config.farmLifeHoverDelay : -1f);   // P2: the Farm Life plank answers quickly, once per hover (8 s shared cooldown)
+        }
+
+        // ---- P2: the one-time Farm Life announcement (after the first Ending A credits) ----
+        Action farmLifeHintSpoken;
+        bool farmLifeHintPending;
+        float hintGapSince = -1f;
+
+        /// <summary>
+        /// The Ending A credits are over and the Revealed Home is back: Kuri announces the new Farm Life plank as soon as she is free
+        /// (nothing of hers is playing, Home page, no click pending). <paramref name="started"/> runs once, when the line begins.
+        /// </summary>
+        internal void RequestFarmLifeHint(Action started)
+        {
+            farmLifeHintSpoken = started;
+            farmLifeHintPending = true;
+            hintGapSince = -1f;
+        }
+
+        void UpdateFarmLifeHint()
+        {
+            if (!farmLifeHintPending) return;
+            bool plankShown = farmLifeButton != null && farmLifeButton.gameObject.activeInHierarchy;
+            bool gap = MenuLogic.IsGap(kuri.IsPerforming, kuri.IsSpeaking || kuri.IsEndingWelcomePlaying, CurrentPage == Page.Home,
+                pendingButton != null, transitioning) && !farewelling && !automaticCredits && !endingArrival;
+            if (!MenuLogic.ShouldHintFarmLife(TitleMode == MenuTitleMode.Revealed, plankShown, false, true) || !gap) { hintGapSince = -1f; return; }
+            if (hintGapSince < 0f) hintGapSince = Time.unscaledTime;
+            if (Time.unscaledTime - hintGapSince < Mathf.Max(0.3f, config.welcomeDelay)) return;
+            // she turns her eyes and head to the plank (the gaze target), no new animation
+            if (!kuri.PlayScript(new[] { config.farmLifeUnlockHint }, KuriMenuReaction.Happy, config.welcomeSmile, false, farmLifeButton.transform)) return;
+            farmLifeHintPending = false;
+            var spoken = farmLifeHintSpoken;
+            farmLifeHintSpoken = null;
+            spoken?.Invoke();
         }
 
         internal bool WelcomePlaying => kuri.IsEndingWelcomePlaying;
@@ -271,7 +335,7 @@ namespace FarmSide.Menu
         }
 
         bool CanClick(MenuButton button) =>
-            !endingArrival && isActiveAndEnabled && button.isActiveAndEnabled && !kuri.IsEndingWelcomePlaying && !transitioning &&
+            !endingArrival && !farewelling && isActiveAndEnabled && button.isActiveAndEnabled && !kuri.IsEndingWelcomePlaying && !transitioning &&
             (!automaticCredits || (CurrentPage == Page.Credits &&
                 (button == creditsPause || (button == creditsBack && creditsPlayer.CanSkip))));
 
@@ -289,6 +353,7 @@ namespace FarmSide.Menu
 
         void Update()
         {
+            UpdateFarmLifeHint();
             if (pendingButton == null || Time.unscaledTime < executeAt) return;
             var button = pendingButton;
             pendingButton = null;
@@ -297,16 +362,28 @@ namespace FarmSide.Menu
             switch (button.ButtonCommand)
             {
                 case MenuButton.Command.Start:
-                    RequestFarmEntry();
+                    StartCoroutine(FarewellThenEnter());
                     break;
                 case MenuButton.Command.FarmLife:
                     RequestFarmEntry(farmLife: true);
                     break;
                 case MenuButton.Command.Settings:
                     ShowPage(Page.Settings);
+                    if (!settingsHinted)
+                    {
+                        settingsHinted = true;   // M05: the FOV tip, once per entry
+                        kuri.PlayScript(new[] { config.settingsHint }, KuriMenuReaction.Curious, config.idleSmile);
+                    }
                     break;
                 case MenuButton.Command.Credits:
-                    PlayCredits(CreditsMode.Manual);
+                    // M06 (not cleared) or M07 + M08 (cleared), once per entry; never for the automatic Ending A credits (PlayCredits(EndingA))
+                    if (PlayCredits(CreditsMode.Manual) && !creditsHinted)
+                    {
+                        creditsHinted = true;
+                        bool cleared = TitleMode == MenuTitleMode.Revealed;
+                        kuri.PlayScript(cleared ? config.CreditsClearedLines : config.CreditsFirstLines,
+                            cleared ? KuriMenuReaction.Calm : KuriMenuReaction.Shy, config.idleSmile);
+                    }
                     break;
                 case MenuButton.Command.ToggleCreditsPause:
                     creditsPlayer.TogglePause();
@@ -327,6 +404,28 @@ namespace FarmSide.Menu
         }
 
         public void BindFarmEntry(Func<VrEyeTransition, IEnumerator> prepare) => prepareFarm = prepare;
+
+        /// <summary>
+        /// M04: Start / Restart. She waves with the right hand and says the line, then the eyes close and Day 1 begins. Skipped
+        /// when the farm cannot be entered anyway (the usual failure message shows at once) or there is no line / voice player.
+        /// </summary>
+        IEnumerator FarewellThenEnter()
+        {
+            bool managed = sceneFlow != null && prepareFarm == null;
+            bool blocked = managed && sceneFlow.FarmEntryBlocker(false) != null;
+            var lines = config.farewell != null && !string.IsNullOrWhiteSpace(config.farewell.text) ? new[] { config.farewell } : null;
+            if (!blocked && lines != null && !transitioning && kuri.PlayScript(lines, KuriMenuReaction.Happy, config.congratulationsSmile, wave: true))
+            {
+                farewelling = true;
+                hovered.Clear();
+                ApplyHover();
+                float timeout = Time.unscaledTime + 8f;   // a line that never finishes must not strand the player on the menu
+                while (kuri.IsPerforming && Time.unscaledTime < timeout) yield return null;
+                farewelling = false;
+            }
+            if (!isActiveAndEnabled) yield break;
+            RequestFarmEntry();
+        }
 
         internal void BindSceneFlow(MenuSceneFlow flow) => sceneFlow = flow;
 
@@ -382,9 +481,12 @@ namespace FarmSide.Menu
 
             transitioning = true;
             pendingButton = null;
+            farmLifeHintPending = false;
             hovered.Clear();
             ApplyHover();
             kuri.StopMenuSpeech();
+            // P2: the Menu song fades out together with the eye fade (the game's own music takes over after the load)
+            if (StoryBgmController.Instance != null) StoryBgmController.Instance.BeginMenuFadeOut(config.eyeFadeOut);
             SetHomeInput(false);
             if (startStatus != null) startStatus.text = "";
             return true;

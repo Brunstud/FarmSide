@@ -29,7 +29,7 @@
 
 ## D · 找人 / 查看 / "Hm?" / 尾随 / 任务板与委托
 - 两个计时器（找人 90–240 s、查看 30–150 s）、尾随概率、`d3_hm` 反应、5 行任务板（同时未完成 ≤3）；完成奖励 affection / trust，`controlReduction` 默认 0。
-- 文件：`Story/Core/SocialLogic.cs`、`Runtime/{SocialCoordinator,TaskBoardView}.cs`、`Story/Editor/TaskBoardSetup.cs`、`Data/Scripts/d3_social.story`、`D3SocialTests.cs`。
+- 文件：`Story/Core/SocialLogic.cs`、`Runtime/{SocialCoordinator,TaskBoardView}.cs`、`Story/Editor/TaskBoardSetup.cs`、`Data/Scripts/kuri_social.story`、`D3SocialTests.cs`。
 - 限制：委托不跨存档；多数完成信号队友未发（暂用面板）；尾随 / 查看无专用动画；Sandbox 08:00 不自动清。
 
 ## F1 · 审计（信号账本 + 小修 + FlowLint）

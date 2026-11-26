@@ -8,7 +8,8 @@ namespace FarmSide.Story.Runtime
     /// D3-C: scene side of the Day 3 main line. The rules (what counts, what is ignored, once-only) are in
     /// <see cref="MainLineLogic"/>; the choreography is in d3_tea.story / d3_main.story and is started BY ID from here.
     ///   control_max            -> danger tea: SleepBlocked at once, wait until she is awake, interrupt her routine, d3_tea_run
-    ///   tea:offer (script)     -> the 10 s timer starts (V0.2 B07), the cup becomes takeable (DangerousTeaCup); she keeps the
+    ///   tea:offer (script)     -> sent when the arm is out AND her invitation line is finished (V03-R); the 10 s timer starts then
+    ///                             (V0.2 B07, TeaFlow owns it), the cup becomes takeable (DangerousTeaCup); she keeps the
     ///                             left arm held out (ReachOut) whenever she stands still while following
     ///   tea:accepted           -> (click on Kuri / the cup = drink, B04) the cup shrinks away 0.8 s -> drank:tea -> Die(Tea);
     ///                             10 s without it -> tea:expired (the panel's tea:expired settles the same way, once)
@@ -38,6 +39,8 @@ namespace FarmSide.Story.Runtime
         public const string SignalFaceAngry = "d3:face_angry";
         public const string SignalFaceSad = "d3:face_sad";
         public const string SignalFaceClear = "d3:face_clear";
+        /// <summary>V03-R: d3_basement emits it right after the core plea line; from then on <see cref="Plea"/> watches whether the player stays.</summary>
+        public const string SignalPleaStart = "d3:plea_start";
         public const string KeyActive = "d3.active";
         public const string KeyAlarm = "did.alarm";
         public const string KeyChase1Done = "did.chase1_done";
@@ -45,6 +48,8 @@ namespace FarmSide.Story.Runtime
         public NpcDirector director;
         /// <summary>The danger-tea state machine and the once-only rules (also read by the debug overlay / panel).</summary>
         public readonly MainLineLogic Logic = new MainLineLogic();
+        /// <summary>V03-R: the old-door plea follow-ups (stay -> Affection line -> stay -> Anxiety line). Numbers: NpcStatsConfig &gt; settings &gt; oldDoorPlea.</summary>
+        public readonly OldDoorPlea Plea = new OldDoorPlea();
 
         public const string KeyKnife = "d3.knife";
         public const string KeyTeaExpired = "d3.tea_expired";
@@ -75,7 +80,9 @@ namespace FarmSide.Story.Runtime
             ChaseShouts.Attach(director);
             NpcEyeGlow.Attach(director);   // red eyes while a chase runs (chase:start / chase:end)
             AlarmPlayer.Attach(director);  // front-gate alarm loop (alarm:on, B01)
+            StudyGramophoneTrigger.Attach(director);   // V1.0: study gramophone easter egg (Day 3+ ordinary life / Farm Life only)
             KuriClickTarget.Attach(director);   // V0.2 B04: clicking her (npc:click; during the tea offer = drink)
+            LivingRoomAmbience.Attach(director);   // R2-C: fire / candle quieter and the radio muted during the Day 2 fireside talk
             return c;
         }
 
@@ -147,6 +154,7 @@ namespace FarmSide.Story.Runtime
                 CleanupProps();
             }
             if (tea.Stage == TeaStage.Offering) KeepHoldingOut();
+            TickPlea();
             MirrorKnife();
             if (Logic.RestartPending && !director.Core.Chase.IsActive) TickRestart();
             WatchChase1();
@@ -161,6 +169,23 @@ namespace FarmSide.Story.Runtime
         {
             bool knife = KnifeInHand();
             if (director.Board.GetBool(KeyKnife) != knife) director.Board.Set(KeyKnife, knife);
+        }
+
+        /// <summary>
+        /// V03-R: after the core plea (d3_basement) she says one more line if the player stays near, and a closing one if they
+        /// still stay. Nothing is locked; the player walking away ends it. A line already running is never cut off.
+        /// </summary>
+        void TickPlea()
+        {
+            if (!Plea.Active) return;
+            if (Logic.Blocked || !StoryRuns(BasementTask) || Actor == null || director.Settings == null) { Plea.Stop(); return; }
+            var s = director.Settings.oldDoorPlea;
+            bool near = Actor.PlayerDistance <= s.stayDistance;
+            string line = Plea.Tick(Time.unscaledDeltaTime, near, Actor.IsSpeakingNow,
+                director.State.Get(NpcStat.Affection), director.State.Get(NpcStat.Anxiety), s);
+            if (line == null) return;
+            if (director.Library != null && director.Library.Lines.Contains(line)) Actor.Say(line, out _);
+            Debug.Log($"[D3] old door plea: the player stays -> {line}.", this);
         }
 
         /// <summary>
@@ -261,6 +286,7 @@ namespace FarmSide.Story.Runtime
                 case SignalFaceAngry: SetFace("angry"); break;
                 case SignalFaceSad: SetFace("sad"); break;
                 case SignalFaceClear: SetFace(null); break;
+                case SignalPleaStart: if (Formal && !Logic.Blocked) Plea.Begin(); break;
                 case ChaseTask.SignalStart:
                     if (director.Core.Chase.Cause == DeathCause.Tea) Logic.Tea.ChaseStarted();
                     if (director.Core.Chase.Cause == DeathCause.Chase1)
@@ -508,6 +534,7 @@ namespace FarmSide.Story.Runtime
             if (!Formal) { Debug.Log("[D3] finale:gate_unlocked ignored: not the formal story from Day 3.", this); return; }
             if (!Logic.OnGateUnlocked()) { Debug.Log("[D3] finale:gate_unlocked ignored (already handled / blocked).", this); return; }
             director.Board.Set(KeyChase1Done, true);
+            Plea.Stop();
             Debug.Log("[D3] old door unlocked: chase stop, basement scene.", this);
             director.Core.Chase.Stop("old door unlocked");
             CleanupCup();
@@ -524,6 +551,7 @@ namespace FarmSide.Story.Runtime
         {
             if (!Logic.OnFinaleEnter()) return;
             if (drinkRoutine != null) { StopCoroutine(drinkRoutine); drinkRoutine = null; }
+            Plea.Stop();
             Debug.Log("[D3] story:finale_enter: the farm story lets go of her (Finale owns the body).", this);
             director.Core.AbortAll();   // chase stop + every layer; body reset
             CleanupProps();

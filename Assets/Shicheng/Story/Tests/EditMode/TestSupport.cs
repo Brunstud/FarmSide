@@ -6,8 +6,22 @@ namespace FarmSide.Story.Tests
 {
     /// <summary>Scriptable INpcActor: records every call in <see cref="Log"/>; time is advanced by hand.</summary>
     public sealed class FakeActor : INpcActor, IGaitActor, ILeadActor, IInnerVoice, IWarpActor, IPoseActor, IHoldActor, IReceiveActor,
-        IStageActor, IGazeActor, IWaypointActor, ITalkDistanceActor, IPointQuery
+        IStageActor, IGazeActor, IWaypointActor, ITalkDistanceActor, IPointQuery, IOutfitActor
     {
+        // O2: outfits (logged "outfit <key>"); OutfitSwaps = false keeps the request pending (the player can see her).
+        public string Outfit { get; set; } = OutfitKeys.Work;
+        public bool OutfitPending { get; set; }
+        public bool OutfitSwaps = true;
+        public bool RequestOutfit(string key)
+        {
+            if (!OutfitKeys.IsKnown(key)) return false;
+            Log.Add("outfit " + key);
+            if (key == Outfit) return true;
+            if (OutfitSwaps) Outfit = key;
+            else OutfitPending = true;
+            return true;
+        }
+
         // R2-P1 (goto ... optional): points listed here count as not placed.
         public readonly HashSet<string> Unplaced = new HashSet<string>();
         public bool IsPointPlaced(string pointId) => !Unplaced.Contains(pointId);
