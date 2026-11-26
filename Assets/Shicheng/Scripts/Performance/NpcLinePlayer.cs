@@ -5,6 +5,7 @@ using DeskSide.Avatar;
 using DeskSide.Dialogue;
 using DeskSide.Voice;
 using FarmSide.Story;
+using FarmSide.Story.Runtime;
 using KuriSubtitle;
 using UnityEngine;
 using UnityEngine.Events;
@@ -73,11 +74,16 @@ public class NpcLinePlayer : MonoBehaviour
     /// <summary>Cut the current line: voice stops, letters fall.</summary>
     public void Stop()
     {
+        StoryBgmController.EndVoice(VoiceId);   // V1.0: the music comes back (after its short hold) whatever cut the line
         if (routine != null) { StopCoroutine(routine); routine = null; }
         if (speech != null && speech.Source != null) speech.Source.Stop();
         if (subtitles != null) subtitles.FinishCurrent();
         if (subtitlesAlt != null) subtitlesAlt.FinishCurrent();
     }
+
+    // V1.0: this speaker's key in the music ducking (BeginVoice / EndVoice); a disabled / unloaded speaker never leaves the music ducked.
+    int VoiceId => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this);
+    void OnDisable() => StoryBgmController.EndVoice(VoiceId);
 
     SubtitlePlayer lastRig;
 
@@ -144,6 +150,8 @@ public class NpcLinePlayer : MonoBehaviour
             src.clip = clip;
             src.volume = pace.voiceVolume;
             src.Play();
+            // V1.0: this speaker's voice is alive: the music (not the voice) sinks by StoryBgmController.duckDb until EndVoice
+            StoryBgmController.BeginVoice(VoiceId, clip.length);
         }
 
         float start = Time.time;
@@ -167,6 +175,7 @@ public class NpcLinePlayer : MonoBehaviour
             while (src.isPlaying && Time.time - start < length + 0.5f) yield return null;
         yield return new WaitForSeconds(clip != null ? pace.AudioTail : pace.HoldFor(total));
 
+        StoryBgmController.EndVoice(VoiceId);
         if (lastRig != null) lastRig.FinishCurrent();
         if (expressions != null) expressions.SetExpression("neutral");
         routine = null;

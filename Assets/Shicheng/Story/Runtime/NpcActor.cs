@@ -517,7 +517,7 @@ namespace FarmSide.Story.Runtime
             handle = ++lastHandle;
             speakingHandle = handle;
             StoryLog.Info($"[Story]   say {lineId} ({line.Speaker}): {line.Text}");
-            if (clip != null) StoryBgmController.DuckForVoice(clip.length);   // S7: BGM -2 dB while the voice plays
+            // V1.0: the BGM ducking follows the voice itself (NpcLinePlayer.BeginVoice / EndVoice), so a cut line never leaves the music down
 
             if (linePlayer != null && linePlayer.isActiveAndEnabled)
             {

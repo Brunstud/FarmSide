@@ -80,6 +80,7 @@ namespace FarmSide.Story.Runtime
             ChaseShouts.Attach(director);
             NpcEyeGlow.Attach(director);   // red eyes while a chase runs (chase:start / chase:end)
             AlarmPlayer.Attach(director);  // front-gate alarm loop (alarm:on, B01)
+            StudyGramophoneTrigger.Attach(director);   // V1.0: study gramophone easter egg (Day 3+ ordinary life / Farm Life only)
             KuriClickTarget.Attach(director);   // V0.2 B04: clicking her (npc:click; during the tea offer = drink)
             return c;
         }

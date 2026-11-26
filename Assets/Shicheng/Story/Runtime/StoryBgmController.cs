@@ -17,6 +17,10 @@ namespace FarmSide.Story.Runtime
     ///                    (it plays when the higher one ends) but never interrupts it.
     ///   layers (S2)    = the exclusive song (Ending B lock) > Story cues (Finale / chase / fixed story) > Daily cues (farm work) > the daily
     ///                    music (defaultClip, or nightClip in the night hours). Priority decides inside a layer.
+    ///   daily music (V1.0) = night (nightClip, from nightFrom) > daytime outdoors (outdoorClip = the farm-guide song, when the head is outside the
+    ///                    confirmed "farmhouse" StoryZone) > daytime indoors (defaultClip). The choice must hold ambientSettleSeconds before it switches
+    ///                    and crossfades over ambientCrossfadeSeconds; an identical clip is never restarted.
+    ///   ducking (V1.0) = BeginVoice / EndVoice from every voice player; the normal music sinks duckDb (default 5) while any voice lives.
     ///   exclusive song = <see cref="PlayExclusiveOnce"/>: one clip, once, on one AudioSource. Until it has really ended nothing here may
     ///                    switch, stop, restart or seek it (P1: only <see cref="SetExclusiveDuck"/> lowers it, for the Ending B dialogue);
     ///                    cues, resets and clock changes are only remembered. Afterwards the music
@@ -43,6 +47,9 @@ namespace FarmSide.Story.Runtime
             public int priority;
             [Tooltip("S2: Story = Finale / chase / fixed story music (beats every Daily cue). Daily = farm work and the like.")]
             public MusicLayer layer = MusicLayer.Story;
+            [Tooltip("V1.0: the cue starts this many real seconds after its start signal (the front-gate alarm is heard alone first). " +
+                     "Its end signal cancels a start that still waits. 0 = at once.")]
+            public float startDelay;
             [Tooltip("Seconds to fade in; negative = use Crossfade Seconds.")]
             public float fadeIn = -1f;
             [Tooltip("Seconds to fade out when this cue is left; negative = use Crossfade Seconds.")]
@@ -75,8 +82,25 @@ namespace FarmSide.Story.Runtime
         public AudioClip menuClip;
         [Range(0f, 1f)] public float menuVolume = 0.25f;
 
+        [Header("Daytime outdoors (V1.0)")]
+        [Tooltip("The farm-guide song, also the default music outside the farmhouse in the daytime (same clip as the farm_work cue, no copy). " +
+                 "Empty = the daytime indoor music plays outdoors too.")]
+        public AudioClip outdoorClip;
+        [Range(0f, 1f)] public float outdoorVolume = 0.25f;
+        [Tooltip("On = outdoors plays 'Farm Work Alt' (Carefree, instrumental) instead of 'Outdoor Clip'. Rebind BGM keeps the farm_work cue in step.")]
+        public bool outdoorUsesAlt;
+        [Tooltip("Story zone id of the whole farmhouse (a confirmed StoryZone covering every room, floor to ceiling). Without a confirmed zone of " +
+                 "this id the scene cannot tell indoors from outdoors and the daytime indoor music plays everywhere (the old behaviour).")]
+        public string houseZoneId = "farmhouse";
+        [Tooltip("More zones that count as indoors (alternatives separated by '|'), e.g. rooms that stick out of the house zone.")]
+        public string extraIndoorZoneIds = "bedroom|study|basement";
+        [Tooltip("The indoor / outdoor / night choice must hold this long before the music changes (a doorway crossed back and forth never switches).")]
+        [Min(0f)] public float ambientSettleSeconds = 0.8f;
+        [Tooltip("Crossfade between the daytime indoor, outdoor and night songs (a real switch only; the same clip is never restarted).")]
+        [Min(0.01f)] public float ambientCrossfadeSeconds = 2.5f;
+
         [Header("Spare clips (P1; no cue plays them)")]
-        [Tooltip("Alternative farm-work song (Carefree). Unused: drag it into the farm_work cue to switch.")]
+        [Tooltip("Alternative farm-guide song (Carefree). Used outdoors when 'Outdoor Uses Alt' is on; otherwise drag it into the farm_work cue to switch.")]
         public AudioClip farmWorkAlt;
         [Tooltip("B09-S: the study gramophone song (Catch You Now). The study's local 3-D AudioSource plays it (Yunfan); the 'gramophone' cue stays without a clip so it never becomes global music.")]
         public AudioClip gramophoneClip;
@@ -97,7 +121,7 @@ namespace FarmSide.Story.Runtime
         public static bool MenuMode;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { MenuMode = false; duckUntil = 0f; }
+        static void ResetStatics() { MenuMode = false; voiceDuck.Clear(); }
 
         /// <summary>The cue that is playing now (null = the default music).</summary>
         public Cue Current => current;
@@ -122,6 +146,8 @@ namespace FarmSide.Story.Runtime
         readonly MusicArbiter arbiter = new MusicArbiter();
         readonly ExclusivePlayback exclusivePlayback = new ExclusivePlayback();
         readonly CueHold holds = new CueHold();
+        readonly DelayedStarts delayedStarts = new DelayedStarts();
+        readonly SettleValue dailySettle = new SettleValue();
         Channel exclusive;                 // the channel of the exclusive song while its lock is held
         bool appPaused, appUnfocused;
         AudioClip resolvedDefault;
@@ -187,6 +213,7 @@ namespace FarmSide.Story.Runtime
             a.Level = a.Target = 1f;
             a.ClipVolume = resolvedVolume;
             Apply(a);
+            UpdateDailyKind();   // V1.0: a night start already begins with the night song's kind
         }
 
         void OnEnable()
@@ -231,18 +258,28 @@ namespace FarmSide.Story.Runtime
             bool changed = false;
             // ends first, so a signal that ends one cue and starts the next (story:finale_enter) hands over cleanly
             foreach (var cue in cues)
-                if (cue != null && !string.IsNullOrEmpty(cue.endSignal) && SignalPattern.Match(cue.endSignal, signal) && arbiter.End(cue)) { holds.Cancel(cue); OnEnded(cue); changed = true; }
+            {
+                if (cue == null || string.IsNullOrEmpty(cue.endSignal) || !SignalPattern.Match(cue.endSignal, signal)) continue;
+                delayedStarts.Cancel(cue);   // V1.0: a start that still waits is dropped by the end signal
+                if (arbiter.End(cue)) { holds.Cancel(cue); OnEnded(cue); changed = true; }
+            }
             foreach (var cue in cues)
             {
                 if (cue == null || string.IsNullOrEmpty(cue.startSignal) || !SignalPattern.Match(cue.startSignal, signal)) continue;
                 if (cue.clip == null) { WarnEmpty(cue); continue; }
                 if (onlyInStory && !InStory()) continue;
-                // an endless cue is replaced by a cue of the same or higher priority
-                arbiter.Start(cue, cue.layer, cue.priority, string.IsNullOrEmpty(cue.endSignal) && cue.holdSeconds <= 0f);
-                holds.Arm(cue, Time.unscaledTime, cue.holdSeconds);
-                changed = true;
+                if (cue.startDelay > 0f && !arbiter.IsOn(cue)) { delayedStarts.Schedule(cue, Time.unscaledTime + cue.startDelay); continue; }
+                changed |= StartCue(cue);
             }
             if (changed) Evaluate(false);
+        }
+
+        bool StartCue(Cue cue)
+        {
+            // an endless cue is replaced by a cue of the same or higher priority
+            arbiter.Start(cue, cue.layer, cue.priority, string.IsNullOrEmpty(cue.endSignal) && cue.holdSeconds <= 0f);
+            holds.Arm(cue, Time.unscaledTime, cue.holdSeconds);
+            return true;
         }
 
         void OnEnded(Cue cue)
@@ -253,16 +290,22 @@ namespace FarmSide.Story.Runtime
 
         bool lingering;
 
-        // a death inside the Finale is a round restart: the finale cue keeps its music (the others go back to the default)
-        void OnDied(DeathCause cause, IdentityRecord record) { if (cause != DeathCause.Finale) ResetToDefault(); }
+        // a death inside the Finale is a round restart: the finale cue keeps its music (the others go back to the default).
+        // V1.0: a Chase 1 death is a retry of the same chase (she goes out again from the checkpoint): the chase music stays, the farm music never returns in between.
+        void OnDied(DeathCause cause, IdentityRecord record) { if (cause != DeathCause.Finale && cause != DeathCause.Chase1) ResetToDefault(); }
 
-        void OnSceneUnloaded(Scene scene) => ResetToDefault();
+        void OnSceneUnloaded(Scene scene)
+        {
+            voiceDuck.Clear();
+            ResetToDefault();
+        }
 
         public void ResetToDefault()
         {
             if (!ready) return;
             arbiter.Clear();
             holds.Clear();
+            delayedStarts.Clear();
             lingering = false;
             Evaluate(true);
         }
@@ -290,14 +333,81 @@ namespace FarmSide.Story.Runtime
                 if (menuClip != null) { volume = menuVolume; return menuClip; }
                 if (Time.unscaledTime < menuWaitUntil) { volume = 0f; return null; }   // the Menu scene has not told us its song yet
             }
-            bool night = false;
-            if (nightClip != null && GameClock.I != null)
+            // V1.0: the settled kind (see UpdateDailyKind): night > outdoors (daytime, outside the farmhouse) > indoors (the default clip)
+            switch ((DailyKind)dailySettle.Value)
             {
-                float h = GameClock.I.hour;
-                night = nightFrom > dayFrom ? h >= nightFrom || h < dayFrom : h >= nightFrom && h < dayFrom;
+                case DailyKind.Night when nightClip != null:
+                    volume = nightVolume;
+                    return nightClip;
+                case DailyKind.Outdoor when OutdoorClipNow != null:
+                    volume = outdoorVolume;
+                    return OutdoorClipNow;
+                default:
+                    volume = resolvedVolume;
+                    return resolvedDefault;
             }
-            volume = night ? nightVolume : resolvedVolume;
-            return night ? nightClip : resolvedDefault;
+        }
+
+        /// <summary>The song outside the farmhouse in the daytime: Carefree when chosen, else the farm-guide clip (null = none, the indoor music goes on).</summary>
+        AudioClip OutdoorClipNow => outdoorUsesAlt && farmWorkAlt != null ? farmWorkAlt : outdoorClip;
+
+        bool IsNightNow()
+        {
+            if (nightClip == null || GameClock.I == null) return false;
+            float h = GameClock.I.hour;
+            return nightFrom > dayFrom ? h >= nightFrom || h < dayFrom : h >= nightFrom && h < dayFrom;
+        }
+
+        // ------------------------------------------------------------------ V1.0: indoors / outdoors
+
+        float zonesTrustedAt = -1f;
+        const float ZoneWarmupSeconds = 1f;
+
+        /// <summary>True when the scene has a confirmed house zone (without one indoors cannot be told from outdoors).</summary>
+        bool HouseZoneKnown()
+        {
+            if (string.IsNullOrWhiteSpace(houseZoneId)) return false;
+            string id = houseZoneId.Trim();
+            foreach (var zone in StoryZone.Active)
+                if (zone != null && zone.Configured && zone.ZoneId != null && zone.ZoneId.Trim() == id) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// The head is inside the house (or an extra indoor zone), by the debounced zone state the NPC director already keeps (head camera,
+        /// 3D box test, 0.3 s hysteresis; nothing is sampled here). Until that state has had a moment to form, "indoors" is assumed (the game
+        /// opens in the bedroom), so the first frames never play the outdoor song.
+        /// </summary>
+        bool PlayerIndoors()
+        {
+            EnsureDirector();
+            if (director == null || director.State == null) { zonesTrustedAt = -1f; return true; }   // a new director (scene reload) gets its own warm-up
+            if (zonesTrustedAt < 0f) zonesTrustedAt = Time.unscaledTime + ZoneWarmupSeconds;
+            if (Time.unscaledTime < zonesTrustedAt) return true;
+            var state = director.State;
+            if (state.PlayerInZone(houseZoneId.Trim())) return true;
+            if (!string.IsNullOrWhiteSpace(extraIndoorZoneIds))
+                foreach (string id in extraIndoorZoneIds.Split('|'))
+                    if (!string.IsNullOrWhiteSpace(id) && state.PlayerInZone(id.Trim())) return true;
+            return false;
+        }
+
+        /// <summary>The raw wish (night / outdoors / indoors) goes through the settle delay; Daily() reads the settled kind.</summary>
+        void UpdateDailyKind()
+        {
+            bool houseKnown = !MenuMode && HouseZoneKnown();
+            bool inside = !houseKnown || PlayerIndoors();
+            var wish = DailyMusic.Choose(IsNightNow(), houseKnown, inside);
+            dailySettle.Step((int)wish, Time.unscaledTime, Mathf.Max(0f, ambientSettleSeconds));
+        }
+
+        void EnsureDirector()
+        {
+            if (director == null && Time.unscaledTime >= nextDirectorScan)
+            {
+                nextDirectorScan = Time.unscaledTime + 2f;
+                director = FindFirstObjectByType<NpcDirector>();
+            }
         }
 
         // ------------------------------------------------------------------ P2: the Menu layer
@@ -330,12 +440,17 @@ namespace FarmSide.Story.Runtime
             if (!arbiter.Locked && current == null) SwitchTo(null);
         }
 
+        bool ambientSwitch;
+
         void SwitchTo(Cue next)
         {
             AudioClip clip = Daily(out float volume);
             if (next != null) { clip = next.clip; volume = next.volume; }
-            float fadeIn = next != null && next.fadeIn >= 0f ? next.fadeIn : MenuMode && next == null && menuFade >= 0f ? menuFade : crossfadeSeconds;
-            float fadeOut = current != null && current.fadeOut >= 0f ? current.fadeOut : crossfadeSeconds;
+            // V1.0: a change of the daily song because of the place / the clock (ambientSwitch) uses the longer ambient crossfade
+            float baseFade = ambientSwitch && next == null && !MenuMode ? ambientCrossfadeSeconds : crossfadeSeconds;
+            ambientSwitch = false;
+            float fadeIn = next != null && next.fadeIn >= 0f ? next.fadeIn : MenuMode && next == null && menuFade >= 0f ? menuFade : baseFade;
+            float fadeOut = current != null && current.fadeOut >= 0f ? current.fadeOut : baseFade;
             if (next == null && MenuMode && menuLeaving && leaveFade > 0f) fadeOut = leaveFade;
 
             // P2: the very clip that plays on the active channel just goes on (Ending A song -> Menu layer): same position, new level.
@@ -383,6 +498,7 @@ namespace FarmSide.Story.Runtime
             if (IsExclusive(lockId)) return true;
             if (!arbiter.TryLock(lockId)) return false;
             holds.Clear();   // the lock forgot every cue that was on
+            delayedStarts.Clear();
 
             float fadeOut = current != null && current.fadeOut >= 0f ? current.fadeOut : crossfadeSeconds;
             var old = active;
@@ -458,12 +574,24 @@ namespace FarmSide.Story.Runtime
                     if (arbiter.End(cue)) { OnEnded(cue); any = true; }
                 if (any) Evaluate(false);
             }
-            // S2: day / night change (P1: and Menu <-> game) while the daily music plays (never under the lock)
-            if (!arbiter.Locked && current == null && Time.unscaledTime >= nextDailyCheck)
+            // V1.0: cues whose start waits (the chase music after the alarm)
+            var due = delayedStarts.TakeDue(Time.unscaledTime);
+            if (due != null)
             {
-                nextDailyCheck = Time.unscaledTime + 0.5f;
-                var want = Daily(out _);
-                if (active.Source.clip != want && !(want == null && active.Target <= 0f)) SwitchTo(null);
+                bool any = false;
+                foreach (Cue cue in due) if (cue != null && cue.clip != null) any |= StartCue(cue);
+                if (any) Evaluate(false);
+            }
+            // S2: day / night change (P1: and Menu <-> game; V1.0: indoors <-> outdoors) while the daily music plays (never under the lock)
+            if (Time.unscaledTime >= nextDailyCheck)
+            {
+                nextDailyCheck = Time.unscaledTime + 0.25f;
+                UpdateDailyKind();
+                if (!arbiter.Locked && current == null)
+                {
+                    var want = Daily(out _);
+                    if (active.Source.clip != want && !(want == null && active.Target <= 0f)) { ambientSwitch = true; SwitchTo(null); }
+                }
             }
             // a clip that does not loop has ended: the cue is over
             if (current != null && !current.loop && active != null && active.Source != null)
@@ -490,15 +618,26 @@ namespace FarmSide.Story.Runtime
 
         // ------------------------------------------------------------------ S7 dialogue ducking
 
-        [Header("Dialogue ducking (S7)")]
-        [Tooltip("The normal music (default / cues) is lowered by this many dB while a voice line plays. 1-3 is gentle; 0 = off. The exclusive song ignores it (see SetExclusiveDuck).")]
-        [Range(0f, 6f)] public float duckDb = 2f;
-        [Tooltip("Seconds to reach / leave the ducked level.")]
+        [Header("Dialogue ducking (S7 / V1.0)")]
+        [Tooltip("The normal music (default / cues) is lowered by this many dB while any NPC voice line plays (4-6 dB is the target, 5 the default; 0 = off). " +
+                 "It multiplies the AudioSource volume only: the Settings music volume (mixer) and the crossfades are separate factors and stay intact. " +
+                 "The exclusive song ignores it (see SetExclusiveDuck).")]
+        [Range(0f, 8f)] public float duckDb = 5f;
+        [Tooltip("Seconds to reach the ducked level when a voice starts (0.1-0.25 sounds natural).")]
+        [Min(0.01f)] public float duckAttackSeconds = 0.18f;
+        [Tooltip("Seconds to come back to the normal level after the last voice ended (0.35-0.7).")]
+        [Min(0.01f)] public float duckReleaseSeconds = 0.5f;
+        [Tooltip("The music stays down this long after a voice ended, so two lines in a row never release in between.")]
+        [Min(0f)] public float duckHoldSeconds = 0.4f;
+        [Tooltip("Seconds to reach / leave the level of the exclusive song's own duck (Ending B welcome / sealing).")]
         [Min(0.01f)] public float duckFadeSeconds = 0.35f;
 
-        static float duckUntil;
+        static readonly VoiceDuck voiceDuck = new VoiceDuck();
         float duckGain = 1f;
         float exclusiveDuckDb, exclusiveGain = 1f;
+
+        /// <summary>The factor the normal music is multiplied with right now (1 = not ducked). Other music sources may follow it.</summary>
+        public static float DuckGain => Instance != null ? Instance.duckGain : 1f;
 
         /// <summary>
         /// P1: lowers the exclusive song by this many dB (0 = back to full), fading over <see cref="duckFadeSeconds"/>. Only the Ending B
@@ -506,14 +645,23 @@ namespace FarmSide.Story.Runtime
         /// </summary>
         public void SetExclusiveDuck(float db) => exclusiveDuckDb = Mathf.Max(0f, db);
 
-        /// <summary>Called when a voice clip starts: lowers the normal music for its length (+ a short tail). No-op without a controller.</summary>
-        public static void DuckForVoice(float clipSeconds) => duckUntil = Mathf.Max(duckUntil, Time.unscaledTime + clipSeconds + 0.25f);
+        /// <summary>
+        /// V1.0: a speaker (an NpcLinePlayer, the Menu presenter ...) starts a voice line: the normal music is ducked until <see cref="EndVoice"/>
+        /// (or, if that never comes, the clip length + 3 s). Several speakers overlap: the music comes back only after all of them ended.
+        /// </summary>
+        public static void BeginVoice(int speakerId, float clipSeconds) => voiceDuck.Begin(speakerId, Time.unscaledTime, clipSeconds);
+
+        /// <summary>V1.0: that speaker's line finished, was cut, or the speaker was disabled / unloaded.</summary>
+        public static void EndVoice(int speakerId) => voiceDuck.End(speakerId, Time.unscaledTime);
+
+        /// <summary>Old entry point (one anonymous speaker): ducks for the clip length. Prefer <see cref="BeginVoice"/> / <see cref="EndVoice"/>.</summary>
+        public static void DuckForVoice(float clipSeconds) => voiceDuck.Begin(0, Time.unscaledTime, clipSeconds - VoiceDuck.FailSafe + 0.25f);
 
         void StepDuck(float dt)
         {
-            float target = Time.unscaledTime < duckUntil && duckDb > 0f ? Mathf.Pow(10f, -duckDb / 20f) : 1f;
+            bool ducked = duckDb > 0f && voiceDuck.Active(Time.unscaledTime, duckHoldSeconds);
+            duckGain = DuckMath.Step(duckGain, ducked, DuckMath.DbToGain(duckDb), dt, duckAttackSeconds, duckReleaseSeconds);
             float step = dt * (1f - Mathf.Pow(10f, -6f / 20f)) / duckFadeSeconds;
-            if (!Mathf.Approximately(duckGain, target)) duckGain = Mathf.MoveTowards(duckGain, target, step);
             float exclusiveTarget = Mathf.Pow(10f, -exclusiveDuckDb / 20f);
             if (!Mathf.Approximately(exclusiveGain, exclusiveTarget)) exclusiveGain = Mathf.MoveTowards(exclusiveGain, exclusiveTarget, step);
         }
@@ -540,31 +688,7 @@ namespace FarmSide.Story.Runtime
             Debug.LogWarning($"[BGM] cue '{cue.name}' has no clip yet: ignored (drag a clip into it; more cues without a clip are skipped silently).", this);
         }
 
-        /// <summary>The default cue table: name, start, end, priority, loop, restoreDefaultOnEnd. Used by the Fill Default BGM Cues menu.</summary>
-        public static readonly (string Name, string Start, string End, int Priority, MusicLayer Layer, float Hold, bool Loop, bool Restore)[] DefaultCues =
-        {
-            // farm_day / farm_night are the default music itself (defaultClip / nightClip), not cues
-            // V03-B: B03 farm work (Daily layer, below every story cue). Start = the story's farm_work:start (day1 d1_field) or any real field
-            // action (Day 1 teaching, Day 2 harvest, Day 3 field work); each one only renews the 45 s hold, so a hoe swing never restarts the song.
-            // End = farm_work:end (reserved, nobody emits it yet) / the end of the Day 1 field lesson, else the hold runs out.
-            ("farm_work", "farm_work:start|tilled:plot_*|sowed:plot_*|fertilized:plot_*|watered:plot_*|harvested:plot_*", "farm_work:end|task_done:d1_field", 10, MusicLayer.Daily, 45f, true, true),
-            ("graves", "cemetery_talk:start", "task_done:d1_graves", 10, MusicLayer.Story, 0f, true, true),                       // B05 day1 d1_graves (after she arrives)
-            ("stargaze", "stargaze:start", "stargaze:end", 10, MusicLayer.Story, 0f, true, true),                                 // B06 day1 d1_stars (First Step)
-            ("lunch", "lunch:seated", "task_done:d2_lunch", 10, MusicLayer.Story, 0f, true, true),                                 // B07 day2 d2_lunch: sat down .. lunch over
-            ("fireside", "fireside:start", "fireside:end", 10, MusicLayer.Story, 0f, true, true),                                  // B08 day2 d2_fireside .. d2_leave
-            ("investigation", "fireside:end", "task_done:d2_investigate|sfx:front_door", 10, MusicLayer.Story, 0f, true, true),   // B09 day2: she left .. note read / she is back
-            ("gramophone", "study_gramophone:play", "study_gramophone:stop", 20, MusicLayer.Story, 0f, true, true),                // B09-S interface only: Yunfan's AudioSource plays the song; leave the clip empty
-            ("tea_danger", "tea:offer", "tea:accepted|tea:expired|chase:start", 30, MusicLayer.Story, 0f, true, true),            // B10 d3 danger tea: offered -> drunk / expired / chase
-            ("chase", "chase:start", "chase:end", 40, MusicLayer.Story, 0f, true, true),                                           // B10 ChaseTask (tea chase and Chase 1)
-            ("basement", "finale:gate_unlocked", "story:finale_enter", 50, MusicLayer.Story, 0f, true, true),                      // B11 old door: gate unlocked -> Finale entered
-            ("finale", "story:finale_enter", "story:finale_escaped|story:finale_returned|finale:give_up", 60, MusicLayer.Story, 0f, true, true),   // B13 FinaleController -> ending
-            // B12 Ending B reunion: short cue, plays once and then stays silent until the blackout (the Ending B song takes the lock there)
-            ("reunion", "ending_b:welcome", "ending_b:blackout", 20, MusicLayer.Story, 0f, false, false),
-            // P1: music box on every wake-up (Day 1 intro_wake emits wake:start; later mornings and a death wake raise player_awake). Daily layer,
-            // above farm_work. It ends when the player leaves the bed, or when Kuri's wake-up lines are over; the 40 s hold is the safety net.
-            ("wake_box", "wake:start|player_awake", "player_out_of_bed|task_done:intro_wake|task_done:react_good_morning", 20, MusicLayer.Daily, 40f, true, true),
-            // P1: Ending A song, from the arrival in the Menu to the revealed Home (Menu music takes over; MenuSceneFlow raises both signals)
-            ("ending_a", "ending_a:start", "ending_a:end", 70, MusicLayer.Story, 0f, true, true),
-        };
+        /// <summary>The default cue table (V1.0: lives in Core as <see cref="BgmCueTable.Defaults"/> so tests can read it). Used by the Fill Default BGM Cues menu.</summary>
+        public static (string Name, string Start, string End, int Priority, MusicLayer Layer, float Hold, bool Loop, bool Restore, float Delay)[] DefaultCues => BgmCueTable.Defaults;
     }
 }

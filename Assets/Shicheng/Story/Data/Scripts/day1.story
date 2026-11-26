@@ -304,6 +304,8 @@ line L_d1_tea_pour "[joy]Could you pour it into a cup? Careful, it's hot." tone=
 task d1_tea once when d1.afternoon_done and !d1.tea_done
   # R1：自由时间提前结束时平滑跳到 17:30（到点出口时已经是 17:30，跳转被跳过）
   clock jump 17.5 3
+  # V1.0: BGM "午後の眠り" for the evening tea (StoryBgmController cue tea_evening; it ends with task_done:d1_tea)
+  emit tea_evening:start
   face player
   # R1 可选任务回响：提前来找她
   if did.found_d1

@@ -109,6 +109,8 @@ line L_d2_sheep_fetch "[joy]There you are! Come on, they're waiting for you." to
 task d2_sheep once when d2.morning_done and !d2.sheep_done
   # R1：名义时刻 10:30（自由时间提前结束时平滑跳过去；到点出口时已经是 10:30，跳转被跳过）
   clock jump 10.5 3
+  # V1.0: BGM "Cattails" while the sheep are tended (StoryBgmController cue sheep_care; it ends with task_done:d2_sheep)
+  emit sheep_care:start
   # R1 可选任务回响：提前来找她（「看过小羊」没有现成的判定键，省略）
   if did.found_d2_am
     face player

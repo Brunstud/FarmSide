@@ -221,7 +221,7 @@ namespace FarmSide.Menu
             if (speech == null || line == null || string.IsNullOrWhiteSpace(text)) return false;
             var clip = MenuLineBook.VoiceOf(line);
             speech.Play(clip, text, line.id);   // subtitles, expression tags and lip sync (LipSyncDriver on the voice source) follow this clip
-            if (clip != null) StoryBgmController.DuckForVoice(clip.length);   // the Menu music dips while she speaks
+            // V1.0: the Menu music dips while she speaks: NpcLinePlayer.Play ducks (BeginVoice / EndVoice), the same path as the story
             return true;
         }
 
