@@ -152,6 +152,7 @@ GameEvents ►│ NpcStateModel.OnSignal / Tick  → 镜像到 Blackboard  │�
 | `say <lineId> [nowait]`                                    | 播放 lines.csv（或脚本内联定义）的台词（字幕+表情+语音），默认等说完。                                      |
 | `say <lineId> "<带标签文本>" [nowait] [tone="…"]`          | （P3a）**内联台词**：在脚本里直接定义并播放。id 规则见下。P0：`tone=` 语气（Fish Audio S2 提示），见 16.3。 |
 | `think <lineId> ["文本"] [nowait]`                         | （P0）玩家心声（淡蓝字幕，不配音），见 16.6。 |
+| `subtitle auto|npc|sky`                                    | （Q3）她的字幕位置：auto（默认）= 玩家在 `PlayerAnchor_Stargaze` 上时进天空，否则在她胸前；npc / sky 强制。见 16.6。 |
 | `say "<带标签文本>" [nowait]`                              | （P3a）**草稿台词**：自动 id `draft_<文件名>_<任务id>_<序号>`，校验警告「草稿台词无稳定 id，不能配音」。 |
 | `wait <秒>`                                                | 等待。                                                                                                      |
 | `wait_player <米> [timeout=秒] [else=lineId] [nudges=n]`   | 等玩家进入水平距离 ≤ 米。                                                                                  |
@@ -742,6 +743,7 @@ think L_d2_mirror nowait
 - SubtitleStyle 默认说话人表和 Style_En / Style_Zh 新增 `player_voice`（同色）。
 - Finale 适配：`PlayerVoiceSubtitle.Instance.Configure(style, fonts, color)` + `ConfigureLayout(innerVoiceDistance, innerVoiceHeightOffset, forceEnglish: true)` + `Speak(line, view, distance)` 与 EntryGate 现有的心声参数一一对应；EntryGate 暂未改用（行为不变）。
 - 身体通过可选接口 `IInnerVoice`（NpcActor 已实现）；没有时只打日志。
+- **Q3 观星字幕**：玩家被 `stargaze` 锚点固定时（`PlayerAnchorController.ActiveName`），她每句开始时 `NpcSubtitleAnchor` 把她自己的字幕画布放到天空：玩家头部朝向抬高 `skyPitch`（默认 50°，0–80）、距眼 `skyDistance` 1.4 m、再上移 `skyLift` 0.1 m，整句世界固定；心声在屏时多上移 `skyStagger` 0.3 m 错开。用的是她原来的画布，所以颜色 / 字体 / 大小 / 逐字弹出完全相同（`kuri` #FFA83D、Style_En fontSize 40、白→桃渐变、紫描边、画布 0.0015）；字母按样式自带的短距离下落（不落到地面）。声音 / 口型 / 表情仍在她身上。锚点没摆 / 被跳过 / 释放后自动回到胸前。剧本覆盖：`subtitle npc|sky|auto`（ISubtitleSpotActor，参数错误由 StoryValidator 报错）。心声本身样式不变。
 
 ### 16.7 早安 / 晚安 / 睡前犯困（reactions.story）
 
@@ -811,7 +813,7 @@ think L_d2_mirror nowait
 
 - 菜单 **FarmSide → Tools → Build → NPC → Add Poses To Locomotion Animator**（幂等、一步 Undo；Build Locomotion Animator 也会调用）：在 `Animations/` 按名字找 Sitting Idle / Laying Idle / Stabbing / Crying，按 Walk 管线改成 Humanoid（旋转、高度、XZ 都烘焙），加状态 Sit / Lie / Stab / Crying 和 Trigger `Sit` `Lie` `Stab` `Cry` `Stand`：Any State --Trigger--> 状态；Sit / Lie / Crying --Stand--> Idle；Stab 播完回 Idle。
 - `pose sit at=dining_table`：走到点位 → `NPCMotor.SetPoseLock(true)`（不走、不转、不吃根运动）→ 0.5 s 滑到点位位置、朝向 = 蓝轴 + `sitYawOffset` / `lieYawOffset`（NpcActor 上可调，另有 `sitOffset` / `lieOffset`）→ 触发 Sit / Lie → 等 `poseEnterSeconds`。`pose stand`：触发 Stand → 等 `poseExitSeconds` → 滑回坐下前的站立点 → 解锁（重新贴到 NavMesh）。
-- **N2 座位**：点位 id 出现在已摆好的 `SeatPoint.storyPointIds` 里时改走 `NpcSeatController`（不再先走到点位）：走到 approach → 背对座位 → 锁 motor → `StandToSit` + `Animator.MatchTarget` 到 seat（seat = 脚底高度的根位置，蓝轴 = 坐姿朝向 / 躺下后**脚**的方向）→ Sit 循环；起身 `SitToStand` 回 approach 再贴 NavMesh。躺 = `LieDown`（Standing Up 状态 speed −1）再融到 Lie 循环，起身 `LieUp`。椅子按名字找（`Chair_Kuri` / `Chair_Player`），没有就直接坐。追逐开始 / 瞬移 / 离场 = 立即起身。走向座位途中来了别的移动指令 = 取消入座。`PoseStep` 的超时在有座位时为 45 s。菜单 `Create Seat Points`；新动画状态由 `Add Poses To Locomotion Animator` 补。（R2：椅子现路径 `Kitchen/Chair_Kuri`、`Kitchen/Chair_Player`，沙发 `LivingRoom/Furniture/Sofa_Fireplace`，挂钟 `LivingRoom/WallClock`，活板门 `Cellar/CellarHatch`；座位坐标见 StoryPoints.md「Yunfan R2 回传坐标」。）
+- **N2 座位**：点位 id 出现在已摆好的 `SeatPoint.storyPointIds` 里时改走 `NpcSeatController`（不再先走到点位）：走到 approach → 背对座位 → 锁 motor → `StandToSit` + `Animator.MatchTarget` 到 seat（seat = 脚底高度的根位置，蓝轴 = 坐姿朝向 / 躺下后**脚**的方向）→ Sit 循环；起身 `SitToStand` 回 approach 再贴 NavMesh。躺 = `LieDown`（Standing Up 状态 speed −1）再融到 Lie 循环，起身 `LieUp`。椅子按名字找（`Chair_Kuri` / `Chair_Player`），没有就直接坐。追逐开始 / 瞬移 / 离场 = 立即起身。走向座位途中来了别的移动指令 = 取消入座。`PoseStep` 的超时在有座位时为 45 s；**Q3**：`pose stand` 超时 20 s，到时直接瞬间站起（`IForceStandActor`），下一步再走。seat 点离她站的 NavMesh 地面高差 > 0.5 m 时按地面高度躺 / 坐（警告一次）。开发构建日志 `[Pose]` / `[Seat]` 逐步说明走了哪条分支，以及是谁让她站起来的。菜单 `Create Seat Points`；新动画状态由 `Add Poses To Locomotion Animator` 补。（R2：椅子现路径 `Kitchen/Chair_Kuri`、`Kitchen/Chair_Player`，沙发 `LivingRoom/Furniture/Sofa_Fireplace`，挂钟 `LivingRoom/WallClock`，活板门 `Cellar/CellarHatch`；座位坐标见 StoryPoints.md「Yunfan R2 回传坐标」。）
 - 姿态中任何移动指令（goto / approach / lead / 跟随）先自动站起再走；`warp` / 读档瞬移直接结束姿态。到不了点位（15 s）就原地坐下并警告。身体快照记录姿态：被反应打断后恢复，只有她还在点位 1 m 内才重新坐下。
 - `anim stab` / `anim cry` 只接好 Animator（P3 用）。旧脚本的 `anim sit/lie/stand` 等同 `pose`。
 
@@ -956,6 +958,7 @@ set d1.afternoon_done true
 
 - 都是 `interrupt=story`（和 `react_bed_refused` 一样：Day 1–2 一直有剧情任务在跑）；心声只占她的身体 0.3–1.5 s。
 - D2-06 起（`d2.fireside_done`）不再触发：深夜调查要进书房。自由模式（Day 3+、Farm Life）不触发。
+- **Q2 物理禁入**（`StudyEntryBlocker` + `StudyGate`）：Day 1 全天、Day 2 拿到书房钥匙之前（`seen.item_pickup.study_key`，或保险箱已开 `seen.task_done.safe_opened`），玩家身体进不了书房：①门洞处运行时实心盒子（宽 = 门宽 + 0.4、高 2.2、厚 0.3，忽略她所有碰撞体，不进 NavMesh）；②传送：所有 XRI 传送交互物挂了选择过滤器，落点在 `study` 区域内就判无效（无提示）；③头进了 `study` 区域 = 0.3 s 淡黑，把 rig 移到门外 1.0 m，再淡入（不加新台词，沿用上面的反应；所以硬闯只剩探身这一种，来不及走完 `study_walk_out`）；④门板 / 暗门本来就是 kinematic + 抓取关闭，直到 Yunfan 的 KeyLock / Reveal 放开。Day 3 起不启用。`sleep.allowed` 只管床（SleepController），与书房无关；`d2.study_blocked`（壁炉谈话）只剩「走近门时出心声」的作用。调试：Editor 菜单 `FarmSide/Tools/Debug/Unlock Study`（EditorPrefs，打包无效）。
 - Day 1–2 状态系统把 detection 每帧归零（Story 阶段），硬闯的 +10 只出现在调试面板的 recent rewards 里。
 
 ### 19.6 调试面板

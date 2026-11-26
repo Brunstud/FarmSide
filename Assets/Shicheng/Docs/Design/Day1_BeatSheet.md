@@ -142,11 +142,11 @@
 | 她的行为 | 躺下 "Lie down with me?"；等玩家到身边；起名逗趣 → 星光来自过去 → 今晚抵达这里 → 音乐高潮留白 → "…Sunshine." → "Let's go home."（S5：不哼童谣、没有玩家回应心声） |
 | 等待信号 | `wait_player 2.5 … must`（30 s × 2 次 `L_d1_stars_come`，之后安静等：玩家不到位不开音乐，S5）；然后 `wait_signal player:look_up timeout=45 else=L_d1_stars_look nudges=2`（B1 补丁：PlayerGazeProbe 在相机俯仰角 ≥ 45° 持续 3 s 时发出；超时提醒两次后照常继续） |
 | 时间（D3-A 取代 R2-P1 / R1 #007） | `clock jump 21` 不变；玩家抬头、对话开始时 `clock flow until=3`（**不写速度** = 全游戏统一流速 **3 游戏分钟 / 秒**），星空由 Main 的 `StarField` 按时钟旋转（15°/小时）。**以她把话说完为准**（最后是心声 "…I'm getting sleepy."），说完 `clock fixed`；**硬上限 03:00**（21:00 → 03:00 约 120 真实秒；越过 24:00 不改 `day`），到了就停住，对话照常说完。S5：107 s ≈ 321 游戏分 → 约 02:24 结束，`until=3` 就是上限 |
-| BGM / 时间轴（S5） | `emit bgm:stargazing` + `stargaze:start` = 0:00。每句前 `wait_until song.time >= 秒`（只读键，`StargazeSongClock` 读观星 cue 的播放位置；没有 clip 时按帧时间走）：S02 7 · S03 18 · S04 28 · S05 40 · S06 52 · S07 63 · S08 70（1:19 前说完）· **1:19–1:33 无台词** · S09 93.3 · S10 96.4 · S11 心声 101 · S12 104 · `clock fixed` + `stargaze:end` 107 |
+| BGM / 时间轴（S5） | `emit bgm:stargazing` + `stargaze:start` = 0:00。每句前 `wait_until song.time >= 秒`（只读键，`StargazeSongClock` 读观星 cue 的播放位置；没有 clip 时按帧时间走）：S02 7 · S03 18 · S04 28 · S05 40 · S06 52 · S07 63 · S08 70（1:19 前说完）· **1:19–1:33 无台词** · S09 93.3 · S10 96.4 · S11 心声 101 · S12 104 · `clock fixed` + `stargaze:end` 107。**Q1**：`stargaze:end` 之后 First Step 继续播到自然结束（clip 107.77 s，所以 `stargaze:end` 后只剩不到 1 s 的尾奏），再用 2 s 淡入夜晚曲；没放完就睡 / 换日 = 1.5 s 淡出丢弃 |
 | 台词 | `L_d1_stars_follow`、`L_d1_stars_lie`、`L_d1_stars_look`（抬头提醒）、`L_d1_stars_names`、`_terrible`、`_light`、`_years`、`_past`、`_distance`、`_here`、`_wonderful`、`L_d1_stars_glad`、`L_d1_stars_home` |
 | 心声 | "…I'm getting sleepy."（`think L_d1_think_sleepy`，淡蓝心声字幕，不配音） |
 | affection | +15；写 `d1.stars_done` |
-| 玩家躺下视角 | 躺姿已改为 `pose lie at=stargazing_kuri`（B2）；S6 已做：`wait_player` 之后 `emit anchor:enter:stargaze` + `wait_signal anchor:ready:stargaze`（先淡黑、头落到 `PlayerAnchor_Stargaze`、锁移动 / 传送，`stargaze:end` 放人）再开音乐；星星此时更亮更大（`StargazeTwinkle.stargazeStarBoost` 1.8）。点位没摆时跳过。字幕在头顶仍未做 |
+| 玩家躺下视角 | 躺姿已改为 `pose lie at=stargazing_kuri`（B2）；S6 已做：`wait_player` 之后 `emit anchor:enter:stargaze` + `wait_signal anchor:ready:stargaze`（先淡黑、头落到 `PlayerAnchor_Stargaze`、锁移动 / 传送，`stargaze:end` 放人）再开音乐；星星此时更亮更大（`StargazeTwinkle.stargazeStarBoost` 1.8）。点位没摆时跳过。**Q3**：她走到 `Seat_Stargaze` → LieDown → Laying Idle，躺着说完全部台词（只动头 / 眼看天）；"…I'm getting sleepy." 和 "Let's go home." 之后 `stargaze:end`、`pose stand`（LieUp，20 s 兜底瞬间站起），站好后 D1-09 才领路。玩家在锚点上时她的字幕出现在仰头方向（50°，世界固定，样式同她平时），心声保持淡蓝样式并错开；离开锚点自动回到她身边 |
 
 ### D1-09 晚安 `d1_goodnight` + 睡前约束 `d1_bedtime`
 
@@ -177,7 +177,7 @@
 | `player_in_bed` / `player_out_of_bed` | Yunfan（床） | D1-09（⑧） |
 | `npc:click`（新增） | Shicheng（V0.2 B04-5 已实现：`KuriClickTarget` 在栗子身上挂 `XRSimpleInteractable`；交互层待实机确认；调试面板也可发） | 下午自由时间：算「找到她」 |
 
-剧情发出、需要订阅方的信号：`bgm:stargazing`（目前无人订阅；音乐实际由 `stargaze` cue 订 `stargaze:start` / `stargaze:end`，clip 由作者拖入）；`vision:drowsy`、`sleep:request` 已由 SleepController 订阅。完整、自动生成的清单见 [SignalCatalog.md](../SignalCatalog.md)。
+剧情发出、需要订阅方的信号：`bgm:stargazing`（目前无人订阅；音乐实际由 `stargaze` cue 订 `stargaze:start`：Q1 起观星曲只播一遍到自然结束，`stargaze:end` 不再截断它；稻香从 `farm_work:start` 续播到 `stargaze:start`；见 [Music.md](../Systems/Music.md) §8；clip 由作者拖入）；`vision:drowsy`、`sleep:request` 已由 SleepController 订阅。完整、自动生成的清单见 [SignalCatalog.md](../SignalCatalog.md)。
 
 ## 3. affection 汇总
 

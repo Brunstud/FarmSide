@@ -56,6 +56,20 @@ public class SeatPoint : MonoBehaviour
         return null;
     }
 
+    /// <summary>Q3 diagnosis: why <see cref="Find"/> returns null for this point (log text).</summary>
+    public static string Explain(string pointId, bool lying)
+    {
+        if (string.IsNullOrEmpty(pointId)) return "no point id";
+        var reasons = new List<string>();
+        foreach (var s in all)
+        {
+            if (s == null || s.storyPointIds == null || System.Array.IndexOf(s.storyPointIds, pointId) < 0) continue;
+            if (s.Lying != lying) reasons.Add($"'{s.name}' is kind {s.kind}");
+            else if (!s.Placed) reasons.Add($"'{s.name}' is not placed (approach / seat missing or seat at the origin)");
+        }
+        return reasons.Count > 0 ? string.Join("; ", reasons) : $"no enabled SeatPoint lists '{pointId}' ({all.Count} seats loaded)";
+    }
+
     void OnDrawGizmos()
     {
         if (approachPoint != null)

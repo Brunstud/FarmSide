@@ -165,6 +165,13 @@ end
 # 不再要求两样都拿在手上（玩家可以带自己收的菜，也可以用冰箱里的），去厨房的 lead 没有 require。
 
 line L_d2_harvest_nudge "[fun]Just grab them by the leaves and give a little tug~ Carrots and tomatoes!" tone="encouraging, light"   # 抓住叶子轻轻一拔就好~ 胡萝卜和番茄！
+# R2-B: DISABLED steps (ids kept so the lines.csv rows and the voice file stay valid; nothing plays them):
+#   L_d2_harvest_water = the "water them a little more" step (watering is no longer part of the lesson);
+#   L_d2_harvest_bag   = the old bag hint, merged into the one basket hint below.
+line L_d2_harvest_water "[fun]Give them a little water first, then see if they're ready to come up~" tone="encouraging, hopeful"   # 先给它们浇点水，再看看能不能收了~（R2-B 已禁用）
+line L_d2_harvest_bag "[fun]You can carry the vegetables to the kitchen in that bag, if you like." tone="practical, useful prompt, not a command"   # 想的话，可以用那个袋子把蔬菜带到厨房去哦。（R2-B 已禁用，并入下一句）
+# R2-B (pending: no voice yet): the one merged hint after the harvest
+line L_d2_harvest_basket "[fun]The vegetables on the table can go into the basket, so you can carry them back." tone="practical, useful prompt, not a command"   # 桌上收获的菜可以用篮子装起来带回去。
 
 task d2_harvest once when d2.sheep_done and !d2.harvest_done
   clock jump 11 3
@@ -182,14 +189,14 @@ task d2_harvest once when d2.sheep_done and !d2.harvest_done
     if did.sow_both
       say L_d2_echo_both "[joy]Carrots and tomatoes, side by side… I've been dreaming about both since yesterday!" tone="excited, specific, eager"   # 胡萝卜和番茄并排长着……我从昨天就一直惦记着它们俩！
     end
-    say L_d2_harvest_water "[fun]Give them a little water first, then see if they're ready to come up~" tone="encouraging, hopeful"   # 先给它们浇点水，再看看能不能收了~
+    # R2-B: the "give them a little water" step is disabled (L_d2_harvest_water is only declared above); she goes straight to waiting for the harvest.
     # G：Zijian 的规则——施过肥一夜成熟，只浇水要两晚，未浇未施肥会萎蔫，所以作物可能还没熟。
     # 兜底（参数：下面的 timeout=30 × 3 段 ≈ 90 s 没有 task_done:harvest）：她圆场一句，改用厨房现成的食材继续（做饭不依赖收获）。
     wait_until seen.task_done.harvest timeout=30 else=L_d2_harvest_nudge nudges=2
     if seen.task_done.harvest
       say L_d2_harvest_good "[surprised]Look at the size of them! You grew these, Sunshine." tone="delighted, genuinely impressed"   # 你看它们多大！这是你种出来的，Sunshine。
-      # B17: the candidate says "basket"; Zijian's object is the grabbable HARVEST BAG beside the field (no bag signal: a hint only)
-      say L_d2_harvest_bag "[fun]You can carry the vegetables to the kitchen in that bag, if you like." tone="practical, useful prompt, not a command"   # 想的话，可以用那个袋子把蔬菜带到厨房去哦。
+      # B17 / R2-B: the one merged hint (basket; Zijian's object is the grabbable HARVEST BAG beside the field, no bag signal: a hint only)
+      say L_d2_harvest_basket
     else
       set d2.harvest_skipped true
       say L_d2_harvest_later "[fun]Hmm, they might need one more night. We can use the vegetables in the fridge instead." tone="no disappointment, smoothly reassuring"   # 嗯，它们可能还得再长一晚。我们先用冰箱里的蔬菜做饭吧。（B18）
@@ -224,6 +231,11 @@ line L_d2_cook_chop_good "[joy]Oh, nice and even!" tone="pleased"   # 噢，切�
 line L_d2_cook_pot "[joy]Now into the pot — it's on the stove." tone="gentle, guiding"   # 现在下锅——锅在灶台上。
 line L_d2_cook_stove "[joy]Then the knob to the right, just like the tea yesterday." tone="warm, remembering"   # 然后把旋钮向右拧，就像昨天泡茶那样。
 line L_d2_cook_stir "[fun]Give it a little stir? The ladle's hanging right by the pot." tone="light, guiding"   # 搅一搅？汤勺就挂在锅边。
+# R2-B: DISABLED guidance "turn on the stove" (L_d2_cook_stove / L_d2_cook_nudge_stove stay declared, nothing plays them): Yunfan's SoupPot
+# only needs the chopped ingredients, the salt and the stir; the stove is not part of it.
+# R2-B (pending: no voice yet): the new "salt first" guidance, between putting it in the pot and the stir
+line L_d2_cook_salt "[joy]Next, a little salt. The shaker's in the cabinet beside the stove." tone="gentle, guiding"   # 接着撒一点盐。盐罐在灶台旁边的柜子里。
+line L_d2_cook_nudge_salt "[fun]Just a sprinkle of salt over the pot before you stir~" tone="patient, gentle"   # 搅之前先往锅里撒一点盐~
 line L_d2_cook_wash "[joy]Could you rinse two plates for us first? They're by the sink." tone="gentle, asking a small favour"   # 能先帮我们冲两个盘子吗？就在水池边。
 
 task d2_lunch once when d2.harvest_done and !d2.lunch_done
@@ -239,7 +251,7 @@ task d2_lunch once when d2.harvest_done and !d2.lunch_done
   set d2.chopping false
   # 2 烹饪：口头说明下锅、开火、搅拌，只等「菜做好了」（task_done:cook_soup）；提醒依次用三句旧提示。
   # S5 (L01)：must = 走到下一行时菜一定已经做好了，所以夸奖只会在做完菜之后说
-  teach intro=L_d2_cook_pot|L_d2_cook_stove|L_d2_cook_stir nudge=L_d2_cook_nudge_pot|L_d2_cook_nudge_stove|L_d2_cook_nudge_stir wait=task_done:cook_soup timeout=45 nudges=3 must all=L_d2_all_done
+  teach intro=L_d2_cook_pot|L_d2_cook_salt|L_d2_cook_stir nudge=L_d2_cook_nudge_pot|L_d2_cook_nudge_salt|L_d2_cook_nudge_stir wait=task_done:cook_soup timeout=45 nudges=3 must all=L_d2_all_done
   face player
   say L_d2_cook_done "[surprised]Oh, look at that! It turned out wonderful. I can't wait to try it!" tone="specific genuine praise, delighted but not shouting"   # 噢，你看！做得真不错。我已经等不及想尝尝啦！
   # 3 洗盘子（两个：plate_1、plate_2）
@@ -526,19 +538,31 @@ task d2_investigate once when d2.left and !d2.note_read
   wait_until seen.task_done.safe_opened
   clock jump 0 2
   # 6 读到纸条（保险箱里：前任们的照片、终身合同、逃生地图和前任留下的纸条；纸条道具上第三条加粗）
-  wait_until seen.clue.safe_note timeout=60
-  if !seen.clue.safe_note
-    think L_d2_hint_note "There's a folded note under the photos."   # 照片下面压着一张折起来的纸条。
+  # R2-E: after the safe opens the player's inner voice points at the tiny print (the magnifier on the desk); Yunfan raises clue:safe_note together
+  # with task_done:read_map when the magnifier reads the print on the map (TaskTracker signal), either one counts. Only THEN the three things
+  # are thought and she starts back (door sound at the same moment), followed by "she's back, don't let her find me". If the print is never
+  # read she still comes back after the hint + 120 s (no soft lock: the bed stays locked and the whole night used to hang here).
+  wait_until seen.clue.safe_note or seen.task_done.read_map timeout=6
+  if !seen.clue.safe_note and !seen.task_done.read_map
+    think L_d2_hint_magnifier "The print on this is tiny… maybe the magnifying glass on the desk would help."   # 这上面的字太小了……也许桌上的放大镜能派上用场。
   end
-  wait_until seen.clue.safe_note
-  # 玩家在心里读纸条（字幕不支持粗体：第三条单独一句、停顿来强调；粗体在纸条道具上）
-  think L_d2_note_head "There are three things you need to do:"   # 你需要做三件事：
-  think L_d2_note_one "One. Keep what you found in the study a secret."   # 一、对你在书房里发现的东西保密。
-  think L_d2_note_two "Two. Put the fuse back in the cellar."   # 二、把保险丝装回地下室。
-  wait 1.5
-  think L_d2_note_three "Three. Suspect Kuri. But never make her your enemy."   # 三、怀疑栗子。但永远不要和她为敌。
+  wait_until seen.clue.safe_note or seen.task_done.read_map timeout=120
+  # she starts back now (distant front door; this also ends the investigation music)
+  emit sfx:front_door
+  if seen.clue.safe_note or seen.task_done.read_map
+    # 玩家在心里读纸条（字幕不支持粗体：第三条单独一句、停顿来强调；粗体在纸条道具上）
+    think L_d2_note_head "There are three things you need to do:"   # 你需要做三件事：
+    think L_d2_note_one "One. Keep what you found in the study a secret."   # 一、对你在书房里发现的东西保密。
+    think L_d2_note_two "Two. Put the fuse back in the cellar."   # 二、把保险丝装回地下室。
+    wait 1.5
+    think L_d2_note_three "Three. Suspect Kuri. But never make her your enemy."   # 三、怀疑栗子。但永远不要和她为敌。
+    wait 1
+  end
+  think L_d2_think_back "She's back. I'd better not let her find me."   # 她回来了。我最好别让她发现。
   set d2.note_read true
 end
+
+# R2-E: the old hint L_d2_hint_note ("a folded note under the photos") is disabled: only its lines.csv row stays; L_d2_hint_magnifier replaces it.
 
 # ---------------------------------------------------------------- D2-08 她回来（00:10）
 # 路线 cemetery → farmhouse_door → bed_side（先看一眼玩家）→ study_room。路上一直看（goto … on_see=d2_spotted）：
@@ -548,9 +572,7 @@ task d2_return once when d2.note_read and !d2.done
   if day < 2
     set day 2
   end
-  # 远处的开门声（占位音效，新增信号 sfx:front_door）
-  emit sfx:front_door
-  think L_d2_think_back "She's back. I need to get to my room — now." nowait   # 她回来了。我得马上回房间——现在。
+  # R2-E: the distant door (sfx:front_door) and "She's back…" (L_d2_think_back) now come at the end of d2_investigate, right after the three things.
   # 床可以用了；但躺下以后先不睡着，等她来看过（sleep.hold）
   set bed_locked false
   emit bed:unlocked

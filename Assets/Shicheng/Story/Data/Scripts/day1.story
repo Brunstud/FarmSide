@@ -267,7 +267,7 @@ task d1_afternoon once when d1.field_done and !d1.afternoon_done
   # R2-P1：顺口提一下板子上的清单（可选任务的入口，不催）
   say L_d1_free_list "[fun]The list on the board has a few small things, if you get bored." tone="light, offhand, easygoing"   # 板子上的清单有几件小事，无聊的话可以看看。
   look none
-  free_time d1_afternoon from=14.5 to=17.5 at=sheep_fence act=tend_sheep on_contact=d1_afternoon_found on_timeout=d1_afternoon_invite
+  free_time d1_afternoon from=14.5 to=17.5 at=sheep_pen via=farm_junction act=tend_sheep on_contact=d1_afternoon_found on_timeout=d1_afternoon_invite
   set d1.afternoon_done true
 end
 
@@ -417,6 +417,8 @@ task d1_stars once when d1.graves_done and !d1.stars_done
   lead house_rear_left via chat=L_d1_talk_stars_ else=L_d1_lead_wait catchup=L_d1_lead_back
   lead stargazing_kuri chat=L_d1_talk_stars_ else=L_d1_lead_wait catchup=L_d1_lead_back
   # 蓝轴是她躺下后头部的朝向；拍拍身边的草地（动作待补充）
+  # Q3: Seat_Stargaze (LieDown) lists stargazing_kuri -> NpcSeatController.LieDownAt: approach -> LieDown -> Laying Idle; she stays
+  # lying through every line below. While the player is on PlayerAnchor_Stargaze her subtitles go up into the sky (subtitle auto).
   pose lie at=stargazing_kuri
   say L_d1_stars_lie "[shy]Lie down with me?" tone="soft, inviting, a little shy"   # 和我一起躺下吧？
   # S5: the music starts only with the player really there (must = after two nudges she waits quietly).
@@ -469,6 +471,7 @@ task d1_stars once when d1.graves_done and !d1.stars_done
   # R2-P1：说完就停在当前时刻（不再 clock jump 23）
   clock fixed
   emit stargaze:end
+  # Q3: LieUp before the walk home (d1_goodnight leads only after this step); after 20 s she stands at once
   pose stand
   reward affection 15
   set d1.stars_done true

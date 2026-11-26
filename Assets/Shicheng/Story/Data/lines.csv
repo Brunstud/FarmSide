@@ -194,14 +194,14 @@ L_d2_harvest_nudge,kuri,[fun]Just grab them by the leaves and give a little tug~
 L_d2_harvest_already,kuri,"[surprised]You've already brought the harvest in? Look at you, Sunshine!",StoryAudio/L_d2_harvest_already,inline: day2.story:170,"delighted, impressed, a little proud"
 L_d2_harvest_first,kuri,[joy]Our first harvest!,StoryAudio/L_d2_harvest_first,inline: day2.story:175,"excited, proud, a little breathless"
 L_d2_echo_both,kuri,"[joy]Carrots and tomatoes, side by side… I've been dreaming about both since yesterday!",StoryAudio/L_d2_echo_both,inline: day2.story:178,"excited, specific, eager"
-L_d2_harvest_water,kuri,"[fun]Give them a little water first, then see if they're ready to come up~",StoryAudio/L_d2_harvest_water,inline: day2.story:180,"encouraging, hopeful"
+L_d2_harvest_water,kuri,"[fun]Give them a little water first, then see if they're ready to come up~",StoryAudio/L_d2_harvest_water,disabled R2-B (step removed; id kept): day2.story,"encouraging, hopeful"
 L_d2_harvest_good,kuri,"[surprised]Look at the size of them! You grew these, Sunshine.",StoryAudio/L_d2_harvest_good,inline: day2.story:185,"delighted, genuinely impressed"
 L_d2_harvest_later,kuri,"[fun]Hmm, they might need one more night. We can use the vegetables in the fridge instead.",,inline: day2.story:193,"no disappointment, smoothly reassuring"
 L_d2_harvest_kitchen,kuri,[joy]Let's take them to the kitchen!,StoryAudio/L_d2_harvest_kitchen,inline: day2.story:192,"bright, eager"
 L_d2_cook_nudge_chop,kuri,[fun]The knife's right beside the board~,StoryAudio/L_d2_cook_nudge_chop,inline: day2.story:204,"patient, gentle"
 L_d2_cook_nudge_pot,kuri,[fun]Into the pot on the stove — both of them~,StoryAudio/L_d2_cook_nudge_pot,inline: day2.story:205,"patient, gentle"
 L_d2_cook_nudge_stir,kuri,[fun]Just a few slow circles with the ladle~,StoryAudio/L_d2_cook_nudge_stir,inline: day2.story:206,"patient, gentle"
-L_d2_cook_nudge_stove,kuri,"[fun]The knob on the front of the stove — to the right, like yesterday~",StoryAudio/L_d2_cook_nudge_stove,inline: day2.story:207,"patient, gentle"
+L_d2_cook_nudge_stove,kuri,"[fun]The knob on the front of the stove — to the right, like yesterday~",StoryAudio/L_d2_cook_nudge_stove,disabled R2-B (stove guidance removed; id kept): day2.story,"patient, gentle"
 L_d2_cook_nudge_wash,kuri,"[fun]Two plates, by the sink. A quick rinse is plenty~",StoryAudio/L_d2_cook_nudge_wash,inline: day2.story:208,"patient, gentle"
 L_d2_lunch_come,kuri,[shy]Come sit with me? The food's getting cold~,StoryAudio/L_d2_lunch_come,inline: day2.story:210,"soft, inviting"
 L_d2_cook_fridge,kuri,[fun]There's carrot and tomato in the fridge too~,StoryAudio/L_d2_cook_fridge,inline: day2.story:211,"helpful, light"
@@ -209,7 +209,7 @@ L_d2_cook_intro,kuri,"[joy]Lunch! I'll tell you each step — you do the cooking
 L_d2_cook_chop,kuri,"[joy]Let's start by chopping them on the board here. Little pieces, so they cook fast.",StoryAudio/L_d2_cook_chop,inline: day2.story:220,"gentle, guiding"
 L_d2_cook_chop_good,kuri,"[joy]Oh, nice and even!",StoryAudio/L_d2_cook_chop_good,inline: day2.story:227,pleased
 L_d2_cook_pot,kuri,[joy]Now into the pot — it's on the stove.,StoryAudio/L_d2_cook_pot,inline: day2.story:229,"gentle, guiding"
-L_d2_cook_stove,kuri,"[joy]Then the knob to the right, just like the tea yesterday.",StoryAudio/L_d2_cook_stove,inline: day2.story:230,"warm, remembering"
+L_d2_cook_stove,kuri,"[joy]Then the knob to the right, just like the tea yesterday.",StoryAudio/L_d2_cook_stove,disabled R2-B (stove guidance removed; id kept): day2.story,"warm, remembering"
 L_d2_cook_stir,kuri,[fun]Give it a little stir? The ladle's hanging right by the pot.,StoryAudio/L_d2_cook_stir,inline: day2.story:231,"light, guiding"
 L_d2_cook_wash,kuri,[joy]Could you rinse two plates for us first? They're by the sink.,,inline: day2.story:224,"gentle, asking a small favour"
 L_d2_cook_done,kuri,"[surprised]Oh, look at that! It turned out wonderful. I can't wait to try it!",,inline: day2.story:241,"specific genuine praise, delighted but not shouting"
@@ -249,12 +249,12 @@ L_d2_hint_musicbox,player_voice,The music box in my room… it's still playing.,
 L_d2_hint_study,player_voice,This key… it has to be for her study.,,inline: day2.story:492,
 L_d2_think_study,player_voice,It's getting late… she'll be back soon. I shouldn't be poking around her room. Just a quick look.,,inline: day2.story:497,
 L_d2_hint_safe,player_voice,A safe… the numbers must be written down somewhere in here.,,inline: day2.story:503,
-L_d2_hint_note,player_voice,There's a folded note under the photos.,,inline: day2.story:510,
+L_d2_hint_note,player_voice,There's a folded note under the photos.,,disabled R2-E (replaced by L_d2_hint_magnifier; id kept): day2.story,
 L_d2_note_head,player_voice,There are three things you need to do:,,inline: day2.story:514,
 L_d2_note_one,player_voice,One. Keep what you found in the study a secret.,,inline: day2.story:515,
 L_d2_note_two,player_voice,Two. Put the fuse back in the cellar.,,inline: day2.story:516,
 L_d2_note_three,player_voice,Three. Suspect Kuri. But never make her your enemy.,,inline: day2.story:518,
-L_d2_think_back,player_voice,She's back. I need to get to my room — now.,,inline: day2.story:532,
+L_d2_think_back,player_voice,She's back. I'd better not let her find me.,,inline: day2.story | text changed R2-E,
 L_d2_caught_what,kuri,[neutral]…What are you doing in here?,StoryAudio/L_d2_caught_what,inline: day2.story:581,"very quiet, flat, completely still"
 L_d2_caught_late,kuri,[neutral]It's late. You should be asleep.,StoryAudio/L_d2_caught_late,inline: day2.story:583,"calm, serious, no smile at all"
 L_d2_return_room,kuri,"[fun]Oh — still up? Into bed with you, sleepyhead~",StoryAudio/L_d2_return_room,inline: day2.story:594,"soft, sleepy, teasing"
@@ -327,5 +327,9 @@ L_d3_busy_1,kuri,"[fun]Just a moment, Sunshine. I'm almost done here.",,inline: 
 P_d1_mirror_card,player_voice,The writing on that card looks a little odd… I should finish cleaning first.,,inline: day1.story:186,
 L_d1_free_clover,kuri,[joy]I'm going to look after Clover for a while. Maybe I'll introduce you properly tomorrow.,,inline: day1.story:260,"light affectionate promise, no big revelation"
 L_d1_talk_home_air,kuri,[think]The air's cooler now. I always like the walk back at night.,,inline: day1.story:445,"hushed, relaxed walking small-talk"
-L_d2_harvest_bag,kuri,"[fun]You can carry the vegetables to the kitchen in that bag, if you like.",,inline: day2.story:190,"practical, useful prompt, not a command"
+L_d2_harvest_bag,kuri,"[fun]You can carry the vegetables to the kitchen in that bag, if you like.",,disabled R2-B (merged into L_d2_harvest_basket; id kept): day2.story,"practical, useful prompt, not a command"
 P_d2_study_knock,player_voice,She might be awake by now. I could knock.,,inline: reactions.story:237,
+L_d2_harvest_basket,kuri,"[fun]The vegetables on the table can go into the basket, so you can carry them back.",,inline: day2.story | pending (no TTS yet),"practical, useful prompt, not a command"
+L_d2_cook_salt,kuri,"[joy]Next, a little salt. The shaker's in the cabinet beside the stove.",,inline: day2.story | pending (no TTS yet),"gentle, guiding"
+L_d2_cook_nudge_salt,kuri,"[fun]Just a sprinkle of salt over the pot before you stir~",,inline: day2.story | pending (no TTS yet),"patient, gentle"
+L_d2_hint_magnifier,player_voice,The print on this is tiny… maybe the magnifying glass on the desk would help.,,inline: day2.story | pending (caption only),

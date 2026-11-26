@@ -96,6 +96,9 @@ namespace FarmSide.Story.Steps
         {
             c.Counter = 1;   // posing
             c.TimerStart = c.Now;
+            // Q3: which branch this pose takes (seat sequence or the plain slide-and-trigger pose)
+            StoryLog.Info($"[Story] {Location} pose {Tag(Pose)}{(point != null ? " at=" + point : "")}: " +
+                          (Pose == NpcPose.Stand ? "standing up" : PoseRules.UsesSeat(Pose, point, HasSeat(c)) ? "seat sequence (NpcSeatController)" : "plain pose (no placed SeatPoint for this point)"));
             if (!body.SetPose(Pose, point)) StoryLog.Warn($"[Story] {Location} pose {Tag(Pose)}: the body refused (no animator state?), continuing.");
         }
 
@@ -112,10 +115,12 @@ namespace FarmSide.Story.Steps
                 Begin(c, body, arrived ? PointId : null);
             }
             if (body == null || !body.PoseChanging) return StepStatus.Done;
-            float limit = HasSeat(c) ? SeatSettleTimeout : SettleTimeout;
+            float limit = PoseRules.SettleLimit(Pose, HasSeat(c));
             if (c.Now - c.TimerStart > limit)
             {
                 StoryLog.Warn($"[Story] {Location} pose {Tag(Pose)}: still changing after {limit:0} s, continuing.");
+                // Q3: a get-up that never ends must not leave her half-lying while the next step walks: up at once
+                if (PoseRules.ForceStandOnTimeout(Pose) && c.Actor is IForceStandActor force) force.ForceStandNow("pose stand timeout");
                 return StepStatus.Done;
             }
             c.WaitReason = Pose == NpcPose.Stand ? "standing up" : Pose == NpcPose.Sit ? "sitting down" : "lying down";

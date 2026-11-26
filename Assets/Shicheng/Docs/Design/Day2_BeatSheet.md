@@ -63,8 +63,8 @@
 | 触发 | `d2.sheep_done and !d2.harvest_done`（D3-A：名义时刻 11:00，开头 `clock jump 11 3`） |
 | 点位 | 未收获：领路到 `farm_field`（路上闲聊 `L_d2_chat_*`）；然后领路到 `kitchen_counter` |
 | 她的行为 | **R1：只依赖一个汇总信号 `task_done:harvest`**（Zijian 的农田）。先看 `seen.task_done.harvest`：**已经收好**（自由时间里提前收了）→ 跳过教学，夸一句；**没收** → 领到田里，"Our first harvest!"（用 *our*），建议先浇水再试着收，表现出对收成的期待；收完夸具体的事（"You grew these"）。然后邀请去厨房，`lead kitchen_counter`（**无 require**：玩家可以带自己收的菜，也可以用冰箱里的） |
-| 等待 / 提示 | 未收获时 `wait_until seen.task_done.harvest`（30 s × 2 次 `L_d2_harvest_nudge`，90 s 仍没有 → `L_d2_harvest_later`（B18，改用冰箱里的菜）；收完说 `L_d2_harvest_bag`（B17，HARVEST BAG）） |
-| 台词 | `L_d2_harvest_already`（R1 新：已经收好）、`L_d2_harvest_first`、`L_d2_harvest_water`（R1 新：先浇水再收）、`L_d2_harvest_good`、`L_d2_harvest_kitchen`。**删除**：`L_d2_need_both`（"We'll need both!"）和 `require="held.carrot and held.tomato"`；`L_d2_harvest_how`（"…We'll need both for lunch!"，只种一种时也不成立）不再使用 |
+| 等待 / 提示 | 未收获时 `wait_until seen.task_done.harvest`（30 s × 2 次 `L_d2_harvest_nudge`，90 s 仍没有 → `L_d2_harvest_later`（B18，改用冰箱里的菜）；收完说 `L_d2_harvest_basket`（R2-B：桌上收获的菜可以用篮子装起来带回去，待配音；旧 `L_d2_harvest_bag` 已并入、禁用）） |
+| 台词 | `L_d2_harvest_already`（R1 新：已经收好）、`L_d2_harvest_first`、~~`L_d2_harvest_water`~~（R2-B 禁用：不再说"先浇水"，id 保留）、`L_d2_harvest_good`、`L_d2_harvest_kitchen`。**删除**：`L_d2_need_both`（"We'll need both!"）和 `require="held.carrot and held.tomato"`；`L_d2_harvest_how`（"…We'll need both for lunch!"，只种一种时也不成立）不再使用 |
 | 可选任务回响 | 已收获分支的 `L_d2_harvest_already` = 「自由时间提前收获」；未收获分支 `if did.sow_both` → `L_d2_echo_both`（两样都种了：对收成的期待更具体） |
 | 状态 | 写 `d2.harvest_done` |
 | 伏笔 | D1-05 "Let's plant both! I love both."（喜好伏笔 1） |
@@ -77,9 +77,9 @@
 | 触发 | `d2.harvest_done and !d2.lunch_done`（D3-A：名义时刻 11:30，开头 `clock jump 11.5 3`，结束 `clock jump 12 3`） |
 | 点位 | `kitchen_counter`（切菜板旁）→ `dining_table`（坐；N2：`Seat_Lunch_Kuri`，先拉玩家的椅子再拉自己的椅子坐下） |
 | 她的行为 | 站在切菜板旁**口头**一步一步指导，不示范；做完一起在餐桌坐下（`pose sit at=dining_table`），`act eat`，聊天；**午餐结束 `clock jump 12 3`** |
-| 步骤（R1，等待） | ① 切菜 `seen.chopped.carrot and seen.chopped.tomato` → ② 烹饪：她口头说放进锅里、开火、搅拌（`L_d2_cook_pot` → `L_d2_cook_stove` → `L_d2_cook_stir`），**只等 `seen.task_done.cook_soup`**（新汇总信号，Yunfan 的厨房；不再等 `pot_added:*`、`stove_on`、`stirred:pot`，真实的烹饪互动照旧由厨房提供）→ ③ 洗两只盘子 `seen.washed.plate_1 and seen.washed.plate_2` → ④ 盛菜上桌 **只等 `seen.served.dish`**（新汇总信号，不再分别等 `served:plate_1/2`）→ ⑤ 玩家到餐桌 2.5 m 内，共进午餐（原样） |
+| 步骤（R1，等待） | ① 切菜 `seen.chopped.carrot and seen.chopped.tomato` → ② 烹饪：她口头说放进锅里、撒盐、搅拌（R2-B：`L_d2_cook_pot` → `L_d2_cook_salt`（待配音）→ `L_d2_cook_stir`；"开火" `L_d2_cook_stove` 已禁用，SoupPot 不需要点火，但搅拌要先撒盐才解锁），**只等 `seen.task_done.cook_soup`**（新汇总信号，Yunfan 的厨房；不再等 `pot_added:*`、`stove_on`、`stirred:pot`，真实的烹饪互动照旧由厨房提供）→ ③ 洗两只盘子 `seen.washed.plate_1 and seen.washed.plate_2` → ④ 盛菜上桌 **只等 `seen.served.dish`**（新汇总信号，不再分别等 `served:plate_1/2`）→ ⑤ 玩家到餐桌 2.5 m 内，共进午餐（原样） |
 | 提示 / 超时 | 切菜：第一次 45 s 提示冰箱 `L_d2_cook_fridge`（"There's carrot and tomato in the fridge too~"），第二次 45 s 提示刀 `L_d2_cook_nudge_chop`；切菜期间玩家点击她（`npc:click`）也说冰箱这句（`d2_fridge_hint`）。烹饪：45 s 一次，依次 `L_d2_cook_nudge_pot` / `_stove` / `_stir`；洗盘、上桌 45 s × 2 次；以上之后都继续等（必须）。餐桌 30 s × 2 次 `L_d2_lunch_come` |
-| 台词 | `L_d2_cook_intro`、`L_d2_cook_chop`、`L_d2_cook_chop_good`、`L_d2_cook_pot`、`L_d2_cook_stove`、`L_d2_cook_stir`、`L_d2_cook_done`（S5 L01：`task_done:cook_soup` 之后才夸）、`L_d2_cook_wash`、`L_d2_cook_table`（I-C：端到桌上，30 s 后 `L_d2_cook_nudge_table`，60 s 仍没放则 `L_d2_cook_table_skip` 只提示餐垫（S5 B19），90 s 照常继续）、`L_d2_cook_fridge`（R1 新）、`L_d2_lunch_taste`、`L_d2_lunch_two`（现稿 "I haven't cooked for two in a while."，停顿落在 'a while' 前；旧 `L_d2_lunch_while` 已并入，不存在）、`L_d2_lunch_more`（迅速重新微笑，圣经 7.1 习惯三） |
+| 台词 | `L_d2_cook_intro`、`L_d2_cook_chop`、`L_d2_cook_chop_good`、`L_d2_cook_pot`、`L_d2_cook_salt`（R2-B 新，提示 `L_d2_cook_nudge_salt`）、`L_d2_cook_stir`、`L_d2_cook_done`（S5 L01：`task_done:cook_soup` 之后才夸）、`L_d2_cook_wash`、`L_d2_cook_table`（I-C：端到桌上，30 s 后 `L_d2_cook_nudge_table`，60 s 仍没放则 `L_d2_cook_table_skip` 只提示餐垫（S5 B19），90 s 照常继续）、`L_d2_cook_fridge`（R1 新）、`L_d2_lunch_taste`、`L_d2_lunch_two`（现稿 "I haven't cooked for two in a while."，停顿落在 'a while' 前；旧 `L_d2_lunch_while` 已并入，不存在）、`L_d2_lunch_more`（迅速重新微笑，圣经 7.1 习惯三） |
 | 状态 | affection **+8**；写 `d2.lunch_done` |
 | 待补充 | 物品位置（刀在切菜板旁、汤勺挂在锅边、盘子在水池边）按场景核对；盘子 id 约定 `plate_1` / `plate_2`（见第 2 节） |
 | 伏笔 | "for two… not in a while" = 前任们；D1-06 桌上本来就有两只杯子 |
@@ -92,7 +92,7 @@
 | 点位 | `study_room`（她在书房坐着休息） |
 | 她的行为 | 午饭后说去书房休息一会儿、中午很开心（`L_d2_free_intro_pm`，S5 L09；厨房始终开放）；`free_time d2_afternoon from=12 to=18 at=study_room act=rest pose=sit no_contact_in=study outfit=sleepwear`：她去书房坐下，头顶 "Resting…"；**O2（C03）：到了书房、坐下之后立刻请求换睡衣**（`outfit=` 只在她真的到达后才请求、不阻塞；O1 等书房门关好、玩家视线被挡才换，超时就保持厨房服）。所以敲门 / 到点 / 提前接触三个出口出来时都已是睡衣，不另处理出口；接触发生在她进书房之前就不换（下一次黑屏按阶段表补）。玩家可以整理房屋、浇花、探索农舍，有机会注意到异常 |
 | 出口 | **接触**（在书房门口等处、书房区域外被她看见；点击她；或 16:00 起敲书房门 `knock:study`，S5 B21，Yunfan 待回传）→ 她走出来 → `d2_afternoon_found`：`L_d2_free_found_pm`、affection +1、`did.found_d2_pm`；**到点 18:00** → 她走出书房找玩家（`seek`，不传送）→ `d2_afternoon_invite`：`L_d2_free_invite_pm`（温柔邀请到壁炉旁坐坐）。两个出口都接 D2-05 |
-| 书房 | 走进书房（StoryZone `study`）= 心声：16:00 前 "She's resting in the study. I'd better let her have some quiet."（B20），16:00 起 "She might be awake by now. I could knock."（`P_d2_study_knock`）；3 s 后还在里面 = **硬闯**：她坐在书桌前 "Hm? Did you need something?" → 把玩家领到 `living_room` → "I'll rest a little longer. Make yourself at home." → 回书房，自由时间继续；不加 suspicion，detection +10（reactions.story：`react_study_resting` / `react_study_intrude` / `study_walk_out`）。在书房里不算「找到她」（`no_contact_in=study`） |
+| 书房 | 走进书房（StoryZone `study`）= 心声：16:00 前 "She's resting in the study. I'd better let her have some quiet."（B20），16:00 起 "She might be awake by now. I could knock."（`P_d2_study_knock`）；3 s 后还在里面 = **硬闯**：她坐在书桌前 "Hm? Did you need something?" → 把玩家领到 `living_room` → "I'll rest a little longer. Make yourself at home." → 回书房，自由时间继续；不加 suspicion，detection +10（reactions.story：`react_study_resting` / `react_study_intrude` / `study_walk_out`）。在书房里不算「找到她」（`no_contact_in=study`）。**Q2：书房对玩家身体是封的**（Day 1 全天、Day 2 拿钥匙前；门洞盒子 + 传送拒绝 + 头探进去 0.3 s 淡黑被带到门外 1 m），上面的心声 / 硬闯只会在探身那一瞬出现 |
 | 写入 | `d2.afternoon_done` |
 
 ### D2-05 壁炉长谈 `d2_fireside`（18:00）⭐⭐ 全篇最大的高峰

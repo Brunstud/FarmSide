@@ -494,7 +494,7 @@ namespace FarmSide.Story.Tests
         {
             var lib = LoadShipped();
             var d1 = Single<FreeTimeStep>(lib, "d1_afternoon");
-            Assert.AreEqual((14.5f, 17.5f, "sheep_fence", "tend_sheep"), (d1.From, d1.To, d1.At, d1.Activity));
+            Assert.AreEqual((14.5f, 17.5f, "sheep_pen", "tend_sheep"), (d1.From, d1.To, d1.At, d1.Activity));
             var am = Single<FreeTimeStep>(lib, "d2_morning");
             Assert.AreEqual((8.5f, 10.5f, "sheep_pen", "feed"), (am.From, am.To, am.At, am.Activity));
             var pm = Single<FreeTimeStep>(lib, "d2_afternoon");

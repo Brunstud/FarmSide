@@ -59,14 +59,14 @@ D2-04 的新流程：
 
 ## 4. 书房的心理字幕（Day 2 晚上之前）
 
-玩家在 Day 2 晚上（D2-06 之前）想进书房时，弹出**心理字幕**（`think`），不阻挡：
+玩家在 Day 2 晚上（D2-06 之前）想进书房时，弹出**心理字幕**（`think`）。**Q2 更新**：除了字幕，玩家身体现在也进不去（Day 1 全天、Day 2 拿到书房钥匙之前：门洞盒子 + 传送拒绝 + 探身淡出，见 StorySystem 19.5），字幕只在探身那一瞬出现：
 
 | 时段 | 字幕（英文，正式台词） | 理由 |
 |---|---|---|
 | Day 1 自由时间 | "Walking into someone else's room doesn't feel right." | 第一天两人还不熟，生疏很正常 |
 | Day 2 下午自由时间 | "She's resting in there. Better not disturb her." | 她正在里面休息 |
 
-- 触发：进入 `study` StoryZone（或靠近门）。字幕只提示，**不阻挡**。
+- 触发：进入 `study` StoryZone（或靠近门）。字幕只提示；挡人的是上面说的物理禁入。
 - **硬闯**（Day 2 下午她在里面时）：她坐在书桌前看书，温和地说一句 "Hm? Did you need something?"，然后自然把玩家引出去；不加 suspicion，只略微抬高 detection。
 - Day 1 自由时间她在照顾羊，不在书房，没有硬闯后果。
 - D2-06 起书房开放，字幕关闭（深夜调查就是进书房）。

@@ -215,8 +215,10 @@ task routine_invite_stargaze priority=routine
 end
 
 # ---------------------------------------------------------------- R1: her study before the night investigation (Pacing_Plan 4)
-# Walking into her study (StoryZone study, enter:study) shows the player's thought; it never blocks. Day 1 and Day 2 until
-# the fireside talk ends (D2-06 opens the study for the night investigation); never in free mode (Day 3+, Farm Life).
+# Walking into her study (StoryZone study, enter:study) shows the player's thought. Q2: the player's body is kept out of the
+# study (StudyEntryBlocker: doorway box, teleport filter, head-inside eject) on Day 1 and on Day 2 until the night key is
+# picked up, so enter:study now only happens for a head leaning in before the eject. Thoughts below: Day 1 and Day 2 until
+# the fireside talk ends; never in free mode (Day 3+, Farm Life).
 # interrupt=story for the same reason as react_bed_refused (Day 1-2 always have a story beat running); the thought needs
 # no body. Day 2 afternoon (free time d2_afternoon) she rests in there: a different thought, and a player who stays in
 # for 3 s is gently walked out (study_walk_out); the free time then goes on.

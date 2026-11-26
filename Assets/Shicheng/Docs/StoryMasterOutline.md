@@ -226,7 +226,7 @@ R1（#006）：路线 屋内 → `sheep_fence` → `farm_junction` → `farm_fie
 - 进书房 → 心声 "She's resting in the study. I'd better let her have some quiet."（16:00 起改为提示可以敲门，`knock:study` = 找到她）；硬闯（还待在里面）→ 她坐在书桌前 "Hm? Did you need something?"，把玩家领到客厅："I'll rest a little longer. Make yourself at home."，自由时间继续（不加 suspicion，detection 略抬）。
 - O2（C03）：她进书房坐下休息、门关好之后立刻换上**睡衣**（`free_time … outfit=sleepwear`，玩家看不到），所以敲门 / 到点 / 提前接触三个出口出来时都已经是睡衣；接触发生在她进书房之前就不换。
 - 在门口找到她 / 点击她 → "Oh! You came to get me? Hehe… I must have lost track of time."；18:00 她走出书房找玩家（不传送），温柔邀请到壁炉旁坐坐 → D2-05。
-- 书房心声在 Day 1 全天和 Day 2 晚上之前都有（"Walking into someone else's room doesn't feel right."），只提示不阻挡；D2-06 起关闭。
+- 书房心声在 Day 1 全天和 Day 2 晚上之前都有（"Walking into someone else's room doesn't feel right."），D2-06 起关闭。Q2：Day 1 全天和 Day 2 拿到书房钥匙之前，玩家身体物理进不了书房（门洞盒子 + 传送过滤 + 探身淡出，见 StorySystem 19.5）。
 
 ### D2-05 壁炉长谈（18:00）⭐⭐ 全篇最大的高峰 📍`fireplace`
 1. 她坐在 `fireplace` 旁（🆕坐姿）："Could you light the candle? And the fire, too?"
@@ -395,7 +395,7 @@ Control 满 100，她醒着便结束普通活动，去灶台制茶、持杯找�
 | **DSL：多选一等待** | D1-02 | `wait_signal A\|B`，命中的是哪一个会写进黑板 `wait.matched` |
 | **DSL：等待条件成立** | 播种两样、拿着两样 | `wait_until <条件> [timeout] [hint]` |
 | **自动记录信号** | 同上 | 收到的信号自动写成黑板键 `seen.<信号>`；`item_pickup` 和 `item_drop` 自动维护 `held.<物品>` |
-| BGM 切换 | 看星星、壁炉、追逐、结局 | Main 的 BGM_Player 上的 `StoryBgmController` 按 cue 订阅 `stargaze:*` / `fireside:*` / `chase:*` / `finale:*` 等信号（V03-B 起另有 farm_work / graves / lunch / investigation / gramophone / reunion 六个 cue，P1 再加 wake_box（起床八音盒）/ ending_a（Ending A 歌曲）两个 cue 和菜单曲 `menuClip`，见 `StoryBgmController.DefaultCues`；clip 由菜单 `FarmSide/Tools/Build/Story/Assign BGM Clips` 按文件名关键词填入）；剧情发出的 `bgm:<id>` 目前没有 cue 订阅；结局 B 歌曲走独占锁（S2） |
+| BGM 切换 | 看星星、壁炉、追逐、结局 | Main 的 BGM_Player 上的 `StoryBgmController` 按 cue 订阅 `stargaze:*` / `fireside:*` / `chase:*` / `finale:*` 等信号（V03-B 起另有 farm_work / graves / lunch / investigation / gramophone / reunion 六个 cue，P1 再加 wake_box（起床八音盒）/ ending_a（Ending A 歌曲）两个 cue 和菜单曲 `menuClip`，见 `StoryBgmController.DefaultCues`；clip 由菜单 `FarmSide/Tools/Build/Story/Assign BGM Clips` 按文件名关键词填入）；剧情发出的 `bgm:<id>` 目前没有 cue 订阅；结局 B 歌曲走独占锁（S2）；Q1：观星曲 First Step 也走独占锁（只播一遍、不被 `stargaze:end` 截断、对白 Ducking 照常），稻香从 `farm_work:start` 续播到 `stargaze:start`，见 Systems/Music.md §8 |
 | 台词语气列和 TTS 导出 | 全部台词 | 见第 10 节 |
 | 心声字幕、睡眠转场、手表 | 全程 | 已在待办清单里 |
 

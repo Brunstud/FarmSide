@@ -308,7 +308,7 @@ namespace FarmSide.Story.Steps
 
     /// <summary>
     /// R1: free_time &lt;id&gt; from=&lt;h&gt; to=&lt;h&gt; at=&lt;point&gt; act=&lt;activity&gt; [pose=sit|lie] [on_contact=&lt;task&gt;]
-    /// [on_timeout=&lt;task&gt;] [contact=2.5] [seen=1] [no_contact_in=&lt;zoneId&gt;] [contact_on=&lt;signal&gt; [contact_from=&lt;h&gt;]] [blend=3] [outfit=&lt;key&gt;]
+    /// [on_timeout=&lt;task&gt;] [via=&lt;point&gt;] [contact=2.5] [seen=1] [no_contact_in=&lt;zoneId&gt;] [contact_on=&lt;signal&gt; [contact_from=&lt;h&gt;]] [blend=3] [outfit=&lt;key&gt;]
     ///
     /// A free-time block inside a story task (Pacing_Plan 1 / 6.2). Entering: the clock jumps to from (smooth blend, only
     /// when it is not there yet) and flows at the game's one flow speed (D3-A: StoryClock.FlowMinutesPerSecond, 3 game min/s) (<see cref="ClockWindow"/>); she walks to at and
@@ -338,6 +338,8 @@ namespace FarmSide.Story.Steps
         public string Id;
         public float From, To;
         public string At;
+        /// <summary>Q4: optional waypoint walked past (no stop, no idle) before heading to <see cref="At"/>; skipped when unreachable.</summary>
+        public string Via;
         public string Activity;
         public NpcPose? Pose;
         public string OnContact, OnTimeout;
@@ -365,6 +367,8 @@ namespace FarmSide.Story.Steps
             /// <summary>The player has been out of range once (see the class summary).</summary>
             public bool Armed;
             public double UnreachableSince = -1;
+            /// <summary>Q4: still walking to <see cref="Via"/>.</summary>
+            public bool InVia;
             /// <summary>R2-P1: the time-out exit's search (talk distance, call-out, wait in place).</summary>
             public SeekRun Seek;
         }
@@ -395,7 +399,13 @@ namespace FarmSide.Story.Steps
             c.Board.SetSystem(FreeTime.ActiveKey, StoryValue.From(Id));
             c.State = new Run { Window = window, Phase = Phase.Going };
             if (window.Closed || window.Reached) return EnterSeeking(c, R(c), "time is up");
-            c.Actor.GoToPoint(At);
+            if (Via != null)
+            {
+                R(c).InVia = true;
+                if (c.Actor is IViaGoalActor viaBody) viaBody.NextGoalIsVia = true;
+                c.Actor.GoToPoint(Via);
+            }
+            else c.Actor.GoToPoint(At);
             return Tick(c);
         }
 
@@ -466,6 +476,26 @@ namespace FarmSide.Story.Steps
             if (r.Phase == Phase.Going)
             {
                 var status = c.Actor.MoveStatus;
+                if (r.InVia)
+                {
+                    // Q4: pass the waypoint without stopping; each leg has its own unreachable timer
+                    bool passed = status == MoveStatus.Arrived || (c.Actor is IWaypointActor way && way.DistanceToPoint(Via) <= LeadStep.ViaRadius);
+                    bool stuck = false;
+                    if (!passed && (status == MoveStatus.Unreachable || status == MoveStatus.Idle))
+                    {
+                        if (r.UnreachableSince < 0) r.UnreachableSince = c.Now;
+                        stuck = c.Now - r.UnreachableSince >= c.Runner.UnreachableTimeout;
+                        if (stuck) StoryLog.Warn($"[Story] {Location} free time: via '{Via}' not reachable for {c.Runner.UnreachableTimeout:0} s; going straight to '{At}'.");
+                    }
+                    else r.UnreachableSince = -1;
+                    if (passed || stuck)
+                    {
+                        r.InVia = false;
+                        r.UnreachableSince = -1;
+                        c.Actor.GoToPoint(At);
+                    }
+                    status = MoveStatus.Moving;
+                }
                 if (status == MoveStatus.Arrived) StartActivity(c, r);
                 else if (status == MoveStatus.Unreachable || status == MoveStatus.Idle)
                 {

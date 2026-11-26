@@ -34,6 +34,9 @@ namespace FarmSide.Story.Runtime
         /// <summary>True while a player is anchored (or being snapped).</summary>
         public static bool Locked => instance != null && instance.active != null;
 
+        /// <summary>Q3: name of the anchor holding the player ("stargaze" ...), null when none (skipped / not placed / released).</summary>
+        public static string ActiveName => instance != null && instance.active != null ? instance.active.Name : null;
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() => instance = null;
 

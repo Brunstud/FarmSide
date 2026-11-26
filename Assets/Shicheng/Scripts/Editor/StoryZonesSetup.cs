@@ -114,6 +114,8 @@ static class StoryZonesSetup
             EditorSceneManager.MarkSceneDirty(scene);
             Undo.CollapseUndoOperations(undoGroup);
             undoGroup = -1;
+            Selection.activeGameObject = go;      // select + ping it so it is easy to find in the Hierarchy
+            EditorGUIUtility.PingObject(go);
             Debug.Log($"[Story Zones] Created '{id}' ({placeholderSize.x:0} x {placeholderSize.y:0} x {placeholderSize.z:0} m placeholder at the origin). {hint}", go);
             Validate(scene);
         }

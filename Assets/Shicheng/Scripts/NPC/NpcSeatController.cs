@@ -183,7 +183,12 @@ public sealed class NpcSeatController : MonoBehaviour
 
     IEnumerator Enter(SeatPoint target, bool lie, Action seating)
     {
-        if (target == null || motor == null || actor == null || !flow.Begin()) yield break;
+        if (target == null || motor == null || actor == null || !flow.Begin())
+        {
+            StoryLog.Warn($"[Seat] {(lie ? "lie" : "sit")} refused: seat {(target != null ? target.name : "null")}, motor {motor != null}, actor {actor != null}, phase {flow.Phase} (she does not sit).");
+            Trace($"enter refused: seat {(target != null ? target.name : "null")}, motor {motor != null}, actor {actor != null}, phase {flow.Phase}");
+            yield break;
+        }
         int run = flow.Run;
         seat = target;
         loop = lie ? lieLoop : sitLoop;
@@ -198,6 +203,7 @@ public sealed class NpcSeatController : MonoBehaviour
 
         // 1. walk to the approach point; the chair slides out while she comes near
         var source = SeatMath.PickStand(target.approachPoint.position, 0.35f, 2.5f, Sample, out stand);
+        Trace($"'{target.name}' ({(lie ? "lie" : "sit")}): approach {source} {Vector3.Distance(stand, target.approachPoint.position):0.00} m off, walking {Flat(transform.position - stand):0.0} m");
         if (source != SeatMath.StandSource.OnMesh && warned.Add(target.name + "approach"))
             Debug.LogWarning(source == SeatMath.StandSource.Nearest
                 ? $"[Seat] '{target.name}': the approach point is off the NavMesh; she stands at the nearest point ({Vector3.Distance(stand, target.approachPoint.position):0.00} m away)."
@@ -211,10 +217,15 @@ public sealed class NpcSeatController : MonoBehaviour
             chairPulled = true;
             chair.SlideOut(target.pullDistance, chairSlideSeconds);
         });
-        if (run != flow.Run) yield break;
+        if (run != flow.Run) { Trace($"'{target.name}': walk cut (run changed)"); yield break; }
+        Trace($"'{target.name}': walk ended {actor.MoveStatus}, {Flat(transform.position - stand):0.00} m from the standing spot");
         if (Flat(transform.position - stand) > maxAlignDistance)
         {
-            Debug.LogWarning($"[Seat] '{target.name}' not reached ({Flat(transform.position - stand):0.0} m left); she stays on her feet.", target);
+            // R2-D: this is the "15 s fallback": the walk ended (arrived / unreachable / timeout) too far from the standing spot, so she never sits.
+            // It goes to the story log too (debug overlay / log file), not only the Unity console, so a missed sit-down is never silent.
+            string miss = $"[Seat] '{target.name}' not reached ({Flat(transform.position - stand):0.0} m left, walk ended {actor.MoveStatus}); she stays on her feet. Check that the approach point is on the NavMesh and not blocked.";
+            Debug.LogWarning(miss, target);
+            StoryLog.Warn(miss);
             Interrupt();
             yield break;
         }
@@ -243,6 +254,12 @@ public sealed class NpcSeatController : MonoBehaviour
         flow.Advance(SeatPhase.Entering);
         seating?.Invoke();
         Vector3 seatPos = target.seatPoint.position;
+        // Q3: a seat point left at another height than the floor she stands on (e.g. y = 0 under a mound) would pull her
+        // into / above the ground: use the floor height instead.
+        seatPos.y = PoseRules.SeatHeight(seatPos.y, stand.y, PoseRules.MaxSeatHeightGap, out bool lifted);
+        if (lifted && warned.Add(target.name + "height"))
+            Debug.LogWarning($"[Seat] '{target.name}': the seat point is {target.seatPoint.position.y - stand.y:+0.00;-0.00} m from the floor she stands on; using the floor height. Move the seat point onto the ground.", target);
+        Trace($"'{target.name}': playing {(lie ? lieDownState : sitDownState)} (can play: {CanPlay(lie ? lieDownState : sitDownState)})");
         if (lie)
         {
             yield return Play(run, lieDownState, 0.25f, standingUpEnd, 0f, lieDownWindow, false, seatPos, rot, null);
@@ -257,7 +274,7 @@ public sealed class NpcSeatController : MonoBehaviour
                 chair.SlideHome(chairSlideSeconds);
             });
         }
-        if (run != flow.Run) yield break;
+        if (run != flow.Run) { Trace($"'{target.name}': clip cut (run changed)"); yield break; }
 
         // 4. settle
         if (lie && HipsError(out float error) && error > maxLieError)
@@ -281,6 +298,10 @@ public sealed class NpcSeatController : MonoBehaviour
         flow.Advance(SeatPhase.Seated);
         StoryLog.Info($"[Story] {name}: {(lie ? "lies" : "sits")} at seat '{target.name}'.");
     }
+
+    /// <summary>Q3 diagnosis: one line per branch of the seat sequence (editor / development builds only).</summary>
+    [System.Diagnostics.Conditional("UNITY_EDITOR"), System.Diagnostics.Conditional("DEVELOPMENT_BUILD")]
+    void Trace(string message) => Debug.Log("[Seat] " + message, this);
 
     // ------------------------------------------------------------------ walking / chairs
 

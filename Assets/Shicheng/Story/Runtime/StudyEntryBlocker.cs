@@ -1,23 +1,33 @@
 using System.Collections;
+using System.Collections.Generic;
 using FarmSide.Finale;
 using UnityEngine;
+using UnityEngine.XR.Interaction.Toolkit.Filtering;
+using UnityEngine.XR.Interaction.Toolkit.Interactables;
+using UnityEngine.XR.Interaction.Toolkit.Interactors;
+using UnityEngine.XR.Interaction.Toolkit.Locomotion.Teleportation;
 
 namespace FarmSide.Story.Runtime
 {
     /// <summary>
-    /// I-A: keeps the player out of her study during the Day 2 fireside talk (she should not be left alone, and the study is
-    /// opened later for the night investigation). Driven by ONE blackboard key, <c>d2.study_blocked</c>, which day2.story sets
-    /// at the start of d2_fireside and clears when she leaves in d2_leave. No scene / prefab change: the component creates
-    /// itself after the first scene load (GetOrAdd, DontDestroyOnLoad) and only reads the door's transform / bounds.
-    ///   Blocked + the player's rig has a CharacterController (the XR Origin of the main scene): an invisible box collider is
-    ///     created over the doorway (Indoor_Root/House/Study/StudyDoor; slightly larger than the door; on a layer that collides
-    ///     with the rig's layer). It is switched off while the player stands inside the study so nobody is ever locked in.
-    ///   Blocked + no CharacterController (or no door found): fallback — the moment player.in.study turns true the player is
-    ///     put back where they last stood outside the study (0.2 s fade out / in when a ScreenFader is available).
-    ///   Either way, walking up to the doorway (<= <see cref="ThinkDistance"/> m, cooldown <see cref="ThinkCooldown"/> s) shows
-    ///   the inner-voice line <see cref="ThinkLineId"/> (never voiced).
-    /// Safety: when the key is true but neither d2_fireside nor d2_leave is the running story task for
-    /// <see cref="ClearGrace"/> s (aborted, jumped, loaded, died, another day) the component clears the key itself.
+    /// Keeps the player's BODY out of her study while it is sealed (<see cref="StudyGate"/>: Day 1, and Day 2 until the night
+    /// investigation hands over the key). No scene / prefab change: the component creates itself after the first scene load
+    /// (GetOrAdd, DontDestroyOnLoad) and only reads the door's transform / bounds.
+    ///   1. Box: an invisible solid BoxCollider over the doorway (Indoor_Root/House/Study/StudyDoor: door width + <see cref="WidthPad"/>,
+    ///      <see cref="BoxHeight"/> m high, <see cref="BoxThickness"/> m thick), on a layer that collides with the rig's layer. Enabled only
+    ///      while sealed and the player is outside; her colliders are ignored (Physics.IgnoreCollision) so she walks through it, and
+    ///      being a runtime collider it is never baked into the NavMesh. Needs the rig's CharacterController.
+    ///   2. Teleport: a select filter on every XRI teleportation interactable refuses a landing inside the study zone (the same
+    ///      "invalid point" look as any other bad landing; no message).
+    ///   3. Eject: the head inside the study zone while sealed (leaning in, pushed in, no CharacterController) = 0.3 s fade to black,
+    ///      the rig is moved <see cref="SafeDistance"/> m outside the door (FinalePlayer.TeleportTo), fade in. No new line: the existing
+    ///      reactions.story study reactions still fire on enter:study.
+    ///   4. The door leaf and the bookcase door are kinematic with their XRGrabInteractable off until Yunfan's KeyLock / Reveal release
+    ///      them, so they cannot be pulled open (verified in StudyDoor.prefab / SecretDoor.prefab, nothing to add here).
+    /// The fireside talk keeps its extra: while <c>d2.study_blocked</c> (set by day2.story, cleared by d2_leave) walking up to the door
+    /// shows the inner voice <see cref="ThinkLineId"/>. Safety: when that key is true but neither d2_fireside nor d2_leave is the running
+    /// story task for <see cref="ClearGrace"/> s the component clears it itself.
+    /// Editor only: FarmSide/Tools/Debug/Unlock Study (EditorPrefs <see cref="DebugPref"/>) turns the whole thing off.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class StudyEntryBlocker : MonoBehaviour
@@ -25,16 +35,53 @@ namespace FarmSide.Story.Runtime
         public const string BlockKey = "d2.study_blocked";
         public const string DoorPath = "Indoor_Root/House/Study/StudyDoor";
         public const string ZoneKey = "player.in.study";
+        public const string ZoneId = "study";
+        /// <summary>EditorPrefs bool of the debug switch (Editor menu FarmSide/Tools/Debug/Unlock Study).</summary>
+        public const string DebugPref = "FarmSide.Debug.UnlockStudy";
         // Inner voice, uneasy, quiet: "...Not now. I shouldn't leave her alone." (defined in lines.csv)
         public const string ThinkLineId = "P_d2_study_blocked";
-        public const float ThinkDistance = 1.2f, ThinkCooldown = 8f, FadeSeconds = 0.2f, ClearGrace = 3f;
-        /// <summary>The blocker box is the door's bounds plus this much (m): along the door, thickness, height.</summary>
-        public const float WidthPad = 0.4f, ThicknessPad = 0.5f, HeightPad = 0.2f;
+        public const float ThinkDistance = 1.2f, ThinkCooldown = 8f, FadeSeconds = 0.3f, ClearGrace = 3f, SafeDistance = 1.0f;
+        /// <summary>The blocker box: door width plus this (m); at least this high / thick (m).</summary>
+        public const float WidthPad = 0.4f, BoxHeight = 2.2f, BoxThickness = 0.3f;
 
         static StudyEntryBlocker instance;
+        static bool sealedNow;
+
+        /// <summary>True while the study is closed to the player's body (read by the teleport filter).</summary>
+        public static bool IsSealed => sealedNow;
+
+        /// <summary>Editor-only debug switch; always false in a build.</summary>
+        public static bool DebugUnlock
+        {
+            get
+            {
+#if UNITY_EDITOR
+                if (Time.realtimeSinceStartup >= debugNextRead)
+                {
+                    debugNextRead = Time.realtimeSinceStartup + 1f;
+                    debugCached = UnityEditor.EditorPrefs.GetBool(DebugPref, false);
+                }
+                return debugCached;
+#else
+                return false;
+#endif
+            }
+        }
+#if UNITY_EDITOR
+        static float debugNextRead;
+        static bool debugCached;
+#endif
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() => instance = null;
+        static void ResetStatics()
+        {
+            instance = null;
+            sealedNow = false;
+#if UNITY_EDITOR
+            debugNextRead = 0f;
+            debugCached = false;
+#endif
+        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot() => GetOrAdd();
@@ -52,10 +99,18 @@ namespace FarmSide.Story.Runtime
         NpcDirector director;
         NpcActor actor;
         BoxCollider box;
-        float nextScan, nextThink, staleSince = -1f;
+        float nextScan, nextThink, nextIgnore, nextFilterScan, staleSince = -1f;
         bool warnedNoDoor, teleporting, wasActive;
         Vector3 lastOutsideFeet, lastOutsideForward = Vector3.forward;
         bool hasOutside;
+        // the door's footprint, measured while it is closed
+        GameObject doorObject;
+        Vector3 doorCenter, doorAxis = Vector3.forward;
+        float doorFloorY;
+        readonly HashSet<Collider> ignored = new HashSet<Collider>();
+        readonly List<Collider> scratch = new List<Collider>();
+        readonly HashSet<BaseTeleportationInteractable> filtered = new HashSet<BaseTeleportationInteractable>();
+        readonly TeleportFilter filter = new TeleportFilter();
 
         public bool BoxActive => box != null && box.enabled;
 
@@ -63,65 +118,79 @@ namespace FarmSide.Story.Runtime
         {
             if (director == null || actor == null)
             {
-                if (Time.unscaledTime < nextScan) return;
-                nextScan = Time.unscaledTime + 1f;
-                if (director == null) director = FindFirstObjectByType<NpcDirector>();
-                if (actor == null) actor = FindFirstObjectByType<NpcActor>();
-                if (director == null) return;
+                if (Time.unscaledTime >= nextScan)
+                {
+                    nextScan = Time.unscaledTime + 1f;
+                    if (director == null) director = FindFirstObjectByType<NpcDirector>();
+                    if (actor == null) actor = FindFirstObjectByType<NpcActor>();
+                }
+                if (director == null)
+                {
+                    sealedNow = false;
+                    SetBox(false);
+                    return;
+                }
             }
             var board = director.Board;
             if (board == null) return;
 
-            bool flag = board.GetBool(BlockKey);
-            if (flag && !StillOnItsTask(board))
+            bool fireside = board.GetBool(BlockKey);
+            if (fireside && !StillOnItsTask(board))
             {
                 if (staleSince < 0f) staleSince = Time.unscaledTime;
                 else if (Time.unscaledTime - staleSince >= ClearGrace)
                 {
                     board.Set(BlockKey, false);
-                    flag = false;
-                    StoryLog.Info("[Story] study entry unblocked: the fireside task is no longer running.");
+                    fireside = false;
+                    StoryLog.Info("[Story] study fireside block cleared: the fireside task is no longer running.");
                 }
             }
             else staleSince = -1f;
 
-            bool active = flag && board.GetInt("day", 1) == 2;
+            int day = board.GetInt("day", 1);
+            bool active = StudyGate.IsSealed(day, board.GetBool(StudyGate.KeyPickedKey), board.GetBool(StudyGate.SafeOpenedKey), DebugUnlock);
+            sealedNow = active;
             if (active != wasActive)
             {
                 wasActive = active;
                 hasOutside = false;
-                if (active) StoryLog.Info("[Story] study entry blocked (Day 2 fireside).");
+                StoryLog.Info(active ? $"[Story] study sealed (day {day})." : $"[Story] study open (day {day}).");
             }
+
+            if (Time.unscaledTime >= nextFilterScan)
+            {
+                nextFilterScan = Time.unscaledTime + 3f;
+                HookTeleportInteractables();
+            }
+
             if (!active)
             {
-                if (box != null && box.enabled) box.enabled = false;
+                SetBox(false);
                 return;
             }
 
             bool inStudy = board.GetBool(ZoneKey);
             var cam = FinalePlayer.Camera;
             if (cam == null) return;
-            Vector3 feet = FinalePlayer.Feet;
             if (!inStudy)
             {
-                lastOutsideFeet = feet;
+                lastOutsideFeet = FinalePlayer.Feet;
                 lastOutsideForward = FinalePlayer.FlatForward;
                 hasOutside = true;
             }
 
-            bool physical = HasCharacterController(cam) && EnsureBox();
-            if (physical)
+            if (HasCharacterController(cam) && EnsureBox())
             {
-                // never lock the player in: off while they stand inside, on again once they are out
-                if (box.enabled == inStudy) box.enabled = !inStudy;
-                if (!inStudy && Time.time >= nextThink && box.enabled && Vector3.Distance(box.ClosestPoint(feet), feet) <= ThinkDistance)
+                // off while the player is inside or being moved out (never locked in), on again once they are out
+                bool want = !inStudy && !teleporting;
+                if (box.enabled != want) SetBox(want);
+                else if (want && Time.unscaledTime >= nextIgnore) ApplyIgnore(false);
+                if (fireside && !inStudy && Time.time >= nextThink && box.enabled && Vector3.Distance(box.ClosestPoint(lastOutsideFeet), lastOutsideFeet) <= ThinkDistance)
                     Bump();
             }
-            else
-            {
-                if (box != null && box.enabled) box.enabled = false;
-                if (inStudy && hasOutside && !teleporting) StartCoroutine(PutBackOutside());
-            }
+            else SetBox(false);
+
+            if (StudyGate.ShouldEject(active, inStudy) && !teleporting) StartCoroutine(EjectPlayer(fireside));
         }
 
         bool StillOnItsTask(Blackboard board)
@@ -146,32 +215,74 @@ namespace FarmSide.Story.Runtime
 
         // ------------------------------------------------------------------ the box
 
-        bool EnsureBox()
+        void SetBox(bool on)
         {
-            if (box != null) return true;
+            if (box == null || box.enabled == on) return;
+            box.enabled = on;
+            // an ignore pair can be dropped when a collider is switched off and on: set them again
+            if (on) ApplyIgnore(true);
+        }
+
+        /// <summary>Make the box ignore every collider of every NpcActor (she walks through it; CharacterController / capsule included).</summary>
+        void ApplyIgnore(bool reset)
+        {
+            nextIgnore = Time.unscaledTime + 2f;
+            if (box == null) return;
+            if (reset) ignored.Clear();
+            bool was = box.enabled;
+            if (!was) box.enabled = true;   // IgnoreCollision wants both colliders active
+            foreach (var npc in FindObjectsByType<NpcActor>(FindObjectsSortMode.None))
+            {
+                npc.GetComponentsInChildren(false, scratch);
+                foreach (var c in scratch)
+                    if (c != null && c.enabled && c != box && ignored.Add(c)) Physics.IgnoreCollision(box, c, true);
+            }
+            if (!was) box.enabled = false;
+        }
+
+        /// <summary>Measure the door while it is closed (an open leaf would give the wrong footprint).</summary>
+        bool EnsureDoor()
+        {
+            if (doorObject != null) return true;
             var door = GameObject.Find(DoorPath);
             if (door == null)
             {
                 if (!warnedNoDoor)
                 {
                     warnedNoDoor = true;
-                    Debug.LogWarning($"[Story] StudyEntryBlocker: '{DoorPath}' not found; using the teleport-back fallback.", this);
+                    Debug.LogWarning($"[Story] StudyEntryBlocker: '{DoorPath}' not found; using the fade-out fallback only (no solid box).", this);
                 }
                 return false;
             }
+            var sensor = door.GetComponent<NPCDoorSensor>();
+            if (sensor != null && sensor.State != NPCDoorSensor.DoorState.Closed) return false;
             var bounds = BoundsOf(door.transform);
             bool xWide = bounds.size.x >= bounds.size.z;
+            doorObject = door;
+            doorCenter = bounds.center;
+            doorAxis = xWide ? Vector3.forward : Vector3.right;   // the door's thickness axis = the way through
+            doorFloorY = bounds.min.y;
+            return true;
+        }
+
+        bool EnsureBox()
+        {
+            if (box != null) return true;
+            if (!EnsureDoor()) return false;
+            var bounds = BoundsOf(doorObject.transform);
+            bool xWide = bounds.size.x >= bounds.size.z;
             float wide = Mathf.Max(xWide ? bounds.size.x : bounds.size.z, 0.9f) + WidthPad;
-            float thick = Mathf.Max(xWide ? bounds.size.z : bounds.size.x, 0.1f) + ThicknessPad;
-            float height = Mathf.Max(bounds.size.y, 2f) + HeightPad;
+            float thick = Mathf.Max(xWide ? bounds.size.z : bounds.size.x, 0.1f) + 0.1f;
+            thick = Mathf.Max(thick, BoxThickness);
+            float height = Mathf.Max(bounds.size.y, BoxHeight);
             var go = new GameObject("Study Entry Blocker (runtime, invisible)");
             go.transform.SetParent(transform, false);
-            go.transform.position = new Vector3(bounds.center.x, bounds.min.y + height * 0.5f - 0.05f, bounds.center.z);
-            go.layer = CollidingLayer(door.layer);
+            go.transform.position = new Vector3(doorCenter.x, doorFloorY + height * 0.5f - 0.05f, doorCenter.z);
+            go.layer = CollidingLayer(doorObject.layer);
             box = go.AddComponent<BoxCollider>();
             box.size = xWide ? new Vector3(wide, height, thick) : new Vector3(thick, height, wide);   // go is unscaled and unrotated
             box.enabled = false;
-            Debug.Log($"[Story] StudyEntryBlocker: box {box.size} at {go.transform.position} (door '{door.name}', layer {go.layer}).", this);
+            Debug.Log($"[Story] StudyEntryBlocker: box {box.size} at {go.transform.position} (door '{doorObject.name}', layer {go.layer}).", this);
             return true;
         }
 
@@ -207,23 +318,85 @@ namespace FarmSide.Story.Runtime
             return 0;
         }
 
-        // ------------------------------------------------------------------ fallback: no CharacterController
+        // ------------------------------------------------------------------ eject: head inside while sealed
 
-        IEnumerator PutBackOutside()
+        /// <summary>Where to put the player: <see cref="SafeDistance"/> m outside the door; the last spot they stood outside when there is no door.</summary>
+        bool TryGetSafePoint(out Vector3 feet, out Vector3 forward)
+        {
+            feet = lastOutsideFeet;
+            forward = lastOutsideForward;
+            if (EnsureDoor())
+            {
+                float sign;
+                var zone = FindZone();
+                Vector3 sum = Vector3.zero;
+                int n = 0;
+                if (zone != null)
+                    foreach (var zb in zone.Boxes)
+                        if (zb != null) { sum += zb.transform.TransformPoint(zb.center); n++; }   // collider.bounds is empty while the zone's boxes are disabled
+                if (n > 0) sign = StudyGate.OutwardSign(doorCenter, sum / n, doorAxis);
+                else sign = hasOutside && Vector3.Dot(lastOutsideFeet - doorCenter, doorAxis) < 0f ? -1f : 1f;
+                feet = StudyGate.SafePoint(doorCenter, doorAxis, sign, SafeDistance, hasOutside ? lastOutsideFeet.y : doorFloorY);
+                Vector3 look = doorCenter - feet;
+                look.y = 0f;
+                if (look.sqrMagnitude > 1e-4f) forward = look.normalized;
+                return true;
+            }
+            return hasOutside;
+        }
+
+        IEnumerator EjectPlayer(bool fireside)
         {
             teleporting = true;
             nextThink = Time.time + ThinkCooldown;
-            if (actor != null) actor.Think(ThinkLineId, out _);
+            // the only line is the fireside one that already existed; every other time the existing study reactions speak
+            if (fireside && actor != null) actor.Think(ThinkLineId, out _);
             ScreenFader fader = null;
             foreach (var f in FindObjectsByType<ScreenFader>(FindObjectsSortMode.None))
                 if (f != null && f.isActiveAndEnabled && f.fadeMaterial != null) { fader = f; break; }
             if (fader != null) yield return fader.FadeOut(Color.black, FadeSeconds);
-            if (!FinalePlayer.TeleportTo(lastOutsideFeet, lastOutsideForward))
+            if (!TryGetSafePoint(out var feet, out var forward) || !FinalePlayer.TeleportTo(feet, forward))
                 Debug.LogWarning("[Story] StudyEntryBlocker: could not move the player back out of the study.", this);
+            else StoryLog.Info($"[Story] study sealed: player moved out to {feet}.");
             if (fader != null) yield return fader.FadeIn(FadeSeconds);
             // let the zone catch up with the new position before the next check
             yield return new WaitForSeconds(0.5f);
             teleporting = false;
+        }
+
+        // ------------------------------------------------------------------ teleport: refuse a landing in the study
+
+        static StoryZone FindZone()
+        {
+            foreach (var z in StoryZone.Active)
+                if (z != null && z.ZoneId == ZoneId) return z;
+            return null;
+        }
+
+        void HookTeleportInteractables()
+        {
+            foreach (var t in FindObjectsByType<BaseTeleportationInteractable>(FindObjectsSortMode.None))
+                if (t != null && filtered.Add(t)) t.selectFilters.Add(filter);
+        }
+
+        /// <summary>Select filter on a teleportation interactable: false = "this point is not valid" (same as a bad landing).</summary>
+        sealed class TeleportFilter : IXRSelectFilter
+        {
+            public bool canProcess => true;
+
+            public bool Process(IXRSelectInteractor interactor, IXRSelectInteractable interactable)
+            {
+                if (!sealedNow) return true;
+                Vector3 p;
+                if (interactable is TeleportationAnchor anchor)
+                    p = (anchor.teleportAnchorTransform != null ? anchor.teleportAnchorTransform : anchor.transform).position;
+                else if (interactor is XRRayInteractor ray && ray.TryGetCurrent3DRaycastHit(out var hit)) p = hit.point;
+                else return true;
+                var zone = FindZone();
+                if (zone == null) return true;
+                bool feet = zone.Contains(p + Vector3.up * 0.1f), head = zone.Contains(p + Vector3.up * 1.6f);
+                return !StudyGate.TeleportBlocked(true, feet, head);
+            }
         }
     }
 }

@@ -21,8 +21,34 @@ namespace FarmSide.Story.Runtime
     ///   - Receive (IReceiveActor): she faces and looks at the player; a zone in front of her hand takes the matching item
     ///     out of the player's hand (forced select exit), attaches it to hers and raises gift:&lt;itemId&gt;.
     /// </summary>
-    public partial class NpcActor : IPoseActor, IHoldActor, IReceiveActor, ISeatActor
+    public partial class NpcActor : IPoseActor, IHoldActor, IReceiveActor, ISeatActor, IForceStandActor, ISubtitleSpotActor
     {
+        /// <summary>Q3: "subtitle auto|npc|sky"; NpcSubtitleAnchor reads it at each sentence start.</summary>
+        public SubtitleMode SubtitleMode { get; set; } = SubtitleMode.Auto;
+
+        /// <summary>Q3: a get-up that timed out: end the pose now (seat: no clip, agent back on the NavMesh).</summary>
+        public void ForceStandNow(string why)
+        {
+            if (pose == NpcPose.Stand && !poseChanging) return;
+            Debug.LogWarning($"[Story] {name}: {why}: she stands up at once (pose {pose}).", this);
+            ForceStand();
+        }
+
+        /// <summary>Q3 diagnosis (editor / development builds): who ends a lying / sitting pose.</summary>
+        [System.Diagnostics.Conditional("UNITY_EDITOR"), System.Diagnostics.Conditional("DEVELOPMENT_BUILD")]
+        void LogPoseEnd(string how)
+        {
+            if (pose == NpcPose.Stand && !poseChanging) return;
+            var trace = new System.Diagnostics.StackTrace(2, false);
+            var sb = new System.Text.StringBuilder();
+            for (int i = 0; i < trace.FrameCount && i < 4; i++)
+            {
+                var m = trace.GetFrame(i).GetMethod();
+                if (m != null) sb.Append(i == 0 ? "" : " <- ").Append(m.DeclaringType != null ? m.DeclaringType.Name + "." : "").Append(m.Name);
+            }
+            Debug.Log($"[Pose] {name}: {how} (pose {pose}{(poseChanging ? ", changing" : "")}{(seats != null ? ", seat " + seats.Phase : "")}) from {sb}", this);
+        }
+
         [Header("B2: poses")]
         [Tooltip("Seconds to slide onto the point before sitting / lying down.")]
         public float poseAlignSeconds = 0.5f;
@@ -80,6 +106,7 @@ namespace FarmSide.Story.Runtime
                 return false;
             }
             if (target == pose && !poseChanging) return true;
+            if (target == NpcPose.Stand) LogPoseEnd("stand requested");
             if (poseChanging && seats != null && seats.Busy && target == wantedPose && pointId == wantedPoint) return true;   // N2: already on it
             // N2: cut a pose that is still changing; left half-way the motor would stay locked
             if (poseChanging && (pose == NpcPose.Stand || (seats != null && seats.Busy))) ForceStand();
@@ -97,6 +124,10 @@ namespace FarmSide.Story.Runtime
             if (target != NpcPose.Stand)
             {
                 var seat = SeatPoint.Find(pointId, target == NpcPose.Lie);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                Debug.Log($"[Pose] {name}: {(target == NpcPose.Lie ? "lie" : "sit")} at '{pointId}': " +
+                          (seat != null ? $"seat '{seat.name}' -> NpcSeatController.{(target == NpcPose.Lie ? "LieDownAt" : "SitAt")}" : "plain pose (" + SeatPoint.Explain(pointId, target == NpcPose.Lie) + ")"), this);
+#endif
                 if (seat != null) yield return UseSeat(seat, target, pointId);
                 else yield return SitOrLie(target, pointId);
             }
@@ -143,6 +174,7 @@ namespace FarmSide.Story.Runtime
         void CancelSeatWalk()
         {
             if (seatIssue || seats == null || !seats.Walking) return;
+            LogPoseEnd("walk to the seat cancelled by another movement command");
             if (poseRoutine != null) StopCoroutine(poseRoutine);
             poseRoutine = null;
             poseChanging = false;
@@ -230,6 +262,7 @@ namespace FarmSide.Story.Runtime
         internal void ForceStand()
         {
             if (pose == NpcPose.Stand && !poseChanging) return;
+            LogPoseEnd("force stand (instant)");
             if (poseRoutine != null) StopCoroutine(poseRoutine);
             poseRoutine = null;
             poseChanging = false;

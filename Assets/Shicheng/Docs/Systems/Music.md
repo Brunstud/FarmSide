@@ -9,11 +9,11 @@
 | Menu 初见 | MusicMenu-MakenCat | `menuClip`（MenuSceneFlow 运行时覆盖） |
 | 起床八音盒 | Hoshi Ga Matataku … Orgel | cue `wake_box` |
 | 白天室内默认 | 久遠寺邸で朝食を（breakfast at the Kuonjis） | `defaultClip` |
-| 白天室外默认 = 农场向导 | 稻香-周杰伦（或 Carefree） | `outdoorClip` = cue `farm_work` 的 clip（同一个 AudioClip）；`outdoorUsesAlt` 勾上改用 `farmWorkAlt`（Carefree） |
+| 白天室外默认 = 农场向导 | 稻香-周杰伦（或 Carefree） | `outdoorClip` = cue `farm_work` 的 clip（同一个 AudioClip）；`outdoorUsesAlt` 勾上改用 `farmWorkAlt`（Carefree）。Day 1 从农田教学起整段续播到观星，见 §8 |
 | 夜间默认 | 帰り道 | `nightClip` |
 | Day 1 傍晚沏茶 | 午後の眠り（Gogo no Nemuri） | cue `tea_evening`（day1 `d1_tea` 开头 `emit tea_evening:start`，`task_done:d1_tea` 结束） |
 | Day 1 墓地 | OPUS：Echo of Starsong (feat.Eda) | cue `graves` |
-| Day 1 观星 | First Step-Hans Zimmer | cue `stargaze` |
+| Day 1 观星 | First Step-Hans Zimmer | cue `stargaze`（Q1：`stargaze:start` 起**只播一遍**，走独占锁 `stargaze_song`，不被 `stargaze:end` 截断，见 §8） |
 | Day 2 打理羊圈 | Cattails | cue `sheep_care`（day2 `d2_sheep` 开头 `emit sheep_care:start`，`task_done:d2_sheep` 结束） |
 | Day 2 午餐 | Lumière - Le Grand Café de Lumière | cue `lunch` |
 | Day 2 壁炉 | I Know That I'll Always Have a Place Here | cue `fireside`（全局 BGM；收音机见 §6） |
@@ -81,5 +81,35 @@
 | `tea_evening:start` | day1 `d1_tea` | cue `tea_evening` |
 | `sheep_care:start` | day2 `d2_sheep` | cue `sheep_care` |
 | `study_gramophone:play` / `:stop` | StudyGramophoneTrigger | 云帆的 Gramophone |
+
+## 8. Day 1 音乐衔接（Q1）：稻香续播 + First Step 放完再接夜晚曲
+
+按 **cue 名字**认（不改场景里的 cue 表）：`farm_work`、`stargaze`；常量在 `Story/Core/MusicLogic.cs` 的 `Day1Music`。
+
+**优先级 / 层次**（从高到低）：独占歌曲锁（Ending B 的 `ending_b…`、观星的 `stargaze_song`）> Story 层 cue（墓地 / 傍晚茶 / 追逐 / Finale…）> Daily 层 cue（稻香 `farm_work`、起床八音盒）> 日常默认曲（室内 / 室外 / 夜晚）。同一层按 priority，再按最新。
+
+| 事件 | 稻香（cue `farm_work`） | 观星曲（cue `stargaze`） |
+|---|---|---|
+| `farm_work:start`（只有 day1 `d1_field` 发） | **续播开始**：不再吃 `task_done:d1_field` / `farm_work:end` / 45 s 迟滞；中间不掉回默认曲 | — |
+| 更高 cue（墓地…）开始 / 结束 | 被盖住后留在表里，高 cue 结束**回到稻香**（`farmWorkResumeAfterOverride`，默认开；关 = 被盖住就丢掉） | — |
+| `stargaze:start` | 释放并淡出（cue 的 `fadeOut`，缺省 = `crossfadeSeconds` 1.5 s） | 独占锁起播，淡入同 cue 的 `fadeIn`（缺省 1.5 s）；一遍，不循环 |
+| `stargaze:end` / `bgm:stargazing` | — | **无影响**：对白、领路、晚安期间继续播到自然结束 |
+| 自然结束 | — | 当时的默认曲（夜晚《帰り道》）用 `afterSongFadeInSeconds`（2 s）淡入；它在播时默认曲不起播；普通 cue 只被记住、不打断；对白 Ducking 照常（`DuckForVoice` / `BeginVoice` 对它生效） |
+| `sleep:start` / `player_awake`（睡眠转场；`day` 在其间 +1） | 丢掉 | 没放完：`songDropFadeSeconds`（1.5 s）淡出并丢弃，不带进 Day 2 |
+| Day 2 / Day 3 的农场劳动 | 不变：`tilled / sowed / …:plot_*` 续 45 s 迟滞，`task_done:d1_field` 只在 Day 1 起作用 | — |
+
+- 稻香的整首循环设置沿用 cue 原有的 `loop`，没新加。
+- S5 观星对时（`StargazeSongClock` 读 `stargaze` clip 的播放位置，1:19–1:33 无台词）没改：只改「结束之后」。
+- 新字段（Inspector「Day 1 hand-over (Q1)」）：`farmWorkResumeAfterOverride`、`afterSongFadeInSeconds`、`songDropFadeSeconds`；老场景缺字段时取代码默认值，**不需要跑任何菜单**。
+- 没有用 `day` 轮询：只认 `sleep:start` / `player_awake` 两个信号（测试场景里不经睡眠转场直接 `set day 2` 不会丢掉观星曲）。
+- 测试：`Story/Tests/EditMode/Q1MusicTests.cs`（9 个，纯逻辑）。
+
+## 9. R2：室外曲按天数 / 壁炉长谈只留一首 / 书房与地下室区域曲
+
+**A 室外曲按天数**（`StoryBgmController.outdoorByDay`，数据表 `Day → clip → volume`；纯逻辑 `OutdoorDayTable` / `OutdoorLatch`，`MusicLogic.cs`）：Day 1 = 稻香、Day 2 = 农场照料曲、Day 3 起 = 原默认室外曲（`outdoorClip`，或 `outdoorUsesAlt` 时 Carefree）。场景没填的行运行时补：Day 1 ← `outdoorClip`；Day 2 ← cue `sheep_care` 的 clip（Cattails，**暂定，作者未确认**，日志 `[BGM] outdoor song of Day 2 = ...`）。**稻香被版权替换：只改 Day 1 那一行的 clip**（Day 1 的 farm_work cue 续播另算，见 §8）。`stickyOutdoorDays`（默认 `2`）：这些天里第一次在白天走到室外后，回屋也继续放室外曲，直到夜晚曲 / 第二天；夜晚曲、观星曲、剧情 cue 的优先级不变。
+
+**C 壁炉长谈（fireside:start → fireside:end）只留一首**：BGM 只由 `fireside` cue 播（I Know That…）。`LivingRoomAmbience`（Story/Runtime，`MainLineCoordinator.Attach` 挂到导演上）运行时按**层级路径关键词**找 AudioSource（`FireLoop|EmberLoop|Fireplace`、`Candle`、`Radio`，大小写不敏感）：壁炉 / 蜡烛 × 0.25（缓动 0.8 s，Yunfan 的 `FeedbackPlayer` 每帧改自己的 volume，所以在 LateUpdate 里按当帧值乘，原值缓存、结束精确还原），收音机 `mute`。找不到的类别只 Warn 一次并跳过，不改场景。谈话前就开着的收音机，谈话后**继续静音**，直到玩家把它关掉再打开；玩家在谈话后自己打开的收音机能听到，此时 `StoryBgmController.ExternalMusic = true`，场景 BGM 约 1 s 淡出（`externalFadeSeconds`，静音继续走，不重播），收音机关掉后淡回。谈话 / 收音机之外的时段规则不变。测试：`R2MusicTests`。
+
+**F 区域曲（任何一天）**：运行时用现有 cue 的 clip 合成两个区域 cue（场景同名 cue 优先，不需要改场景 / 跑菜单）：`zone_basement`（`enter:basement` → `exit:basement`，clip = `basement_explore` 的 Double Back，Story 层 priority 35：高于危险茶 30、低于追逐 40/45 与 Finale）、`zone_study`（`enter:study` → `exit:study`，clip = `investigation` 的 Sleep，priority 15，延迟 0.6 s；`study_gramophone:play` 会取消 / 结束它，唱片机在放时书房曲不出声）。**天数不是条件**。离开后按原优先级回到上一条。前提：场景里 `basement` / `study` 两个 StoryZone 已摆放并 Confirm（否则没有 enter 信号）；`basement_explore` / `investigation` 两个 cue 已绑 clip（否则 `[BGM] zone cue ... is off`）。测试：`R2MusicTests`（`EnteringTheBasementStartsItsCueOnEveryDay` 等）。
 
 纯逻辑与测试：`Story/Core/BgmSlots.cs`（文件匹配、`BgmCueTable`）、`Story/Core/MusicLogic.cs`（Settle / VoiceDuck / DuckMath / DelayedStarts / AlarmEnvelope）、`Story/Tests/EditMode/V1MusicTests.cs`（含对真实音频文件夹的匹配检查）。

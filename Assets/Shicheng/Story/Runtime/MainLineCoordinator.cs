@@ -82,6 +82,7 @@ namespace FarmSide.Story.Runtime
             AlarmPlayer.Attach(director);  // front-gate alarm loop (alarm:on, B01)
             StudyGramophoneTrigger.Attach(director);   // V1.0: study gramophone easter egg (Day 3+ ordinary life / Farm Life only)
             KuriClickTarget.Attach(director);   // V0.2 B04: clicking her (npc:click; during the tea offer = drink)
+            LivingRoomAmbience.Attach(director);   // R2-C: fire / candle quieter and the radio muted during the Day 2 fireside talk
             return c;
         }
 

@@ -292,6 +292,150 @@ namespace FarmSide.Story
         }
     }
 
+    /// <summary>
+    /// Q1 (Day 1 hand-over): the names and signals of the two special Day 1 cues. Matching is by CUE NAME (the scene's cue table is not
+    /// edited): "farm_work" is sustained from its farm_work:start (only day1 d1_field emits it) until stargaze:start, "stargaze" is the
+    /// song that plays once and to its natural end (an exclusive lock that still ducks for voices).
+    /// </summary>
+    public static class Day1Music
+    {
+        public const string FarmWorkCue = "farm_work", StargazeCue = "stargaze";
+        public const string SustainStartSignal = "farm_work:start";
+        public const string SustainReleaseSignal = "stargaze:start";
+        public const string SleepStartSignal = "sleep:start", AwakeSignal = "player_awake";
+        /// <summary>Lock id of the First Step song (Ending B uses its own id, so the two never mix).</summary>
+        public const string StargazeLockId = "stargaze_song";
+
+        public static bool IsSustainStart(string cueName, string signal) => cueName == FarmWorkCue && signal == SustainStartSignal;
+        public static bool IsSongCue(string cueName) => cueName == StargazeCue;
+        /// <summary>Falling asleep / waking up (the sleep transition adds the day in between) drops the sustained cue and the unfinished song.</summary>
+        public static bool IsDropSignal(string signal) => signal == SleepStartSignal || signal == AwakeSignal;
+    }
+
+    /// <summary>
+    /// Q1 (pure logic): one cue that stays on until an explicit release. While sustained, its end signals and its hold time cannot end it
+    /// (a higher cue may still cover it: the arbiter keeps it on, so it comes back when the higher one ends). With
+    /// "resume after override" off, a sustained cue that is no longer the best one is dropped instead.
+    /// </summary>
+    public sealed class CueSustain
+    {
+        object cue;
+
+        public bool Active => cue != null;
+        public object Cue => cue;
+        public bool Holds(object c) => cue != null && ReferenceEquals(cue, c);
+        public void Begin(object c) => cue = c;
+        public void Clear() => cue = null;
+
+        /// <summary>An end signal / expired hold may end the cue only when it is not sustained (or the signal is the release).</summary>
+        public bool MayEnd(object c, bool isRelease) => !Holds(c) || isRelease;
+
+        /// <summary>True when the sustained cue lost to another cue and must be forgotten (resumeAfterOverride off).</summary>
+        public bool ShouldDrop(object best, bool resumeAfterOverride) => cue != null && !resumeAfterOverride && !ReferenceEquals(best, cue);
+    }
+
+    /// <summary>
+    /// R2-A (pure logic): the daytime OUTDOOR song per day, as a data table (StoryBgmController.outdoorByDay mirrors it): a row with the exact
+    /// day wins, every other day uses the old default outdoor song. Day 1 = the farm-guide song (Daoxiang; the licence may force a swap: only
+    /// that one row changes), Day 2 = the farm-care song, Day 3+ = the old default. Night, the stargazing song and story cues keep their
+    /// priority: this only picks the daily song of the "outdoors" kind.
+    /// </summary>
+    public static class OutdoorDayTable
+    {
+        public const int Day1 = 1, Day2 = 2;
+        /// <summary>Cue whose clip fills Day 2 when the table has no row for it (provisional: the author has not confirmed the Day 2 song yet).</summary>
+        public const string Day2FallbackCue = "sheep_care";
+
+        /// <summary>Index of the row for exactly this day (-1 = none: the default outdoor song).</summary>
+        public static int RowFor(IList<int> rowDays, int day)
+        {
+            if (rowDays == null) return -1;
+            for (int i = 0; i < rowDays.Count; i++) if (rowDays[i] == day) return i;
+            return -1;
+        }
+
+        /// <summary>Days listed in "2" or "2|3" (alternatives separated by '|' or ','); bad tokens are ignored.</summary>
+        public static bool DayListed(string list, int day)
+        {
+            if (string.IsNullOrWhiteSpace(list)) return false;
+            foreach (string token in list.Split('|', ','))
+                if (int.TryParse(token.Trim(), out int d) && d == day) return true;
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// R2-A (pure logic): "plays until the outdoor segment of the day ends". On a sticky day the first time the head is outdoors in the
+    /// daytime the outdoor song is latched: walking back into the house keeps it (a doorway never switches the song), until the night
+    /// song takes over or the day changes. Other days are not touched.
+    /// </summary>
+    public sealed class OutdoorLatch
+    {
+        bool latched;
+        int day = -1;
+
+        public bool Latched => latched;
+
+        public DailyKind Apply(DailyKind wish, int currentDay, bool stickyDay)
+        {
+            if (currentDay != day) { day = currentDay; latched = false; }
+            if (!stickyDay || wish == DailyKind.Night) { latched = false; return wish; }
+            if (wish == DailyKind.Outdoor) latched = true;
+            return latched ? DailyKind.Outdoor : wish;
+        }
+
+        public void Reset() { latched = false; day = -1; }
+    }
+
+    /// <summary>
+    /// R2-F (pure logic): music of the places that must sound on ANY day. The basement song plays whenever the head is in the "basement" zone,
+    /// the study song in the "study" zone; both end when the head leaves, and the music of the normal priorities comes back. The zone
+    /// signals are raised by NpcDirector (enter:&lt;zone&gt; / exit:&lt;zone&gt;). The day is deliberately NOT a condition.
+    /// Priorities (Story layer): study 15 (above the plain story cues, below the gramophone 20), basement 35 (above the dangerous tea 30,
+    /// below the chase 40 / 45 and the Finale cues).
+    /// </summary>
+    public static class ZoneBgm
+    {
+        public struct Spec
+        {
+            public string CueName, ZoneId, SourceCue;
+            public int Priority;
+            /// <summary>Real seconds the start waits (the end signals cancel it).</summary>
+            public float Delay;
+            /// <summary>Extra end signal(s), '|' separated.</summary>
+            public string EndExtra;
+            /// <summary>The cue stays out while Yunfan's study gramophone plays its own song.</summary>
+            public bool YieldsToGramophone;
+        }
+
+        public const string BasementCue = "zone_basement", StudyCue = "zone_study";
+
+        public static readonly Spec[] Specs =
+        {
+            new Spec { CueName = BasementCue, ZoneId = "basement", SourceCue = "basement_explore", Priority = 35, Delay = 0f, EndExtra = "" },
+            new Spec { CueName = StudyCue,    ZoneId = "study",    SourceCue = "investigation",    Priority = 15, Delay = 0.6f, EndExtra = "study_gramophone:play", YieldsToGramophone = true },
+        };
+
+        public static string StartSignal(Spec s) => "enter:" + s.ZoneId;
+        public static string EndSignal(Spec s) => "exit:" + s.ZoneId + (string.IsNullOrEmpty(s.EndExtra) ? "" : "|" + s.EndExtra);
+
+        /// <summary>The zone cue a signal starts, on any day (<paramref name="day"/> is accepted only to document that it is never checked).</summary>
+        public static bool TryFind(string signal, int day, out Spec spec)
+        {
+            foreach (var s in Specs)
+                if (signal == StartSignal(s)) { spec = s; return true; }
+            spec = default;
+            return false;
+        }
+
+        public static bool IsSuppressed(string cueName, bool gramophoneOn)
+        {
+            if (!gramophoneOn) return false;
+            foreach (var s in Specs) if (s.CueName == cueName) return s.YieldsToGramophone;
+            return false;
+        }
+    }
+
     /// <summary>V1.0 (pure logic): the front-gate alarm is heard alone for a moment, then fades away while the chase music takes over.</summary>
     public static class AlarmEnvelope
     {

@@ -216,9 +216,11 @@ namespace FarmSide.Story
             // V03-B: B03 farm work (Daily layer, below every story cue). Start = the story's farm_work:start (day1 d1_field) or any real field
             // action (Day 1 teaching, Day 2 harvest, Day 3 field work); each one only renews the 45 s hold, so a hoe swing never restarts the song.
             // End = farm_work:end (reserved, nobody emits it yet) / the end of the Day 1 field lesson, else the hold runs out.
+            // Q1: from farm_work:start (Day 1 only) the cue is SUSTAINED instead (Day1Music / CueSustain): it ignores these end signals and the hold, comes back
+            // after a higher cue, and is released by stargaze:start (sleep:start / player_awake drop it).
             ("farm_work", "farm_work:start|tilled:plot_*|sowed:plot_*|fertilized:plot_*|watered:plot_*|harvested:plot_*", "farm_work:end|task_done:d1_field", 10, MusicLayer.Daily, 45f, true, true, 0f),
             ("graves", "cemetery_talk:start", "task_done:d1_graves", 10, MusicLayer.Story, 0f, true, true, 0f),                       // B05 day1 d1_graves (after she arrives)
-            ("stargaze", "stargaze:start", "stargaze:end", 10, MusicLayer.Story, 0f, true, true, 0f),                                 // B06 day1 d1_stars (First Step)
+            ("stargaze", "stargaze:start", "stargaze:end", 10, MusicLayer.Story, 0f, true, true, 0f),                                 // B06 day1 d1_stars (First Step). Q1: played ONCE under the lock "stargaze_song"; the end signal / loop are not used
             ("lunch", "lunch:seated", "task_done:d2_lunch", 10, MusicLayer.Story, 0f, true, true, 0f),                                 // B07 day2 d2_lunch: sat down .. lunch over
             ("fireside", "fireside:start", "fireside:end", 10, MusicLayer.Story, 0f, true, true, 0f),                                  // B08 day2 d2_fireside .. d2_leave
             ("investigation", "fireside:end", "task_done:d2_investigate|sfx:front_door", 10, MusicLayer.Story, 0f, true, true, 0f),   // B09 day2: she left .. note read / she is back

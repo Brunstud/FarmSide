@@ -435,6 +435,14 @@ namespace FarmSide.Story
                     if (!Args(1, 1, "outfit <key>") || !NoAttrs()) return null;
                     return new OutfitStep { Key = args[0].Text };
 
+                case "subtitle":
+                {
+                    // Q3: subtitle auto|npc|sky (where her subtitles appear; auto = sky while the player is on the stargaze anchor)
+                    if (!Args(1, 1, "subtitle auto|npc|sky") || !NoAttrs()) return null;
+                    if (!SubtitleSpotRules.TryParse(args[0].Text, out var mode)) { error($"subtitle auto|npc|sky (got '{args[0].Text}')"); return null; }
+                    return new SubtitleStep { Mode = mode };
+                }
+
                 case "onstage":
                 {
                     // P1-b: onstage <pointId> [face=player|point] [onlyUnseen=true|false]
@@ -995,7 +1003,7 @@ namespace FarmSide.Story
         // ------------------------------------------------------------------ R1: free_time
 
         const string FreeTimeUsage = "free_time <id> from=<hour> to=<hour> at=<pointId> act=<activity> [pose=sit|lie] " +
-                                     "[on_contact=<taskId>] [on_timeout=<taskId>] [contact=2.5] [seen=1] [no_contact_in=<zoneId>] [contact_on=<signal>] [contact_from=<hour>] [blend=3] [outfit=<key>]";
+                                     "[on_contact=<taskId>] [on_timeout=<taskId>] [via=<pointId>] [contact=2.5] [seen=1] [no_contact_in=<zoneId>] [contact_on=<signal>] [contact_from=<hour>] [blend=3] [outfit=<key>]";
 
         static Step ParseFreeTime(List<Token> args, Dictionary<string, string> attrs, Action<string> error)
         {
@@ -1011,6 +1019,10 @@ namespace FarmSide.Story
                         if (!TryHour(kv.Value, out float h)) { error($"bad {kv.Key}= hour '{kv.Value}' (0-24)"); ok = false; break; }
                         if (kv.Key == "from") { step.From = h; hasFrom = true; }
                         else { step.To = h; hasTo = true; }
+                        break;
+                    case "via":
+                        if (string.IsNullOrEmpty(kv.Value)) { error($"via= needs a point id — usage: {FreeTimeUsage}"); ok = false; break; }
+                        step.Via = kv.Value;
                         break;
                     case "at":
                     case "act":
