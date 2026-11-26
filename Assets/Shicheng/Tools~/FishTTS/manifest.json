@@ -1482,5 +1482,25 @@
  "L_menu_farmlife_unlock": {
   "hash": "d4d7dd6dc956414a0bba09cb38e16482b202eb62",
   "file": "L_menu_farmlife_unlock.mp3"
+ },
+ "L_d1_change": {
+  "hash": "567d3a69791384a19989e177a822badf149fcc48",
+  "file": "L_d1_change.mp3"
+ },
+ "L_d1_graves_flowers": {
+  "hash": "35d500ac3f0abbc7f968f56cfba447029c3efc8e",
+  "file": "L_d1_graves_flowers.mp3"
+ },
+ "L_d2_harvest_basket": {
+  "hash": "af777123fe385609600828df592fb979d6e731fd",
+  "file": "L_d2_harvest_basket.mp3"
+ },
+ "L_d2_cook_salt": {
+  "hash": "936b10647092337a5153b81fdf6cd136ea2534e0",
+  "file": "L_d2_cook_salt.mp3"
+ },
+ "L_d2_cook_nudge_salt": {
+  "hash": "ec2e440d76f4bb049a419ff32aee1514323d2d55",
+  "file": "L_d2_cook_nudge_salt.mp3"
  }
 }
