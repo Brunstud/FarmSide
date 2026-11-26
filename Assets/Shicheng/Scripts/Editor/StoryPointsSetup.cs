@@ -56,6 +56,9 @@ static class StoryPointsSetup
         ("StoryAnchors", GraveFocusId),
         ("StoryAnchors", "stargazing_player"),
         ("StoryAnchors", "task_board"),
+        ("StoryAnchors", "sky"),
+        ("StoryAnchors", "radio"),
+        ("StoryAnchors", "bookshelf"),
         ("EndingAnchors", "ending_b_kuri_wait"),
     };
 
@@ -87,7 +90,7 @@ static class StoryPointsSetup
     };
 
     /// <summary>R2-P1: new points whose (0,0,0) position only warns "place it" (no NavMesh check until placed).</summary>
-    internal static readonly string[] Unplaced = { "stargaze_return", GraveFocusId };
+    internal static readonly string[] Unplaced = { "stargaze_return", GraveFocusId, "sky", "radio", "bookshelf" };
 
     /// <summary>O2: look target for the Sora lines; Validate warns when it is not within <see cref="GraveFocusMaxDistance"/> m of 'cemetery'.</summary>
     internal const string GraveFocusId = "grave_sora_focus";

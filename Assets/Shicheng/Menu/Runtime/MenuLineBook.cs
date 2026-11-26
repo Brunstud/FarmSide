@@ -11,13 +11,13 @@ namespace FarmSide.Menu
     /// </summary>
     public static class MenuLineIds
     {
-        public const string WelcomeInitial = "L_menu_welcome_initial", WelcomeRevealed = "L_menu_welcome_revealed";
+        public const string WelcomeRevealed = "L_menu_welcome_revealed";
         public const string M01 = "L_menu_m01_hello", M02 = "L_menu_m02_goods", M03 = "L_menu_m03_inside";
         public const string M04 = "L_menu_m04_farewell", M05 = "L_menu_m05_settings", M06 = "L_menu_m06_credits_first";
         public const string M07 = "L_menu_m07_credits_cleared_1", M08 = "L_menu_m08_credits_cleared_2";
         public const string M09 = "L_menu_m09_quit_1", M10 = "L_menu_m10_quit_2", M11 = "L_menu_m11_quit_3";
         public const string M12 = "L_menu_m12_quit_cleared_1", M13 = "L_menu_m13_quit_cleared_2";
-        public const string M14 = "L_menu_m14_ending_welcome_1", M15 = "L_menu_m15_ending_welcome_2";
+        public const string M14 = "L_menu_m14_ending_welcome_1";
         public const string HoverInitialStart = "L_menu_hover_initial_start", HoverInitialSettings = "L_menu_hover_initial_settings";
         public const string HoverInitialCredits = "L_menu_hover_initial_credits", HoverInitialQuit = "L_menu_hover_initial_quit";
         public const string HoverRevealedStart = "L_menu_hover_revealed_start", HoverRevealedSettings = "L_menu_hover_revealed_settings";
@@ -30,12 +30,12 @@ namespace FarmSide.Menu
         public static readonly string[] CreditsCleared = { M07, M08 };
         public static readonly string[] QuitFirst = { M09, M10, M11 };
         public static readonly string[] QuitCleared = { M12, M13 };
-        public static readonly string[] EndingWelcome = { M14, M15 };
+        public static readonly string[] EndingWelcome = { M14 };
 
         /// <summary>Every id, in the order of menu.story.</summary>
         public static readonly string[] All =
         {
-            WelcomeInitial, WelcomeRevealed, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15,
+            WelcomeRevealed, M01, M02, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14,
             HoverInitialStart, HoverInitialSettings, HoverInitialCredits, HoverInitialQuit,
             HoverRevealedStart, HoverRevealedSettings, HoverRevealedCredits, HoverRevealedQuit, HoverRevealedFarmLife, FarmLifeUnlock,
         };

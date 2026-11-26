@@ -108,7 +108,71 @@ namespace FarmSide.Story.Runtime
                 Debug.Log("[Click] Kuri clicked while she holds out the tea: accepted (drink).", this);
                 return;
             }
+            Respond(main);
             StorySignalLog.RaiseAs(StorySignalLog.Source.Scene, ClickSignal);
+        }
+
+        // ------------------------------------------------------------------ V0.5 Part 2: a click must answer
+
+        /// <summary>Blackboard flag (reactions.story): this click was already answered / suppressed here, so react_click_busy stays quiet.</summary>
+        public const string AnsweredKey = "click.answered";
+        [Tooltip("V0.5: after a voiced answer, further clicks only turn / look for this long (s).")]
+        public float voicedCooldown = 8f;
+        [Tooltip("Same as react_click_busy's cooldown in reactions.story (s); the busy reply is skipped while it cools down so the pool answers instead.")]
+        public float busyCooldown = 90f;
+        float lastVoiced = -1000f, lastBusy = -1000f, clearAnsweredAt = -1f;
+
+        void Respond(MainLineCoordinator main)
+        {
+            if (director == null || director.Core == null || director.Board == null) return;
+            var core = director.Core;
+            var social = director.GetComponent<SocialCoordinator>();
+            var bgm = StoryBgmController.Instance;
+            bool fireside = director.Board.GetBool("d2.afternoon_done") && !director.Board.GetBool("d2.fireside_done");
+            var ctx = new ClickContext
+            {
+                Protected = (main != null && main.Logic.Tea.Active) || core.Chase.IsActive || fireside ||
+                            (bgm != null && bgm.IsExclusive(Day1Music.StargazeLockId)),
+                Rapid = Time.unscaledTime - lastVoiced < voicedCooldown,
+                MainHintReady = ClickHints.MainHintReady,
+                StoryActive = core.Story.IsActive,
+                BusyActivity = director.Board.GetBool("mode.free") && !string.IsNullOrEmpty(director.Board.GetString(NpcKeys.Activity, "")) &&
+                               director.Board.GetString(NpcKeys.Activity, "") != "sleep",
+                BusyReady = Time.unscaledTime - lastBusy >= busyCooldown,
+            };
+            bool canTalk = social != null && social.Active && !director.actor.IsSpeakingNow;
+            if (canTalk && !ctx.Protected && !ctx.Rapid && !ctx.MainHintReady && !ctx.StoryActive)
+            {
+                ctx.CommissionLine = social.ClickCommissionLine();
+                if (ctx.CommissionLine == null) ctx.PoolLine = social.ClickPoolLine();
+            }
+            var kind = ClickReplyPlanner.Decide(ctx, out string line);
+            switch (kind)
+            {
+                case ClickReplyKind.MainHint:
+                    ClickHints.Request();
+                    lastVoiced = Time.unscaledTime;
+                    break;
+                case ClickReplyKind.Commission:
+                case ClickReplyKind.Pool:
+                    if (director.actor.Say(line, out _)) lastVoiced = Time.unscaledTime;
+                    break;
+                case ClickReplyKind.Busy:
+                    lastBusy = Time.unscaledTime;   // spoken by react_click_busy (kept BEFORE react_click)
+                    lastVoiced = Time.unscaledTime;
+                    break;
+            }
+            // react_click_busy must only speak when this click chose it; every other outcome keeps it quiet for this click
+            director.Board.Set(AnsweredKey, kind != ClickReplyKind.Busy);
+            clearAnsweredAt = Time.unscaledTime + 0.5f;
+            Debug.Log($"[Click] reply: {kind}{(line != null ? " " + line : "")} (hintReady {ctx.MainHintReady}, story {ctx.StoryActive}, protected {ctx.Protected}, rapid {ctx.Rapid}).", this);
+        }
+
+        void LateUpdate()
+        {
+            if (clearAnsweredAt < 0f || Time.unscaledTime < clearAnsweredAt) return;
+            clearAnsweredAt = -1f;
+            if (director != null && director.Board != null) director.Board.Set(AnsweredKey, false);
         }
     }
 }

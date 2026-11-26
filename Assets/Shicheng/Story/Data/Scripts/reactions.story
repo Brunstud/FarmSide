@@ -70,6 +70,10 @@ task react_caught priority=reaction interrupt=story cooldown=20 on=story:caught
   say L_r_caught
 end
 
+# V0.5 Part 2: KuriClickTarget sets this for ~0.5 s around every click it answered itself or suppressed (teach hint, commission hint,
+# pool line, protected / rapid). react_click_busy only speaks when the click chose it (flag false). Written by C# (director.Board).
+var click.answered false
+
 # 6b. V0.2 B04: the player clicked her (KuriClickTarget raises npc:click; during the tea offer a click is the tea instead).
 #     Non-verbal acknowledgement only: she turns to the player and looks at them. A story task that owns her body (free time,
 #     Day 2 chopping, the tea, a chase) takes npc:click itself, so this ordinary reaction never interrupts one.
@@ -77,7 +81,7 @@ end
 #     short line instead of a silent look: she has things of her own to do. It must stay BEFORE react_click (the director takes the
 #     first eligible task of a signal); its 90 s cooldown then hands the next clicks back to the plain react_click.
 line L_d3_busy_1 "[fun]Just a moment, Sunshine. I'm almost done here." tone="busy yet happy to see the player, simple and direct"   # 稍等一下，Sunshine。我这里马上就做完了。（候选，未批准）
-task react_click_busy priority=reaction cooldown=90 on=npc:click when mode.free and activity != "" and activity != "sleep"
+task react_click_busy priority=reaction cooldown=90 on=npc:click when mode.free and activity != "" and activity != "sleep" and !click.answered
   face player
   look player
   say L_d3_busy_1

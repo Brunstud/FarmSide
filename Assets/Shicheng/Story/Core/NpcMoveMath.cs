@@ -38,29 +38,22 @@ namespace FarmSide.Story
         [Tooltip("A turn-in-place clip that runs longer than this (s) is cut and finished with the controlled turn.")]
         public float maxClipTurnSeconds = 2.5f;
 
-        [Header("Door flow (#003, normal mode only; chase mode keeps its own 0.8 s wait)")]
-        [Tooltip("She stops this far (m, from the door leaf centre) in front of a closed door.")]
-        public float doorHoldDistance = 1.0f;
-        [Tooltip("Minimum pause (s) once she stands in front of the door.")]
-        public float doorPauseSeconds = 0.7f;
-        [Tooltip("She waits this long (s) after the door started opening before she walks on.")]
-        public float doorOpenWaitSeconds = 1.2f;
-        [Tooltip("Give up waiting after this long (s) and walk on (door held shut by the player, never opened, ...). Keep below NpcActor.stuckSeconds.")]
-        public float doorMaxHoldSeconds = 3.5f;
-        [Tooltip("N1: she asks a door on her path to open when the path distance to it is at most this (m), without braking. " +
-                 "Never less than walking speed x (door open time + 0.1 s) + 0.5 m. The hold above is only the fallback for locked / held doors.")]
-        public float doorPreOpenDistance = 2.0f;
-        [Tooltip("N1: about to set off with a door this close (path metres) that is not opening yet: wait for it ...")]
-        public float doorStartGateDistance = 2.5f;
-        [Tooltip("... at most this long (s), then walk anyway.")]
-        public float doorStartGateSeconds = 1.0f;
+        [Header("Door traversal (all gaits)")]
+        public float doorPreOpenDistance = 2f;
+        [Min(0.02f)] public float doorLateralTolerance = 0.13f;
+        [Range(5, 40)] public float doorHeadingTolerance = 18f;
+        [Range(0.01f, 0.1f)] public float doorSkin = 0.04f;
+        [Min(1f)] public float doorWaitTimeout = 8f;
+        [Min(0.5f)] public float noProgressSeconds = 2f;
+        [Min(0.02f)] public float progressDistance = 0.1f;
+        public bool logDoorTraversal;
 
-        [Header("Door approach (P3, normal mode): go through a waypoint before the door")]
-        [Tooltip("Doors (NPCDoorSensor object name) whose crossing is routed through an NPCPoint first, so she does not clip the door's side " +
-                 "when she leaves at a shallow angle. Only the point's position is used. Add more doors here later.")]
-        public List<DoorApproachEntry> doorApproachWaypoints = new List<DoorApproachEntry>
+        // Preserved for serialized prefabs and older tools. Runtime routing uses DoorTraversalPortal.
+        [HideInInspector] public float doorHoldDistance = 1f, doorPauseSeconds = 0.7f, doorOpenWaitSeconds = 1.2f,
+            doorMaxHoldSeconds = 3.5f, doorStartGateDistance = 2.5f, doorStartGateSeconds = 1f;
+        [HideInInspector] public List<DoorApproachEntry> doorApproachWaypoints = new List<DoorApproachEntry>
         {
-            new DoorApproachEntry { doorName = "FrontDoor", pointId = "door_in" },
+            new DoorApproachEntry { doorName = "FrontDoor", pointId = "door_in" }
         };
 
         [Header("Follow (#011, 'follow on')")]

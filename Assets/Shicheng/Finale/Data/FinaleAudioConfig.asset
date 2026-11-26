@@ -1,0 +1,192 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4057d1f86e5b3924f996eaab260dd2f7, type: 3}
+  m_Name: FinaleAudioConfig
+  m_EditorClassIdentifier: Assembly-CSharp::FarmSide.Finale.FinaleAudioConfig
+  servo:
+    clip: {fileID: 0}
+    volume: 0.23
+    minDistance: 1
+    maxDistance: 10
+    pitchRange: {x: 0.90999997, y: 1.09}
+    priority: 160
+  footsteps:
+    clip: {fileID: 0}
+    volume: 0.35
+    minDistance: 1
+    maxDistance: 13
+    pitchRange: {x: 0.88, y: 1.12}
+    priority: 140
+  wake:
+    clip: {fileID: 0}
+    volume: 0.45
+    minDistance: 1
+    maxDistance: 12
+    pitchRange: {x: 0.96, y: 1.04}
+    priority: 90
+  freeze:
+    clip: {fileID: 0}
+    volume: 0.28
+    minDistance: 1
+    maxDistance: 10
+    pitchRange: {x: 0.96, y: 1.04}
+    priority: 145
+  stun:
+    clip: {fileID: 0}
+    volume: 0.4
+    minDistance: 1
+    maxDistance: 12
+    pitchRange: {x: 0.96, y: 1.04}
+    priority: 110
+  landing:
+    clip: {fileID: 0}
+    volume: 0.52
+    minDistance: 1
+    maxDistance: 18
+    pitchRange: {x: 0.96, y: 1.04}
+    priority: 75
+  whisper:
+    clip: {fileID: 0}
+    volume: 0.35
+    minDistance: 1
+    maxDistance: 8
+    pitchRange: {x: 0.93, y: 1.07}
+    priority: 100
+  keyClick:
+    clip: {fileID: 0}
+    volume: 0.5
+    minDistance: 1
+    maxDistance: 7
+    pitchRange: {x: 0.96, y: 1.04}
+    priority: 70
+  gateCreak:
+    clip: {fileID: 0}
+    volume: 0.48
+    minDistance: 1
+    maxDistance: 10
+    pitchRange: {x: 0.96, y: 1.04}
+    priority: 75
+  flashlightToggle:
+    clip: {fileID: 0}
+    volume: 0.33
+    minDistance: 1
+    maxDistance: 5
+    pitchRange: {x: 0.96, y: 1.04}
+    priority: 85
+  flashlightMode:
+    clip: {fileID: 0}
+    volume: 0.3
+    minDistance: 1
+    maxDistance: 5
+    pitchRange: {x: 0.96, y: 1.04}
+    priority: 85
+  flash:
+    clip: {fileID: 0}
+    volume: 0.42
+    minDistance: 1
+    maxDistance: 8
+    pitchRange: {x: 0.96, y: 1.04}
+    priority: 70
+  flashReady:
+    clip: {fileID: 0}
+    volume: 0.22
+    minDistance: 1
+    maxDistance: 1
+    pitchRange: {x: 0.96, y: 1.04}
+    priority: 80
+  returnDoor:
+    clip: {fileID: 0}
+    volume: 0.5
+    minDistance: 1
+    maxDistance: 14
+    pitchRange: {x: 0.96, y: 1.04}
+    priority: 65
+  wallScrape:
+    clip: {fileID: 0}
+    volume: 0.43
+    minDistance: 1
+    maxDistance: 8
+    pitchRange: {x: 0.96, y: 1.04}
+    priority: 75
+  wallWrite:
+    clip: {fileID: 0}
+    volume: 0.35
+    minDistance: 1
+    maxDistance: 8
+    pitchRange: {x: 0.96, y: 1.04}
+    priority: 75
+  caught:
+    clip: {fileID: 0}
+    volume: 0.54
+    minDistance: 1
+    maxDistance: 1
+    pitchRange: {x: 0.96, y: 1.04}
+    priority: 30
+  restart:
+    clip: {fileID: 0}
+    volume: 0.33
+    minDistance: 1
+    maxDistance: 1
+    pitchRange: {x: 0.96, y: 1.04}
+    priority: 35
+  tagClick:
+    clip: {fileID: 0}
+    volume: 0.25
+    minDistance: 1
+    maxDistance: 5
+    pitchRange: {x: 0.96, y: 1.04}
+    priority: 120
+  lockHum:
+    clip: {fileID: 0}
+    volume: 0.25
+    minDistance: 1
+    maxDistance: 10
+    pitchRange: {x: 1, y: 1}
+    priority: 155
+  exitHum:
+    clip: {fileID: 0}
+    volume: 0
+    minDistance: 0
+    maxDistance: 0
+    pitchRange: {x: 0, y: 0}
+    priority: 0
+  coldDoorHum:
+    clip: {fileID: 0}
+    volume: 0.4
+    minDistance: 1
+    maxDistance: 14
+    pitchRange: {x: 1, y: 1}
+    priority: 145
+  darkRoomAmbience:
+    clip: {fileID: 0}
+    volume: 0.18
+    spatial: 0
+    minDistance: 1
+    maxDistance: 15
+    pitchRange: {x: 1, y: 1}
+    priority: 170
+  whisperDistance: 6
+  whisperInterval: {x: 8, y: 15}
+  freezeCooldown: 0.8
+  stepLength: 0.48
+  movementThreshold: 0.08
+  maxSimultaneousWhispers: 2
+  oneShotVoiceLimit: 12
+  exitPulseDistance: 6
+  exitPulseSpeed: 1
+  exitPulseAmount: 0.15
+  exitFarVolume: 0.15
+  eyeHoldSeconds: 1
+  eyeFadeSeconds: 0.4
+  eyeOffset: {x: 0.031, y: 0.095, z: 0.103}
+  eyeDiameter: 0.014
+  eyeColor: {r: 0.9, g: 0.22, b: 0.08, a: 1}

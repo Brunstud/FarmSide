@@ -35,9 +35,11 @@ namespace FarmSide.Finale.EditorTools
         const string PrefabFolder = "Assets/Shicheng/Prefabs";
         const string FlashlightPrefabPath = PrefabFolder + "/Flashlight.prefab";
         const string ChaserPrefabPath = PrefabFolder + "/Chaser.prefab";
+        const string ChaserFemalePrefabPath = PrefabFolder + "/Chaser_Female.prefab";
         const string SceneFolder = "Assets/Shicheng/Scenes";
         internal const string ScenePath = SceneFolder + "/Shicheng_Finale.unity";
-        const string PlayerVrmPath = "Assets/Shicheng/Characters/Player.vrm";
+        const string PlayerVrmPath = FarmSide.Story.Identity.SunshineAvatar.MaleVrmPath;
+        const string PlaxerVrmPath = FarmSide.Story.Identity.SunshineAvatar.FemaleVrmPath;
         const string WalkFbx = "Assets/Shicheng/Animations/X Bot@Female Walk.fbx";
         const string SubtitleFontSetPath = "Assets/Shicheng/KuriSubtitle/Styles/SubtitleFontSet.asset";
         const string SubtitleEnglishStylePath = "Assets/Shicheng/KuriSubtitle/Styles/Style_En.asset";
@@ -271,8 +273,8 @@ namespace FarmSide.Finale.EditorTools
         public static void BuildChaserPrefab()
         {
             var cfg = GetOrCreateConfig();
-            var model = AssetDatabase.LoadAssetAtPath<GameObject>(PlayerVrmPath);
-            if (model == null)
+            var maleModel = AssetDatabase.LoadAssetAtPath<GameObject>(PlayerVrmPath);
+            if (maleModel == null)
             {
                 EditorUtility.DisplayDialog("Finale",
                     $"找不到 {PlayerVrmPath} 的导入模型。\n请先在 Unity 里导入 VRM（必要时在 Inspector 勾选 Migrate VRM0 并 Apply），再执行本菜单。", "OK");
@@ -282,8 +284,33 @@ namespace FarmSide.Finale.EditorTools
             var controller = BuildChaserController(out string clipInfo);
             var porcelain = FinaleAssets.PorcelainMaterial();   // no skybox reflections
 
-            var root = new GameObject("Chaser");
-            string vrmInfo;
+            SaveChaserVariant(cfg, controller, porcelain, maleModel, PlayerVrmPath, ChaserPrefabPath,
+                FarmSide.Story.Identity.SunshineSex.Male, "Chaser", out string maleInfo);
+
+            var femaleModel = AssetDatabase.LoadAssetAtPath<GameObject>(PlaxerVrmPath);
+            string femaleSummary;
+            if (femaleModel != null)
+            {
+                SaveChaserVariant(cfg, controller, porcelain, femaleModel, PlaxerVrmPath, ChaserFemalePrefabPath,
+                    FarmSide.Story.Identity.SunshineSex.Female, "Chaser_Female", out string femaleInfo);
+                femaleSummary = $"{ChaserFemalePrefabPath} ({femaleInfo})";
+            }
+            else
+            {
+                femaleSummary = $"skipped {ChaserFemalePrefabPath} (import {PlaxerVrmPath} with Migrate VRM0 first)";
+                Debug.LogWarning($"[Finale] {PlaxerVrmPath} is not imported as a GameObject yet; select it in Unity, tick Migrate VRM0 (MigrateToVrm1) and Apply, then re-run Build Chaser Prefab.");
+            }
+
+            AssetDatabase.SaveAssets();
+            Debug.Log($"[Finale] chaser prefabs saved: {ChaserPrefabPath} ({clipInfo}; {maleInfo}); {femaleSummary}.");
+            EditorGUIUtility.PingObject(AssetDatabase.LoadMainAssetAtPath(ChaserPrefabPath));
+        }
+
+        static void SaveChaserVariant(FinaleConfig cfg, RuntimeAnimatorController controller, Material porcelain,
+            GameObject model, string vrmPath, string prefabPath, FarmSide.Story.Identity.SunshineSex sex,
+            string rootName, out string vrmInfo)
+        {
+            var root = new GameObject(rootName);
             try
             {
                 var agent = root.AddComponent<NavMeshAgent>();
@@ -298,6 +325,7 @@ namespace FarmSide.Finale.EditorTools
 
                 var chaser = root.AddComponent<Chaser>();
                 chaser.config = cfg;
+                chaser.Sex = sex;
 
                 var instance = (GameObject)PrefabUtility.InstantiatePrefab(model);
                 instance.transform.SetParent(root.transform, false);
@@ -335,24 +363,21 @@ namespace FarmSide.Finale.EditorTools
                 if (animator == null) animator = instance.AddComponent<Animator>();
                 if (animator.avatar == null)
                 {
-                    var avatar = AssetDatabase.LoadAllAssetsAtPath(PlayerVrmPath).OfType<Avatar>().FirstOrDefault();
+                    var avatar = AssetDatabase.LoadAllAssetsAtPath(vrmPath).OfType<Avatar>().FirstOrDefault();
                     if (avatar != null) animator.avatar = avatar;
-                    else Debug.LogWarning("[Finale] no Humanoid Avatar in the Player.vrm import; head / chest light points fall back to fixed heights.");
+                    else Debug.LogWarning($"[Finale] no Humanoid Avatar in the {vrmPath} import; head / chest light points fall back to fixed heights.");
                 }
                 animator.runtimeAnimatorController = controller;
                 animator.applyRootMotion = false;
                 animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
                 chaser.animator = animator;
 
-                PrefabUtility.SaveAsPrefabAsset(root, ChaserPrefabPath);
+                PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
             }
             finally
             {
                 Object.DestroyImmediate(root);
             }
-            AssetDatabase.SaveAssets();
-            Debug.Log($"[Finale] chaser prefab saved: {ChaserPrefabPath} ({clipInfo}; {vrmInfo}).");
-            EditorGUIUtility.PingObject(AssetDatabase.LoadMainAssetAtPath(ChaserPrefabPath));
         }
 
         /// <summary>Chaser.controller: one looping "Walk" state with the Walking clip (empty when the clip is missing).</summary>
@@ -459,6 +484,7 @@ namespace FarmSide.Finale.EditorTools
             FlashlightLensMaterial();
             var fadeMat = FadeMaterial();
             var chaserPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(ChaserPrefabPath);
+            var chaserFemalePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(ChaserFemalePrefabPath);
             var flashlightPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(FlashlightPrefabPath);
 
             // ---- Finale_Root ----
@@ -550,6 +576,7 @@ namespace FarmSide.Finale.EditorTools
             director.config = cfg;
             director.audioHub = audioHub;
             director.chaserPrefab = chaserPrefab != null ? chaserPrefab.GetComponent<Chaser>() : null;
+            director.chaserFemalePrefab = chaserFemalePrefab != null ? chaserFemalePrefab.GetComponent<Chaser>() : null;
             director.registry = registry;
             director.roomRoot = generated.transform;
             director.container = chasers;
@@ -600,6 +627,7 @@ namespace FarmSide.Finale.EditorTools
             string stats = FinaleSceneBuilder.Stats(scene, generated.transform, out int objects, out int triangles);
             var missing = new List<string>();
             if (chaserPrefab == null) missing.Add("Chaser.prefab（先执行 Build Chaser Prefab，再重新执行本菜单）");
+            if (chaserFemalePrefab == null) missing.Add("Chaser_Female.prefab（先确认 Plaxer.vrm 勾选 Migrate VRM0 导入并执行 Build Chaser Prefab，再重新执行本菜单）");
             if (flashlightPrefab == null) missing.Add("Flashlight.prefab（先执行 Build Flashlight Prefab，再重新执行本菜单）");
             foreach (var p in built.Missing) missing.Add($"Props/{p}.prefab");
             if (objects >= 500) warnings.Add($"物体数 {objects} ≥ 500");

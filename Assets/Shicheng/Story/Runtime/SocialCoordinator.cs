@@ -55,6 +55,9 @@ namespace FarmSide.Story.Runtime
         string taskId;
         double started, phaseStart, nextViewScan;
         bool arrived, coverPending, warnedMissing;
+        int violationStreak;                 // V0.5 #17: suspicious check-ins in a row (reset by a clean check)
+        bool covering;                       // V0.5 #19: caught while tailing: holding the surprised face before the cover story
+        double coverHoldUntil;
         int handle;
         float stalkDistance, nextRetarget;
         string lastBusy = "-";
@@ -339,6 +342,7 @@ namespace FarmSide.Story.Runtime
             queue.Clear();
             handle = 0;
             coverPending = false;
+            if (covering) { covering = false; ClearCoverFace(); }
             Debug.Log($"[Social] {mode} ended ({why}).", this);
         }
 
@@ -351,6 +355,16 @@ namespace FarmSide.Story.Runtime
             int n = LinePick.Next(count, last, rng.NextDouble());
             lastPick[prefix] = n;
             return prefix + (n + 1);
+        }
+
+        /// <summary>V0.5: a random id of an explicit pool, never the one just played from the same pool.</summary>
+        string PickFrom(string memoryKey, string[] pool)
+        {
+            lastPick.TryGetValue(memoryKey, out int last);
+            if (!lastPick.ContainsKey(memoryKey)) last = -1;
+            int n = LinePick.Next(pool.Length, last, rng.NextDouble());
+            lastPick[memoryKey] = n;
+            return pool[n];
         }
 
         List<(string, Action)> BuildFindTalk()
@@ -374,6 +388,25 @@ namespace FarmSide.Story.Runtime
             }
             return list;
         }
+
+        /// <summary>V0.5 Part 2: the line a click on her repeats for the oldest open commission (its existing "post" line), or null.</summary>
+        public string ClickCommissionLine()
+        {
+            if (!Ready) return null;
+            foreach (var entry in Board.Entries)
+            {
+                if (entry.Done) continue;
+                for (int n = 1; n <= 2; n++)
+                {
+                    string id = "L_d3_post_" + entry.Def.Id + "_" + n;
+                    if (director.Library.Lines.Contains(id)) return id;
+                }
+            }
+            return null;
+        }
+
+        /// <summary>V0.5 Part 2: a random line of the existing chat pool for a click (never new voiced lines), or null.</summary>
+        public string ClickPoolLine() => Ready ? PickChat(director.State.Get(NpcStat.Affection) >= S.closeAffection) : null;
 
         bool Cooled(string id, double seconds) => !saidAt.TryGetValue(id, out double at) || RealNow - at >= seconds;
 
@@ -424,11 +457,20 @@ namespace FarmSide.Story.Runtime
             bool suspicious = sees && IsSuspicious();
             if (suspicious)
             {
-                // Control 40+ = a reminder (heavier), below = a request
-                bool remind = st.Get(NpcStat.Control) >= 40f;
-                list.Add((Pick(remind ? "L_d3_check_rem_" : "L_d3_check_req_", 3), null));
+                // V0.5 #16 / #17: request (zone / item by context) below Control remindControl, else a reminder; the "high" reminder
+                // only from remindHighControl on a repeated violation (suspicious checks in a row). Thresholds: SocialSettings.
+                violationStreak++;
+                float control = st.Get(NpcStat.Control);
+                var pool = CheckLines.Pool(S, control, st.GetFlag(NpcFlag.InForbiddenZone), st.GetFlag(NpcFlag.HoldingSuspiciousItem), violationStreak, out string memory);
+                string id = PickFrom(memory, pool);
+                if (!director.Library.Lines.Contains(id)) id = CheckLines.RequestZone;
+                list.Add((id, null));
             }
-            else if (rng.NextDouble() < S.checkRemarkChance) list.Add((Pick("L_d3_check_ok_", 3), null));
+            else
+            {
+                violationStreak = 0;
+                if (rng.NextDouble() < S.checkRemarkChance) list.Add((Pick("L_d3_check_ok_", 3), null));
+            }
             Debug.Log($"[Social] check: sees {sees}, suspicious {suspicious}, Control {st.Get(NpcStat.Control):0} -> {(list.Count == 0 ? "silent" : list[0].Item1)}.", this);
             return list;
         }
@@ -458,9 +500,18 @@ namespace FarmSide.Story.Runtime
         void TickStalk()
         {
             float dt = Time.unscaledDeltaTime;
+            if (covering)
+            {
+                // V0.5 #19: ~0.5 s of the caught expression, then the cover story (never reached in Ending B: no stalk there)
+                if (RealNow < coverHoldUntil) return;
+                covering = false;
+                ClearCoverFace();
+                Cover();
+                return;
+            }
             switch (Stalk.Tick(dt, SeenByPlayer()))
             {
-                case StalkEvent.Busted: Cover(); return;
+                case StalkEvent.Busted: BeginCover(); return;
                 case StalkEvent.GaveUp: Debug.Log("[Social] stalk: gave up after the time limit.", this); Finish("gave up"); return;
             }
             nextRetarget -= dt;
@@ -492,6 +543,22 @@ namespace FarmSide.Story.Runtime
             }
             // nowhere out of view to go: she keeps still (the watch decides what happens)
             Actor.StopMoving();
+        }
+
+        /// <summary>V0.5 #19: busted while tailing: she stops and holds a surprised face for coverHoldSeconds, then <see cref="Cover"/>.</summary>
+        void BeginCover()
+        {
+            float hold = S.coverHoldSeconds;
+            if (EndingBLife || hold <= 0f) { Cover(); return; }
+            Actor.StopMoving();
+            if (director.Face != null) director.Face.Override = "surprised";
+            covering = true;
+            coverHoldUntil = RealNow + hold;
+        }
+
+        void ClearCoverFace()
+        {
+            if (director.Face != null && director.Face.Override == "surprised") director.Face.Override = null;
         }
 
         /// <summary>The player saw her: she walks up as if she had been looking for them (cover line on arrival), then a normal find.</summary>

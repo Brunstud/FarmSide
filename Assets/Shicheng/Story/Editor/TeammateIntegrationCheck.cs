@@ -135,17 +135,15 @@ namespace FarmSide.Story.EditorTools
             var secret = Find(all, "Indoor_Root/House/Study/SecretDoor");
             if (secret != null)
             {
-                var bounds = BoundsOf(secret);
-                bounds.Expand(new Vector3(0.3f, 4f, 0.3f));
-                var crossing = new List<string>();
-                foreach (var (a, b) in new[] { ("living_room", "study_room"), ("kitchen_stove", "study_room"), ("bed_side", "study_room"), ("bedroom_door", "study_room"),
-                                               ("study_room", "basement_entrance"), ("living_room", "basement_entrance"), ("fireplace", "study_room") })
+                foreach (var (a, b) in new[] { ("living_room", "study_room"), ("kitchen_stove", "study_room"),
+                    ("study_room", "kitchen_stove"), ("bed_side", "study_room"), ("bedroom_door", "study_room"),
+                    ("study_room", "basement_entrance"), ("fireplace", "study_room") })
                 {
-                    if (!points.TryGetValue(a, out var pa) || !points.TryGetValue(b, out var pb)) continue;
-                    if (Crosses(pa.position, pb.position, bounds)) crossing.Add(a + " → " + b);
+                    string result = points.TryGetValue(a, out var pa) && points.TryGetValue(b, out var pb)
+                        ? PathStatus(pa.position, pb.position, true) : "MissingPoint";
+                    Add(result == "PathComplete" ? "OK" : "FAIL", a + " → " + b, result,
+                        result == "PathComplete" ? "" : "检查正式室内网格、两端点和 R3 b 暗门切面");
                 }
-                Add(crossing.Count == 0 ? "OK" : "FAIL", "路线不穿暗门 SecretDoor", crossing.Count == 0 ? "室内路线都不经过暗门" : string.Join("，", crossing),
-                    crossing.Count == 0 ? "" : "她不能开暗门：这些路线会贴着 / 穿过暗门；需 Yunfan 在暗门处挖掉 NavMesh（Not Walkable / Carve）");
             }
 
             // 8. old door key + cellar hatch
@@ -198,37 +196,16 @@ namespace FarmSide.Story.EditorTools
             return null;
         }
 
-        static string PathStatus(Vector3 from, Vector3 to)
+        static string PathStatus(Vector3 from, Vector3 to, bool inspectSecret = false)
         {
-            if (!NavMesh.SamplePosition(from, out var a, 1f, NavMesh.AllAreas)) return "起点不在 NavMesh";
-            if (!NavMesh.SamplePosition(to, out var b, 1f, NavMesh.AllAreas)) return "终点不在 NavMesh";
+            if (!NavMesh.SamplePosition(from, out var a, 0.25f, NavMesh.AllAreas)) return "起点不在 NavMesh";
+            if (!NavMesh.SamplePosition(to, out var b, 0.25f, NavMesh.AllAreas)) return "终点不在 NavMesh";
             var path = new NavMeshPath();
-            NavMesh.CalculatePath(a.position, b.position, NavMesh.AllAreas, path);
-            return path.status.ToString();
-        }
-
-        static bool Crosses(Vector3 from, Vector3 to, Bounds bounds)
-        {
-            if (!NavMesh.SamplePosition(from, out var a, 1f, NavMesh.AllAreas) || !NavMesh.SamplePosition(to, out var b, 1f, NavMesh.AllAreas)) return false;
-            var path = new NavMeshPath();
-            if (!NavMesh.CalculatePath(a.position, b.position, NavMesh.AllAreas, path)) return false;
-            for (int i = 1; i < path.corners.Length; i++)
-            {
-                Vector3 p0 = path.corners[i - 1], p1 = path.corners[i];
-                int steps = Mathf.Max(1, Mathf.CeilToInt(Vector3.Distance(p0, p1) / 0.25f));
-                for (int k = 0; k <= steps; k++)
-                    if (bounds.Contains(Vector3.Lerp(p0, p1, k / (float)steps))) return true;
-            }
-            return false;
-        }
-
-        static Bounds BoundsOf(Transform t)
-        {
-            var renderers = t.GetComponentsInChildren<Renderer>(true);
-            if (renderers.Length == 0) return new Bounds(t.position, Vector3.one);
-            var b = renderers[0].bounds;
-            foreach (var r in renderers) b.Encapsulate(r.bounds);
-            return b;
+            if (!NavMesh.CalculatePath(a.position, b.position, NavMesh.AllAreas, path)) return "PathInvalid";
+            if (path.status != NavMeshPathStatus.PathComplete) return path.status.ToString();
+            var corners = path.corners;
+            return inspectSecret && NpcRoutePolicy.SecretCrossing(a.position, corners, corners.Length)
+                ? "PathComplete → SecretDoor" : "PathComplete";
         }
 
         static string Fmt(Vector3 v) => $"{v.x:0.0}, {v.y:0.0}, {v.z:0.0}";

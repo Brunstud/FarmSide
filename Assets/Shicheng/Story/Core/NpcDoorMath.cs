@@ -90,6 +90,51 @@ namespace FarmSide.Story
             return Mathf.Max(minimum, need);
         }
 
+        // Feet-space aperture. Positive distance is on the blue-arrow side of the door plane.
+        // Keeping the last non-coplanar side avoids classifying a corner that only touches the plane.
+        public static bool Crossing(Vector3 start, Vector3[] corners, int count, Vector3 center,
+                                    Vector3 normal, float halfWidth, float floorTolerance,
+                                    out float distance, out int entrySide)
+        {
+            distance = 0f;
+            entrySide = 0;
+            float walked = 0f;
+            float previous = Vector3.Dot(start - center, normal);
+            int side = Side(previous);
+            Vector3 tangent = Vector3.Cross(Vector3.up, normal);
+            Vector3 a = start;
+            float contact = -1f;
+            for (int i = 0; i < count; i++)
+            {
+                var b = corners[i];
+                float next = Vector3.Dot(b - center, normal);
+                int nextSide = Side(next);
+                float length = Vector3.Distance(a, b);
+                if (side != 0 && nextSide != side && Mathf.Abs(previous - next) > 0.00001f)
+                {
+                    float t = Mathf.Clamp01(previous / (previous - next));
+                    Vector3 offset = Vector3.Lerp(a, b, t) - center;
+                    bool inOpening = Mathf.Abs(Vector3.Dot(offset, tangent)) <= halfWidth &&
+                                     Mathf.Abs(offset.y) <= floorTolerance;
+                    if (inOpening && contact < 0f) contact = walked + length * t;
+                    if (!inOpening) contact = -1f;
+                    if (nextSide != 0 && contact >= 0f)
+                    {
+                        distance = contact;
+                        entrySide = side;
+                        return true;
+                    }
+                }
+                if (nextSide != 0) { side = nextSide; contact = -1f; }
+                previous = next;
+                a = b;
+                walked += length;
+            }
+            return false;
+        }
+
+        static int Side(float d) => d > 0.001f ? 1 : d < -0.001f ? -1 : 0;
+
         /// <summary>
         /// Distance along the path (start, then the corners) to the point where it passes closest to <paramref name="point"/>,
         /// when that passage is within <paramref name="radius"/> (flat) and AHEAD of her. False for a point behind her or beyond

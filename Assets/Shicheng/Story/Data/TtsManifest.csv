@@ -188,13 +188,18 @@ L_d2_talk_deer_1,Fireside,1,locked,99a154cb895cf1600f998180dafb1000c87389b723ccb
 L_d2_talk_deer_2,Fireside,1,locked,86320b405ae20a27b3486abe5710249c2acd90a38363c2d4bb58e2be2193b78b,"soft storybook cadence without childish affectation, gentle emphasis on whoever",Assets/Shicheng/Story/Resources/StoryAudio/1_Fireside/L_d2_talk_deer_2.mp3
 L_d2_talk_deer_3,Fireside,1,locked,695e489622fe39948581100d1631133dac1357d65d33c044439519adf42af410,"warm on animals, more private and lower at quiet, no menace in second bowl",Assets/Shicheng/Story/Resources/StoryAudio/1_Fireside/L_d2_talk_deer_3.mp3
 L_d2_talk_deer_4,Fireside,1,locked,e88a45ba40426e6a79194e00f0ee71c944616c188d8cae8d75c296120efa5ec8,"almost a confession, small self-conscious smile",Assets/Shicheng/Story/Resources/StoryAudio/1_Fireside/L_d2_talk_deer_4.mp3
+L_d2_talk_deer_insight,Fireside,1,pending,20492f49999b211306fd41134c7f92631ea22b4a30c331d49b717f8d79aef256,"tender, thoughtful, gradually personal, a little pause on Now, truly sincere",
 L_d2_talk_didnt,Fireside,1,locked,f05f04aa17459a781e926bd6dbc52548c1637a8d9f0daf913cce51256c9edf16,"a whisper of happy realization, a tiny breath afterward",Assets/Shicheng/Story/Resources/StoryAudio/1_Fireside/L_d2_talk_didnt.mp3
+L_d2_talk_fence,Fireside,1,pending,e68020a33054928d7868e4563317d7d07b2bb6d5e726e4c2be0ae873974d3234,"fondly reminiscing, a genuine smile, lightly amused by the memory",
 L_d2_talk_forever,Fireside,1,locked,ac9e02f4b074bc00f441298d0535260c0d624e6b52a75c5cfe317336fef08b84,"soft, longing, completely sincere",Assets/Shicheng/Story/Resources/StoryAudio/1_Fireside/L_d2_talk_forever.mp3
+L_d2_talk_hear_her,Fireside,1,pending,95e57af3c2be95c772fdfe9eee53a69a1023897ddd864c263957e96444abd729,"softly, voice catching with grief, a faint tremble, trying not to cry, deeply affectionate",
 L_d2_talk_hill,Fireside,1,locked,ad05d72bc914455962f27bee07c995a7db94c67ff3adccb390bf9f6c59ad8b02,"very soft, calm, not crying",Assets/Shicheng/Story/Resources/StoryAudio/1_Fireside/L_d2_talk_hill.mp3
 L_d2_talk_hill_night,Fireside,1,locked,0521831345a15cbde3d7e75873c06e51840863e7b2dd75cb5d0509fa1c799e85,"habitual affection, not a revelation",Assets/Shicheng/Story/Resources/StoryAudio/1_Fireside/L_d2_talk_hill_night.mp3
 L_d2_talk_lunch,Fireside,1,locked,0e35c22461b88c93882e17db0a5089f068634dcfb8ad31981ca7356f0b6dd0e2,"simple everyday recollection, as if surprising herself",Assets/Shicheng/Story/Resources/StoryAudio/1_Fireside/L_d2_talk_lunch.mp3
 L_d2_talk_nice,Fireside,1,locked,4cee7e4dec5a008fe0c37f05caa13c4d53aa3c66e41aa4b5a2472f40684b8103,"soft, a little nervous, sincere",Assets/Shicheng/Story/Resources/StoryAudio/1_Fireside/L_d2_talk_nice.mp3
 L_d2_talk_sentimental,Fireside,1,locked,11dcee622412a0f61bb356d5c61d849bea3653b3a74cf7228d25931731150bfc,"light again, a little embarrassed",Assets/Shicheng/Story/Resources/StoryAudio/1_Fireside/L_d2_talk_sentimental.mp3
+L_d2_talk_sheep_joke,Fireside,1,pending,a6f14175ca0c29e4110b1fe1a6c66bf3cbb6211455396b7752b3abbd7a20dff8,"warm smile while quoting her, genuinely happy memory",
+L_d2_talk_sheep_morning,Fireside,1,pending,6a6ccad219ef2331ac186031bce62c52bb3817591b0bb594903ac5fee79cfe4a,"a genuine smile returning after sadness, light self-amusement, quietly excited",
 L_d2_talk_someone,Fireside,1,locked,14eb071a75cd510248b2fd88d2bb71d9f8cfc6e34dd2d2e283644a731142f511,"lower register, quiet tenderness, words weighed carefully, no dramatic whisper",Assets/Shicheng/Story/Resources/StoryAudio/1_Fireside/L_d2_talk_someone.mp3
 L_d2_talk_stayed,Fireside,1,locked,6cc3d54867b02e2a11505057f20ea168012fa19ec0e751a561441836f98ad66f,"quiet, proud, holding on to it",Assets/Shicheng/Story/Resources/StoryAudio/1_Fireside/L_d2_talk_stayed.mp3
 L_d2_talk_teatime,Fireside,1,locked,4feac903904141586bb389c66c26131f6e4ab0252ffd6be1a38f5ec6412698aa,"brief sunny family memory, a faint smile",Assets/Shicheng/Story/Resources/StoryAudio/1_Fireside/L_d2_talk_teatime.mp3
@@ -231,8 +236,11 @@ L_d3_check_ok_2,Social,3,locked,6aa828beb02a015d39d6cce8b150dd711aa939b82bce4c5e
 L_d3_check_ok_3,Social,3,locked,5f4217361ac1d073676a1b19931a88a4582b519966e1de2dd21f88f4e3daa333,"relaxed, pleased",Assets/Shicheng/Story/Resources/StoryAudio/3_Social/L_d3_check_ok_3.mp3
 L_d3_check_rem_1,Social,3,locked,bab1257063180a4eb246310b90e4e5428229bfb0d1fd22460db343f5dca64ac5,"calm, firm, an edge underneath",Assets/Shicheng/Story/Resources/StoryAudio/3_Social/L_d3_check_rem_1.mp3
 L_d3_check_rem_2,Social,3,locked,78b0215c9248bb4da53f82add9749d7495f17df9379fb875217c73502e5862b1,"low, hurt, tight",Assets/Shicheng/Story/Resources/StoryAudio/3_Social/L_d3_check_rem_2.mp3
+L_d3_check_rem_2_high,Social,3,pending,e769ac0ec67a65f04f8767e5f17b2ac4550bae486d2e621017feef4a1ee8e471,"wounded, confused, quietly accusatory, struggling to keep her voice gentle",
 L_d3_check_rem_3,Social,3,locked,f0b0178ba104b057531705666b4ae8c4cd18643ff486b59b2e8054037e259684,"flat, controlled",Assets/Shicheng/Story/Resources/StoryAudio/3_Social/L_d3_check_rem_3.mp3
 L_d3_check_req_1,Social,3,locked,1382bb64e15d8b98b54cbbe1b75488242a9be2dbc20a698d74635b7bbeff7fa0,"soft, pleading, trying to smile",Assets/Shicheng/Story/Resources/StoryAudio/3_Social/L_d3_check_req_1.mp3
+L_d3_check_req_1_item,Social,3,pending,d5fcd700e6a586c4b268dd9dee59aa3f909cf9b187660c28bfe872777415058f,"gentle, hesitant, softly pleading; trying to smile while hiding genuine unease",
+L_d3_check_req_1_zone,Social,3,pending,32429077f8f63815152b8dbcb7f30bcda0068a3939b0ef28f9c7906286bfd237,"gentle, hesitant, softly pleading; trying to smile while hiding genuine unease",
 L_d3_check_req_2,Social,3,locked,29b472055ff9db9bc242bc8536c26e85fb9362bb181c488e7bf7400964304a5f,"gentle, worried",Assets/Shicheng/Story/Resources/StoryAudio/3_Social/L_d3_check_req_2.mp3
 L_d3_check_req_3,Social,3,locked,f03168f4886314e471625e78680d4d1d749213f6da58832ec6a27e09218b3256,"soft, uneasy",Assets/Shicheng/Story/Resources/StoryAudio/3_Social/L_d3_check_req_3.mp3
 L_d3_cover_1,Social,3,locked,9eb347c0e32e380d8acf7a7ee7adf9773b4d2300e3de5c488b4e0887fe277eef,"bright, covering, a little too quick",Assets/Shicheng/Story/Resources/StoryAudio/3_Social/L_d3_cover_1.mp3

@@ -18,6 +18,7 @@
 # Signals from teammates are listed in Docs/Day2_BeatSheet.md ("需要队友的信号") and Docs/SignalCatalog.md.
 
 var d2.wake false
+var d2.dressed false
 var d2.morning_done false
 var d2.sheep_done false
 var d2.harvest_done false
@@ -50,6 +51,11 @@ line L_d2_chat_birds "[shy]The birds are loud today. I think they're happy you'r
 
 line L_d2_wake_oh "[surprised]Oh! You're up already!" tone="pleasantly surprised, bright"   # 噢！你已经醒啦！
 
+# V0.5 #10: remembers that the player already changed today (the wardrobe's daily task_done:get_dressed); read by d2_wake below.
+task d2_player_dressed priority=reaction on=task_done:get_dressed when d1.done and !d2.wake
+  set d2.dressed true
+end
+
 task d2_wake once when d1.done and !d2.wake
   if day < 2
     set day 2
@@ -69,7 +75,11 @@ task d2_wake once when d1.done and !d2.wake
   anim waveleft
   say L_d2_wake_morning "[joy][wave]Good morning, Sunshine! Did you sleep well?" tone="warm, cheerful, a little sing-song"   # 早上好呀，Sunshine！睡得好吗？
   wait 0.5
-  say L_d2_wake_clothes "[fun]Clothes!" tone="playful reminder, bright"   # 衣服！
+  # V0.5 #10: only while the player has not put the work clothes on yet today (d2.dressed, set by d2_player_dressed from the existing
+  # task_done:get_dressed signal; seen.task_done.get_dressed is latched from Day 1 so it cannot be used). Skipped silently otherwise.
+  if !d2.dressed
+    say L_d2_wake_clothes "[fun]Oh, and your work clothes! Can't have you tending sheep in your pajamas~!" tone="playful, lightly teasing, bright and affectionate, with a smile"   # 噢，还有工作服！总不能穿着睡衣去照顾小羊吧～！
+  end
   say L_d2_free_intro_am "[joy]Come find me at the pen. Clover and Mallow are waiting to meet you!" tone="eager, affectionate, slightly playful"   # 来羊圈找我吧。Clover 和 Mallow 正等着认识你呢！（B15）
   # R2-P1：板子上的清单（可选任务）今天有新的小事
   say L_d2_free_list "[shy]There are a few new things on the list today, if you feel like it." tone="light, gentle, no pressure"   # 今天清单上有几件新的小事，你想做的话。
@@ -394,57 +404,57 @@ task d2_fireside once when d2.afternoon_done and !d2.fireside_done
   emit radio:switch
   wait 0.6
 
-  # S5 (V0.2 F05-F25): lunch -> two cups -> the deer -> the one who stayed -> now -> "forever". Silence, the fire and a look are the player's
-  # answer (wait_gaze, never longer than its timeout); no line speaks for the player.
-  # ── ① 此刻与午餐
+  # V0.5 Fireside V4 (16 lines) + dynamic gaze
+  # ── ① 午餐与当下
+  look radio
   say L_d2_talk_warmer "[shy]Do you hear that? The radio makes the whole room feel warmer." tone="gentle conversational opening, relaxing into the rhythm of the room"   # 你听。开着收音机，好像整个房间都更暖和了。
-  wait 1
-  say L_d2_talk_nice "[shy]These two days have been… really nice." tone="soft, a little nervous, sincere"   # 这两天……真的很好。
-  say L_d2_talk_lunch "[think]This afternoon, I kept thinking about our lunch." tone="simple everyday recollection, as if surprising herself"   # 今天下午，我一直在想我们中午一起吃饭的事。
-  wait 1.5
-  wait_gaze timeout=3
-
-  # ── ② 两只杯子（回收 Day 1 的茶）
-  say L_d2_talk_teatime "[fun]When I was little, tea was always far too sweet. My family loved honey." tone="brief sunny family memory, a faint smile"   # 我小时候，茶总是甜得过头。我的家人特别喜欢放蜂蜜。
-  say L_d2_talk_cups "[think]I used to set out two cups for tea… then quietly put one away." tone="warm memory turning gently hollow, pause after tea, fall on away, no sobbing"   # 以前我常常不自觉地摆上两只茶杯……然后悄悄收回一只。
-  say L_d2_talk_didnt "[shy]Today, I didn't have to." tone="a whisper of happy realization, a tiny breath afterward"   # 但今天，我不用了。
-  wait 1.5
-  wait_gaze timeout=3
-
-  # ── ③ 小鹿和两只碗（只讲开头；三册书在书房，非必读）
-  say L_d2_talk_deer_1 "[think]There's a story I loved when I was little. About a deer who lived in a chestnut forest." tone="gentle nostalgia, slightly brighter at deer, bedtime-story invitation"   # 我小时候特别喜欢一个故事。讲的是一只住在栗子森林里的小鹿。
-  say L_d2_talk_deer_2 "[think]She kept two little bowls by her door. One for herself… and one for whoever might come by." tone="soft storybook cadence without childish affectation, gentle emphasis on whoever"   # 她在门边放着两只小碗。一只给自己……另一只，给可能来做客的朋友。
-  say L_d2_talk_deer_3 "[shy]She met all sorts of animals. And even when the forest was quiet, she kept that second bowl ready." tone="warm on animals, more private and lower at quiet, no menace in second bowl"   # 她认识了各种各样的小动物。即使森林里很安静，她也始终把第二只碗准备好。
-  say L_d2_talk_deer_4 "[shy]I think I liked that part best." tone="almost a confession, small self-conscious smile"   # 我想，我最喜欢的就是这一段。
-  wait 1.5
-  wait_gaze timeout=3
-
-  # ── ④ 曾经有人陪过她（暗指 Sora，不说名字）
-  say L_d2_talk_someone "[think]Someone once stayed here with me for a very long time." tone="lower register, quiet tenderness, words weighed carefully, no dramatic whisper"   # 以前有一个人，在这里陪了我很久很久。
-  say L_d2_talk_stayed "[think]She could have gone anywhere, you know. But she stayed." tone="quiet, proud, holding on to it"   # 你知道吗，她本来可以去任何地方的。但她留下来了。
-  say L_d2_talk_hill "[sad]She's up on the hill now. With the flowers." tone="very soft, calm, not crying"   # 她现在在山坡上。和花在一起。
-  say L_d2_talk_hill_night "[think]I still go up there to say goodnight." tone="habitual affection, not a revelation"   # 我现在还是会去那里，和她说声晚安。
-  wait 1.5
-  wait_gaze timeout=3
-
-  # ── ⑤ 房子太大了，然后你来了（圣经 7.3：说完移开一下视线，再看回来）
-  say L_d2_talk_toobig "[neutral]Some evenings, this house feels a little too big." tone="understatement, calm with a faint hollow note"   # 有些傍晚，我会觉得这栋房子有点太大了。
-  say L_d2_talk_then_you "[joy]But then you came." tone="warm, the mood lifting"   # 可是后来，你来了。
-  say L_d2_talk_careful "[shy]You make even the little everyday things feel important." tone="admiration for their company, gentle and intimate, no manipulation"   # 你会让那些再普通不过的小事，也变得很重要。
-  look none
-  wait 0.8
   look player
-  wait 1.5
+  wait 0.8
+  say L_d2_talk_nice "[shy]These past two days have been… wonderful." tone="gently amazed at her own happiness, sincere, a little shy, not sentimental"   # 过去这两天……真的很美好。
+  say L_d2_talk_lunch "[think]I kept thinking about our lunch this afternoon. [shy]Having you across the table just made me happy." tone="conversational, fond and slightly bashful, smiling at the concrete memory"   # 今天下午，我一直在想我们一起吃午饭的事。有你坐在对面，真的让我很开心。
+  wait 1.2
   wait_gaze timeout=3
 
-  # ── ⑥ "永远"
+  # ── ② 旧友回忆
+  look fireplace
+  say L_d2_talk_someone "[think]It reminded me of someone who used to live here." tone="gentle recollection, slightly lower and intimate, no ominous hint"   # 这让我想起了一个以前住在这里的人。
+  say L_d2_talk_fence "[think]We used to fix the sheep fence together. Every spring, something would break again." tone="fondly reminiscing, a genuine smile, lightly amused by the memory"   # 我们以前总是一起修羊圈。每到春天，总有哪里又坏掉。
+  say L_d2_talk_sheep_joke "[shy]She'd laugh and say the sheep were just giving us an excuse to spend more time together." tone="warm smile while quoting her, genuinely happy memory"   # 她会笑着说，小羊不过是在找借口，让我们能够多待在一起。
+  look none
+  say L_d2_talk_hear_her "[sad]I can almost hear her saying it." tone="softly, voice catching with grief, a faint tremble, trying not to cry, deeply affectionate"   # 我现在仿佛还能听见她这么说。
+  wait 1.2
+  look player
+
+  # ── ③ 当前 Sunshine
+  say L_d2_talk_sheep_morning "[joy]And this morning… I couldn't wait to show you Clover and Mallow! Funny, isn't it? I see them every day." tone="a genuine smile returning after sadness, light self-amusement, quietly excited"   # 然后今天早上……我居然迫不及待地想带你认识 Clover 和 Mallow！是不是很好笑？明明我每天都会见到它们。
+  say L_d2_talk_careful "[think]I guess sharing something you love with someone else makes it feel a little more special." tone="reflective discovery, warmly sincere, a small unforced realization"   # 我想，大概是因为能把自己喜欢的东西分享给别人，它们才会变得更加特别吧。
+  wait 1.2
+  wait_gaze timeout=3
+
+  # ── ④ 寓言→陪伴
+  look bookshelf
+  say L_d2_talk_deer_1 "[think]Maybe that's why I've always loved this little story. It's about a deer who lived in a chestnut forest." tone="light storybook warmth, thoughtful and personal, no ominous intonation"   # 或许这就是我一直喜欢那个小故事的原因吧。故事里，有一只住在栗子森林里的小鹿。
+  say L_d2_talk_deer_2 "[think]She kept two little bowls by her door. One for herself… and one for whoever might come by." tone="soft storybook cadence without childish affectation, gentle emphasis on whoever"   # 她在门边放着两只小碗。一只给自己……另一只，留给任何可能来做客的人。
+  look fireplace
+  say L_d2_talk_deer_insight "[shy]I used to think the second bowl was the best part. Now… I think it's the moment someone finally sits down." tone="tender, thoughtful, gradually personal, a little pause on Now, truly sincere"   # 我以前总觉得，第二只碗才是故事里最美好的部分。现在……我觉得是终于有人坐下来的那一刻。
+  look player
+  wait 1.2
+  wait_gaze timeout=3
+
+  # ── ⑤ 此刻与永远
+  look fireplace
+  wait 0.4
+  look radio
   say L_d2_talk_this "[think]The fire. The radio. You, right here." tone="slow, savouring each word"   # 炉火。收音机。还有你，就在这里。
-  say L_d2_talk_forever "[shy]If only it could stay like this forever." tone="soft, longing, completely sincere"   # 要是能永远这样就好了。
+  look player
+  say L_d2_talk_forever "[shy]If only it could stay like this forever." tone="soft, longing, completely sincere, intimate without menace"   # 要是能永远这样就好了。
   # 这句之后的沉默最重要（1.5–2.5 秒）：玩家看向她，就是回答
   wait 1.5
   wait_gaze timeout=1
-  # 习惯三：迅速重新微笑
-  say L_d2_talk_sentimental "[joy]…Hehe. The fire's making me sentimental." tone="light again, a little embarrassed"   # ……嘿嘿。都是炉火让我变得多愁善感了。
+  # 习惯三：轻移视线再微笑看回
+  look none
+  say L_d2_talk_sentimental "[joy]…Hehe. The fire's making me sentimental." tone="light again, a little embarrassed, recovering from a vulnerable admission"   # ……嘿嘿。都是炉火让我变得多愁善感了。
+  look player
   say L_d2_talk_thanks "[shy]Thank you for tonight, Sunshine." tone="warm, quiet, heartfelt"   # 谢谢你今晚陪我，Sunshine。
   reward affection 20
   emit anchor:release

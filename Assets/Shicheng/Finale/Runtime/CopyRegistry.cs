@@ -21,6 +21,8 @@ namespace FarmSide.Finale
         public readonly struct Round
         {
             public readonly string Name;
+            public readonly SunshineSex Sex;
+            public readonly string Model;
             public readonly float Seconds;
             public readonly int UVNotesRead;
             public readonly DeathCause Cause;
@@ -30,9 +32,11 @@ namespace FarmSide.Finale
             public readonly Vector3 DeathForward;
 
             public Round(string name, float seconds, int uvNotesRead, DeathCause cause, int deathNumber,
-                Vector3 deathFeet, Vector3 deathForward)
+                Vector3 deathFeet, Vector3 deathForward, SunshineSex sex = SunshineSex.Male, string model = null)
             {
                 Name = name;
+                Sex = sex;
+                Model = SunshineAvatar.NormalizeModel(model, sex);
                 Seconds = seconds;
                 UVNotesRead = uvNotesRead;
                 Cause = cause;
@@ -48,6 +52,8 @@ namespace FarmSide.Finale
 
         /// <summary>The registry's current Sunshine.</summary>
         public string CurrentName => SunshineRegistry.CurrentName;
+        public SunshineSex CurrentSex => SunshineRegistry.CurrentSex;
+        public string CurrentModel => SunshineRegistry.CurrentModel;
         /// <summary>Deaths inside the Finale in this run (SunshineRegistry).</summary>
         public int Deaths => SunshineRegistry.Instance.FinaleDeaths;
         /// <summary>The registry's Sunshine number (#5 = the first player identity).</summary>
@@ -188,7 +194,7 @@ namespace FarmSide.Finale
         }
 
         Round CreateRound(DeathCause cause, int number, Vector3 feet, Vector3 forward) =>
-            new Round(CurrentName, Mathf.Max(0f, Time.time - roundStart), roundNotesRead, cause, number, feet, forward);
+            new Round(CurrentName, Mathf.Max(0f, Time.time - roundStart), roundNotesRead, cause, number, feet, forward, CurrentSex, CurrentModel);
 
         public static bool IsReservedName(string name) =>
             string.Equals(name, FinaleConfig.ReturnedName, StringComparison.OrdinalIgnoreCase);

@@ -336,25 +336,35 @@ namespace FarmSide.Menu
         [Min(0.0001f)] public float subtitleScale = 0.0015f;
         [Tooltip("P2: the Farm Life plank answers a hover after this many seconds (the other buttons use Hover Dialogue Delay).")]
         [Min(0f)] public float farmLifeHoverDelay = 0.6f;
-        public Line initialWelcome = new(MenuLineIds.WelcomeInitial, "Welcome to FarmSide. I've been waiting for you so long.");
+        [HideInInspector] public Line initialWelcome = new("", "");
         public bool playRevealedWelcome;
         public Line revealedWelcome = new(MenuLineIds.WelcomeRevealed, "Welcome back, Sunshine.");
         public Line[] endingAWelcome = DefaultEndingWelcome();
-        internal Line[] EndingWelcomeLines => endingAWelcome != null && endingAWelcome.Length != 0 ? endingAWelcome : DefaultEndingWelcome();
+        internal Line[] EndingWelcomeLines
+        {
+            get
+            {
+                if (endingAWelcome != null && endingAWelcome.Length != 0)
+                {
+                    var filtered = System.Array.FindAll(endingAWelcome, l => l != null && (string.IsNullOrEmpty(l.id) || l.id == MenuLineIds.M14));
+                    if (filtered.Length != 0) return filtered;
+                }
+                return DefaultEndingWelcome();
+            }
+        }
 
         static Line[] DefaultEndingWelcome() => new Line[]
         {
-            // M14 (the right-hand wave is played by the presenter) / M15
-            new(MenuLineIds.M14, "[joy]You made it, Sunshine! I'm so proud of you."),   // tone: real delighted relief, brighter than the ordinary welcome. 中文：你做到了，Sunshine！我真为你骄傲。
-            new(MenuLineIds.M15, "[shy]Welcome back."),                                 // tone: soft, intimate, small warm smile. 中文：欢迎回来。
+            // M14 (the right-hand wave is played by the presenter)
+            new(MenuLineIds.M14, "[surprised]Oh, Sunshine! You made it back! [joy]It's so good to see you again."),
         };
 
-        // ---- S6 / V0.2 menu lines (V02_Plot_TTS.md 3-01). Candidates, not approved; no voice yet. Tags carry the expression. ----
+        // ---- S6 / V0.2 menu lines (V02_Plot_TTS.md 3-01). Tags carry the expression. ----
         [Header("V0.2 Menu lines (M01-M13)")]
         [Tooltip("Off: hovering a button still changes her face and gaze but she stays silent; the lines below are driven by clicks and by the first touch of Quit. The Farm Life plank keeps its hover line.")]
         public bool speakHoverLines;
-        [Tooltip("Title mode Initial (first time): M01 (with the right-hand wave) M02 M03. Empty (the default, keeps the opening foreshadowing) = the single Initial Welcome above. M01-M03 candidates: see CandidateFirstWelcome().")]
-        public Line[] firstWelcome = new Line[0];
+        [Tooltip("Title mode Initial (first time): M01 (with the right-hand wave) M02 M03. Empty falls back to DefaultFirstWelcome().")]
+        public Line[] firstWelcome = DefaultFirstWelcome();
         [Tooltip("M04: Start / Restart is clicked (right-hand wave), then the eyes close and Day 1 begins.")]
         public Line farewell = new(MenuLineIds.M04, "[joy]Ready? Then let's make a lovely day of it!");   // tone: light upward energy on Ready, a short happy exhale. 中文：准备好了吗？那我们一起度过美好的一天吧！
         [Tooltip("M05: the first Settings click after entering the menu (both title modes). FOV is an existing setting.")]
@@ -380,7 +390,7 @@ namespace FarmSide.Menu
         [Range(0f, 1f)] public float menuMusicVolume = 0.5f;
         [Min(0f)] public float menuMusicFade = 1.5f;
 
-        internal Line[] FirstWelcomeLines => firstWelcome != null && firstWelcome.Length != 0 ? firstWelcome : null;
+        internal Line[] FirstWelcomeLines => firstWelcome != null && firstWelcome.Length != 0 ? firstWelcome : DefaultFirstWelcome();
         internal Line[] CreditsFirstLines => creditsFirst != null && creditsFirst.Length != 0 ? creditsFirst : DefaultCreditsFirst();
         internal Line[] CreditsClearedLines => creditsCleared != null && creditsCleared.Length != 0 ? creditsCleared : DefaultCreditsCleared();
         internal Line[] QuitFirstLines => quitFirst != null && quitFirst.Length != 0 ? quitFirst : DefaultQuitFirst();
@@ -403,7 +413,6 @@ namespace FarmSide.Menu
         /// <summary>P2: fills the empty line ids by slot (assets saved before P2 have none). Never overwrites an id.</summary>
         public void EnsureIds()
         {
-            SetId(initialWelcome, MenuLineIds.WelcomeInitial);
             SetId(revealedWelcome, MenuLineIds.WelcomeRevealed);
             SetId(farewell, MenuLineIds.M04);
             SetId(settingsHint, MenuLineIds.M05);
@@ -448,13 +457,15 @@ namespace FarmSide.Menu
             return all;
         }
 
-        /// <summary>M01-M03 candidates (not used by default: the author kept the "Welcome to FarmSide" opening). Copy into firstWelcome to try them.</summary>
-        internal static Line[] CandidateFirstWelcome() => new Line[]
+        /// <summary>V0.5 default Initial welcome: M01 (FarmSide, never Sunshine) -> M02 -> M03.</summary>
+        internal static Line[] DefaultFirstWelcome() => new Line[]
         {
-            new(MenuLineIds.M01, "[joy]Oh! Hello there! Welcome to Sunshine Farm!"),   // M01 tone: bright, genuinely pleased, buoyant start, gentle landing on the farm name; right-hand wave, a slight lean. 中文：噢！你好呀！欢迎来到阳光庄园！
-            new(MenuLineIds.M02, "[joy]These tomatoes and carrots are fresh from the field. And the milk and wool are from our animals!"),   // M02 tone: proud of ordinary farm work, playful lift on milk and wool, no sales pitch. 中文：这些番茄和胡萝卜刚从田里收来。牛奶和羊毛也是我们养的小动物带来的哦！
-            new(MenuLineIds.M03, "[shy]There's so much to do inside. I've been looking forward to sharing it with you."),   // M03 tone: sincere anticipation, softer on the second sentence, inviting never needy. 中文：庄园里有好多事情可以做。我一直很期待和你一起体验。
+            new(MenuLineIds.M01, "[joy]Oh! Hello there! Welcome to FarmSide!"),
+            new(MenuLineIds.M02, "[joy]These tomatoes and carrots are fresh from the field. And the milk and wool are from our animals!"),
+            new(MenuLineIds.M03, "[shy]There's so much to do inside. I've been looking forward to sharing it with you."),
         };
+
+        internal static Line[] CandidateFirstWelcome() => DefaultFirstWelcome();
 
         // P2: the default texts below are the fallback copy of Story/Data/Scripts/menu.story. To change a line, edit menu.story, not this file.
         static Line[] DefaultCreditsFirst() => new Line[]

@@ -23,6 +23,10 @@ public class NPCDoorSensor : MonoBehaviour
     public Transform doorLeaf;
     [Tooltip("Hinge axis in the leaf's local space (usually up).")]
     public Vector3 hingeAxis = Vector3.up;
+    public enum SwingDirection { AwayFromNpc, Positive, Negative }
+    public SwingDirection swingDirection;
+    [Tooltip("Disable to deny automatic NPC opening without changing the player lock.")]
+    public bool allowNpcOpening = true;
     [Range(10f, 170f)] public float openAngle = 95f;
     [Min(0.05f)] public float openSeconds = 0.7f;
     [Min(0.05f)] public float closeSeconds = 0.9f;
@@ -48,9 +52,37 @@ public class NPCDoorSensor : MonoBehaviour
     /// <summary>True while the player holds the door.</summary>
     public bool IsGrabbed { get; private set; }
     /// <summary>0 = closed, 1 = fully open.</summary>
-    public float Openness => Mathf.Abs(Mathf.DeltaAngle(0f, currentAngle)) / Mathf.Max(1f, openAngle);
+    public float Openness => Mathf.Abs(ActualAngle) / Mathf.Max(1f, openAngle);
     /// <summary>World centre of the closed leaf (where the distance to her is measured).</summary>
     public Vector3 Center => Leaf.parent != null ? Leaf.parent.TransformPoint(centerInLeafParent) : centerInLeafParent;
+
+    public float ActualAngle => LeafAngle();
+    public bool StableForPassage => allowNpcOpening && isActiveAndEnabled &&
+        state != DoorState.Closing && state != DoorState.WaitingToOpen &&
+        Mathf.Abs(ActualAngle) >= Mathf.Min(82f, openAngle * 0.94f);
+
+    readonly List<Transform> requests = new List<Transform>();
+    public int RequestCount => requests.Count;
+    bool traceCycle;
+    public bool RequestOpen(Transform who)
+    {
+        if (!allowNpcOpening || !isActiveAndEnabled || who == null) return false;
+        if (!requests.Contains(who))
+        {
+            requests.Add(who);
+            if (who.TryGetComponent<NPCMotor>(out var motor)) traceCycle |= motor.tuning.logDoorTraversal;
+        }
+        nextScan = 0f;
+        return true;
+    }
+    public void ReleaseOpen(Transform who) => requests.Remove(who);
+
+    Transform Requester()
+    {
+        for (int i = requests.Count - 1; i >= 0; i--)
+            if (!requests[i] || !requests[i].gameObject.activeInHierarchy) requests.RemoveAt(i);
+        return requests.Count == 0 ? null : requests[0];
+    }
 
     static readonly List<NPCDoorSensor> all = new List<NPCDoorSensor>();
     public static IReadOnlyList<NPCDoorSensor> All => all;
@@ -67,6 +99,7 @@ public class NPCDoorSensor : MonoBehaviour
     XRBaseInteractable[] interactables = new XRBaseInteractable[0];
     Rigidbody leafBody;
     bool bodyWasKinematic, prepared;
+    HingeJoint hinge;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics()
@@ -105,10 +138,18 @@ public class NPCDoorSensor : MonoBehaviour
                 if (!list.Contains(i)) list.Add(i);
         interactables = list.ToArray();
         leafBody = leaf.GetComponent<Rigidbody>();
+        hinge = leaf.GetComponent<HingeJoint>();
     }
 
     void OnEnable() { if (!all.Contains(this)) all.Add(this); }
-    void OnDisable() { all.Remove(this); }
+    void OnDisable()
+    {
+        all.Remove(this);
+        requests.Clear();
+        if (state == DoorState.Opening || state == DoorState.Closing) EndAnimation();
+        state = prepared && Mathf.Abs(ActualAngle) > 5f ? DoorState.Open : DoorState.Closed;
+        outOfRangeSince = -1f;
+    }
 
     // ------------------------------------------------------------------ frame
 
@@ -124,10 +165,21 @@ public class NPCDoorSensor : MonoBehaviour
             return;
         }
 
+        Transform requester = Requester();
+        if (state == DoorState.Closing && requester != null && allowNpcOpening)
+        {
+            EndAnimation();
+            opener = requester;
+            // Retrace this closing swing; changing sign here sweeps across the requester.
+            StartAnimation(DoorState.Opening, lastOpenTarget, openSeconds);
+            Opening?.Invoke(this, opener);
+        }
         if (state == DoorState.Opening || state == DoorState.Closing) { Animate(); return; }
         if (state == DoorState.WaitingToOpen)
         {
-            if (Time.time >= waitUntil) BeginOpen();
+            if (!allowNpcOpening || (requester == null && (explicitWait || opener == null ||
+                Vector3.Distance(opener.position, Center) > range + 0.6f))) state = DoorState.Closed;
+            else if (Time.time >= waitUntil) { opener = requester != null ? requester : opener; BeginOpen(); }
             return;
         }
 
@@ -141,11 +193,12 @@ public class NPCDoorSensor : MonoBehaviour
 
         if (Time.time < nextScan) return;
         nextScan = Time.time + 0.1f;
-        var npc = NearestNpc(out float distance);
+        var npc = NearestNpc(out float distance, true);
         bool inRange = npc != null && distance <= range;
-        if (state == DoorState.Closed && inRange)
+        if (allowNpcOpening && state == DoorState.Closed && (requester != null || inRange))
         {
-            opener = npc;
+            explicitWait = requester != null;
+            opener = requester != null ? requester : npc;
             if (ChaseMode && ChaseOpenDelay > 0f)
             {
                 state = DoorState.WaitingToOpen;
@@ -156,7 +209,8 @@ public class NPCDoorSensor : MonoBehaviour
         }
         if (state == DoorState.Open && openedByNpc)
         {
-            bool near = npc != null && distance <= range + 0.4f;
+            // A cancelled task drops its lease immediately. A body still in the swing keeps the door safe.
+            bool near = requester != null || (NearestNpc(out float occupied, false) != null && occupied <= range + 0.4f);
             if (near) { outOfRangeSince = -1f; return; }
             if (outOfRangeSince < 0f) outOfRangeSince = Time.time;
             if (Time.time - outOfRangeSince >= closeDelay) BeginClose();
@@ -165,7 +219,7 @@ public class NPCDoorSensor : MonoBehaviour
 
     // ------------------------------------------------------------------ NPC detection
 
-    Transform NearestNpc(out float distance)
+    Transform NearestNpc(out float distance, bool opening)
     {
         RefreshNpcs(npcTag);
         Vector3 c = Center;
@@ -175,6 +229,8 @@ public class NPCDoorSensor : MonoBehaviour
         {
             if (t == null || !t.gameObject.activeInHierarchy) continue;
             Vector3 d = t.position - c;
+            if (Mathf.Abs(d.y) > 1.65f) continue;
+            if (opening && t.TryGetComponent<NPCMotor>(out var motor) && motor.UsesDoorRequests(this)) continue;
             d.y = 0f;
             float m = d.magnitude;
             if (m < distance) { distance = m; best = t; }
@@ -235,21 +291,40 @@ public class NPCDoorSensor : MonoBehaviour
             return parent != null ? parent.TransformPoint(local) : local;
         }
         float plus = Flat(Swung(openAngle) - npcPosition), minus = Flat(Swung(-openAngle) - npcPosition);
-        return plus >= minus ? openAngle : -openAngle;
+        float chosen = swingDirection == SwingDirection.Positive ? openAngle :
+            swingDirection == SwingDirection.Negative ? -openAngle : plus >= minus ? openAngle : -openAngle;
+        if (hinge == null || !hinge.useLimits) return chosen;
+        float sign = Vector3.Dot(hinge.axis, hingeAxis) >= 0f ? 1f : -1f;
+        var limits = hinge.limits;
+        float Clamp(float angle) => sign * Mathf.Clamp(sign * angle, limits.min, limits.max);
+        if (swingDirection == SwingDirection.AwayFromNpc && Mathf.Abs(Clamp(chosen)) < Mathf.Abs(Clamp(-chosen)))
+            chosen = -chosen;
+        return Clamp(chosen);
     }
 
     static float Flat(Vector3 v) { v.y = 0f; return v.sqrMagnitude; }
 
+    float lastOpenTarget;
+    bool explicitWait;
+
     void BeginOpen()
     {
         toAngle = opener != null ? AwayAngle(opener.position) : openAngle;
+        lastOpenTarget = toAngle;
         StartAnimation(DoorState.Opening, toAngle, openSeconds);
         openedByNpc = true;
         outOfRangeSince = -1f;
+        if (traceCycle) Debug.Log($"[Door] {Time.time:F2} OpeningStarted {name} angle={ActualAngle:F1}",this);
         Opening?.Invoke(this, opener);
     }
 
-    void BeginClose() => StartAnimation(DoorState.Closing, 0f, closeSeconds);
+    public event Action<NPCDoorSensor> Closing;
+    void BeginClose()
+    {
+        StartAnimation(DoorState.Closing, 0f, closeSeconds);
+        if (traceCycle) Debug.Log($"[Door] {Time.time:F2} ClosingStarted {name}",this);
+        Closing?.Invoke(this);
+    }
 
     void StartAnimation(DoorState next, float target, float seconds)
     {
@@ -274,7 +349,7 @@ public class NPCDoorSensor : MonoBehaviour
         var finished = state;
         EndAnimation();
         state = finished == DoorState.Opening ? DoorState.Open : DoorState.Closed;
-        if (state == DoorState.Closed) openedByNpc = false;
+        if (state == DoorState.Closed) { openedByNpc = false; traceCycle = false; }
     }
 
     void EndAnimation()
@@ -307,7 +382,7 @@ public class NPCDoorSensor : MonoBehaviour
             float dist = to.magnitude;
             if (dist > d.range + 0.3f) continue;
             if (dist > 0.4f && moveDirection.sqrMagnitude > 1e-4f && Vector3.Dot(moveDirection.normalized, to / dist) < 0.2f) continue;
-            bool ready = (d.state == DoorState.Open || (d.state == DoorState.Opening && d.Openness >= 0.6f)) && !d.IsGrabbed;
+            bool ready = d.StableForPassage; // Legacy proximity hint; the motor also checks physical clearance.
             if (ready) continue;
             door = d;
             return true;

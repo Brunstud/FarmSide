@@ -5,10 +5,10 @@
 L_d1_change|[gentle, a little shy, casual] Just a moment. I'd like to get changed before we go.
 L_d1_graves_friends|[quiet, a little evasive] …Friends. Good friends.
 L_d1_graves_flowers|[soft, fond remembrance, steady and unforced; a small breath, no overt sobbing] She loved these little blue flowers. I still bring her fresh ones.
-L_d1_graves_sora|[warm, quietly grieving] She stayed till the very end. She was the kindest person I ever knew.
+L_d1_graves_sora|[quietly grieving, deeply affectionate, a faint smile at the memory, with restrained sadness underneath] She stayed with me, right until the end. Even on the hardest days, she always knew how to make me smile.
 L_d1_graves_family|[steady, quietly proud] My family farmed here for ages. Now it's just me.
 L_d1_graves_alone|[soft, wistful] I like coming here. I feel less alone.
 L_d1_graves_today|[a sincere soft smile, a tiny shy hesitation before the name, said naturally, not ceremonially] I'm glad you're here… Sunshine.
 L_d1_talk_graves_farm|[easy, almost incidental walking chatter, no melancholy] It gets so peaceful out here after sunset.
 L_d1_graves_tonight|[subtle brightness, as though she only just realized it] But tonight feels different.
-L_d1_outfit_ask|[a little shy, head tilted, a light hopeful question; smoothing her sleeve, not fishing hard] So... what do you think of this one? I hardly ever wear it.
+L_d1_outfit_ask|[soft, slightly nostalgic, a small private smile, thoughtful but not overtly sad] I haven't worn this in a while… It felt right for tonight.

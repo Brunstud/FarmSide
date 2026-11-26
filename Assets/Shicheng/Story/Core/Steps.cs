@@ -373,6 +373,9 @@ namespace FarmSide.Story.Steps
         /// <summary>B2: after the last nudge keep waiting instead of continuing (receive ... must).</summary>
         protected virtual bool KeepWaitingAfterNudges => false;
 
+        /// <summary>V0.5 Part 2: the wait answers a click on Kuri with its nudge line (teach / wait_signal / wait_until). Not wait_gaze / wait_player / receive.</summary>
+        protected virtual bool AnswersClicks => false;
+
         public override StepStatus Enter(StepContext c)
         {
             c.TimerStart = c.Now;
@@ -393,6 +396,18 @@ namespace FarmSide.Story.Steps
                 }
                 c.Handle = 0;
                 c.TimerStart = c.Now;
+            }
+
+            // V0.5 Part 2: a click on Kuri while this wait runs = its nudge line now (the hint of the current task). Not a timed nudge.
+            if (AnswersClicks && !string.IsNullOrEmpty(ElseLine))
+            {
+                ClickHints.MarkReady();
+                if (ClickHints.TryTake())
+                {
+                    string hint = PickElseLine(c);
+                    StoryLog.Info($"[Story] {Location} clicked: hint {hint}");
+                    if (c.Actor.Say(hint, out int hintHandle)) { c.Handle = hintHandle; return StepStatus.Running; }
+                }
             }
 
             if (Timeout > 0 && c.Now - c.TimerStart >= Timeout)
@@ -489,6 +504,8 @@ namespace FarmSide.Story.Steps
 
         public override bool WantsSignals => true;
 
+        protected override bool AnswersClicks => true;
+
         protected override bool Satisfied(StepContext c) => c.Flag;
 
         public override StepStatus Enter(StepContext c)
@@ -530,7 +547,10 @@ namespace FarmSide.Story.Steps
     {
         public Condition Condition;
 
+        protected override bool AnswersClicks => true;
+
         protected override bool Satisfied(StepContext c) => Condition == null || Condition.Evaluate(c.Board);
+
 
         protected override string Describe(StepContext c) => "wait until " + Condition;
 

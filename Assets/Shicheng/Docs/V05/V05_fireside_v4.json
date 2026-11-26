@@ -1,0 +1,162 @@
+[
+{
+"order": 1,
+"beat": "① 午餐与当下",
+"id": "L_d2_talk_warmer",
+"en": "Do you hear that? The radio makes the whole room feel warmer.",
+"zh": "你听。开着收音机，好像整个房间都更暖和了。",
+"face": "shy",
+"tone": "gentle conversational opening, relaxing into the rhythm of the room",
+"stage": "目光先看收音机/火光；轻轻转向玩家"
+},
+{
+"order": 2,
+"beat": "① 午餐与当下",
+"id": "L_d2_talk_nice",
+"en": "These past two days have been… wonderful.",
+"zh": "过去这两天……真的很美好。",
+"face": "shy",
+"tone": "gently amazed at her own happiness, sincere, a little shy, not sentimental",
+"stage": "短暂看向玩家，语气带满足"
+},
+{
+"order": 3,
+"beat": "① 午餐与当下",
+"id": "L_d2_talk_lunch",
+"en": "I kept thinking about our lunch this afternoon. Having you across the table just made me happy.",
+"zh": "今天下午，我一直在想我们一起吃午饭的事。有你坐在对面，真的让我很开心。",
+"face": "think→shy",
+"tone": "conversational, fond and slightly bashful, smiling at the concrete memory",
+"stage": "自然回想当天午餐，真正看向玩家；不能重复 nice"
+},
+{
+"order": 4,
+"beat": "② 旧友回忆",
+"id": "L_d2_talk_someone",
+"en": "It reminded me of someone who used to live here.",
+"zh": "这让我想起了一个以前住在这里的人。",
+"face": "think",
+"tone": "gentle recollection, slightly lower and intimate, no ominous hint",
+"stage": "看向炉火；不提 Sora 的名字"
+},
+{
+"order": 5,
+"beat": "② 旧友回忆",
+"id": "NEW_FIRESIDE_FENCE",
+"en": "We used to fix the sheep fence together. Every spring, something would break again.",
+"zh": "我们以前总是一起修羊圈。每到春天，总有哪里又坏掉。",
+"face": "think",
+"tone": "fondly reminiscing, a genuine smile, lightly amused by the memory",
+"stage": "边说边轻轻笑，回想修栅栏"
+},
+{
+"order": 6,
+"beat": "② 旧友回忆",
+"id": "NEW_FIRESIDE_SHEEP_JOKE",
+"en": "She'd laugh and say the sheep were just giving us an excuse to spend more time together.",
+"zh": "她会笑着说，小羊不过是在找借口，让我们能够多待在一起。",
+"face": "shy",
+"tone": "warm smile while quoting her, genuinely happy memory",
+"stage": "目光在炉火；口吻带 Sora 的玩笑"
+},
+{
+"order": 7,
+"beat": "② 旧友回忆",
+"id": "NEW_FIRESIDE_HEAR_HER",
+"en": "I can almost hear her saying it.",
+"zh": "我现在仿佛还能听见她这么说。",
+"face": "sad",
+"tone": "softly, voice catching with grief, a faint tremble, trying not to cry, deeply affectionate",
+"stage": "唯一明显哭腔；低头，轻吸气，停约1—1.5秒，然后看向玩家"
+},
+{
+"order": 8,
+"beat": "③ 当前 Sunshine",
+"id": "NEW_FIRESIDE_SHEEP_MORNING",
+"en": "And this morning… I couldn't wait to show you Clover and Mallow! Funny, isn't it? I see them every day.",
+"zh": "然后今天早上……我居然迫不及待地想带你认识 Clover 和 Mallow！是不是很好笑？明明我每天都会见到它们。",
+"face": "joy",
+"tone": "a genuine smile returning after sadness, light self-amusement, quietly excited",
+"stage": "从哭腔恢复微笑；目光慢慢回到玩家，讲当前独特回忆"
+},
+{
+"order": 9,
+"beat": "③ 当前 Sunshine",
+"id": "L_d2_talk_careful",
+"en": "I guess sharing something you love with someone else makes it feel a little more special.",
+"zh": "我想，大概是因为能把自己喜欢的东西分享给别人，它们才会变得更加特别吧。",
+"face": "think",
+"tone": "reflective discovery, warmly sincere, a small unforced realization",
+"stage": "这是全段思想核心：分享改变日常；温柔看玩家"
+},
+{
+"order": 10,
+"beat": "④ 寓言→陪伴",
+"id": "L_d2_talk_deer_1",
+"en": "Maybe that's why I've always loved this little story. It's about a deer who lived in a chestnut forest.",
+"zh": "或许这就是我一直喜欢那个小故事的原因吧。故事里，有一只住在栗子森林里的小鹿。",
+"face": "think",
+"tone": "light storybook warmth, thoughtful and personal, no ominous intonation",
+"stage": "目光回火炉/书架方向，像分享小时候的故事"
+},
+{
+"order": 11,
+"beat": "④ 寓言→陪伴",
+"id": "L_d2_talk_deer_2",
+"en": "She kept two little bowls by her door. One for herself… and one for whoever might come by.",
+"zh": "她在门边放着两只小碗。一只给自己……另一只，留给任何可能来做客的人。",
+"face": "think",
+"tone": "soft storybook cadence without childish affectation, gentle emphasis on whoever",
+"stage": "保留 whoever might come by：对不确定的新客人开放"
+},
+{
+"order": 12,
+"beat": "④ 寓言→陪伴",
+"id": "NEW_FIRESIDE_DEER_INSIGHT",
+"en": "I used to think the second bowl was the best part. Now… I think it's the moment someone finally sits down.",
+"zh": "我以前总觉得，第二只碗才是故事里最美好的部分。现在……我觉得是终于有人坐下来的那一刻。",
+"face": "shy",
+"tone": "tender, thoughtful, gradually personal, a little pause on Now, truly sincere",
+"stage": "Now 后看向玩家；从分享转到真实陪伴"
+},
+{
+"order": 13,
+"beat": "⑤ 此刻与永远",
+"id": "L_d2_talk_this",
+"en": "The fire. The radio. You, right here.",
+"zh": "炉火。收音机。还有你，就在这里。",
+"face": "think",
+"tone": "slow, savouring each word",
+"stage": "火→收音机→最后定到玩家，不强制玩家回看"
+},
+{
+"order": 14,
+"beat": "⑤ 此刻与永远",
+"id": "L_d2_talk_forever",
+"en": "If only it could stay like this forever.",
+"zh": "要是能永远这样就好了。",
+"face": "shy",
+"tone": "soft, longing, completely sincere, intimate without menace",
+"stage": "看玩家，声音含蓄；留约1.5—2.5秒自然空白"
+},
+{
+"order": 15,
+"beat": "⑤ 此刻与永远",
+"id": "L_d2_talk_sentimental",
+"en": "…Hehe. The fire's making me sentimental.",
+"zh": "……嘿嘿。都是炉火让我变得多愁善感了。",
+"face": "joy",
+"tone": "light again, a little embarrassed, recovering from a vulnerable admission",
+"stage": "轻轻移开目光，迅速回微笑"
+},
+{
+"order": 16,
+"beat": "⑤ 此刻与永远",
+"id": "L_d2_talk_thanks",
+"en": "Thank you for tonight, Sunshine.",
+"zh": "谢谢你今晚陪我，Sunshine。",
+"face": "shy",
+"tone": "warm, quiet, heartfelt",
+"stage": "结束时看玩家，不引导玩家承诺；保持结尾 d2_leave 两句不改"
+}
+]

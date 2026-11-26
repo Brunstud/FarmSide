@@ -36,6 +36,70 @@ namespace FarmSide.Story.Tests
         static Vector3 SwungCenter(float angle) => Quaternion.AngleAxis(angle, Vector3.up) * new Vector3(0.45f, 1f, 0f);
 
         [Test]
+        public void RequestCancellationPreservesOtherRequestAndOriginalRange()
+        {
+            var a = new GameObject("A");
+            var b = new GameObject("B");
+            try
+            {
+                float range = door.range;
+                var first = new NpcDoorOpener();
+                var second = new NpcDoorOpener();
+                Assert.IsTrue(first.Request(door,a.transform));
+                first.Request(door,a.transform);
+                second.Request(door,b.transform);
+                Assert.AreEqual(2,door.RequestCount);
+                first.ReleaseAll();
+                Assert.AreEqual(1,door.RequestCount);
+                second.ReleaseAll();
+                Assert.AreEqual(0,door.RequestCount);
+                Assert.AreEqual(range,door.range);
+            }
+            finally { Object.DestroyImmediate(a); Object.DestroyImmediate(b); }
+        }
+
+        [Test]
+        public void HalfOpenLeafAndDeniedPermissionDoNotGrantClearance()
+        {
+            door.doorLeaf.localRotation=Quaternion.AngleAxis(55,Vector3.up);
+            Assert.IsFalse(door.StableForPassage);
+            door.doorLeaf.localRotation=Quaternion.AngleAxis(90,Vector3.up);
+            Assert.IsTrue(door.StableForPassage);
+            door.allowNpcOpening=false;
+            Assert.IsFalse(door.StableForPassage);
+            Assert.IsFalse(door.RequestOpen(root.transform));
+        }
+
+        [Test]
+        public void PathCrossingSecretDoorAfterSeveralCornersIsRejected()
+        {
+            Vector3[] path = { new Vector3(5,0,-1), new Vector3(6.6f,0,-1), new Vector3(6.6f,0,1) };
+            Assert.IsTrue(NpcRoutePolicy.SecretCrossing(Vector3.left,path,path.Length));
+            Assert.IsFalse(NpcRoutePolicy.SecretCrossing(Vector3.left,path,2));
+        }
+
+        [Test]
+        public void BlockedCapsuleAndHeadroomAreIndependentOfDoorAngle()
+        {
+            var npc = new GameObject("NPC");
+            var obstacle = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            try
+            {
+                var body=npc.AddComponent<CapsuleCollider>();
+                body.center=Vector3.up*0.85f; body.radius=0.15f; body.height=1.7f;
+                npc.transform.position=Vector3.right*10;
+                var probe=new NpcBodyClearance();
+                obstacle.transform.position=npc.transform.position+Vector3.up*1.65f+Vector3.forward*0.55f;
+                obstacle.transform.localScale=new Vector3(1,0.1f,0.1f);
+                Physics.SyncTransforms();
+                Assert.IsFalse(probe.Clear(body,npc.transform.position,npc.transform.position+Vector3.forward,0.04f));
+                obstacle.GetComponent<Collider>().isTrigger=true;
+                Assert.IsTrue(probe.Clear(body,npc.transform.position,npc.transform.position+Vector3.forward,0.04f));
+            }
+            finally { Object.DestroyImmediate(npc); Object.DestroyImmediate(obstacle); }
+        }
+
+        [Test]
         public void OpensAwayFromTheSideSheComesFrom()
         {
             foreach (var npc in new[] { new Vector3(0.45f, 0f, 1f), new Vector3(0.45f, 0f, -1f) })

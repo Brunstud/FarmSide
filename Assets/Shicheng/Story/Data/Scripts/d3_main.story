@@ -76,10 +76,10 @@ end
 # only THEN the knife is put away, so the player never sees a knife hanging in the air or dropped in front of them followed by a vanish.
 
 line L_d3_base_core "[sad]Please… it's dangerous out there. Don't go." tone="out of breath, voice trembling but trying to speak clearly, not theatrical crying"   # 求你……外面很危险。别走。
-line L_d3_base_aff_high "[sad]We could go home. I'll light the fire… and we can just sit together." tone="fragile hope, remembering something warm, gentle sincere plea"   # 我们可以回家。我会把炉火生起来……然后我们可以坐在一起。
-line L_d3_base_aff_other "[sad]Please, Sunshine. Just stay for a little while. We can talk." tone="careful, vulnerable pleading"   # 求你，Sunshine。再待一会儿就好。我们可以谈谈。
-line L_d3_base_anx_high "[sad]I don't know what I'll do without you…" tone="quiet breaking voice, exhausted, near tears but not screaming"   # 要是没有你……我都不知道该怎么办了……
-line L_d3_base_anx_low "[sad]I thought we were happy together…" tone="hurt and confused, restrained"   # 我还以为……我们在一起很开心呢……
+line L_d3_base_aff_high "[sad]I could light the fire again… and we could just sit together. Like that night." tone="fragile hope, trembling softly, remembering a genuinely happy evening; intimate and pleading, almost breaking into tears"   # 我可以再把壁炉生起来……然后我们就坐在一起。像那天晚上一样。
+line L_d3_base_aff_other "[sad]Please, Sunshine… Just give me one more chance. We can start over." tone="fragile, softly pleading, exhausted but sincerely hopeful; a faint tremble, no theatrical crying"   # 求你了，Sunshine……再给我一次机会吧。我们可以重新开始。
+line L_d3_base_anx_high "[sad]I don't want to lose you, Sunshine… Not you." tone="heartbroken, intensely personal, trembling and almost crying; the last two words very quiet"   # 我不想失去你，Sunshine……尤其不能是你。
+line L_d3_base_anx_low "[sad]Was it really so terrible… being here with me?" tone="quiet, wounded, genuinely bewildered, holding back tears; a slight tremble on terrible, the final words soft and fragile"   # 和我一起待在这里……真的就那么糟糕吗？
 
 task d3_basement priority=story cooldown=1 when d3.manual
   emit d3:face_sad
@@ -103,12 +103,12 @@ end
 # says "again" (she remembers the one before, but she does not know the current player is the same person).
 
 line L_d3_shout_0_1 "[sad]Sunshine, come back. Please." tone="pleading, controlled"   # Sunshine，回来。求你了。
-line L_d3_shout_0_2 "[sad]I only want to talk. Please, don't run." tone="soft, pleading, trying to stay calm"   # 我只是想谈谈。求你，别跑。
-line L_d3_shout_0_3 "[sad]You'll get hurt out there. Come back to me." tone="gentle, worried, controlled"   # 外面会伤到你的。回到我身边来。
+line L_d3_shout_0_2 "[sad]Sunshine, please! Let's just go home and talk about this." tone="breathless, worried, pleading sincerely, trying to stay composed; not angry yet"   # Sunshine，求你了！我们先回家，好好谈谈这件事，好吗？
+line L_d3_shout_0_3 "[sad]Sunshine… I don't want you to get hurt. Please, come back to me." tone="genuinely worried, softly pleading, trying to stay calm; sincere concern without recognizing her own threatening behavior"   # Sunshine……我不想让你受伤。求你了，回到我身边来。
 line L_d3_shout_1_1 "[angry]Where are you going?! SUNSHINE!" tone="frantic, shouting"   # 你要去哪儿？！SUNSHINE！
 line L_d3_shout_1_2 "[angry]Stop! Why do you keep running from me?!" tone="frantic, voice breaking"   # 站住！你为什么总要躲着我？！
-line L_d3_shout_1_3 "[sad]Don't leave me! Don't you dare!" tone="desperate, shouting"   # 别丢下我！你敢！（V03-R：去掉 again）
+line L_d3_shout_1_3 "[angry]Sunshine, wait! You can't just leave like this!" tone="frantic, frightened, a commanding edge appearing beneath genuine distress"   # Sunshine，等等！你不能就这样离开！（V03-R：去掉 again）
 line L_d3_shout_1_4 "[angry]Sunshine?! Answer me!" tone="frantic, calling out, voice cracking"   # Sunshine？！回答我！（V03-R 新增：没看见玩家时也能喊）
 line L_d3_shout_2_1 "[sad]Please… please don't go… I can't lose you…" tone="sobbing, voice breaking"   # 求你……别走……我不能失去你……（V03-R：去掉 again）
 line L_d3_shout_2_2 "[sad]Sunshine! SUNSHINE! Why won't you listen to me?!" tone="sobbing, screaming, hoarse"   # Sunshine！SUNSHINE！你为什么不听我的？！
-line L_d3_shout_2_3 "[sad]I'll do anything! Just stop, stop running!" tone="sobbing, hysterical"   # 我什么都愿意做！停下，别再跑了！
+line L_d3_shout_2_3 "[angry]I did everything for us! Why isn't that enough?!" tone="deeply hurt, overwhelmed, anger breaking through grief, voice strained but emotionally sincere"   # 我为我们做了那么多！为什么这样还不够？！

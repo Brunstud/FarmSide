@@ -6,6 +6,21 @@ namespace FarmSide.Story.Tests
     /// <summary>P3: pure rules of the door approach (when door_in is inserted, the accept radius, the stuck fallback).</summary>
     public class P3DoorApproachTests
     {
+        [TestCase(1f)]
+        [TestCase(-1f)]
+        public void ApertureRequiresOppositeSidesAndMatchingFloor(float sign)
+        {
+            Vector3 start = Vector3.forward * sign;
+            Vector3[] path = { Vector3.zero, -start };
+            Assert.IsTrue(NpcDoorMath.Crossing(start,path,2,Vector3.zero,Vector3.forward,0.6f,0.3f,out float d,out int side));
+            Assert.AreEqual(1f,d,0.001f);
+            Assert.AreEqual((int)sign,side);
+            path[1]=start;
+            Assert.IsFalse(NpcDoorMath.Crossing(start,path,2,Vector3.zero,Vector3.forward,0.6f,0.3f,out _,out _));
+            foreach(var offset in new[]{Vector3.up*2.8f,Vector3.right*0.7f})
+                Assert.IsFalse(NpcDoorMath.Crossing(start+offset,new[]{-start+offset},1,Vector3.zero,Vector3.forward,0.6f,0.3f,out _,out _));
+        }
+
         [Test]
         public void DoorApproach_InsertRule_AcceptRadius_AndStuckFallback()
         {

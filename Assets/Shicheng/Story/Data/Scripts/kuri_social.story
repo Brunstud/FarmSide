@@ -16,18 +16,18 @@
 line L_d3_hm "[surprised]Hm?" tone="curious, wary"   # 嗯？
 
 # ---- chat when she comes to find you: close (affection >= closeAffection)
-line L_d3_chat_c_1 "[joy]I was just thinking about you, Sunshine." tone="warm, soft"   # 我刚好在想你，Sunshine。
+line L_d3_chat_c_1 "[joy]I was wondering what you were up to, Sunshine. Thought I'd come say hello~" tone="warm, casual, lightly curious, an easy smile, genuinely pleased to see the player"   # 我刚才还在想你在忙些什么呢，Sunshine。就想着过来打个招呼啦～
 line L_d3_chat_c_2 "[shy]Is it silly that I walked all this way just to say hi?" tone="shy, soft laugh"   # 我专门走过来就为了打声招呼，是不是有点傻？
 line L_d3_chat_c_3 "[joy]The house feels warmer when you're around, you know." tone="tender, quiet"   # 你在的时候，房子都显得暖和些，你知道吗。
 line L_d3_chat_c_4 "[fun]I made a little list of things I want to do with you. Don't laugh." tone="playful, bashful"   # 我列了张小清单，都是想和你一起做的事。别笑。
-line L_d3_chat_c_5 "[shy]Stay close for a bit, okay? Just a little while." tone="soft, a little needy"   # 靠近我待一会儿，好吗？就一小会儿。
+line L_d3_chat_c_5 "[shy]I just wanted a little moment with you, Sunshine. That's all." tone="quietly affectionate, slightly bashful, warm and sincere; a tiny smile at that's all"   # 我就是想和你待一小会儿，Sunshine。仅此而已。
 
 # ---- chat when she comes to find you: familiar (below closeAffection)
 line L_d3_chat_f_1 "[joy]Oh, hi there. Enjoying the farm?" tone="friendly, casual"   # 哦，你好呀。喜欢这座农场吗？
-line L_d3_chat_f_3 "[neutral]I was passing by. Need anything, Sunshine?" tone="polite, easy"   # 我路过而已。需要什么吗，Sunshine？
-line L_d3_chat_f_4 "[joy]The sheep are in a good mood today. You could visit them." tone="cheerful, light"   # 今天小羊心情不错。你可以去看看它们。
+line L_d3_chat_f_3 "[joy]Hey, Sunshine! Is there anything I can help you with?" tone="bright, easygoing, sincerely helpful"   # 嘿，Sunshine！有什么我能帮你的吗？
+line L_d3_chat_f_4 "[joy]Clover and Mallow would love a visit! You should go say hi sometime~" tone="bright, affectionate, fondly excited about the sheep, naturally inviting"   # Clover 和 Mallow 一定会很高兴有人去看它们！有空去打个招呼吧～
 line L_d3_chat_f_5 "[fun]Just checking you're still in one piece!" tone="light, teasing"   # 就是看看你还完好无损！
-line L_d3_chat_f_6 "[joy]Work hard, rest well. That's the farm way." tone="warm, easygoing"   # 好好干活，好好休息。这就是农场的节奏。
+line L_d3_chat_f_6 "[shy]There's always something to do around the farm. But don't forget to take a break, okay?" tone="warm, gently caring, conversational, a small reassuring smile, no lecturing"   # 农场里总有忙不完的事。不过，也别忘了休息一下，好吗？
 
 # ---- V03-R chat additions (only existing signals / keys; V03 section 3 candidates, NOT approved lines: listen before paid TTS)
 # R03/R05: the empty "good days" praise and the rain line are gone (the sky is always clear); these name something that really happened.
@@ -39,11 +39,15 @@ line L_d3_chat_fire "[shy]I still think about that evening by the fire sometimes
 # (the line itself is declared in reactions.story next to the reaction)
 
 # ---- check on the player: something is wrong, Control 20-39 (request) / 40+ (remind)
-line L_d3_check_req_1 "[shy]Could you not...? For me?" tone="soft, pleading, trying to smile"   # 能不能别……为了我？
+# V0.5 #16: the old L_d3_check_req_1 is split by context (retired, see Docs/V05/receipts/V05_RETIRED_LINES.md)
+line L_d3_check_req_1_zone "[shy]Sunshine… could you stay away from there? For me?" tone="gentle, hesitant, softly pleading; trying to smile while hiding genuine unease"   # Sunshine……可以别去那里吗？就当是为了我，好吗？
+line L_d3_check_req_1_item "[shy]Sunshine… could you put that down? For me?" tone="gentle, hesitant, softly pleading; trying to smile while hiding genuine unease"   # Sunshine……可以把那个放下吗？就当是为了我，好吗？
 line L_d3_check_req_2 "[sad]I'd feel better if you stayed away from there. Please?" tone="gentle, worried"   # 你要是离那里远一点，我会安心些。好吗？
 line L_d3_check_req_3 "[shy]Hey... could you put that down? It makes me nervous." tone="soft, uneasy"   # 嘿……能把那个放下吗？我会紧张。
 line L_d3_check_rem_1 "[neutral]Sunshine. I asked you nicely. Don't make me ask again." tone="calm, firm, an edge underneath"   # Sunshine。我好好说过了。别让我再说一遍。
-line L_d3_check_rem_2 "[sad]Why do you keep doing that? You know it hurts me." tone="low, hurt, tight"   # 你为什么总是这样？你知道我会难受。
+# V0.5 #17: two tiers. rem_2 = Control 40-59 and the first reminder; rem_2_high = Control >= 60 on a repeated violation (thresholds: SocialSettings)
+line L_d3_check_rem_2 "[sad]Sunshine… I wish you'd listen to me. I wouldn't ask if it didn't matter." tone="quietly hurt, restrained frustration, sincerely pleading, a firmer undertone beneath the softness"   # Sunshine……我真的希望你能听我说。如果这件事不重要，我也不会这样请求你。
+line L_d3_check_rem_2_high "[sad]I thought you trusted me, Sunshine… Why won't you listen?" tone="wounded, confused, quietly accusatory, struggling to keep her voice gentle"   # 我还以为你信任我呢，Sunshine……为什么就是不肯听我的？
 line L_d3_check_rem_3 "[neutral]That isn't yours to touch. Come away from there." tone="flat, controlled"   # 那不是你该碰的。离开那里。
 
 # ---- check on the player: nothing wrong (a light remark, or she just leaves)
@@ -57,7 +61,7 @@ line L_d3_boundary_1 "[neutral]I'd rather you didn't go in there, Sunshine." ton
 # ---- stalk busted: the player saw her; she walks up as if she had been looking for them all along
 line L_d3_cover_1 "[joy]Oh! There you are, Sunshine." tone="bright, covering, a little too quick"   # 哦！原来你在这儿，Sunshine。
 line L_d3_cover_2 "[surprised]Oh! I was just looking for you!" tone="bright, flustered, covering"   # 哦！我正在找你呢！
-line L_d3_cover_3 "[joy]Ah, Sunshine! There you are. I've been all over." tone="cheerful, overly casual, covering"   # 啊，Sunshine！你在这儿。我到处找你呢。
+line L_d3_cover_3 "[surprised]Oh! You caught me, Sunshine! [fun]Hehe… I was just coming to say hello." tone="playful but momentarily flustered, a slightly forced little laugh, quickly regaining composure"   # 噢！被你发现啦，Sunshine！嘿嘿……我只是想过来打个招呼。
 
 # ---- commissions: she hands one out (two variants each)
 line L_d3_post_water_1 "[joy]Could you water the field today? The plants look thirsty." tone="warm, asking"   # 今天能浇一下田吗？作物看起来渴了。
@@ -69,7 +73,7 @@ line L_d3_post_tea_2 "[joy]I've been craving tea. Maybe you could make me some?"
 line L_d3_post_dish_1 "[joy]Maybe you could cook something for us? I'd love to taste it." tone="warm, curious"   # 你要不要给我们做点吃的？我想尝尝。
 line L_d3_post_dish_2 "[fun]I'm curious what you'd make for dinner. Care to try a dish?" tone="playful, curious"   # 我好奇你会做什么晚饭。试做一道菜？
 line L_d3_post_harvest_1 "[joy]The vegetables look ready. Could you bring in the harvest?" tone="warm, asking"   # 菜看起来熟了。你能去收一下吗？
-line L_d3_post_harvest_2 "[fun]The field is full of ripe things. Harvest day, maybe?" tone="cheerful, light"   # 田里全是熟透的东西。也许该收菜了？
+line L_d3_post_harvest_2 "[fun]The crops are looking lovely! Harvest day, maybe?" tone="cheerful, playful, a small pleased smile"   # 这些作物长得真不错！是不是该收获啦？
 line L_d3_post_sheep_1 "[joy]The sheep might be hungry. Would you feed them for me?" tone="warm, asking"   # 小羊可能饿了。你能帮我喂喂它们吗？
 line L_d3_post_sheep_2 "[shy]The little ones would love some food from you." tone="soft, fond"   # 小家伙们会喜欢你给的食物的。
 # G：新委托（全部是队友的真实信号：挤奶 milked:cow、翻地 tilled:*、剪毛 sheared:sheep 由 Zijian 发；浇盆栽 task_done:water_houseplant 由 Yunfan 发）
@@ -103,7 +107,7 @@ line L_d3_done_houseplant_2 "[joy]You remembered to water the little plant. Than
 line L_d3_key_ask "[neutral]Oh, Sunshine... what are you going to do with that?" tone="light, curious, friendly on the surface, careful underneath"   # 噢，Sunshine……你拿着那个是要做什么呀？（低档：走过来问，Sunshine 语气）
 line L_d3_key_demand "[sad]Put it down, Sunshine. Please. Right now." tone="quiet, firm, controlled, a thin edge of pleading"   # 把它放下，Sunshine。拜托。现在就放下。（control 升高：明确要求）
 line L_d3_key_press "[neutral]I said put it down. Don't make me ask again." tone="low, flat, patient on the surface, heavier than before, an edge underneath"   # 我说了，放下。别让我再说一遍。（一直不放：每升一级说一次，suspicion 同时增加）
-line L_d3_key_release "[joy]There. Thank you, Sunshine. See? That wasn't so hard." tone="soft relief, warm, the smile coming back, easing the tension"   # 好了。谢谢你，Sunshine。看，也没那么难吧。（放下后：缓和）
+line L_d3_key_release "[neutral]Thank you, Sunshine. [joy]I knew you'd understand." tone="soft relief, warmly appreciative, quietly certain, a genuine gentle smile"   # 谢谢你，Sunshine。我就知道你会理解我的。（放下后：缓和）
 
 # ---- body tasks (started by id from SocialCoordinator; d3.manual is never true, so the director never starts them itself)
 task d3_social_find priority=story cooldown=2 when d3.manual

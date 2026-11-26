@@ -32,6 +32,8 @@
 - **回传**：写明改在哪里；顺手写一下去掉后，厨房一侧 (6.65, 0, -0.7) 到书房一侧 (6.65, 0, 0.8) 的 `NavMesh.CalculatePath` 结果（PathComplete 与否）。
 - **优先级**：P0
 
+**11 月 26 日更新 b 的实施口径。** 以下永久切面和路径验收优先，保留上面的原提案供追溯。 R2 d 回传的 1.50 m 直达路线正好穿过玩家捷径。当前 `Assets/Yunfan/Prefabs/Props/SecretDoor.prefab` 根仍有 `m_IgnoreFromBuild: 1`。请在 `Assets/Yunfan/Editor/StudyBuilder.cs` 的书柜生成源或 `Assets/Yunfan/Prefabs/House.prefab` 的静态导航几何设置永久 NPC 禁行切面，持久化到正式 `Assets/Yunfan/Prefabs/House_NavMesh.asset`。在 Yunfan_Indoor 的 `Indoor_Root/House/Study/SecretDoor` 关闭、Reveal 开门、手动打开三种状态，检查厨房灶台与 study_room 双向完整 corners。验收需要 PathComplete、实际经过 StudyDoor 且不穿暗门。保留玩家传送、Reveal、钥匙和开关暗门能力。回传 Builder、烘焙提交、六条路径与玩家穿越录像。Shicheng 的运行时拒绝和备用路线依赖正式书房门可走。
+
 ### c) 客厅收音机、壁炉、蜡烛的声音：交给 Shicheng 控制（P0）
 
 - **现象**：Day 2 晚上客厅谈话是全游戏的高潮，现在同时有壁炉燃烧声、蜡烛燃烧声、你做的收音机播放的音乐，再叠上我们这边这一场的专属 BGM，非常嘈杂，听起来像有好几首曲子。
@@ -56,3 +58,15 @@
 - **回传**：写改在哪里，并写一下三本书最终的世界坐标。
 - **优先级**：P1
 
+
+### e) 正门门廊与室内门实体净空（正门 P0，卧室和书房 P1）
+
+- 场景均为 Yunfan_Indoor，路径分别为 `Indoor_Root/House/Exterior/FrontDoor`、`Indoor_Root/House/Bedroom/BedroomDoor`、`Indoor_Root/House/Study/StudyDoor`。源为 `Assets/Yunfan/Prefabs/Props/{FrontDoor,BedroomDoor,StudyDoor}.prefab`，对应 `Assets/Yunfan/Editor/{HouseExteriorBuilder,BedroomBuilder,StudyBuilder}.cs`。门廊见 `Assets/Yunfan/Prefabs/House.prefab`，正规烘焙见 `Assets/Yunfan/Prefabs/House_NavMesh.asset`。
+- 三扇门净宽约 1.2 m，书房把手有实体盒。正门内端距门面 0.28 m，书房室内侧中心线采样未通过。请在正式三场景双向从门前走入，分别加入半开、抓持、拉出椅子、玩家跟随四个条件，标出最窄截面与碰撞层级。若证实有碰撞或网格问题，再在相应生成源调整门扇止点、家具或平台。避免对成功验证过的椅子重复改造。
+- 验收看实际栗子胶囊及把手的净空、地板连续、门完全离开后才关。书房玩家 KeyLock、DoorKnock、StudyEntryBlocker 与 XR 推拉均须工作。回传两侧落脚坐标、路径、阻挡体和视频。Shicheng 用结果调整点位；前门室外端与 Zijian 对照同测。
+
+### f) 地窖楼梯双向净空与固定开向（P1，续 R2 a）
+
+- R2 已装 sensor，无须再挂。Yunfan_Indoor 的 `Indoor_Root/House/Cellar/CellarHatch` 使用局部 -Z 铰链、0–90° 限位、目标 88°；Slab、RingCollider、FixedBoards 和下坡共同限制头部空间。具体源为 `Assets/Yunfan/Editor/CellarBuilder.cs` 的 BuildHatch、`Assets/Yunfan/Prefabs/Props/CellarHatch.prefab`、`Assets/Yunfan/Prefabs/Cellar.prefab`。
+- 共享 sensor 新增 SwingDirection。验证本地正角确实向上后，在 Builder 配 Positive，重建源 prefab。用顶平台和底平台双向走，另测同 XZ 楼上平走与楼下经过、半开、抓住拉环、放手。探测上缘和固定板下方的 1.70 m 身体。仅在坡面确有断裂时改 House 坡体并重烘室内网格。
+- 验收为不下翻、不穿头、不悬浮、离开后关盖，玩家抓持、D3 可见时走楼梯与 Ending B 均可用。回传实际签名角、限位、最小头空、双向 corners 与视频；Shicheng 的三维门控读取传感器实角并逐步扫掠，不需要地窖 Link。

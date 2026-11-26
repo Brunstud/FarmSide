@@ -58,11 +58,41 @@ namespace FarmSide.Story.Tests
             lib.AddScript("menu.story", File.ReadAllText(path));
             Assert.IsFalse(lib.HasErrors, string.Join("; ", lib.Issues.Select(i => i.ToString())));
             var lines = lib.InlineLines;
-            Assert.AreEqual(27, lines.Count, "27 Menu lines (welcomes, M01-M15, 9 hovers, the Farm Life hint)");
+            Assert.AreEqual(25, lines.Count, "25 Menu lines (welcome revealed, M01-M14, 9 hovers, the Farm Life hint)");
             Assert.IsTrue(lines.All(l => l.Id.StartsWith("L_menu_") && !string.IsNullOrWhiteSpace(l.Tone) && !string.IsNullOrWhiteSpace(l.Text)));
             Assert.AreEqual(lines.Count, lines.Select(l => l.Id).Distinct().Count(), "ids are unique");
             Assert.IsTrue(lines.Any(l => l.Id == "L_menu_farmlife_unlock" && TtsScript.CleanText(l.Text).StartsWith("Oh, and one more thing")),
                 "the export strips the leading expression tag");
+        }
+
+        [Test]
+        public void MenuWelcomeRoutesInitialToM01ThroughM03AndEndingAToM14Only()
+        {
+            CollectionAssert.AreEqual(new[] { "L_menu_m01_hello", "L_menu_m02_goods", "L_menu_m03_inside" },
+                MenuLogic.WelcomeLineIds(endingReturn: false, isInitial: true, playRevealedWelcome: false));
+            CollectionAssert.AreEqual(new[] { "L_menu_m14_ending_welcome_1" },
+                MenuLogic.WelcomeLineIds(endingReturn: true, isInitial: false, playRevealedWelcome: true),
+                "Ending A return plays M14 only and never chains revealed welcome");
+            CollectionAssert.IsEmpty(MenuLogic.WelcomeLineIds(endingReturn: false, isInitial: false, playRevealedWelcome: false));
+
+            var lib = new StoryLibrary();
+            lib.AddScript("menu.story", File.ReadAllText(Path.Combine("Assets/Shicheng/Story/Data/Scripts", "menu.story")));
+            Assert.IsTrue(lib.Lines.TryGet("L_menu_m01_hello", out var m01));
+            Assert.IsTrue(m01.Text.Contains("FarmSide"));
+            Assert.IsFalse(m01.Text.Contains("Sunshine"));
+            Assert.IsFalse(lib.Lines.Contains("L_menu_welcome_initial"));
+            Assert.IsFalse(lib.Lines.Contains("L_menu_m15_ending_welcome_2"));
+        }
+
+        [Test]
+        public void MultiFaceLinesStripAllTagsForTts()
+        {
+            string tagged = "[joy]You know what I love? A little honey in my tea! [shy]Hehe… but this is really good, too.";
+            string clean = TtsScript.CleanText(tagged);
+            Assert.AreEqual("You know what I love? A little honey in my tea! Hehe… but this is really good, too.", clean);
+            Assert.IsFalse(clean.Contains("["));
+            Assert.AreEqual("[warm] " + clean, TtsScript.S2Text(tagged, "warm"));
+            Assert.AreEqual("joy", TtsScript.FirstEmotion(tagged));
         }
     }
 }

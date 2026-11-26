@@ -1,48 +1,48 @@
-name,origin
-# P1 name pool for the Sunshines (Finale.md M7.1). One name per line, first column only; '#' = comment.
-# Short (2-5 letters, at most 10), from many countries. Never "Sora" (#4 is fixed). Shuffled once per run, repeats when used up.
-Ana,Spain / Portugal
-Ben,England
-Chen,China
-Dara,Ireland / Iran
-Eli,Israel
-Femi,Nigeria
-Gus,Sweden
-Hana,Japan / Czechia
-Ivo,Croatia
-Jun,Korea / Japan
-Kai,Hawaii / Germany
-Lena,Russia / Germany
-Mio,Japan
-Nils,Norway
-Omar,Egypt
-Pia,Italy
-Quinn,Ireland
-Ravi,India
-Sami,Finland / Lebanon
-Tomo,Japan
-Uma,India
-Vera,Russia
-Wim,Netherlands
-Xia,China
-Yuki,Japan
-Zane,USA
-Aiko,Japan
-Bo,Denmark
-Cleo,Greece
-Dev,India
-Emre,Turkey
-Finn,Ireland
-Gael,France / Brittany
-Hugo,France
-Ines,Portugal
-Jae,Korea
-Kofi,Ghana
-Lior,Israel
-Mira,India / Slovakia
-Noor,Arabic
-Otto,Germany
-Rosa,Mexico
-Taro,Japan
-Ugo,Italy
-Zoe,Greece
+name,sex,origin
+# P1 / V0.5 S3 name pool for the Sunshines (Finale.md M7.1). Columns: name,sex(M|F),origin; '#' = comment.
+# Short (2-5 letters, at most 10), explicit sex field (no guessing from spelling), never "Sora" (#4 is fixed).
+Ana,F,Spain / Portugal
+Ben,M,England
+Chen,M,China
+Dara,F,Ireland / Iran
+Eli,M,Israel
+Femi,M,Nigeria
+Gus,M,Sweden
+Hana,F,Japan / Czechia
+Ivo,M,Croatia
+Jun,F,Korea / Japan
+Kai,M,Hawaii / Germany
+Lena,F,Russia / Germany
+Mio,F,Japan
+Nils,M,Norway
+Omar,M,Egypt
+Pia,F,Italy
+Quinn,F,Ireland
+Ravi,M,India
+Sami,M,Finland / Lebanon
+Tomo,F,Japan
+Uma,F,India
+Vera,F,Russia
+Wim,M,Netherlands
+Xia,F,China
+Yuki,F,Japan
+Zane,M,USA
+Aiko,F,Japan
+Bo,M,Denmark
+Cleo,F,Greece
+Dev,M,India
+Emre,M,Turkey
+Finn,M,Ireland
+Gael,M,France / Brittany
+Hugo,M,France
+Ines,F,Portugal
+Jae,F,Korea
+Kofi,M,Ghana
+Lior,F,Israel
+Mira,F,India / Slovakia
+Noor,F,Arabic
+Otto,M,Germany
+Rosa,F,Mexico
+Taro,M,Japan
+Ugo,M,Italy
+Zoe,F,Greece

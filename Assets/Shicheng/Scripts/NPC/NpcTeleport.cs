@@ -37,6 +37,7 @@ public static class NpcTeleport
     public static bool Warp(Transform body, NavMeshAgent agent, Vector3 pos, Quaternion rot, WarpReason reason)
     {
         if (body == null) return false;
+        if (body.TryGetComponent<NPCMotor>(out var motor)) motor.ResetTraversalForWarp();
         Report(body, pos, reason, null);
         if (agent != null && agent.isActiveAndEnabled) agent.Warp(pos);
         body.SetPositionAndRotation(pos, rot);
