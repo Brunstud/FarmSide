@@ -26,6 +26,12 @@ public sealed class FarmBagSlot : XRSimpleInteractable
 
     internal void Highlight(bool on) => selection.SetActive(on);
 
+    protected override void OnActivated(ActivateEventArgs args)
+    {
+        base.OnActivated(args);
+        if (isSelected) GetComponentInParent<FarmHarvestBag>().Unpack(this);
+    }
+
     protected override void OnSelectEntered(SelectEnterEventArgs args)
     {
         base.OnSelectEntered(args);

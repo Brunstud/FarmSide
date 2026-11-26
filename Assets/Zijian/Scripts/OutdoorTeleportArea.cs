@@ -7,7 +7,6 @@ using UnityEngine.XR.Interaction.Toolkit.Locomotion.Teleportation;
 // Only the meadow floor colliders are registered with the teleport interaction layer.
 public sealed class OutdoorTeleportArea : TeleportationArea
 {
-    [SerializeField] Transform paddockGround;
     const float BodyRadius = .32f;
     static readonly Rect Meadow = new Rect(-24, 51, 48, 40);
     static readonly Rect House = new Rect(-8, 75.15f, 16, 13.5f);
@@ -31,11 +30,6 @@ public sealed class OutdoorTeleportArea : TeleportationArea
     {
         var p = transform.InverseTransformPoint(worldPoint);
         var xz = new Vector2(p.x, p.z);
-        if (paddockGround)
-        {
-            var pen = paddockGround.InverseTransformPoint(worldPoint);
-            if (Mathf.Abs(pen.x) <= .5f && Mathf.Abs(pen.z) <= .5f) return false;
-        }
         return Meadow.Contains(xz) && !House.Contains(xz);
     }
 
@@ -48,7 +42,7 @@ public sealed class OutdoorTeleportArea : TeleportationArea
         float height = head.y - hit.point.y;
         if (height < .25f || height > 3 || !InMeadow(head)) return false;
         var feet = new Vector3(head.x, hit.point.y, head.z);
-        // A direct walkable segment prevents jumping across excluded yards or walls.
+        // A direct walkable segment prevents jumping across fences or walls.
         if (!NavMesh.SamplePosition(feet, out var start, .25f, NavMesh.AllAreas) ||
             !NavMesh.SamplePosition(hit.point, out var end, .15f, NavMesh.AllAreas) ||
             NavMesh.Raycast(start.position, end.position, out _, NavMesh.AllAreas)) return false;

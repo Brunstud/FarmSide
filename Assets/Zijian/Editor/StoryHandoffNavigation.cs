@@ -31,7 +31,16 @@ public static class StoryHandoffNavigation
         var exit=farm.Find("Exterior Maze/Maze Exit").position;
         var hill=farm.Find("Stargazing hill").TransformPoint(Vector3.up*1.05f);
         Path("house-field",door,field.transform.position);
-        Path("field-pen",field.transform.position,Local(14,63));
+        var yard = farm.Find("Animal Area");
+        foreach (var center in new[] { new Vector3(9,0,65), new Vector3(18,0,65) })
+        {
+            var target = yard.TransformPoint(center);
+            Path("farm_field to paddock " + center.x,field.transform.position,target);
+            Debug.Log("R2_NAV_SAMPLE field=" + Snap(field.transform.position).ToString("F2")
+                + " pen=" + Snap(target).ToString("F2"));
+        }
+        if (yard.GetComponentsInChildren<NavMeshObstacle>(true).Any())
+            throw new InvalidOperationException("Moving paddock obstacle");
         Path("pen-maze",Local(14,63),entrance);
         Path("maze-cemetery",entrance,farm.Find("Communal burial ground/Sora visiting point").position);
         Path("cemetery-lookout",farm.Find("Communal burial ground/Sora visiting point").position,hill);

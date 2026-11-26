@@ -8,12 +8,14 @@ using UnityEngine.SceneManagement;
 
 public static class OutdoorTestRigSetup
 {
-    const string Outdoor="Assets/Zijian/Scenes/Zijian_Outdoor.unity";
-    [MenuItem("FarmSide/Outdoor/Add Test XR Origin If Missing")]
+    const string Sandbox="Assets/Zijian/Scenes/Sandbox.unity";
+    [MenuItem("FarmSide/Outdoor/Open Test Rig Sandbox")]
     public static void AddIfMissing()
     {
-        var scene=SceneManager.GetSceneByPath(Outdoor);
-        if(!scene.isLoaded)scene=EditorSceneManager.OpenScene(Outdoor,OpenSceneMode.Additive);
+        var scene=SceneManager.GetSceneByPath(Sandbox);
+        if(!scene.isLoaded)scene=System.IO.File.Exists(Sandbox)
+            ? EditorSceneManager.OpenScene(Sandbox,OpenSceneMode.Additive)
+            : EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Additive);
         if(scene.GetRootGameObjects().SelectMany(g=>g.GetComponentsInChildren<XROrigin>(true)).Any())
         { Debug.Log("Outdoor XR Origin already exists; preserving it unchanged.");return; }
         var main=SceneManager.GetSceneByPath("Assets/Scenes/Main.unity");bool opened=!main.isLoaded;
@@ -42,7 +44,7 @@ public static class OutdoorTestRigSetup
             }
         }
         if(opened)EditorSceneManager.CloseScene(main,true);
-        EditorSceneManager.MarkSceneDirty(scene);EditorSceneManager.SaveScene(scene);
+        EditorSceneManager.MarkSceneDirty(scene);EditorSceneManager.SaveScene(scene,Sandbox);
         Debug.Log("OUTDOOR_TEST_RIG_OK: configured XR Origin, enabled camera, controllers and Player head trigger retained at (0,0,44).");
     }
 }

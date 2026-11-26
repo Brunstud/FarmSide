@@ -4,6 +4,7 @@ using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.XR.Interaction.Toolkit.Inputs.Readers;
 using UnityEngine.XR.Interaction.Toolkit;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
 using UnityEngine.XR.Interaction.Toolkit.Interactors;
@@ -48,8 +49,6 @@ public static class HarvestBagPlayValidation
             var manager = bag.interactionManager;
             void Take() => manager.SelectEnter((IXRSelectInteractor)hand, bag);
             void PutDown() => manager.SelectExit((IXRSelectInteractor)hand, bag);
-            void Unpack() => ((IXRActivateInteractable)bag).OnActivated(new ActivateEventArgs {
-                interactorObject = hand, interactableObject = bag });
             void Step()
             {
                 Physics.SyncTransforms();
@@ -121,7 +120,35 @@ public static class HarvestBagPlayValidation
             Count(4); Take();
             bag.transform.position = pot.transform.position + new Vector3(.45f,.4f,0);
             Physics.SyncTransforms();
-            Tap(swap); Unpack(); Count(3);
+            PutDown();
+            var ray = (XRRayInteractor)freeHand;
+            void SetTrigger(XRRayInteractor controller, bool down, bool pressed)
+            {
+                var input = controller.activateInput;
+                input.inputSourceMode = XRInputButtonReader.InputSourceMode.ManualValue;
+                input.manualPerformed = down;
+                input.manualFramePerformed = pressed ? Time.frameCount : -1;
+            }
+            manager.HoverEnter((IXRHoverInteractor)ray, swap);
+            void Point(bool down, bool pressed)
+            {
+                SetTrigger(ray, down, pressed);
+                bag.ProcessInteractable(XRInteractionUpdateOrder.UpdatePhase.Dynamic);
+            }
+            Point(false, false); Count(4);
+            Point(true, true); Count(3);
+            Point(true, false); Count(3);
+            manager.HoverExit((IXRHoverInteractor)ray, swap);
+            Take();
+            void Unpack()
+            {
+                foreach (bool down in new[] { false, true })
+                {
+                    SetTrigger(hand, down, down);
+                    hand.PreprocessInteractor(XRInteractionUpdateOrder.UpdatePhase.Dynamic);
+                    hand.ProcessInteractor(XRInteractionUpdateOrder.UpdatePhase.Dynamic);
+                }
+            }
             Require(!swap.transform.Find("Tomato").gameObject.activeSelf,"Selected tomato was not unpacked");
             for(int i=0;i<3;i++) Unpack();
             Require(first.gameObject.activeSelf && Vector3.Distance(first.transform.position,bag.transform.position)<.5f,

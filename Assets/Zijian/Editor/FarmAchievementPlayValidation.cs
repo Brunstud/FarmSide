@@ -43,7 +43,7 @@ public static class FarmAchievementPlayValidation
             var animals = farm.transform.root.GetComponentsInChildren<FarmAnimalCare>();
             var cow = animals.Single(a => a.name == "Cow");
             var secondCow = animals.Single(a => a.name == "Cow 2");
-            var sheep = animals.Where(a => a.name == "Sheep").ToArray();
+            var sheep = animals.Where(a => a.name == "Sheep_Clover" || a.name == "Sheep_Mallow").ToArray();
             Require(sheep.Length == 2, "Both sheep have interactions");
             var display = farm.transform.Find("Farm trophy display");
             var farmer = display.Find("Farmer Master").gameObject;
