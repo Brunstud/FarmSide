@@ -151,7 +151,9 @@ L_d1_tea_bring|[shy, happy] Is that for me?
 L_d1_tea_taste|[genuinely moved, soft] …Oh! This is lovely.
 L_d1_tea_honey|[tender, smiling] Honey would make it perfect — but this is perfect too.
 L_d1_tea_somewhere|[warm, a little mysterious] There's somewhere I'd like to show you.
+L_d1_change|[gentle, a little shy, casual] Just a moment. I'd like to get changed before we go.
 L_d1_graves_friends|[quiet, a little evasive] …Friends. Good friends.
+L_d1_graves_flowers|[soft, fond remembrance, steady and unforced; a small breath, no overt sobbing] She loved these little blue flowers. I still bring her fresh ones.
 L_d1_graves_sora|[warm, quietly grieving] She stayed till the very end. She was the kindest person I ever knew.
 L_d1_graves_family|[steady, quietly proud] My family farmed here for ages. Now it's just me.
 L_d1_graves_alone|[soft, wistful] I like coming here. I feel less alone.

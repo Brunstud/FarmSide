@@ -6053,7 +6053,7 @@ AudioSource:
   serializedVersion: 4
   OutputAudioMixerGroup: {fileID: 0}
   m_audioClip: {fileID: 0}
-  m_Resource: {fileID: 0}
+  m_Resource: {fileID: 8300000, guid: 8d1f457e916bde849959681db8ae6802, type: 3}
   m_PlayOnAwake: 1
   m_Volume: 0.25
   m_Pitch: 1
@@ -6176,6 +6176,13 @@ MonoBehaviour:
   dayFrom: 6
   menuClip: {fileID: 8300000, guid: 0fb7a768ce244a64bb48372d1ac85781, type: 3}
   menuVolume: 0.25
+  outdoorClip: {fileID: 8300000, guid: 6582264f121a84748b3fd93bddfe9241, type: 3}
+  outdoorVolume: 0.25
+  outdoorUsesAlt: 0
+  houseZoneId: farmhouse
+  extraIndoorZoneIds: bedroom|study|basement
+  ambientSettleSeconds: 0.8
+  ambientCrossfadeSeconds: 2.5
   farmWorkAlt: {fileID: 8300000, guid: 26457cd72feb4f948adf0015f4d3fc01, type: 3}
   gramophoneClip: {fileID: 8300000, guid: de83216d13fd14a46bf778d3899faacc, type: 3}
   cues:
@@ -6187,42 +6194,46 @@ MonoBehaviour:
     endSignal: stargaze:end
     priority: 10
     layer: 1
+    startDelay: 0
     fadeIn: -1
     fadeOut: -1
     restoreDefaultOnEnd: 1
     holdSeconds: 0
   - name: fireside
-    clip: {fileID: 0}
+    clip: {fileID: 8300000, guid: 79aacd722a8788e44b67f49945668754, type: 3}
     volume: 0.25
     loop: 1
     startSignal: fireside:start
     endSignal: fireside:end
     priority: 10
     layer: 1
+    startDelay: 0
     fadeIn: -1
     fadeOut: -1
     restoreDefaultOnEnd: 1
     holdSeconds: 0
   - name: tea_danger
-    clip: {fileID: 0}
+    clip: {fileID: 8300000, guid: 961635c0eb093bf46aaa8d4c9dbcbebb, type: 3}
     volume: 0.25
     loop: 1
     startSignal: tea:offer
     endSignal: tea:accepted|tea:expired|chase:start
     priority: 30
     layer: 1
+    startDelay: 0
     fadeIn: -1
     fadeOut: -1
     restoreDefaultOnEnd: 1
     holdSeconds: 0
   - name: chase
-    clip: {fileID: 0}
+    clip: {fileID: 8300000, guid: 497e2a4f979f9b141b97597ee91877bd, type: 3}
     volume: 0.25
     loop: 1
     startSignal: chase:start
     endSignal: chase:end
     priority: 40
     layer: 1
+    startDelay: 0
     fadeIn: -1
     fadeOut: -1
     restoreDefaultOnEnd: 1
@@ -6235,18 +6246,20 @@ MonoBehaviour:
     endSignal: story:finale_enter
     priority: 50
     layer: 1
+    startDelay: 0
     fadeIn: -1
     fadeOut: -1
     restoreDefaultOnEnd: 1
     holdSeconds: 0
   - name: finale
-    clip: {fileID: 0}
+    clip: {fileID: 8300000, guid: dd999650cf58c0745b74d5e219454cae, type: 3}
     volume: 0.25
     loop: 1
-    startSignal: story:finale_enter
-    endSignal: story:finale_escaped|story:finale_returned|finale:give_up
+    startSignal: finale:deep
+    endSignal: story:finale_escaped|story:finale_returned
     priority: 60
     layer: 1
+    startDelay: 0
     fadeIn: -1
     fadeOut: -1
     restoreDefaultOnEnd: 1
@@ -6259,6 +6272,7 @@ MonoBehaviour:
     endSignal: farm_work:end|task_done:d1_field
     priority: 10
     layer: 0
+    startDelay: 0
     fadeIn: -1
     fadeOut: -1
     restoreDefaultOnEnd: 1
@@ -6271,18 +6285,20 @@ MonoBehaviour:
     endSignal: task_done:d1_graves
     priority: 10
     layer: 1
+    startDelay: 0
     fadeIn: -1
     fadeOut: -1
     restoreDefaultOnEnd: 1
     holdSeconds: 0
   - name: lunch
-    clip: {fileID: 0}
+    clip: {fileID: 8300000, guid: dad55adff060da2468f0c13277959208, type: 3}
     volume: 0.25
     loop: 1
     startSignal: lunch:seated
     endSignal: task_done:d2_lunch
     priority: 10
     layer: 1
+    startDelay: 0
     fadeIn: -1
     fadeOut: -1
     restoreDefaultOnEnd: 1
@@ -6295,6 +6311,7 @@ MonoBehaviour:
     endSignal: task_done:d2_investigate|sfx:front_door
     priority: 10
     layer: 1
+    startDelay: 0
     fadeIn: -1
     fadeOut: -1
     restoreDefaultOnEnd: 1
@@ -6307,6 +6324,7 @@ MonoBehaviour:
     endSignal: study_gramophone:stop
     priority: 20
     layer: 1
+    startDelay: 0
     fadeIn: -1
     fadeOut: -1
     restoreDefaultOnEnd: 1
@@ -6319,6 +6337,7 @@ MonoBehaviour:
     endSignal: ending_b:blackout
     priority: 20
     layer: 1
+    startDelay: 0
     fadeIn: -1
     fadeOut: -1
     restoreDefaultOnEnd: 0
@@ -6331,18 +6350,72 @@ MonoBehaviour:
     endSignal: player_out_of_bed|task_done:intro_wake|task_done:react_good_morning
     priority: 20
     layer: 0
+    startDelay: 0
     fadeIn: 1
     fadeOut: 3
     restoreDefaultOnEnd: 1
     holdSeconds: 40
   - name: ending_a
-    clip: {fileID: 8300000, guid: 654c867c7a641834b9991f5873fa985f, type: 3}
+    clip: {fileID: 8300000, guid: 6c790c7af1874bc4ca9260edd270765c, type: 3}
     volume: 0.25
     loop: 1
     startSignal: ending_a:start
     endSignal: ending_a:end
     priority: 70
     layer: 1
+    startDelay: 0
+    fadeIn: -1
+    fadeOut: -1
+    restoreDefaultOnEnd: 1
+    holdSeconds: 0
+  - name: chase1
+    clip: {fileID: 8300000, guid: 497e2a4f979f9b141b97597ee91877bd, type: 3}
+    volume: 0.25
+    loop: 1
+    startSignal: alarm:loop_on
+    endSignal: alarm:loop_off
+    priority: 45
+    layer: 1
+    startDelay: 1.2
+    fadeIn: 1.5
+    fadeOut: 2
+    restoreDefaultOnEnd: 1
+    holdSeconds: 0
+  - name: basement_explore
+    clip: {fileID: 8300000, guid: edd4fb7eb9c268d46a489032c5381096, type: 3}
+    volume: 0.25
+    loop: 1
+    startSignal: story:finale_enter
+    endSignal: finale:deep|story:finale_escaped|story:finale_returned|finale:give_up
+    priority: 55
+    layer: 1
+    startDelay: 0
+    fadeIn: -1
+    fadeOut: -1
+    restoreDefaultOnEnd: 1
+    holdSeconds: 0
+  - name: tea_evening
+    clip: {fileID: 8300000, guid: 0047574fd7c95a04fa9aaa0a90c8676a, type: 3}
+    volume: 0.25
+    loop: 1
+    startSignal: tea_evening:start
+    endSignal: task_done:d1_tea
+    priority: 10
+    layer: 1
+    startDelay: 0
+    fadeIn: -1
+    fadeOut: -1
+    restoreDefaultOnEnd: 1
+    holdSeconds: 0
+  - name: sheep_care
+    clip: {fileID: 8300000, guid: 8b511b747a309554cb81060958555f74, type: 3}
+    volume: 0.25
+    loop: 1
+    startSignal: sheep_care:start
+    endSignal: task_done:d2_sheep
+    priority: 10
+    layer: 1
+    startDelay: 0
     fadeIn: -1
     fadeOut: -1
     restoreDefaultOnEnd: 1
@@ -6350,7 +6423,10 @@ MonoBehaviour:
   resetSignals: 
   crossfadeSeconds: 1.5
   musicVolumeMultiplier: 1
-  duckDb: 2
+  duckDb: 5
+  duckAttackSeconds: 0.18
+  duckReleaseSeconds: 0.5
+  duckHoldSeconds: 0.4
   duckFadeSeconds: 0.35
 --- !u!1 &1966501951
 GameObject:
