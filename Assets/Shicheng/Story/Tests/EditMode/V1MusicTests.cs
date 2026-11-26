@@ -25,7 +25,6 @@ namespace FarmSide.Story.Tests
             foreach (var slot in BgmSlots.Cues)
             {
                 var m = BgmSlots.Resolve(files, slot.Keyword);
-                if (slot.Cue == "ending_a") { Assert.AreEqual(2, m.Candidates.Count, "two versions of the song: ambiguous unless one is already bound"); continue; }
                 Assert.AreEqual(BgmSlots.MatchKind.Single, m.Kind, $"{slot.Cue} '{slot.Keyword}': {string.Join(" | ", m.Candidates)}");
             }
             foreach (string keyword in new[] { BgmSlots.DefaultDay, BgmSlots.Night, BgmSlots.Menu, BgmSlots.FarmWorkAlt, BgmSlots.Gramophone, BgmSlots.EndingB })

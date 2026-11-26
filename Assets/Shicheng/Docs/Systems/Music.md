@@ -22,7 +22,7 @@
 | Chase 1 / 茶追逐 | Chase Pulse | cue `chase1`（警报后 1.2 s 淡入）/ cue `chase`（茶追逐，无警报） |
 | 初入地下室 | Double Back VHS ver | cue `basement_explore`（`story:finale_enter` → `finale:deep`） |
 | Finale 地下逃亡 | Nightmare Assembly Line | cue `finale`（`finale:deep` → 结局） |
-| Ending A | 米塔の小曲 | cue `ending_a`（有两个版本，沿用 Main 已绑的【Lighting Moment】） |
+| Ending A | 米塔の小曲 | cue `ending_a`（用无后缀版 `米塔の小曲.mp3`；Main 里原先绑的是【Lighting Moment】，需跑 Overwrite Conflicts 换掉） |
 | Ending B | 夢灯籠-RADWIMPS | `CreditsConfig.endingBSong` |
 | 书房唱片机 | Jessica EP -「Catch You Now」 | `gramophoneClip`（只是引用，实际在云帆的 Gramophone AudioSource 上，见 §5） |
 

@@ -28,7 +28,7 @@ namespace FarmSide.Story
             new CueSlot { Cue = "stargaze",         Keyword = "First Step",            VolumeScale = 1f,   FadeIn = -1f, FadeOut = -1f },   // B06
             new CueSlot { Cue = "investigation",    Keyword = "Sleep.mp3",             VolumeScale = 0.6f, FadeIn = -1f, FadeOut = -1f },   // B09 quiet (the first secret sneak into the study)
             new CueSlot { Cue = "wake_box",         Keyword = "Hoshi Ga Matataku",     VolumeScale = 1f,   FadeIn = 1f,  FadeOut = 3f },    // music box on every wake-up
-            new CueSlot { Cue = "ending_a",         Keyword = "米塔の小曲",             VolumeScale = 1f,   FadeIn = -1f, FadeOut = -1f, Fallback = "Lighting Moment" },
+            new CueSlot { Cue = "ending_a",         Keyword = "米塔の小曲.mp3",         VolumeScale = 1f,   FadeIn = -1f, FadeOut = -1f },   // the plain version (not 【Lighting Moment】)
             new CueSlot { Cue = "tea_evening",      Keyword = "Gogo no Nemuri",        VolumeScale = 1f,   FadeIn = -1f, FadeOut = -1f },   // V1.0 Day 1 evening tea
             new CueSlot { Cue = "sheep_care",       Keyword = "Cattails",              VolumeScale = 1f,   FadeIn = -1f, FadeOut = -1f },   // V1.0 Day 2 tending the sheep
             new CueSlot { Cue = "lunch",            Keyword = "Grand Caf",             VolumeScale = 1f,   FadeIn = -1f, FadeOut = -1f },   // B07 Le Grand Café de Lumière
