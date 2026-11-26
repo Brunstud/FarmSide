@@ -173,8 +173,8 @@ R1（#006）：路线 屋内 → `sheep_fence` → `farm_junction` → `farm_fie
   - *"But tonight feels different."* / *"I'm glad you're here… Sunshine."*（第一次叫 Sunshine）→ 心声 "Sunshine… that's me?"
 - affection +10。
 
-### D1-08 看星星（21:00）⭐ 剧情大高峰 📍`house_back` `stargazing_kuri` `stargazing_player`
-1. 🆕领路，从屋后 `house_back` 绕到 `stargazing_kuri`。
+### D1-08 看星星（21:00）⭐ 剧情大高峰 📍`house_rear_right` `house_rear_left` `stargazing_kuri` `stargazing_player`
+1. 🆕领路，从屋后经 `house_rear_right`、`house_rear_left`（途经，不停）绕到 `stargazing_kuri`。（P3：`house_back` 已无引用，从清单移除）
 2. 她躺下（🆕躺姿），拍拍身边的草地："Lie down with me?"
 3. 玩家站在 `stargazing_player` 附近，抬头超过 45° 并保持 3 秒 → 🆕 **BGM 切换** `bgm:stargazing`。
 4. **对话**（S5：按 First Step 的播放时间 `song.time` 走）：星星的名字 → 星光来自过去 → 今晚抵达这里（1:19 前说完）→ **1:19–1:33 只有音乐** → *"I'm glad we saw it together, Sunshine."*。童谣旋律不再在这里出现（首次出现处待作者定）。
@@ -425,13 +425,13 @@ Control 满 100，她醒着便结束普通活动，去灶台制茶、持杯找�
 
 **B1 补丁审计（2026-11-21）**：逐个核对了 `StoryPointsSetup.Points`、StoryPoints.md 和 Shicheng_NPC 场景里 `StoryPoints` 根节点下的所有点位。保留标准：当前代码 / 脚本 / 配置在用，或本总脉络 v0.3 有明确节拍会用到；删除标准：没有使用方、总脉络里也没有对应节拍。26 个正式点位全部保留（下表）；旧 ID 见「已废弃 ID」，执行 Setup Story Points 时会从场景里直接删除。下面两张表与 StoryPoints.md 里的同名表逐字一致（有测试检查）。
 
-### 正式点位（30 个）
+### 正式点位（29 个）
 
 <!-- POINTS:BEGIN -->
 | ID | 分组 | 使用者 | 用在哪（总脉络节拍） | 谁在用（代码 / 脚本 / 配置 / 表） | 结论 |
 |---|---|---|---|---|---|
 | `WakeSpawn` | PlayerSpawns | 玩家 | 每天早上醒来（D1-01、每日早安）、死亡重生、Farm Life 开局（合并了原来的 Day1_PlayerSpawn、Day2_WakeSpawn、FarmLife_PlayerSpawn） | 代码：MenuFarmSpawn.WakeSpawnId、MenuSceneFlow（Day 1 / Farm Life 出生）、MenuConfig.day1SpawnPath | 保留 |
-| `Chase1_Checkpoint` | PlayerSpawns | 玩家 | 追逐战 1 被抓后重生（第 5 节） | 暂无（追逐战是 P3） | 保留 |
+| `Chase1_Checkpoint` | PlayerSpawns | 玩家 | 追逐战 1 被抓后重生（第 5 节） | 代码：DeathCoordinator、MainLineCoordinator、NpcDirector、SleepController；脚本：d3_main.story | 保留 |
 | `ending_return_spawn` | PlayerSpawns | 玩家 | 结局 B 回到地下室（第 7 节） | 代码：FinaleConfig、FinaleController | 保留 |
 | `bedroom_door` | NPCNavigation | 栗子 | D1-01 开场她从门外进来；每日早安从这里走进来 | 脚本：day1.story intro_wake（warp）、day2.story d2_wake（warp）、reactions.story react_good_morning（goto） | 保留 |
 | `bed_side` | NPCNavigation | 栗子 | D1-01 早安、D1-09 晚安、D1-02 开灯换衣、死后早晨她已经在床边（R2-P1：Day 2 起的早安改为 `seek player`，不再固定走到这里） | 脚本：day1.story（intro_wake、d1_goodnight）、reactions.story（react_good_morning 死后分支 warp）；代码：MenuFarmSpawn.BedSideId | 保留 |
@@ -445,20 +445,19 @@ Control 满 100，她醒着便结束普通活动，去灶台制茶、持杯找�
 | `kitchen_stove` | NPCNavigation | 栗子 | D1-06 泡茶、D3-04 危险茶；日常 cook | 脚本：day1.story d1_tea；配置：NpcStatsConfig.cookPoint；表：schedule.csv（cook） | 保留 |
 | `kitchen_counter` | NPCNavigation | 栗子 | D2-03 收获后领去厨房、D2-04 做饭教学 | 脚本：day2.story d2_harvest（lead）、d2_lunch | 保留 |
 | `dining_table` | NPCNavigation | 栗子 | D1-06 泡茶（坐）、D2-04 吃饭；日常 eat | 脚本：day1.story d1_tea；配置：NpcStatsConfig.eatPoint；表：schedule.csv（eat） | 保留 |
-| `house_back` | NPCNavigation | 栗子 | D1-08 去看星星路上绕屋后的路线点 | 脚本：day1.story d1_stars | 保留 |
 | `stargazing_kuri` | NPCNavigation | 栗子 | D1-08 看星星时她躺的位置；日常 stargaze | 脚本：day1.story d1_stars；表：schedule.csv（stargaze） | 保留 |
 | `stargaze_return` | NPCNavigation | 栗子 | R2-P1：D1-09 观星后返回农舍的中转点（途经点，经过不停；避免沿屋角贴墙走） | 脚本：day1.story d1_goodnight（lead via） | 保留 |
 | `cemetery` | NPCNavigation | 栗子 | D1-07 扫墓、D2-06 离场的目的地；日常 tend_graves | 脚本：day1.story d1_graves；表：schedule.csv（tend_graves） | 保留 |
 | `study_room` | NPCNavigation | 栗子 | **她的夜间住处**（睡觉、阅读）；R1：D2 下午自由时间她在这里坐着休息；D2-08 回场的终点 | 脚本：day1.story d1_goodnight、day2.story d2_afternoon、reactions.story study_walk_out；配置：NpcStatsConfig.sleepPoint；表：routes.csv（night_return）、schedule.csv（read、sleep） | 保留 |
-| `knife_rack` | NPCNavigation | 栗子 | 危险茶超时取刀、正式警报取刀（工程 D3-05/06） | 暂无（P2 / P3） | 保留 |
+| `knife_rack` | NPCNavigation | 栗子 | 危险茶超时取刀、正式警报首次取刀（工程 D3-05/06） | 脚本：d3_tea.story、d3_main.story | 保留 |
 | `task_board_kuri` | NPCNavigation | 栗子 | R2-P1：D1-03 清扫后她提到任务列表（已摆放才走过去，没摆放就原地说）；自由模式介绍任务板时她站的位置（工程 D3-11） | 脚本：day1.story d1_chores（goto optional） | 保留 |
-| `basement_entrance` | NPCNavigation | 栗子 | 地下室入口；室内巡航与终局门外演出的候选点，待核可达性 | 暂无（P3） | 保留 |
-| `maze_entrance` | NPCNavigation | 栗子 | 正门外的迷宫入口；正门落点候选，迷宫内部不巡航 | 暂无（P3） | 保留 |
-| `maze_return_gate` | NPCNavigation | 栗子 | 迷宫返回门；出口巡航与守候位置由负责人核对 | 暂无（P3） | 保留 |
+| `basement_entrance` | NPCNavigation | 栗子 | 地下室入口；室内巡航与终局门外演出的候选点，待核可达性 | 代码：ChaseLogic（巡航候选）；脚本：d3_main.story | 保留 |
+| `maze_entrance` | NPCNavigation | 栗子 | 正门外的迷宫入口；正门落点候选，迷宫内部不巡航 | 暂无（当前代码 / 脚本均未引用；追逐用 `guard_maze_exit` 与 Estate 区域） | 保留 |
+| `maze_return_gate` | NPCNavigation | 栗子 | 迷宫返回门；出口巡航与守候位置由负责人核对 | 代码：ChaseLogic（巡航候选） | 保留 |
 | `grave_memory` | StoryAnchors | 双方 | D1-07 扫墓时她面向的墓碑（cemetery 的朝向也对着它） | 暂无（墓碑做好后接入） | 保留 |
 | `grave_sora_focus` | StoryAnchors | 栗子 | O2：D1-07 扫墓时她说 Sora 的话前，视线（NPCGaze）转向的 Sora 主墓；没摆放 / 没确认就不转头、直接说 | 脚本：day1.story d1_graves（`look obj:grave_sora_focus`） | 保留 |
 | `stargazing_player` | StoryAnchors | 玩家 | D1-08 看星星时玩家的站位提示 | 暂无（抬头检测不依赖它，只作摆放提示） | 保留 |
-| `task_board` | StoryAnchors | 道具 | 自由模式任务板放置位置与朝向（工程 D3-11） | 暂无（P2） | 保留 |
+| `task_board` | StoryAnchors | 道具 | 自由模式任务板放置位置与朝向（工程 D3-11） | 代码：TaskBoardSetup、TaskBoardView | 保留 |
 | `ending_b_kuri_wait` | EndingAnchors | 栗子 | 终局入口的哭戏、结局 B 重逢（第 6、7 节） | 代码：MenuSceneFlow.Endings | 保留 |
 <!-- POINTS:END -->
 

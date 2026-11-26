@@ -47,7 +47,7 @@
 | 路径 | 用途 | 状态 |
 |---|---|---|
 | [Handoff/Handoff_README.md](Handoff/Handoff_README.md) | 队友交接总览与信号总表（F2b） | 现行 |
-| [Handoff/Handoff_Yunfan.md](Handoff/Handoff_Yunfan.md) | 给 Yunfan 的 R2 清单（书房三册书、挂钟、暗门、留声机、敲门、午餐座位） | 现行（R2） |
+| [Handoff/Handoff_Yunfan.md](Handoff/Handoff_Yunfan.md) | 给 Yunfan 的 R3 清单（草稿，待扩充，未发出）；R2 清单已归档到 `_Archive/Handoff_R2/` | 草稿（R3） |
 | [Handoff/Handoff_Zijian.md](Handoff/Handoff_Zijian.md) | 给 Zijian 的 R2 清单（木头 / 石头信号、羊命名） | 现行（R2） |
 | [Handoff/Handoff_Return_Template.md](Handoff/Handoff_Return_Template.md) | 队友回传模板 | 现行 |
 | [_Archive/Handoff_R1/](_Archive/Handoff_R1/) | R1 对接清单与队友回传（已完成） | 归档 |

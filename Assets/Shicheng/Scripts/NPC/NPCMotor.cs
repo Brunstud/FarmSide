@@ -477,6 +477,10 @@ public class NPCMotor : MonoBehaviour
     {
         if (!IsReady || !Agent.isActiveAndEnabled) return false;
         if (!NavMesh.SamplePosition(worldPos, out var hit, 2.5f, NavMesh.AllAreas)) return false;
+        // P3: the same goal issued again must not cancel a running door_in detour; a different goal forgets the door approach.
+        bool sameGoal = hasRequestedGoal && HorizontalDistance(requestedGoal, worldPos) < 0.3f;
+        if (sameGoal && doorGate.ApproachActive) { Agent.stoppingDistance = stopDistance; return true; }
+        if (!sameGoal) doorGate.ResetApproach();
         if (resumedFromPerformance)
         {
             var path = new NavMeshPath();
@@ -681,11 +685,31 @@ public class NPCMotor : MonoBehaviour
     /// <summary>M1-lite #009: standing at the point within tuning.positionTolerance and facing within tuning.angleTolerance.</summary>
     public bool AtFinalPoint => FinalFacingSettled && (FinalPositionError <= tuning.positionTolerance || ArrivalLatched);
 
+    /// <summary>P3: she is walking to the door waypoint (door_in) before her real goal.</summary>
+    public bool DoorApproachActive => doorGate.ApproachActive;
+
+    // P3: route the way out through the waypoint of the door (door_in), or re-plan once when she is stuck at the door's side.
+    void UpdateDoorApproach()
+    {
+        var action = doorGate.UpdateApproach(Agent, transform.position, AnimMoving && !IsBlockedByPlayer && !doorGate.Holding,
+                                             tuning, Time.time, out var target);
+        if (action == NpcDoorGate.ApproachAction.None) return;
+        if (!NavMesh.SamplePosition(target, out var hit, 1.5f, Agent.areaMask) || !Agent.SetDestination(hit.position))
+        {
+            Debug.LogWarning($"[NpcDoorGate] door waypoint {target:F1} is not on the NavMesh; old behaviour kept.");
+            if (action == NpcDoorGate.ApproachAction.Detour) doorGate.CancelApproach();
+            return;
+        }
+        if (arrivalArmed || viaGoal) goalSettleUntil = Time.time + GoalSettleSeconds;   // the destination jump is not a moving goal
+    }
+
     bool UpdateDoorGate()
     {
         if (!hasRequestedGoal) { doorGate.Reset(); return false; }
         if (Agent.pathPending) return doorGate.Holding;   // re-planning: keep waiting
         if (!Agent.hasPath) { doorGate.Reset(); return false; }
+        UpdateDoorApproach();
+        if (Agent.pathPending) return doorGate.Holding;
         bool standing = !AnimMoving && CurrentSpeed < FinalTurn.StandingSpeed;
         float gait = CurrentGait == Gait.Run ? runAgentSpeed * runSpeed : CurrentGait == Gait.Jog ? jogAgentSpeed * jogSpeed : 0f;
         float doorSpeed = Mathf.Max(Mathf.Max(CurrentSpeed, walkClipSpeed), gait);
@@ -905,10 +929,11 @@ public class NPCMotor : MonoBehaviour
         float remaining = RemainingToStop();
         // A via point (waypoint) is passed, not stopped at: treat it like a moving goal (no early brake).
         // A static behaviour point is never a moving goal (its destination may jitter); follow / seek keep the speed test.
-        bool staticPoint = arrivalArmed && !viaGoal;
+        bool detour = doorGate.ApproachActive;   // P3: walking to door_in first: treated like a via point (no braking, no arrival)
+        bool staticPoint = arrivalArmed && !viaGoal && !detour;
         // B06: the chase target is always a moving goal (no early brake -> no Walk Stop before the stab)
-        bool goalMoving = !staticPoint && (GoalSpeed > movingGoalSpeed || viaGoal || chaseTarget);
-        bool latchGoal = arrivalArmed && !viaGoal && brakedOnce;   // moving goals / via points / chase keep the plain rule
+        bool goalMoving = !staticPoint && (GoalSpeed > movingGoalSpeed || viaGoal || detour || chaseTarget);
+        bool latchGoal = arrivalArmed && !viaGoal && !detour && brakedOnce;   // moving goals / via points / chase keep the plain rule
         bool walkNext;
         if (latchGoal && !AnimMoving)
         {
@@ -941,7 +966,7 @@ public class NPCMotor : MonoBehaviour
             if (!walkNext)
             {
                 AnimMoving = false;
-                if (arrivalArmed && !viaGoal)
+                if (arrivalArmed && !viaGoal && !detour)
                 {
                     brakedOnce = true;
                     arrivalSettledLogged = false;
@@ -1060,7 +1085,7 @@ public class NPCMotor : MonoBehaviour
     /// </summary>
     bool TryArrivalTurn(float dt)
     {
-        if (!arrivalArmed || finalTurn.Done || !hasRequestedGoal || turningInPlace || IsBlockedByPlayer) return false;
+        if (!arrivalArmed || finalTurn.Done || !hasRequestedGoal || turningInPlace || IsBlockedByPlayer || doorGate.ApproachActive) return false;
         // The stop clip starts at brakeDistance, and she never walks again inside brakeDistance + restartMargin: that whole band counts.
         float radius = Mathf.Max(tuning.brakeRadius, brakeDistance + restartMargin + 0.3f);
         float left = Agent.hasPath ? RemainingToStop() : FinalPositionError;

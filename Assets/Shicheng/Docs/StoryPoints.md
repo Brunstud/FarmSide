@@ -36,7 +36,6 @@
 | `kitchen_stove` | 已序列化，configured=1 | D1 泡茶、危险茶；日常 cook；`NpcStatsConfig.cookPoint` | 对着 `Kitchen/Stove`，留出玩家操作的空间 |
 | `kitchen_counter` | 已序列化，configured=1 | D2 做饭教学 | 切菜板旁边，**和 `kitchen_stove` 分开** |
 | `dining_table` | 已序列化，configured=1 | D1 泡茶（坐）、D2 吃饭（坐）；日常 eat；`NpcStatsConfig.eatPoint` | 她的椅子位置，蓝轴是坐下时的朝向；餐具交给交互系统处理 |
-| `house_back` | 已序列化，configured=1 | D1 去看星星时绕屋后的路线点 | 屋后可以走的空地 |
 | `stargazing_kuri` | 已序列化，configured=1 | D1 看星星（躺）；日常 stargaze | 草地上的平地，**蓝轴是她躺下后头部的朝向**；留出 2 m 让玩家站在旁边 |
 | `stargaze_return` | 已序列化，configured=1 | D1-09 观星后回农舍的**途经点**（经过不停）：路线 `stargazing_kuri` → `stargaze_return` → `farmhouse_door` → `bed_side` | 观星地点和农舍入口之间、**离开屋角和墙至少 1.5 m** 的开阔地面，NavMesh 上；朝向不重要（途经点不转身）。没摆放时 Validate 只给警告 |
 | `cemetery` | 已序列化，configured=1 | 扫墓、D2 离场的目的地；日常 tend_graves | 墓地中间可以走的空地 |
@@ -67,10 +66,26 @@
 | Point ID | 用途 | 摆放约定 |
 | --- | --- | --- |
 | `PlayerAnchor_Stargaze` | D1-08：靠近后淡黑，玩家的头落在这里，仰望星空（`stargaze:end` 释放）| `stargazing_kuri` 旁约 1 m 的草地上，高度 = 躺着的头高（地面上约 0.3 m）|
-| `PlayerAnchor_Lunch` | D2-04：玩家坐在她对面（午餐结束释放）| 餐桌她对面的座位，高度 = 坐姿眼高（约 1.15 m）；座位等 Yunfan，没有就先放占位点 |
-| `PlayerAnchor_Fireside` | D2-05：玩家坐在她身边（谈话结束释放；点灯 / 开收音机之后才吸附）| 壁炉旁沙发她的身边，坐姿眼高；座位等 Yunfan，没有就先放占位点 |
+| `PlayerAnchor_Lunch` | D2-04：玩家坐在她对面（午餐结束释放）| 餐桌她对面的座位（Yunfan R2：`Kitchen/Chair_Player`，座位中心 (4.75, 0, -3.15)，朝南），高度 = 坐姿眼高（约 1.15 m）；**R2 餐桌往北挪了 0.3 m，需按新坐标重摆** |
+| `PlayerAnchor_Fireside` | D2-05：玩家坐在她身边（谈话结束释放；点灯 / 开收音机之后才吸附）| 壁炉旁沙发她的身边（Yunfan R2：`LivingRoom/Furniture/Sofa_Fireplace`，座位中心约 (-3.95, 0.42, -2.95)，yaw 270），坐姿眼高 |
 
 规则：玩家离点位超过 5 m 不吸附；锁移动 / 传送（转向不锁）；看门狗 = 这一幕预计长度 + 60 s（观星 125、午餐 120、壁炉 240）；追逐 / 抓到 / Finale 立刻放人，睡眠 / 醒来 / 死亡 / 场景卸载只解锁。
+
+## Yunfan R2 回传坐标（座位 / 沙发 / 挂钟 / 暗门，2026-11-25，只记录，点位未改）
+
+来源：`_Archive/Handoff_R2/Return_R2_Yunfan.md` 第 4 节；世界坐标（x, y, z），y 为地面时写 0。**餐桌和四把椅子整体往北挪了 0.3 m**：`dining_table`、`PlayerAnchor_Lunch`、`Seat_Lunch_Kuri` 要在 Shicheng_NPC 里按新坐标重摆（手动）。
+
+| 位置 | 坐标 / 朝向 | 备注 |
+|---|---|---|
+| 栗子的椅子 `Kitchen/Chair_Kuri` 座位中心 | (4.75, 0, -4.25)，朝北（朝餐桌） | 往后拉是往南；`SeatPoint.furnitureName` 默认 `Chair_Kuri` |
+| 玩家的椅子 `Kitchen/Chair_Player` 座位中心 | (4.75, 0, -3.15)，朝南（朝餐桌） | `SeatPoint.playerChairName` 默认 `Chair_Player` |
+| 栗子椅背后的空地 | (4.75, 0, -4.85) | 在 NavMesh 上；南墙内侧 z = -5.8（椅背到南墙 1.35 m） |
+| 沙发 `LivingRoom/Furniture/Sofa_Fireplace` 座位中心 | (-3.95, 0.42, -2.95)，yaw 270（面朝壁炉 -X） | 旧名 `Sofa`；占地 x -4.4..-3.5、z -4.0..-1.9 |
+| 沙发前可走区域 | 中心 (-5.2, 0, -2.95) | 茶几 `CoffeeTable` 已不参与烘焙，路径可能穿过茶几（Yunfan 已自行处理，见回传） |
+| 书房暗门两侧 | 厨房 (6.65, 0, -0.7) / 门洞 (6.65, 0, 0) / 书房 (6.65, 0, 0.8) | 没有放点位，只给坐标；暗门没有感应器，她不能开 |
+| 挂钟 `LivingRoom/WallClock` | (-3.3, 0, -0.3)，钟面朝南，中心高 1.88 m | 旧名 `GrandfatherClock`；指针读 `GameClock`，不是真实时间 |
+| 地窖活板门 `Cellar/CellarHatch` | 路径已改（旧 `Cellar/StairCover/CellarHatch`） | R2 挂了 `NPCDoorSensor`（`hingeAxis` (0,0,-1)，`openAngle` 88），方向未实测；`TeammateBridge` 见到感应器就不再自己驱动合页 |
+| 床 `Bedroom/Bed_Player/PillowSleep` | 旧 `Bedroom/BedInteraction/PillowSleep` | `BedSide` 在 (-5.83, 0, 4.75)，朝西 |
 
 ## EndingAnchors
 
@@ -121,7 +136,7 @@
 
 逐个核对了 `StoryPointsSetup.Points`、本页和场景里 `StoryPoints` 根节点下的所有点位。保留标准：当前代码 / 脚本 / 配置在用，或总脉络 v0.3 有明确节拍会用到；删除标准：没有使用方、总脉络里也没有对应节拍。结果：26 个正式点位全部保留（R1 又新增 `sheep_fence`、`farm_junction`，R2-P1 新增 `stargaze_return`，共 29 个），每个点位的用途见上面各分组表（摆放约定）和下面的审计表；旧 ID 全部废弃。**下面两张表与 StoryMasterOutline.md 第 13 节逐字一致**（`StoryPointsSetupTests` 会检查）。
 
-### 正式点位（30 个）
+### 正式点位（29 个）
 
 <!-- POINTS:BEGIN -->
 | ID | 分组 | 使用者 | 用在哪（总脉络节拍） | 谁在用（代码 / 脚本 / 配置 / 表） | 结论 |
@@ -141,7 +156,6 @@
 | `kitchen_stove` | NPCNavigation | 栗子 | D1-06 泡茶、D3-04 危险茶；日常 cook | 脚本：day1.story d1_tea；配置：NpcStatsConfig.cookPoint；表：schedule.csv（cook） | 保留 |
 | `kitchen_counter` | NPCNavigation | 栗子 | D2-03 收获后领去厨房、D2-04 做饭教学 | 脚本：day2.story d2_harvest（lead）、d2_lunch | 保留 |
 | `dining_table` | NPCNavigation | 栗子 | D1-06 泡茶（坐）、D2-04 吃饭；日常 eat | 脚本：day1.story d1_tea；配置：NpcStatsConfig.eatPoint；表：schedule.csv（eat） | 保留 |
-| `house_back` | NPCNavigation | 栗子 | D1-08 去看星星路上绕屋后的路线点 | 脚本：day1.story d1_stars | 保留 |
 | `stargazing_kuri` | NPCNavigation | 栗子 | D1-08 看星星时她躺的位置；日常 stargaze | 脚本：day1.story d1_stars；表：schedule.csv（stargaze） | 保留 |
 | `stargaze_return` | NPCNavigation | 栗子 | R2-P1：D1-09 观星后返回农舍的中转点（途经点，经过不停；避免沿屋角贴墙走） | 脚本：day1.story d1_goodnight（lead via） | 保留 |
 | `cemetery` | NPCNavigation | 栗子 | D1-07 扫墓、D2-06 离场的目的地；日常 tend_graves | 脚本：day1.story d1_graves；表：schedule.csv（tend_graves） | 保留 |
@@ -176,6 +190,8 @@
 | `midnight_cemetery` | 合并进 `cemetery` | Setup 直接删除 |
 <!-- RETIRED:END -->
 
+**P3 清理（2026-11-25）**：逐点审计见 [D3/StoryPoints_Audit.md](D3/StoryPoints_Audit.md)。`house_back` 没有任何行为引用（day1.story 只剩一行注释，P1-06 起观星路线改走 `house_rear_right` / `house_rear_left`），已从 `Points` 移到 `StoryPointsSetup.RemovedPointIds`；场景里的残留物体用菜单 **FarmSide/Tools/Build/Story/Remove Unused Story Points** 删除（先列清单、弹确认框、可 Undo；删前会重新扫描，仍有引用就跳过）。Validate 对残留的 `RemovedPointIds` 点位给警告。
+
 O2（2026-11-25）新增：`grave_sora_focus`（StoryAnchors，墓地 Sora 台词的视线点）。R1（第一轮试玩后）新增：`sheep_fence`（行为点）、`farm_junction`（途经点）。R2-P1（第二轮试玩后）新增：`stargaze_return`（途经点）。相对 M4.8 新增的点位：`bedroom_door`、`kitchen_counter`、`house_back`、`stargazing_kuri`、`knife_rack`、`task_board_kuri`、`maze_entrance`、`maze_return_gate`、`stargazing_player`、`task_board`。`study_room`、`basement_entrance` 保留，用途改了。
 
 ## D3 追逐巡航点
@@ -197,7 +213,7 @@ O2（2026-11-25）新增：`grave_sora_focus`（StoryAnchors，墓地 Sora 台�
 
 ## 代码同步（P0 已完成，2026-11-21）
 
-- `StoryPointsSetup.Points`：30 个点位（O2 新增 `grave_sora_focus`；R1 新增 `sheep_fence`、`farm_junction`；R2-P1 新增 `stargaze_return`，`StoryPointsSetup.Unplaced` 里的点在原点时 Validate 只提醒摆放），与本页一致。
+- `StoryPointsSetup.Points`：29 个点位（P3 移除 `house_back`，见下面「P3 清理」；O2 新增 `grave_sora_focus`；R1 新增 `sheep_fence`、`farm_junction`；R2-P1 新增 `stargaze_return`，`StoryPointsSetup.Unplaced` 里的点在原点时 Validate 只提醒摆放），与本页一致。
 - **WakeSpawn 迁移**：Setup 时如果场景里没有 `WakeSpawn`、只有一个 `Day1_PlayerSpawn`，就把它改名为 `WakeSpawn`（GameObject 名和 `StoryPointPlacement.PointId`），世界姿态和 configured 状态不变（可 Undo）。`Day2_WakeSpawn`、`FarmLife_PlayerSpawn` 如果和 `WakeSpawn` 在同一位置（1 cm 内）会被删除，否则只在 Console 报告，由你决定。
 - **废弃 ID（B1 补丁起自动删除）**：`StoryPointsSetup.DeprecatedPoints` 是已废弃列表（对应上面的「已废弃 ID」表）；Setup 会把 `StoryPoints` 下残留的这些点位删掉（Undo 一步撤销）。Validate 对残留的废弃点位、以及不在清单里也不在废弃列表里的点位给出 warning。新增 / 删除点位时，先改总脉络第 13 节，再改本页，最后改 `Points` / `DeprecatedPoints`。
 - `MenuFarmSpawn.WakeSpawnId = "WakeSpawn"`；`Day1SpawnId`、`FarmLifeSpawnId` 保留（值也是 WakeSpawn）。Day 1 和 Farm Life 都从 `WakeSpawn` 出生；找不到时**回退一个版本**：Day 1 用 `Day1_PlayerSpawn`，Farm Life 依次用 `FarmLife_PlayerSpawn`、`Day1_PlayerSpawn`，并在 Console 警告。`MenuConfig.day1SpawnPath` 留空 = `StoryPoints/PlayerSpawns/WakeSpawn`。

@@ -29,7 +29,7 @@ namespace FarmSide.Story.EditorTools
 
         static readonly (string Label, string Path, bool DoorSensor)[] SceneObjects =
         {
-            ("床 / 枕头", "Indoor_Root/House/Bedroom/BedInteraction/PillowSleep", false),
+            ("床 / 枕头", "Indoor_Root/House/Bedroom/Bed_Player/PillowSleep", false),
             ("正门（室内）", "Indoor_Root/House/Exterior/FrontDoor", true),
             ("卧室门", "Indoor_Root/House/Bedroom/BedroomDoor", true),
             ("书房门", "Indoor_Root/House/Study/StudyDoor", true),
@@ -153,7 +153,9 @@ namespace FarmSide.Story.EditorTools
             Add(oldKey != null ? "OK" : "FAIL", "旧门钥匙（我方）", oldKey != null ? TeammateBridge.PathOf(oldKey) : "场景里没有名字含 OldDoorKey 的钥匙",
                 oldKey != null ? "运行时放到 OldDoorKeySpot" : "FarmSide/Tools/Build/Story/Add Old Door Key");
             var hatch = Find(all, TeammateBridge.CellarHatchPath);
-            if (hatch != null)
+            if (hatch != null && hatch.GetComponent<NPCDoorSensor>() != null)
+                Add("OK", "活板门开合（运行时）", "活板门挂了 NPCDoorSensor：由感应器开合，TeammateBridge 不介入", "Play 里确认翻开方向（R2 回传：未实测）");
+            else if (hatch != null)
                 Add(hatch.GetComponent<HingeJoint>() != null ? "OK" : "WARN", "活板门开合（运行时）", hatch.GetComponent<HingeJoint>() != null
                     ? "HingeJoint 在：她下 / 上地窖时由 TeammateBridge 用合页马达向上翻开、离开后合上" : "没有 HingeJoint：她会直接穿过盖板", "需 Yunfan：感应器加固定开启方向");
 

@@ -394,6 +394,7 @@ namespace FarmSide.Story.Runtime
 
         bool IsClose(NavMeshAgent agent)
         {
+            if (motor != null && motor.DoorApproachActive) return false;   // P3: on the way to door_in, not at the goal yet
             if (goal == GoalKind.Player && frontalIssued)
             {
                 // Frontal approach: arrived when standing on the spot in front of the player.

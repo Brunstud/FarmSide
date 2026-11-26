@@ -18,7 +18,8 @@ namespace FarmSide.Story.Runtime
     ///   2. Old door key: the grabbable key named like "OldDoorKey" (Finale scene, ours) is put on Zijian's
     ///      OldDoorKeyPedestal/OldDoorKeySpot (world position, the spot's up), kinematic while it settles, once, and only
     ///      while the player has never taken it. Missing key or spot: one Console warning.
-    ///   3. Cellar hatch (Yunfan's Cellar/StairCover/CellarHatch, a HingeJoint door without a door sensor): when she heads
+    ///   3. Cellar hatch (Yunfan's Cellar/CellarHatch, a HingeJoint door; R2: it now carries an NPCDoorSensor, and then the
+    ///      sensor drives it and we stand down; the rest of this item applies only to a hatch WITHOUT a sensor): when she heads
     ///      down / up the cellar stairs and the hatch is shut, its own hinge motor lifts it open (the joint limits give the
     ///      only open direction, 0..90 deg, so it can never swing into the floor; ~0.6 s); when she has left and the player is
     ///      not holding it, it is closed again. A hatch the player opened is never closed by us.
@@ -30,7 +31,7 @@ namespace FarmSide.Story.Runtime
         public const string OldKeySpotName = "OldDoorKeySpot";
         public const string OldKeySpotPath = "Zijian_Outdoor/Outdoor Structure/Exterior Maze/OldDoorKeyPedestal/OldDoorKeySpot";
         public const string CellarHatchName = "CellarHatch";
-        public const string CellarHatchPath = "Indoor_Root/House/Cellar/StairCover/CellarHatch";
+        public const string CellarHatchPath = "Indoor_Root/House/Cellar/CellarHatch";
         const string OldKeyItemId = "old_door_key";
         const string OldKeyPickup = "item_pickup:" + OldKeyItemId;
 
@@ -105,7 +106,7 @@ namespace FarmSide.Story.Runtime
             bool last = nextTry > retryUntil;
             ScanPoints();
             if (!oldKeyDone) TryPlaceOldKey(last);
-            if (hatch == null) FindHatch();
+            if (hatch == null) FindHatch(last);
         }
 
         // ------------------------------------------------------------------ 1. NPCPoint priority
@@ -235,10 +236,20 @@ namespace FarmSide.Story.Runtime
         int hatchDrive;   // +1 opening, -1 closing, 0 idle
         float hatchDriveUntil;
 
-        void FindHatch()
+        void FindHatch(bool last)
         {
-            hatch = FindInScenes(CellarHatchName, "StairCover");
-            if (hatch == null) return;
+            hatch = FindInScenes(CellarHatchName, "Cellar");
+            if (hatch == null)
+            {
+                if (last && !hatchWarned)
+                {
+                    hatchWarned = true;
+                    Debug.LogWarning($"[Story] cellar hatch '{CellarHatchName}' not found ({CellarHatchPath}): she gets no help with the hatch.");
+                }
+                return;
+            }
+            // R2: Yunfan's NPCDoorSensor opens it by rotating the leaf itself; a second driver (our hinge motor) would fight it.
+            if (hatch.GetComponent<NPCDoorSensor>() != null) return;
             hatchJoint = hatch.GetComponent<HingeJoint>();
             hatchBody = hatch.GetComponent<Rigidbody>();
             hatchGrab = hatch.GetComponent<XRBaseInteractable>();

@@ -40,6 +40,7 @@ public sealed class NpcDoorGate
 
     public void Reset()
     {
+        ResetApproach();
         door = null;
         passed = null;
         standingSince = openSeenAt = -1f;
@@ -49,6 +50,132 @@ public sealed class NpcDoorGate
         cornerCount = 0;
         nextCornerRefresh = 0f;
         opener.ReleaseAll();
+    }
+
+    // ------------------------------------------------------------------ P3: door approach (via door_in)
+
+    public enum ApproachAction { None, Detour, Resume }
+
+    NPCDoorSensor approachDoor;          // detour in progress: walking to approachPoint
+    NPCDoorSensor pathDone, stuckDone;   // doors that already got their one path detour / one stuck re-plan on this way out
+    Vector3 approachPoint, savedGoal;
+    float detourSince;
+    readonly DoorStuckWatch stuckWatch = new DoorStuckWatch();
+    readonly System.Collections.Generic.HashSet<string> warnedPoints = new System.Collections.Generic.HashSet<string>();
+
+    /// <summary>True while she walks to the door waypoint before the real goal (the goal is not reached by being close to it).</summary>
+    public bool ApproachActive => approachDoor != null;
+
+    /// <summary>Forget the detour and the "already done" flags (new goal, stop, chase).</summary>
+    public void ResetApproach()
+    {
+        approachDoor = pathDone = stuckDone = null;
+        stuckWatch.Reset();
+    }
+
+    /// <summary>The caller could not use the waypoint (not on the NavMesh): give up this detour only.</summary>
+    public void CancelApproach() => approachDoor = null;
+
+    static DoorApproachEntry EntryFor(NpcMoveTuning t, string doorName)
+    {
+        var list = t.doorApproachWaypoints;
+        if (list == null) return null;
+        for (int i = 0; i < list.Count; i++)
+            if (list[i] != null && list[i].doorName == doorName && !string.IsNullOrEmpty(list[i].pointId)) return list[i];
+        return null;
+    }
+
+    bool TryWaypoint(DoorApproachEntry entry, out Vector3 position)
+    {
+        position = default;
+        if (NPCPoint.All.TryGetValue(entry.pointId, out var point) && point != null) { position = point.transform.position; return true; }
+        if (warnedPoints.Add(entry.pointId))
+            Debug.LogWarning($"[NpcDoorGate] {entry.doorName}: waypoint NPCPoint '{entry.pointId}' not found; the door is approached the old way.");
+        return false;
+    }
+
+    /// <summary>
+    /// P3: call every frame while she walks (after the path exists). Detour = send the agent to the waypoint first
+    /// (<paramref name="target"/>); Resume = she is inside the accept radius, send it on to the original goal (<paramref name="target"/>).
+    /// <paramref name="wantsToWalk"/>: the walk cycle runs and nothing holds her on purpose (door hold, player in the way).
+    /// </summary>
+    public ApproachAction UpdateApproach(NavMeshAgent agent, Vector3 position, bool wantsToWalk, NpcMoveTuning t, float now, out Vector3 target)
+    {
+        target = default;
+        if (NPCDoorSensor.ChaseMode || agent == null) { ResetApproach(); return ApproachAction.None; }
+        RefreshCorners(agent, now);
+
+        if (approachDoor != null)
+        {
+            // Somebody re-issued a different destination: the detour is over.
+            if (FlatDistance(agent.destination, approachPoint) > 0.8f) { approachDoor = null; return ApproachAction.None; }
+            if (!DoorApproachMath.Reached(position, approachPoint) && now - detourSince < DoorApproachMath.DetourMaxSeconds)
+                return ApproachAction.None;
+            LogApproach($"{approachDoor.name}: waypoint reached (or given up), on to the goal");
+            approachDoor = null;
+            target = savedGoal;
+            return ApproachAction.Resume;
+        }
+
+        var doors = NPCDoorSensor.All;
+        NPCDoorSensor nearest = null;
+        DoorApproachEntry nearestEntry = null;
+        Vector3 nearestPoint = default;
+        for (int i = 0; i < doors.Count; i++)
+        {
+            var d = doors[i];
+            if (d == null || !d.isActiveAndEnabled) continue;
+            var entry = EntryFor(t, d.name);
+            if (entry == null) continue;
+            d.Prepare();
+            float away = FlatDistance(position, d.Center);
+            if (pathDone == d && away > 3f) pathDone = null;     // left the door behind: the next crossing may use it again
+            if (stuckDone == d && away > 3f) stuckDone = null;
+            if (!TryWaypoint(entry, out var waypoint)) continue;
+
+            // 1. By the path: she is inside and the path goes out through this door.
+            float pathDistance = 0f;
+            if (pathDone != d && cornerCount > 0 &&
+                NpcDoorMath.PathDistanceTo(position, corners, cornerCount, d.Center, 0.8f, 30f, out pathDistance) &&
+                DoorApproachMath.ShouldInsert(position, corners[cornerCount - 1], d.Center, waypoint, entry.applyWhenEntering))
+            {
+                pathDone = d;
+                return StartDetour(d, entry, waypoint, agent, now, "path", out target);
+            }
+            if (away <= DoorApproachMath.StuckRadius && (nearest == null || away < FlatDistance(position, nearest.Center)))
+            {
+                nearest = d; nearestEntry = entry; nearestPoint = waypoint;
+            }
+        }
+
+        // 2. Fallback: pressed against a door, not moving, still wants to walk -> once per way out: waypoint first, then the goal.
+        bool watch = nearest != null && stuckDone != nearest && Holding == false;
+        if (stuckWatch.Update(position, watch, wantsToWalk && cornerCount > 0, now))
+        {
+            stuckDone = nearest;
+            stuckWatch.Reset();
+            return StartDetour(nearest, nearestEntry, nearestPoint, agent, now, "stuck", out target);
+        }
+        return ApproachAction.None;
+    }
+
+    ApproachAction StartDetour(NPCDoorSensor d, DoorApproachEntry entry, Vector3 waypoint, NavMeshAgent agent, float now, string reason, out Vector3 target)
+    {
+        approachDoor = d;
+        approachPoint = waypoint;
+        savedGoal = agent.destination;
+        detourSince = now;
+        target = waypoint;
+        LogApproach($"{d.name}: via {entry.pointId} (reason: {reason})");
+        return ApproachAction.Detour;
+    }
+
+    // Development builds only. Format: [NpcDoorGate] FrontDoor: via door_in (reason: path|stuck)
+    static void LogApproach(string message)
+    {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        Debug.Log("[NpcDoorGate] " + message);
+#endif
     }
 
     /// <summary>A door that needs no waiting: fully open and not held by the player.</summary>

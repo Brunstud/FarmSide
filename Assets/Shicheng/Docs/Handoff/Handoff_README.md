@@ -154,4 +154,4 @@
 目前**没有必须项**（发现的问题都在我方解决了：重名点位运行时用我方点、活板门用它自己的合页马达翻开、茶杯用 SendMessage 调 `SetFull`）。以下两条是**条件项**，在 Unity 里验证后才决定：
 
 1. **Yunfan · 暗门**：若 Integration Check 的"路线不穿暗门"为 FAIL（她的室内路线贴着 / 穿过 `Study/SecretDoor`），请在暗门处把 NavMesh 挖掉（Not Walkable 或 Carve）。证据：回传 §2"暗门没挂感应器，她不能开"，而 House_NavMesh 未说明暗门处是否可走。
-2. **Yunfan · 活板门**：若 Play 里活板门被马达翻开时抖动 / 翻不到位，请给 `NPCDoorSensor` 加"固定开启方向"并挂到 `Cellar/StairCover/CellarHatch`（回传 §8 已说明方向不可靠），我方再删掉运行时开门逻辑（`TeammateBridge.cs` 第 3 部分）。
+2. **Yunfan · 活板门**：若 Play 里活板门被马达翻开时抖动 / 翻不到位，请给 `NPCDoorSensor` 加"固定开启方向"（活板门现路径 `Cellar/CellarHatch`，R2 已挂感应器、方向未实测，见 `_Archive/Handoff_R2/Return_R2_Yunfan.md` §2a）。挂了感应器后 `TeammateBridge` 的运行时开门（第 3 部分）自动不介入，不用再删。

@@ -16,9 +16,11 @@ static class StoryPointsSetup
     const string ConfigureCommand = "FarmSide/Tools/Build/NPC/Confirm Selected Story Points";
     const string ChaseCommand = "FarmSide/Tools/Build/NPC/Add Chase Story Points (fill missing)";
     const string AnchorCommand = "FarmSide/Tools/Build/NPC/Add Player Anchors (fill missing)";
+    const string RemoveCommand = "FarmSide/Tools/Build/Story/Remove Unused Story Points";
     const string Navigation = "NPCNavigation";
 
-    // Mirrors StoryPoints.md and StoryMasterOutline section 13 (30 points). Change the docs first.
+    // Mirrors StoryPoints.md and StoryMasterOutline section 13 (29 points). Change the docs first.
+    // P3: house_back was removed (no reference left; see RemovedPointIds and Docs/D3/StoryPoints_Audit.md).
     // O2: grave_sora_focus (StoryAnchors: where her eyes go while she speaks about Sora; created at (0,0,0), placed by hand, no NPCPoint).
     // R2-P1 (Playtest_R2 #3): stargaze_return (waypoint on the way home from the stargazing spot, so she does not hug the
     // house corner) was added; created at (0,0,0) like every new point, placed by hand; existing points are never moved.
@@ -41,7 +43,6 @@ static class StoryPointsSetup
         (Navigation, "kitchen_stove"),
         (Navigation, "kitchen_counter"),
         (Navigation, "dining_table"),
-        (Navigation, "house_back"),
         (Navigation, "stargazing_kuri"),
         (Navigation, "stargaze_return"),
         (Navigation, "cemetery"),
@@ -113,6 +114,13 @@ static class StoryPointsSetup
 
     internal static IEnumerable<string> DeprecatedIds => DeprecatedPoints.Select(item => item.Id);
 
+    /// <summary>
+    /// P3 cleanup: points taken out of <see cref="Points"/> because nothing references them (audit: Docs/D3/StoryPoints_Audit.md).
+    /// Setup never recreates them. "Remove Unused Story Points" deletes the leftover markers from Shicheng_NPC, but only after a
+    /// fresh text scan still finds no story / table / code / data reference. Never list an ID that is in <see cref="Points"/>.
+    /// </summary>
+    internal static readonly string[] RemovedPointIds = { "house_back" };
+
     /// <summary>How an ID found under StoryPoints is treated.</summary>
     internal enum PointStatus { Listed, Merged, Deprecated, Unknown }
 
@@ -121,7 +129,7 @@ static class StoryPointsSetup
         if (Points.Any(point => point.Id == id) || ChasePoints.Any(point => point.Id == id) ||
             AnchorPoints.Any(point => point.Id == id)) return PointStatus.Listed;
         if (MergedSpawnIds.Contains(id)) return PointStatus.Merged;
-        if (DeprecatedPoints.Any(item => item.Id == id)) return PointStatus.Deprecated;
+        if (DeprecatedPoints.Any(item => item.Id == id) || RemovedPointIds.Contains(id)) return PointStatus.Deprecated;
         return PointStatus.Unknown;
     }
 
@@ -131,6 +139,7 @@ static class StoryPointsSetup
     [MenuItem(ValidateCommand, true)]
     [MenuItem(ChaseCommand, true)]
     [MenuItem(AnchorCommand, true)]
+    [MenuItem(RemoveCommand, true)]
     static bool CanEdit() => !EditorApplication.isPlayingOrWillChangePlaymode;
 
     /// <summary>D3-B: create only the missing chase points (empty markers at the origin). Undo-able; existing objects are never touched.</summary>
@@ -199,6 +208,71 @@ static class StoryPointsSetup
             if (previousActive.isLoaded && previousActive != SceneManager.GetActiveScene())
                 SceneManager.SetActiveScene(previousActive);
         }
+    }
+
+    /// <summary>
+    /// P3: deletes the scene markers of <see cref="RemovedPointIds"/> (Undo-able, with a confirmation box). A point is skipped when a fresh
+    /// scan still finds a non-comment reference to it, or when the marker has children.
+    /// </summary>
+    [MenuItem(RemoveCommand, false, 1030)]
+    static void RemoveUnused()
+    {
+        var scene = SceneManager.GetSceneByPath(MenuFarmSpawn.NpcScenePath);
+        if (!scene.isLoaded) scene = EditorSceneManager.OpenScene(MenuFarmSpawn.NpcScenePath, OpenSceneMode.Additive);
+        var story = scene.GetRootGameObjects().Select(root => root.transform).SingleOrDefault(root => root.name == "StoryPoints");
+        var doomed = new List<Transform>();
+        foreach (var id in RemovedPointIds)
+        {
+            if (Classify(id) == PointStatus.Listed) { Debug.LogWarning($"[Story Points] '{id}' is in the point lists; not removed."); continue; }
+            var references = FindReferences(id);
+            foreach (var marker in MarkersUnder(story, id))
+            {
+                if (references.Count > 0) Debug.LogWarning($"[Story Points] '{id}' is still referenced ({references[0]}); not removed.", marker);
+                else if (marker.childCount > 0) Debug.LogWarning($"[Story Points] '{id}' has {marker.childCount} child object(s); not removed. Check it by hand.", marker);
+                else doomed.Add(marker);
+            }
+        }
+        if (doomed.Count == 0) { Debug.Log("[Story Points] No unused story point markers to remove."); return; }
+        string list = string.Join("\n", doomed.Select(HierarchyPath));
+        if (!EditorUtility.DisplayDialog("Remove Unused Story Points",
+                $"Delete {doomed.Count} object(s) from Shicheng_NPC?\n\n{list}\n\nCtrl+Z undoes it. Save the scene afterwards.", "Delete", "Cancel")) return;
+        Undo.IncrementCurrentGroup();
+        int group = Undo.GetCurrentGroup();
+        Undo.SetCurrentGroupName("Remove Unused Story Points");
+        foreach (var marker in doomed) Undo.DestroyObjectImmediate(marker.gameObject);
+        Undo.CollapseUndoOperations(group);
+        EditorSceneManager.MarkSceneDirty(scene);
+        Debug.Log($"[Story Points] Removed {doomed.Count} unused point(s): {string.Join(", ", doomed.Select(item => item.name))}. Save Shicheng_NPC.");
+    }
+
+    static string HierarchyPath(Transform item) => item.parent == null ? item.name : HierarchyPath(item.parent) + "/" + item.name;
+
+    static readonly string[] ScanExtensions = { ".story", ".csv", ".asset", ".json", ".cs" };
+
+    /// <summary>
+    /// Non-comment lines under Assets/Shicheng that name this ID as a whole word (story, tables, data assets, runtime / Editor code).
+    /// Tests, docs and StoryPointsSetup itself do not count: they only list or describe the point.
+    /// </summary>
+    static List<string> FindReferences(string id)
+    {
+        var found = new List<string>();
+        var word = new System.Text.RegularExpressions.Regex(@"(?<![A-Za-z0-9_])" + System.Text.RegularExpressions.Regex.Escape(id) + @"(?![A-Za-z0-9_])");
+        string root = System.IO.Path.GetFullPath(System.IO.Path.Combine(Application.dataPath, "Shicheng"));
+        foreach (var file in System.IO.Directory.EnumerateFiles(root, "*", System.IO.SearchOption.AllDirectories))
+        {
+            string normal = file.Replace('\\', '/');
+            if (!ScanExtensions.Contains(System.IO.Path.GetExtension(file)) || normal.Contains("/Tests/") || normal.Contains("/Docs/") ||
+                normal.EndsWith("/StoryPointsSetup.cs") || new System.IO.FileInfo(file).Length > 2_000_000) continue;
+            int number = 0;
+            foreach (var line in System.IO.File.ReadLines(file))
+            {
+                number++;
+                string trimmed = line.TrimStart();
+                if (trimmed.StartsWith("#") || trimmed.StartsWith("//") || !word.IsMatch(line)) continue;
+                found.Add($"{normal.Substring(root.Length + 1)}:{number}");
+            }
+        }
+        return found;
     }
 
     [MenuItem(ConfigureCommand, true)]
@@ -455,6 +529,9 @@ static class StoryPointsSetup
         foreach (var (retiredId, reason) in DeprecatedPoints)
             foreach (var leftover in MarkersUnder(storyRoot, retiredId))
                 Debug.LogWarning($"[Story Points] '{retiredId}' is retired ({reason}). Run Setup Story Points to delete it.", leftover);
+        foreach (var removedId in RemovedPointIds)
+            foreach (var leftover in MarkersUnder(storyRoot, removedId))
+                Debug.LogWarning($"[Story Points] '{removedId}' was removed from the point list (no references). Run {RemoveCommand} to delete it.", leftover);
         if (storyRoot != null)
             foreach (var item in storyRoot.GetComponentsInChildren<Transform>(true))
             {

@@ -125,6 +125,70 @@ namespace FarmSide.Story
     }
 
     /// <summary>
+    /// P3: pure rules of the door approach (route through a waypoint such as door_in before a door whose side she tends to
+    /// get stuck on). Only positions are used; the waypoint's facing never matters.
+    /// </summary>
+    public static class DoorApproachMath
+    {
+        /// <summary>Entering this radius (m, flat) of the waypoint counts as reached: she switches to the next leg without stopping.</summary>
+        public const float AcceptRadius = 0.7f;
+        /// <summary>A path detour is only worth it when she is at least this far from the waypoint (she would not even start walking closer).</summary>
+        public const float MinStartDistance = AcceptRadius + 0.5f;
+        /// <summary>Stuck fallback: within this distance (m) of a configured door ...</summary>
+        public const float StuckRadius = 1.5f;
+        /// <summary>... for this long (s) ...</summary>
+        public const float StuckSeconds = 2f;
+        /// <summary>... moving less than this (m) while she still wants to walk.</summary>
+        public const float StuckMinMove = 0.1f;
+        /// <summary>A detour that has not reached the waypoint after this long (s) is given up (she resumes the original goal).</summary>
+        public const float DetourMaxSeconds = 8f;
+
+        static Vector3 Flat(Vector3 v) { v.y = 0f; return v; }
+
+        /// <summary>True when the point is on the waypoint's side of the door (the side the waypoint lies on).</summary>
+        public static bool IsInside(Vector3 point, Vector3 doorCenter, Vector3 waypoint) =>
+            Vector3.Dot(Flat(point - doorCenter), Flat(waypoint - doorCenter)) > 0f;
+
+        public static bool Reached(Vector3 position, Vector3 waypoint, float acceptRadius = AcceptRadius) =>
+            Flat(position - waypoint).magnitude <= acceptRadius;
+
+        /// <summary>
+        /// Insert the waypoint before the door? Yes when she starts on the waypoint's side and the path ends on the other side
+        /// (leaving), or the reverse with <paramref name="applyWhenEntering"/>; never when she is already near the waypoint or the
+        /// waypoint lies on top of the door.
+        /// </summary>
+        public static bool ShouldInsert(Vector3 position, Vector3 pathEnd, Vector3 doorCenter, Vector3 waypoint, bool applyWhenEntering)
+        {
+            if (Flat(waypoint - doorCenter).sqrMagnitude < 0.09f) return false;   // waypoint on the door: no side to speak of
+            if (Flat(position - waypoint).magnitude < MinStartDistance) return false;
+            bool startInside = IsInside(position, doorCenter, waypoint), endInside = IsInside(pathEnd, doorCenter, waypoint);
+            if (startInside && !endInside) return true;                      // inside -> outside (default)
+            return applyWhenEntering && !startInside && endInside;           // outside -> inside (off by default)
+        }
+    }
+
+    /// <summary>
+    /// P3 stuck fallback: wants to walk, near a door, and has not moved <see cref="DoorApproachMath.StuckMinMove"/> m for
+    /// <see cref="DoorApproachMath.StuckSeconds"/> s. Feed it every frame; it is true once per call after the time has passed.
+    /// </summary>
+    public sealed class DoorStuckWatch
+    {
+        Vector3 anchor;
+        float since = -1f;
+
+        public void Reset() => since = -1f;
+
+        public bool Update(Vector3 position, bool nearDoor, bool wantsToWalk, float now)
+        {
+            if (!nearDoor || !wantsToWalk) { since = -1f; return false; }
+            Vector3 d = position - anchor;
+            d.y = 0f;
+            if (since < 0f || d.magnitude >= DoorApproachMath.StuckMinMove) { anchor = position; since = now; return false; }
+            return now - since >= DoorApproachMath.StuckSeconds;
+        }
+    }
+
+    /// <summary>
     /// N1 start gate: she is about to set off, the first door on her path (within 2.5 m) is not opening yet: wait for it,
     /// but never longer than <see cref="DefaultMaxWait"/> s. After the time-out she walks anyway.
     /// </summary>

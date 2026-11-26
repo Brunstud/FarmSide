@@ -4,6 +4,12 @@
 约定：`GameEvents.Raise("名字")`，区分大小写，只在动作**成功**时发；Play 后 Console 能看到 `[Event] <名字>`。
 回传：复制 Handoff_Return_Template.md，填好命名 **`Return_R2_Zijian.md`**，放 `Docs/Handoff/`，然后通知 Shicheng。
 
+## 建议顺序
+
+1. **先做 P0**：c) 圈内导航、d) 删除 XR Origin、e) 菜篮取菜 bug、f) Sora 主墓与花环。
+2. **再做 P1**：a) 木头石头信号、b) 羊的命名、g) 纸条（N03、N08 先做，墓旁小纸条和羊圈栅栏最后）。
+3. 每做完一项就在 `Return_R2_Zijian.md` 里记一行，不用等全部做完再回传。
+
 ## A. 新任务
 
 ### a) 木头与石头信号（P1）

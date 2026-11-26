@@ -598,3 +598,16 @@
 7. **C03（Day 2 下午）**：给 `free_time` 加了 `outfit=<key>` 选项（Parser 校验 key）：她**到达**书房之后才请求（不阻塞，每次从 reaction 恢复都再请求一次），所以三个出口出来都是睡衣。接触发生在她到达之前不换。**已知缺口**：那种情况下她会穿厨房服进壁炉长谈，直到下一次黑屏（壁炉的 `anchor:enter` 淡黑会按阶段表补换；PlayerAnchor_Fireside 没摆放就要等到睡觉）。
 8. **代码**：`NpcActor.ResolveTarget` 的 `obj:` 把"没摆放 / 没 Confirm 的 StoryPoint"当缺失；`FakeActor` 实现了 `IOutfitActor`；新测试 `O2OutfitWiringTests`（6 个）。StoryPointsSetupTests（Editor 程序集）离线跑不了，已改成 30 并核对了两张文档表。
 9. **★手动步骤**：① 跑 `Setup Story Points`，把 `grave_sora_focus` 摆到 Sora 主墓（等 Zijian 回传 `Grave_Sora`，没回传也能先跑）→ Confirm → Validate → 保存 Shicheng_NPC。② 审 `L_d1_change` 与 `L_d1_graves_flowers` 的英文。③ 测试顺序：Day 1 茶后换衣（玩家站书房门外怎么转头都看不到）→ 墓地 Sora 台词与 Sunshine 首次出现 → Day 2 早晨厨房服 → Day 2 下午三个出口都是睡衣 → Day 3 清晨农活服 → 死亡重来后服装正确。
+
+## P3 · Yunfan R2 改名对齐 + 点位清理 + 出门卡门侧（2026-11-25；未开 Unity；离线 6 程序集 0 错；EditMode 687 过 / 8 败＝同基线 8 败；全部未实机）
+
+1. **文档核对**（回传 §4、§10）：回传 §10 与 §4 一致，Docs 里只有 Handoff_README §8（活板门旧路径 `StairCover`）有误，已就地改；StorySystem 17.2 座位那行补了新路径（只 grep 过，没通读）。
+2. **改名**：代码里旧名只剩 `TeammateBridge`（活板门路径 / 查找提示 `StairCover`）和 `TeammateIntegrationCheck`（`BedInteraction` → `Bed_Player`）；SeatPoint / NpcChair 本来就是 `Chair_Kuri` / `Chair_Player`，ItemCatalog、SleepController 里没有按名字找的物体。`.story` / csv 里没有旧名。找不到活板门：10 s 重试后只警告一次。
+3. **活板门**：R2 在 `CellarHatch` 上挂了 NPCDoorSensor，它自己转门板；`TeammateBridge` 的合页马达会和它打架，所以现在**见到感应器就不介入**（IntegrationCheck 同步）。这是顺手的小改，不想要就告诉我。
+4. **点位审计** → `Docs/D3/StoryPoints_Audit.md`：37 个点，在用 34、仅文档 1（`stargazing_player`）、无引用 1（`house_back`）、备用 1（`maze_entrance`，TODO 里还要摆）；疑似重复 2 组（客厅 `living_room`/`task_board_kuri` 0.79 m；厨房 `kitchen_stove`/`kitchen_counter`/`knife_rack`），都没合并。代码里没有动态拼点位 id。
+5. **清理**：删 1 个 = `house_back`（只剩一行注释 + 测试点位名单）。`Points` 30 → 29，新常量 `RemovedPointIds`，新菜单 **FarmSide/Tools/Build/Story/Remove Unused Story Points**（列清单、确认框、Undo；删前重新扫描，仍有引用或有子物体就跳过）；Validate 对残留给警告。5 个测试里的点位名单去掉了它；StoryPointsSetupTests 改成 29 并断言 RemovedPointIds（Editor 程序集离线跑不了，用脚本核对了两张表）。顺手：StoryMasterOutline 的 POINTS 表和 StoryPoints.md 早就有 4 行不一致（该测试本来就会失败），已把 Outline 的表对齐到 StoryPoints.md。
+6. **出门卡门侧（任务 3）**：`NpcDoorGate.UpdateApproach` + `DoorApproachMath` / `DoorStuckWatch`（`Story/Core/NpcDoorMath.cs`）。配置在 `NpcMoveTuning.doorApproachWaypoints`（默认 `FrontDoor → door_in`，每行有 `applyWhenEntering`，默认 false；只取点位 position）。她在 door_in 一侧、路径终点在另一侧且路径经过 FrontDoor（0.8 m）→ 先走 door_in，进入 0.7 m 就切回原目标（8 s 到不了也放弃）。兜底：配置里的门 1.5 m 内、想走但 2 s 位移 < 0.1 m → 再规划一次，每次出门只一次；仍不通沿用 N1 的 nudge / timedOut，没有瞬移。日志 `[NpcDoorGate] FrontDoor: via door_in (reason: path|stuck)`；door_in 找不到只警告、保持旧行为。
+7. **简化 / 不确定**：①绕行期间当作 via 点处理（不刹车、不做到点转身），`NpcActor.IsClose` 绕行时返回 false（避免在 door_in 附近被当成"到了"）；②离 door_in 不足 1.2 m 就不插点（太近她本来就不会起步）；③兜底只对配置表里的门生效（"任意门"需要有对应的 door_in，别的门以后往表里加）；④同一目标重复下发不会取消绕行；⑤追逐模式不走这套。
+8. **测试**：只加了 1 个 `P3DoorApproachTests`（插点规则 / 0.7 m / 兜底 2 s 条件）。
+9. **文档**：StoryPoints.md 加「Yunfan R2 回传坐标」一节（椅子、沙发、暗门、挂钟、活板门、床的新路径）并更新 PlayerAnchor_Lunch / Fireside；只写文档，没改任何点位。
+10. **★手动步骤**：先看 `Docs/D3/StoryPoints_Audit.md`，认可后跑 **Remove Unused Story Points**（会删 `house_back`），保存 Shicheng_NPC；在 Shicheng_NPC 里按新坐标重摆 `dining_table`、`PlayerAnchor_Lunch`、`Seat_Lunch_Kuri`（餐桌往北 0.3 m）；Play 测：客厅任务板旁出门不再卡门侧，Console 有 `via door_in` 日志；活板门别的方向 / 书房那些仍等 Yunfan 实测。

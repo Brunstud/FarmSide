@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace FarmSide.Story
@@ -54,6 +55,14 @@ namespace FarmSide.Story
         [Tooltip("... at most this long (s), then walk anyway.")]
         public float doorStartGateSeconds = 1.0f;
 
+        [Header("Door approach (P3, normal mode): go through a waypoint before the door")]
+        [Tooltip("Doors (NPCDoorSensor object name) whose crossing is routed through an NPCPoint first, so she does not clip the door's side " +
+                 "when she leaves at a shallow angle. Only the point's position is used. Add more doors here later.")]
+        public List<DoorApproachEntry> doorApproachWaypoints = new List<DoorApproachEntry>
+        {
+            new DoorApproachEntry { doorName = "FrontDoor", pointId = "door_in" },
+        };
+
         [Header("Follow (#011, 'follow on')")]
         [Tooltip("Distance (m) she keeps from the player while following. The talk distance (affection / control) is not used here.")]
         public float followDistance = 3.0f;
@@ -63,6 +72,18 @@ namespace FarmSide.Story
                  "(Patch J; global default for 'lead', a script's wait= wins).")]
         [Min(1f)]
         public float leadWaitDistance = 5.0f;
+    }
+
+    /// <summary>P3: one row of <see cref="NpcMoveTuning.doorApproachWaypoints"/>.</summary>
+    [Serializable]
+    public sealed class DoorApproachEntry
+    {
+        [Tooltip("Name of the NPCDoorSensor object, e.g. FrontDoor.")]
+        public string doorName;
+        [Tooltip("NPCPoint id she walks to first (position only, no stop, no arrival logic), e.g. door_in.")]
+        public string pointId;
+        [Tooltip("Also route the way IN (outside to inside). Default off: only from inside to outside.")]
+        public bool applyWhenEntering = false;
     }
 
     /// <summary>Pure movement logic (no scene dependency), unit-tested by M1LiteMoveTests.</summary>
