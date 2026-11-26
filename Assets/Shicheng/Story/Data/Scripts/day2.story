@@ -416,7 +416,7 @@ task d2_fireside once when d2.afternoon_done and !d2.fireside_done
   wait_gaze timeout=3
 
   # ── ② 旧友回忆
-  look fireplace
+  look fireplace_focus
   say L_d2_talk_someone "[think]It reminded me of someone who used to live here." tone="gentle recollection, slightly lower and intimate, no ominous hint"   # 这让我想起了一个以前住在这里的人。
   say L_d2_talk_fence "[think]We used to fix the sheep fence together. Every spring, something would break again." tone="fondly reminiscing, a genuine smile, lightly amused by the memory"   # 我们以前总是一起修羊圈。每到春天，总有哪里又坏掉。
   say L_d2_talk_sheep_joke "[shy]She'd laugh and say the sheep were just giving us an excuse to spend more time together." tone="warm smile while quoting her, genuinely happy memory"   # 她会笑着说，小羊不过是在找借口，让我们能够多待在一起。
@@ -435,14 +435,14 @@ task d2_fireside once when d2.afternoon_done and !d2.fireside_done
   look bookshelf
   say L_d2_talk_deer_1 "[think]Maybe that's why I've always loved this little story. It's about a deer who lived in a chestnut forest." tone="light storybook warmth, thoughtful and personal, no ominous intonation"   # 或许这就是我一直喜欢那个小故事的原因吧。故事里，有一只住在栗子森林里的小鹿。
   say L_d2_talk_deer_2 "[think]She kept two little bowls by her door. One for herself… and one for whoever might come by." tone="soft storybook cadence without childish affectation, gentle emphasis on whoever"   # 她在门边放着两只小碗。一只给自己……另一只，留给任何可能来做客的人。
-  look fireplace
+  look fireplace_focus
   say L_d2_talk_deer_insight "[shy]I used to think the second bowl was the best part. Now… I think it's the moment someone finally sits down." tone="tender, thoughtful, gradually personal, a little pause on Now, truly sincere"   # 我以前总觉得，第二只碗才是故事里最美好的部分。现在……我觉得是终于有人坐下来的那一刻。
   look player
   wait 1.2
   wait_gaze timeout=3
 
   # ── ⑤ 此刻与永远
-  look fireplace
+  look fireplace_focus
   wait 0.4
   look radio
   say L_d2_talk_this "[think]The fire. The radio. You, right here." tone="slow, savouring each word"   # 炉火。收音机。还有你，就在这里。

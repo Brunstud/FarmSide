@@ -61,6 +61,7 @@
 | `sky` | V0.5 新增，待摆放（Setup Story Points 补缺，初始 (0,0,0)） | D1-08 观星时栗子的仰望视线点（`look sky`） | 观星点 `stargazing_kuri` 正上方夜空方向（如高度约 10–15 m），不需要 NavMesh |
 | `radio` | V0.5 新增，待摆放（Setup Story Points 补缺，初始 (0,0,0)） | D2-05 壁炉长谈时收音机方向视线点（`look radio`） | 客厅收音机所在位置，不需要 NavMesh |
 | `bookshelf` | V0.5 新增，待摆放（Setup Story Points 补缺，初始 (0,0,0)） | D2-05 壁炉长谈讲小鹿故事时的书架方向视线点（`look bookshelf`） | 客厅/壁炉旁的书架方向位置，不需要 NavMesh |
+| `fireplace_focus` | V0.5 新增，待摆放（Setup Story Points 补缺，初始 (0,0,0)） | D1-04 手镜感谢与 D2-05 壁炉长谈时的炉火视线点（`look fireplace_focus`） | 壁炉火焰/炉膛中心位置，不需要 NavMesh（区别于导航/坐姿点 `fireplace`） |
 
 ## PlayerAnchors（S6，VR 定点；不在总脉络的 29 点里；三个均已序列化，configured=1；座位位置是否合适待头显核对）
 
@@ -175,6 +176,7 @@
 | `sky` | StoryAnchors | 栗子 | D1-08 观星时栗子的仰望视线点；没摆放 / 没确认时跳过 | 脚本：day1.story d1_stars（`look sky`） | 保留 |
 | `radio` | StoryAnchors | 栗子 | D2-05 壁炉长谈时收音机方向视线点；没摆放 / 没确认时跳过 | 脚本：day2.story d2_fireside（`look radio`） | 保留 |
 | `bookshelf` | StoryAnchors | 栗子 | D2-05 壁炉长谈讲小鹿故事时的书架方向视线点；没摆放 / 没确认时跳过 | 脚本：day2.story d2_fireside（`look bookshelf`） | 保留 |
+| `fireplace_focus` | StoryAnchors | 栗子 | D1-04 手镜感谢与 D2-05 壁炉长谈时的炉火视线点；没摆放 / 没确认时跳过 | 脚本：day1.story d1_mirror_thanks、day2.story d2_fireside（`look fireplace_focus`） | 保留 |
 | `ending_b_kuri_wait` | EndingAnchors | 栗子 | 终局入口的哭戏、结局 B 重逢（第 6、7 节） | 代码：MenuSceneFlow.Endings | 保留 |
 <!-- POINTS:END -->
 

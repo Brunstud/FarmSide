@@ -181,7 +181,7 @@ end
 task d1_mirror_thanks priority=reaction interrupt=story once when d1.mirror_done and !d1.mirror_thanked and seen.item_placed.hand_mirror.fireplace and (!d1.afternoon_done or (d2.wake and !d2.harvest_done))
   approach player 2.5
   face player
-  look fireplace
+  look fireplace_focus
   say L_d1_mirror_there "[joy]There it is, right on the mantel. Thank you so much!" tone="tender gratitude, a small touched pause after mantel"   # 你已经把它放在壁炉台上啦。真的太谢谢你了！
   look player
   set d1.mirror_thanked true

@@ -1546,5 +1546,45 @@
  "L_d1_talk_stars_thanks": {
   "hash": "7d756f9d3eaed41bed4848b193906157a8a67618",
   "file": "L_d1_talk_stars_thanks.mp3"
+ },
+ "L_d2_talk_sheep_joke": {
+  "hash": "34caf85f6da823b47c52a069278fde9cb64bf635ed52710d3c37524f1887a354",
+  "textHash": "a6f14175ca0c29e4110b1fe1a6c66bf3cbb6211455396b7752b3abbd7a20dff8",
+  "file": "1_Fireside/L_d2_talk_sheep_joke.mp3"
+ },
+ "L_d2_talk_fence": {
+  "hash": "3b293d3904c1b5953e357b6bd4dff2c540026d23a2621cf6f281346343d3238e",
+  "textHash": "e68020a33054928d7868e4563317d7d07b2bb6d5e726e4c2be0ae873974d3234",
+  "file": "1_Fireside/L_d2_talk_fence.mp3"
+ },
+ "L_d2_talk_hear_her": {
+  "hash": "e0466e5cb1e3832523b89c934524b167c77e10006ac78764d675e0eda00fe3f2",
+  "textHash": "95e57af3c2be95c772fdfe9eee53a69a1023897ddd864c263957e96444abd729",
+  "file": "1_Fireside/L_d2_talk_hear_her.mp3"
+ },
+ "L_d2_talk_sheep_morning": {
+  "hash": "7528666f4b46f88b90e3d86b147eaa391b930e62bc74f413da54f0c37dc2725d",
+  "textHash": "6a6ccad219ef2331ac186031bce62c52bb3817591b0bb594903ac5fee79cfe4a",
+  "file": "1_Fireside/L_d2_talk_sheep_morning.mp3"
+ },
+ "L_d2_talk_deer_insight": {
+  "hash": "0601a8b18707a2a2198eb0d63c190b2a3b72f8b137b5223f419556700ab3139e",
+  "textHash": "20492f49999b211306fd41134c7f92631ea22b4a30c331d49b717f8d79aef256",
+  "file": "1_Fireside/L_d2_talk_deer_insight.mp3"
+ },
+ "L_d3_check_req_1_zone": {
+  "hash": "dad43c91348a483f42ff49341d633299a819566d797fd1557957a9522f28a543",
+  "textHash": "32429077f8f63815152b8dbcb7f30bcda0068a3939b0ef28f9c7906286bfd237",
+  "file": "3_Social/L_d3_check_req_1_zone.mp3"
+ },
+ "L_d3_check_req_1_item": {
+  "hash": "36a78a96be975c5d4a37ab3f22ae12b79e92d26645e573616b31d16e3058bfc1",
+  "textHash": "d5fcd700e6a586c4b268dd9dee59aa3f909cf9b187660c28bfe872777415058f",
+  "file": "3_Social/L_d3_check_req_1_item.mp3"
+ },
+ "L_d3_check_rem_2_high": {
+  "hash": "facbe757d6ccd086099449c9480879c3bd404053ed0b25eb490f0beac13c21ea",
+  "textHash": "e769ac0ec67a65f04f8767e5f17b2ac4550bae486d2e621017feef4a1ee8e471",
+  "file": "3_Social/L_d3_check_rem_2_high.mp3"
  }
 }
