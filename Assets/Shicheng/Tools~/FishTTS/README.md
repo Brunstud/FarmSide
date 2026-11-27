@@ -13,4 +13,13 @@ Fetch TTS reads the category TXT files and their export metadata. It reports mis
 
 A generation run requires `FISH_API_KEY` in the environment and `reference_id` in the config. Fetch TTS fills missing unprefixed audio, including lines that already have an `@` override. It preserves both existing versions. Generated clips use unprefixed filenames in their category folders. Run **Sync Generation Status** to record imported audio and lock matching lines.
 
+To regenerate an existing Fish Audio clip after a text or tone change, preview the replacements and then run the same command without `--dry-run`:
+
+```powershell
+python .\Assets\Shicheng\Tools~\FishTTS\fish_tts.py --changed --dry-run
+python .\Assets\Shicheng\Tools~\FishTTS\fish_tts.py --changed
+```
+
+`--changed` replaces each matching standard clip at its existing path and updates its Unity generation record after synthesis. It skips lines with manual `@` audio, shared clips, multiple matches, or no matching recorded clip. The same category, line ID, day, and limit filters apply.
+
 After editing a story, the line table, or grouping rules, rerun **Export TTS Script** to refresh the audit and the generated prompts.

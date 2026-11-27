@@ -66,6 +66,23 @@ namespace FarmSide.EditorTools
             Camera.fieldOfView = view.fieldOfView;
         }
 
+        internal bool SyncSceneCamera(Camera source)
+        {
+            if (Camera.transform.position == source.transform.position &&
+                Camera.transform.rotation == source.transform.rotation &&
+                Camera.orthographic == source.orthographic &&
+                Camera.orthographicSize == source.orthographicSize &&
+                Camera.fieldOfView == source.fieldOfView &&
+                Camera.nearClipPlane == source.nearClipPlane &&
+                Camera.farClipPlane == source.farClipPlane)
+                return false;
+
+            AlignTo(source);
+            Camera.nearClipPlane = source.nearClipPlane;
+            Camera.farClipPlane = source.farClipPlane;
+            return true;
+        }
+
         internal static RenderTexture Allocate(Vector2Int size)
         {
             // URP resolves its HDR working buffer to this display-referred target.

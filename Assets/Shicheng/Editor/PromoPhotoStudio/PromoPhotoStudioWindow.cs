@@ -14,6 +14,7 @@ namespace FarmSide.EditorTools
         const string MenuPath = "FarmSide/Promo Photo Studio";
 
         [SerializeField] SceneAsset sceneAsset;
+        [SerializeField] Camera sceneCamera;
         [SerializeField] PromoPhotoCapture.Framing framing;
         [SerializeField] string exportFolder = PromoPhotoCapture.DefaultFolder;
         [SerializeField] string shotName = "Farm_Day_01";
@@ -177,8 +178,14 @@ namespace FarmSide.EditorTools
         {
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("Camera", EditorStyles.boldLabel);
+            var source = (Camera)EditorGUILayout.ObjectField("Scene Camera", sceneCamera, typeof(Camera), true);
+            if (source != sceneCamera)
+                Run(() => SetSceneCamera(source));
+            if (sceneCamera != null)
+                EditorGUILayout.LabelField("Following Scene Camera. Clear the field for manual framing.",
+                    EditorStyles.wordWrappedMiniLabel);
             using (new EditorGUI.DisabledScope(true))
-                EditorGUILayout.ObjectField("Promo Camera", PromoCamera, typeof(Camera), true);
+                EditorGUILayout.ObjectField("Render Camera", PromoCamera, typeof(Camera), true);
             using (new EditorGUILayout.HorizontalScope())
             {
                 using (new EditorGUI.DisabledScope(PromoCamera != null))
@@ -188,44 +195,34 @@ namespace FarmSide.EditorTools
                     if (GUILayout.Button("Select Promo Camera"))
                         Selection.activeGameObject = PromoCamera.gameObject;
             }
-            if (GUILayout.Button("Align Promo Camera to Scene View"))
+            using (new EditorGUI.DisabledScope(sceneCamera != null))
             {
-                Run(() =>
+                if (GUILayout.Button("Align Promo Camera to Scene View"))
                 {
-                    var view = SceneView.lastActiveSceneView;
-                    if (view == null || view.camera == null)
-                        throw new InvalidOperationException("Open a Scene View and frame the scene first.");
-                    EnsureCamera();
-                    capture.AlignTo(view.camera);
-                    RequestPreview();
-                });
+                    Run(() =>
+                    {
+                        var view = SceneView.lastActiveSceneView;
+                        if (view == null || view.camera == null)
+                            throw new InvalidOperationException("Open a Scene View and frame the scene first.");
+                        EnsureCamera();
+                        capture.AlignTo(view.camera);
+                        RequestPreview();
+                    });
+                }
             }
 
             if (PromoCamera != null)
             {
                 var camera = PromoCamera;
                 var data = camera.GetUniversalAdditionalCameraData();
-                EditorGUI.BeginChangeCheck();
-                var position = EditorGUILayout.Vector3Field("World Position", camera.transform.position);
-                var rotation = EditorGUILayout.Vector3Field("World Rotation", camera.transform.eulerAngles);
-                bool orthographic = EditorGUILayout.Toggle("Orthographic", camera.orthographic);
-                float lens = orthographic
-                    ? Mathf.Max(0.01f, EditorGUILayout.FloatField("Orthographic Size", camera.orthographicSize))
-                    : EditorGUILayout.Slider("Vertical FOV", camera.fieldOfView, 1f, 179f);
-                float near = Mathf.Max(0.01f, EditorGUILayout.FloatField("Near Clip", camera.nearClipPlane));
-                float far = Mathf.Max(near + 0.01f, EditorGUILayout.FloatField("Far Clip", camera.farClipPlane));
-                bool post = EditorGUILayout.Toggle("URP Post-processing", data.renderPostProcessing);
-                if (EditorGUI.EndChangeCheck())
+                using (new EditorGUI.DisabledScope(sceneCamera != null))
                 {
-                    if (position != camera.transform.position || rotation != camera.transform.eulerAngles)
-                        camera.transform.SetPositionAndRotation(position, Quaternion.Euler(rotation));
-                    camera.orthographic = orthographic;
-                    if (orthographic)
-                        camera.orthographicSize = lens;
-                    else
-                        camera.fieldOfView = lens;
-                    camera.nearClipPlane = near;
-                    camera.farClipPlane = far;
+                    if (DrawCameraFraming(camera))
+                        RequestPreview();
+                }
+                bool post = EditorGUILayout.Toggle("URP Post-processing", data.renderPostProcessing);
+                if (post != data.renderPostProcessing)
+                {
                     data.renderPostProcessing = post;
                     RequestPreview();
                 }
@@ -238,6 +235,45 @@ namespace FarmSide.EditorTools
                 framing = preset;
                 RequestPreview();
             }
+        }
+
+        static bool DrawCameraFraming(Camera camera)
+        {
+            EditorGUI.BeginChangeCheck();
+            var position = EditorGUILayout.Vector3Field("World Position", camera.transform.position);
+            var rotation = EditorGUILayout.Vector3Field("World Rotation", camera.transform.eulerAngles);
+            bool orthographic = EditorGUILayout.Toggle("Orthographic", camera.orthographic);
+            float lens = orthographic
+                ? Mathf.Max(0.01f, EditorGUILayout.FloatField("Orthographic Size", camera.orthographicSize))
+                : EditorGUILayout.Slider("Vertical FOV", camera.fieldOfView, 1f, 179f);
+            float near = Mathf.Max(0.01f, EditorGUILayout.FloatField("Near Clip", camera.nearClipPlane));
+            float far = Mathf.Max(near + 0.01f, EditorGUILayout.FloatField("Far Clip", camera.farClipPlane));
+            if (!EditorGUI.EndChangeCheck())
+                return false;
+            if (position != camera.transform.position || rotation != camera.transform.eulerAngles)
+                camera.transform.SetPositionAndRotation(position, Quaternion.Euler(rotation));
+            camera.orthographic = orthographic;
+            if (orthographic)
+                camera.orthographicSize = lens;
+            else
+                camera.fieldOfView = lens;
+            camera.nearClipPlane = near;
+            camera.farClipPlane = far;
+            return true;
+        }
+
+        void SetSceneCamera(Camera source)
+        {
+            if (source != null && (!source.gameObject.scene.isLoaded ||
+                EditorSceneManager.IsPreviewScene(source.gameObject.scene)))
+                throw new ArgumentException("Choose a Camera from a loaded scene in the Hierarchy.");
+
+            sceneCamera = source;
+            if (source == null)
+                return;
+            EnsureCamera();
+            capture.SyncSceneCamera(source);
+            RequestPreview();
         }
 
         void DrawCameraPreview(float maxHeight)
@@ -310,9 +346,14 @@ namespace FarmSide.EditorTools
                 return;
             capture ??= new PromoPhotoCapture();
             capture.CreateCamera();
-            var view = SceneView.lastActiveSceneView;
-            if (view != null && view.camera != null)
-                capture.AlignTo(view.camera);
+            if (sceneCamera != null)
+                capture.SyncSceneCamera(sceneCamera);
+            else
+            {
+                var view = SceneView.lastActiveSceneView;
+                if (view != null && view.camera != null)
+                    capture.AlignTo(view.camera);
+            }
             RequestPreview();
         }
 
@@ -332,7 +373,8 @@ namespace FarmSide.EditorTools
             UpdatePose();
             if (PromoCamera == null)
                 return;
-            if (PromoCamera.transform.hasChanged)
+            bool sourceChanged = sceneCamera != null && capture.SyncSceneCamera(sceneCamera);
+            if (sourceChanged || PromoCamera.transform.hasChanged)
             {
                 PromoCamera.transform.hasChanged = false;
                 RequestPreview();

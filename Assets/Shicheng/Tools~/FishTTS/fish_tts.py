@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Audit category exports and fetch missing pending voices through Fish Audio."""
+"""Audit category exports and fetch missing or changed voices through Fish Audio."""
 import argparse, csv, fnmatch, hashlib, json, os, random, re, sys, tempfile, threading, time, urllib.error, urllib.request
 from pathlib import Path
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -136,6 +137,52 @@ def has_standard_audio(row, clips):
     return any(not is_manual_audio(path) for path in find_audio(row, clips))
 
 
+def write_generation_stamp(path, row):
+    """Stage the Unity manifest with the baseline for a successfully regenerated clip."""
+    entries = csv_rows(path)
+    entry = next((entry for entry in entries if entry['id'] == row['id']), None)
+    if (entry is None or entry['status'] != row['status'] or entry['textHash'] != row['audioHash']
+            or entry['audioPath'] != row['syncedAudio']):
+        raise RuntimeError('Generation status changed during synthesis; run the audit again')
+    entry['textHash'] = row['textHash']
+    tone = TONE.match(row['text'])
+    entry['tone'] = row.get('tone', tone.group(1) if tone else '')
+    with tempfile.NamedTemporaryFile('w', encoding='utf-8', newline='', dir=path.parent, delete=False) as stream:
+        staged = Path(stream.name)
+        try:
+            writer = csv.DictWriter(stream, fieldnames=entries[0].keys(), lineterminator='\n')
+            writer.writeheader()
+            writer.writerows(entries)
+        except BaseException:
+            stream.close()
+            staged.unlink(missing_ok=True)
+            raise
+    return staged
+
+
+def replace_changed_audio(out, reservation, unity_manifest, row):
+    guard = unity_manifest.with_suffix('.csv.fish-tts.lock')
+    try:
+        guard.touch(exist_ok=False)
+    except FileExistsError as error:
+        raise RuntimeError('Another run is updating the Unity manifest; run this line again') from error
+    try:
+        before = out.read_bytes()
+        staged = write_generation_stamp(unity_manifest, row)
+        try:
+            reservation.replace(out)
+            try:
+                staged.replace(unity_manifest)
+            except OSError:
+                reservation.write_bytes(before)
+                reservation.replace(out)
+                raise
+        finally:
+            staged.unlink(missing_ok=True)
+    finally:
+        guard.unlink()
+
+
 def audio_audit(rows, categories, excluded, clips, receipts):
     for category in categories:
         batch = [row for row in rows if row['category'] == category and row['status'] != 'retired']
@@ -242,6 +289,7 @@ def main():
     ap.add_argument('--only', nargs='+', metavar='ID', help='line ids or globs')
     ap.add_argument('--day', choices=['day1', 'day2', 'd3'], help='only lines defined in those .story files')
     ap.add_argument('--limit', type=int, help='stop after N API calls')
+    ap.add_argument('--changed', action='store_true', help='replace existing standard clips with a recorded text or tone change')
     ap.add_argument('--dry-run', action='store_true', help='audit and show proposed jobs without API calls')
     a = ap.parse_args()
     if a.limit is not None and a.limit < 0:
@@ -264,15 +312,30 @@ def main():
         sys.exit('Fetch TTS: output format must be wav, mp3 or ogg')
     clips = scan_audio(out_dir)
     audio_audit(rows, [name for name in categories if name in selected or name in excluded], excluded, clips, manifest)
+    unity_manifest = Path(cfg['story_dir']) / 'TtsManifest.csv'
+    project_root = Path(HERE).parents[3]
+    clip_uses = Counter(path for row in rows for path in find_audio(row, clips)) if a.changed else None
 
     todo = []
     for row in rows:
         i, category = row['id'], row['category']
-        if category not in selected or category in excluded or row['status'] == 'retired' or has_standard_audio(row, clips):
+        if category not in selected or category in excluded or row['status'] == 'retired':
             continue
         if i in skip_ids or (a.only and not any(fnmatch.fnmatchcase(i, pattern) for pattern in a.only)):
             continue
         if allowed is not None and i not in allowed:
+            continue
+        out = out_dir / category / (i + '.' + audio_format)
+        if a.changed:
+            if not row['audioHash'] or row['audioHash'] == row['textHash']:
+                continue
+            found = find_audio(row, clips)
+            synced = project_root / row.get('syncedAudio', '')
+            if len(found) != 1 or is_manual_audio(found[0]) or clip_uses[found[0]] > 1 or found[0] != synced:
+                print('skip (replacement needs a single, unshared standard clip matching the manifest) ' + i)
+                continue
+            out = found[0]
+        elif has_standard_audio(row, clips):
             continue
         tone_match = TONE.match(row['text'])
         body = row['text'][tone_match.end():] if tone_match else row['text']
@@ -280,16 +343,17 @@ def main():
             print('skip (non-English or empty) ' + i)
             continue
         speed = speed_for(cfg, i)
-        material = (row['text'], row['cacheKey'], cfg.get('reference_id', ''), cfg['model'], speed, audio_format)
+        material = (row['text'], row['cacheKey'], cfg.get('reference_id', ''), cfg['model'], speed, out.suffix[1:].lower())
         key_hash = sha256(json.dumps(material, ensure_ascii=False).encode('utf-8'))
-        todo.append((row, speed, key_hash, out_dir / category / (i + '.' + audio_format)))
+        todo.append((row, speed, key_hash, out))
 
     if a.limit is not None:
         todo = todo[:a.limit]
     print('Category export: %d to generate' % len(todo))
     if a.dry_run:
+        action = 'replace' if a.changed else 'generate'
         for row, speed, _, out in todo:
-            print('would generate [%s] %s (%.2f) -> %s' % (row['category'], row['id'], speed, out))
+            print('would %s [%s] %s (%.2f) -> %s' % (action, row['category'], row['id'], speed, out))
         return
     if not todo:
         return
@@ -314,13 +378,29 @@ def main():
             return
         try:
             with stream:
-                if has_standard_audio(row, scan_audio(out_dir)):
+                original = out.stat() if a.changed else None
+                if not a.changed and has_standard_audio(row, scan_audio(out_dir)):
                     with lock:
                         stats['existing'] += 1
                     return
-                audio = request_audio(cfg, key, row['text'], speed, throttle)
+                audio = request_audio({**cfg, 'format': out.suffix[1:].lower()}, key, row['text'], speed, throttle)
+                if a.changed and not (
+                    (out.suffix.lower() == '.mp3' and (audio.startswith(b'ID3') or audio[0] == 0xff and audio[1] & 0xe0 == 0xe0))
+                    or (out.suffix.lower() == '.wav' and audio.startswith(b'RIFF') and audio[8:12] == b'WAVE')
+                    or (out.suffix.lower() == '.ogg' and audio.startswith(b'OggS'))
+                ):
+                    raise RuntimeError('Fish Audio response does not match the clip format')
                 stream.write(audio)
             with lock:
+                if a.changed:
+                    found = find_audio(row, scan_audio(out_dir))
+                    current = out.stat()
+                    if found != [out] or (original.st_size, original.st_mtime_ns) != (current.st_size, current.st_mtime_ns):
+                        raise RuntimeError('Audio changed during synthesis; run the audit again')
+                    replace_changed_audio(out, reservation, unity_manifest, row)
+                    stats['generated'] += 1
+                    log('replaced [%s] %s (%d bytes)' % (row['category'], i, len(audio)))
+                    return
                 if has_standard_audio(row, scan_audio(out_dir)):
                     stats['existing'] += 1
                     return

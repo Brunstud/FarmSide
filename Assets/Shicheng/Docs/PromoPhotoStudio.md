@@ -17,6 +17,8 @@
 
 ## 摆放相机
 
+如果已经有专门的摄影场景，先用 **Open Scene Additively** 加载它，并保持农场场景加载。将 Hierarchy 里挂有 Camera 组件的对象拖到工作室的 **Scene Camera** 栏，工作室会创建自己的 **Render Camera**，并跟随源相机的位置、旋转、FOV 或正交大小以及近远裁剪面。直接在 Hierarchy 或 Inspector 调整源相机，预览会跟着更新。普通透视和正交构图使用工作室选定的输出比例。清空 **Scene Camera** 后可以从当前构图继续手动微调或重新对齐 Scene View。
+
 1. 在 Scene 视图里浏览场景，找到大致角度。想先定位栗子时，可以在 Hierarchy 选中她，把鼠标移到 Scene 视图并按 `F`。点击 **Create Promo Camera**，或直接点击 **Align Promo Camera to Scene View** 以创建相机并同步角度。之后可随时再次对齐。
 2. 在窗口内用 **World Position / Rotation** 微调。**Vertical FOV** 控制透视视野，**Near Clip / Far Clip** 控制最近和最远可见距离。可用 **Select Promo Camera** 选中临时相机。
 3. 选 **16:9 Screenshot** 或 **315:250 Cover**。封面使用同一台相机收窄横向视野，预览显示实际封面取景。主图始终是 16:9。改动场景中的灯光或物件后，可以点 **Refresh Camera Preview**。

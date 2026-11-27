@@ -60,6 +60,51 @@ namespace FarmSide.EditorTools
         }
 
         [Test]
+        public void PromoCameraFollowsASeparateCameraWithoutChangingIt()
+        {
+            var sourceObject = EditorUtility.CreateGameObjectWithHideFlags(
+                "Photography camera", HideFlags.DontSave, typeof(Camera));
+            try
+            {
+                var source = sourceObject.GetComponent<Camera>();
+                var sourceData = source.GetUniversalAdditionalCameraData();
+                sourceData.allowXRRendering = true;
+                source.transform.SetPositionAndRotation(new Vector3(2, 3, 4), Quaternion.Euler(10, 35, 0));
+                source.aspect = 1;
+                source.fieldOfView = 41;
+                source.nearClipPlane = 0.12f;
+                source.farClipPlane = 75;
+
+                using var studio = new PromoPhotoCapture();
+                studio.CreateCamera();
+                studio.Camera.aspect = 16f / 9f;
+                Assert.That(studio.SyncSceneCamera(source), Is.True);
+                Assert.That(studio.SyncSceneCamera(source), Is.False);
+                Assert.That(studio.Camera.transform.position, Is.EqualTo(source.transform.position));
+                Assert.That(Quaternion.Angle(studio.Camera.transform.rotation, source.transform.rotation), Is.LessThan(0.01f));
+                Assert.That(studio.Camera.fieldOfView, Is.EqualTo(41));
+                Assert.That(studio.Camera.nearClipPlane, Is.EqualTo(0.12f));
+                Assert.That(studio.Camera.farClipPlane, Is.EqualTo(75));
+                Assert.That(studio.Camera.aspect, Is.EqualTo(16f / 9f));
+                Assert.That(studio.Camera.enabled, Is.False);
+                Assert.That(studio.Camera.GetUniversalAdditionalCameraData().allowXRRendering, Is.False);
+
+                source.orthographic = true;
+                source.orthographicSize = 3;
+                Assert.That(studio.SyncSceneCamera(source), Is.True);
+                Assert.That(studio.Camera.orthographic, Is.True);
+                Assert.That(studio.Camera.orthographicSize, Is.EqualTo(3));
+                Assert.That(source.enabled, Is.True);
+                Assert.That(source.aspect, Is.EqualTo(1));
+                Assert.That(sourceData.allowXRRendering, Is.True);
+            }
+            finally
+            {
+                Object.DestroyImmediate(sourceObject);
+            }
+        }
+
+        [Test]
         public void EditModeUrpExportsBothPresetsWithCorrectOrientationAndAspect()
         {
             if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null)

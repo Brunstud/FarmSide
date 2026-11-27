@@ -155,7 +155,7 @@ namespace FarmSide.Story.EditorTools
                 .Select(line => (Line: line, Entry: disk.Track(line))).Where(pair => pair.Entry.Status != TtsGenerationEntry.Retired)
                 .ToLookup(pair => (pair.Entry.Tier, pair.Entry.Group), pair => pair.Line);
             var index = new StringBuilder("tier,group,category,count,pending,generated,locked,retired,missing,manual,missingStandard,changed,scene,description\n");
-            var catalog = new StringBuilder("id,category,status,textHash,audioHash,audioResource,cacheKey,promptHash\n");
+            var catalog = new StringBuilder("id,category,status,textHash,audioHash,audioResource,cacheKey,promptHash,tone\n");
             int total = 0;
             Directory.CreateDirectory(TtsDisk.ExportPath);
             foreach (var group in disk.Groups.InPriorityOrder)
@@ -189,7 +189,7 @@ namespace FarmSide.Story.EditorTools
                     string prompt = scriptLine.Substring(row.Id.Length + 1).TrimEnd('\n');
                     string keyText = row.Tone.Length == 0 ? row.Text : row.CleanText;
                     catalog.Append(Csv.Join(row.Id, group.Folder, entry.Status, currentHash, audioHash, line.Audio,
-                        TtsScript.CacheKey(keyText, row.Tone, model, voice), Sha256(Utf8.GetBytes(prompt)))).Append('\n');
+                        TtsScript.CacheKey(keyText, row.Tone, model, voice), Sha256(Utf8.GetBytes(prompt)), line.Tone ?? "")).Append('\n');
                     text.Append(scriptLine);
                 }
                 int retired = disk.Manifest.Entries.Count(entry => entry.Group == group.Name && entry.Tier == group.Tier &&
