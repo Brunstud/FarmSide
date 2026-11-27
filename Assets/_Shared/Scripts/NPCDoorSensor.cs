@@ -195,7 +195,8 @@ public class NPCDoorSensor : MonoBehaviour
         nextScan = Time.time + 0.1f;
         var npc = NearestNpc(out float distance, true);
         bool inRange = npc != null && distance <= range;
-        if (allowNpcOpening && state == DoorState.Closed && (requester != null || inRange))
+        bool needsOpen = state == DoorState.Closed || (state == DoorState.Open && !StableForPassage && requester != null);
+        if (allowNpcOpening && needsOpen && (requester != null || inRange))
         {
             explicitWait = requester != null;
             opener = requester != null ? requester : npc;

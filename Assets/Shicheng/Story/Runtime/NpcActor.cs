@@ -17,10 +17,17 @@ namespace FarmSide.Story.Runtime
     [DisallowMultipleComponent]
     [RequireComponent(typeof(NPCMotor))]
     public partial class NpcActor : MonoBehaviour, INpcActor, IGaitActor, ILeadActor, IInnerVoice, IWarpActor, IWaypointActor,
-        ITalkDistanceActor, IPointQuery, IViaGoalActor, IDebugBodyActor, ILeadTuningActor
+        ITalkDistanceActor, IPointQuery, IViaGoalActor, IDebugBodyActor, ILeadTuningActor, IDoorTraversalActor, ILeadRouteEstimator
     {
-        /// <summary>Patch J: global lead wait distance (NPCMotor.tuning.leadWaitDistance); 0 = field not initialised in an old instance.</summary>
+        /// <summary>Patch J + V0.5: global lead tuning from NPCMotor.tuning; 0 = field not initialised in an old instance.</summary>
         public float LeadWaitDistance => motor != null ? motor.tuning.leadWaitDistance : 0f;
+        public float LeadResumeDistance => motor != null ? motor.tuning.leadResumeDistance : 0f;
+        public float LeadMinPersonalSpace => motor != null ? motor.tuning.leadMinPersonalSpace : 0f;
+        public float LeadChatFirstDelay => motor != null ? motor.tuning.leadChatFirstDelay : -1f;
+        public float LeadChatMinSeconds => motor != null ? motor.tuning.leadChatMinSeconds : 0f;
+        public float LeadChatMaxSeconds => motor != null ? motor.tuning.leadChatMaxSeconds : 0f;
+        public float LeadChatMinRouteSeconds => motor != null ? motor.tuning.leadChatMinRouteSeconds : -1f;
+        public bool IsTraversingDoorway => motor != null && motor.IsTraversingDoorway;
 
         [Header("Wiring (auto-filled from this GameObject when empty)")]
         public NPCMotor motor;
@@ -807,6 +814,29 @@ namespace FarmSide.Story.Runtime
             if (motor && goal == GoalKind.Point && goalPoint == pointId && (motor.TraversalPending || motor.NavigationFailed))
                 return float.PositiveInfinity;
             return Vector3.Distance(point.position, transform.position);
+        }
+
+        /// <summary>V0.5: estimate travel seconds across one or more chained lead waypoints (returns +Infinity when unknown).</summary>
+        public float EstimateLeadSeconds(IReadOnlyList<string> pointIds, bool run)
+        {
+            if (pointIds == null || pointIds.Count == 0) return float.PositiveInfinity;
+            float total = 0f;
+            Vector3 from = transform.position;
+            bool any = false;
+            for (int i = 0; i < pointIds.Count; i++)
+            {
+                var p = StoryPointPlacement.ResolvePoint(pointIds[i]);
+                if (p == null) continue;
+                any = true;
+                Vector3 to = p.position;
+                Vector3 delta = to - from;
+                delta.y = 0f;
+                total += delta.magnitude;
+                from = to;
+            }
+            if (!any) return float.PositiveInfinity;
+            float speed = motor != null ? (run ? motor.runAgentSpeed * motor.runSpeed : motor.walkSpeed) : 1.2f;
+            return total / Mathf.Max(0.2f, speed);
         }
 
         /// <summary>Walking distance from the player's feet to an NPCPoint (refreshed every 0.25 s); +Infinity when unknown.</summary>

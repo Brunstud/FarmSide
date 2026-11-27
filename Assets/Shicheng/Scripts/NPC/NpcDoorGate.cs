@@ -110,14 +110,21 @@ public sealed class NpcDoorGate
                 (depth > Portal.Depth(Entry.position) * side + 0.12f ||
                  Mathf.Abs(Portal.Lateral(pos)) > t.doorLateralTolerance))
             {
-                if (!owner.InternalLeg(Entry.position, out entryEnd, Portal)) { owner.FailNavigation("entry path"); return; }
+                if (!owner.InternalLeg(Entry.position, out entryEnd, Portal))
+                {
+                    Hold("入口路径暂不可达");
+                    return;
+                }
                 Log($"Approach target={entryEnd:F2}");
             }
             else
             {
                 crossing = true;
                 if (Guided && !onLink && !owner.InternalLeg(Exit.position, out _))
-                { owner.FailNavigation("exit path"); return; }
+                {
+                    Hold("出口路径暂不可达");
+                    return;
+                }
             }
         }
         if (!sensor || !opener.Request(sensor, owner.transform)) { Hold("门绑定或 NPC 权限"); return; }
@@ -129,7 +136,11 @@ public sealed class NpcDoorGate
                 // The agent ends this leg at the sampled position, which can be off the authored centreline.
                 if (remaining > 0.32f || (pos - entryEnd).sqrMagnitude > 0.32f * 0.32f) return;
                 Log("ApproachReached");
-                if (!owner.InternalLeg(Exit.position, out _)) { owner.FailNavigation("exit path"); return; }
+                if (!owner.InternalLeg(Exit.position, out _))
+                {
+                    Hold("出口路径暂不可达");
+                    return;
+                }
             }
             crossing = true;
         }
@@ -140,6 +151,12 @@ public sealed class NpcDoorGate
             Log("BodyCleared");
             Reset();
             owner.ResumeDestination();
+            return;
+        }
+        // Player standing inside the doorway ahead of her: wait outside without pushing.
+        if (!exited && owner.IsPlayerBlockingPortal(Portal, side))
+        {
+            Hold("玩家在门口");
             return;
         }
         // Wait for the leaf before entering its sweep. The motor checks clearance along each actual step.

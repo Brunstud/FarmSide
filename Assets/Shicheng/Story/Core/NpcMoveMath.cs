@@ -48,6 +48,14 @@ namespace FarmSide.Story
         [Min(0.02f)] public float progressDistance = 0.1f;
         public bool logDoorTraversal;
 
+        [Header("Stuck watchdog & recovery")]
+        [Tooltip("Debug: log full movement/door/task state when speed stays below 0.1 m/s for stuckWatchdogSeconds during a move step.")]
+        public bool logStuckWatchdog = false;
+        [Tooltip("Seconds with horizontal speed < 0.1 m/s before the debug watchdog logs a stall.")]
+        [Min(0.5f)] public float stuckWatchdogSeconds = 2.0f;
+        [Tooltip("Seconds stuck before auto-recovery runs (resample NavMesh & repath -> force-open nearest door & retry -> log only, never teleports).")]
+        [Min(1f)] public float stuckRecoverySeconds = 6.0f;
+
         // Preserved for serialized prefabs and older tools. Runtime routing uses DoorTraversalPortal.
         [HideInInspector] public float doorHoldDistance = 1f, doorPauseSeconds = 0.7f, doorOpenWaitSeconds = 1.2f,
             doorMaxHoldSeconds = 3.5f, doorStartGateDistance = 2.5f, doorStartGateSeconds = 1f;
@@ -56,15 +64,30 @@ namespace FarmSide.Story
             new DoorApproachEntry { doorName = "FrontDoor", pointId = "door_in" }
         };
 
-        [Header("Follow (#011, 'follow on')")]
+        [Header("Follow (#011, 'follow on') & Lead tolerance")]
         [Tooltip("Distance (m) she keeps from the player while following. The talk distance (affection / control) is not used here.")]
         public float followDistance = 3.0f;
         [Tooltip("Extra distance (m) beyond the stop clip before she starts walking again (replaces NPCMotor.restartMargin while following).")]
         public float followResumeMargin = 0.75f;
-        [Tooltip("lead 领路时玩家落后超过这个距离她就停下等，不是 follow 的 3 m；单条 lead 的 wait= 优先 " +
-                 "(Patch J; global default for 'lead', a script's wait= wins).")]
+        [Tooltip("lead 领路时玩家落后超过这个距离她才停下等/折返（默认 6.5 m，推荐 6-7 m；单条 lead 的 wait= 优先）。")]
         [Min(1f)]
-        public float leadWaitDistance = 5.0f;
+        public float leadWaitDistance = 6.5f;
+        [Tooltip("lead 等待玩家后，玩家靠近到这个距离以内才恢复继续走（滞回，默认 3.5 m；单条 lead 的 near= 优先）。")]
+        [Min(1f)]
+        public float leadResumeDistance = 3.5f;
+        [Tooltip("lead 折返/等待与 follow 时与玩家保持的最小个人空间距离（至少 1.5 m，不顶着或穿过玩家）。")]
+        [Min(1.5f)]
+        public float leadMinPersonalSpace = 1.5f;
+
+        [Header("Lead walk chatter")]
+        [Tooltip("lead 起步后发出第一句路上闲聊的延迟（秒，默认 0.8 s，即 ~1 s 内开口）。")]
+        [Min(0f)] public float leadChatFirstDelay = 0.8f;
+        [Tooltip("路上闲聊最短随机间隔（秒，默认 8 s）。")]
+        [Min(1f)] public float leadChatMinSeconds = 8.0f;
+        [Tooltip("路上闲聊最长随机间隔（秒，默认 12 s）。")]
+        [Min(1f)] public float leadChatMaxSeconds = 12.0f;
+        [Tooltip("估计步行耗时短于此值（秒，默认 6 s）的短距离 lead 不播放路上闲聊。")]
+        [Min(0f)] public float leadChatMinRouteSeconds = 6.0f;
     }
 
     /// <summary>P3: one row of <see cref="NpcMoveTuning.doorApproachWaypoints"/>.</summary>

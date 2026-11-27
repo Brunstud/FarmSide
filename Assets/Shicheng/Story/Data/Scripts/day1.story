@@ -54,6 +54,9 @@ line L_d1_lead_wait "[fun]Over here! Take your time~" tone="cheerful, calling so
 line L_d1_lead_back "[joy]There you are! Let's go together." tone="relieved, warm"   # 你在这儿呀！我们一起走吧。
 line L_d1_chat_step "[fun]Watch your step! The path gets a little bumpy here." tone="playful, caring"   # 小心脚下！这段路有点不平。
 line L_d1_chat_lambs "[shy]The lambs were born this spring. You'll love them." tone="fond, a little proud"   # 小羊们是今年春天出生的。你会喜欢它们的。
+line L_d1_chat_sun "[joy]Isn't the sun lovely today? Perfect weather to be outside." tone="bright, cheerful, relaxed"   # 今天阳光真好呀，正适合出来走走。
+line L_d1_chat_soil "[fun]Wait till you see the garden beds — everything smells like fresh earth after the rain." tone="enthusiastic, light, welcoming"   # 等会儿你看到菜畦就知道了——雨后到处都是泥土的新鲜味道。
+line L_d1_chat_pace "[shy]No rush at all — the farm isn't going anywhere." tone="playful, warm, reassuring"   # 一点都不急——农场又不会长腿跑掉。
 
 # ---------------------------------------------------------------- D1-01 醒来 08:30
 
@@ -359,6 +362,9 @@ line L_d1_graves_flowers "[sad]She loved these little blue flowers. I still brin
 
 # P2-09: short walking lines per long route (lead chat=<prefix>); the lead step pauses them while the player lags and speaks each line once per task run (I-A)
 line L_d1_talk_graves_farm "[think]It gets so peaceful out here after sunset." tone="easy, almost incidental walking chatter, no melancholy"   # 太阳下山以后，这里真安静呀。（B26）
+line L_d1_talk_graves_lantern "[think]The lantern light looks warmer once the sky turns violet like this." tone="soft, observant, quiet evening warmth"   # 天变成这种紫红色的时候，灯笼的光显得更暖了。
+line L_d1_talk_graves_breeze "[shy]It's just up the hill a little way. Thank you for coming with me." tone="gentle, grateful, unhurried"   # 就在前面一点点坡上。谢谢你陪我一起去。
+line L_d1_talk_graves_quiet "[think]You can hear the crickets all the way from the fence at this hour." tone="easy, incidental walking chatter, calm"   # 这个点，从栅栏那边都能听见蟋蟀叫呢。
 
 # S5 (V0.2 G01-G05): the only player thought left here is the one about the name (P_*, never voiced / not in the TTS export)
 line L_d1_outfit_ask "[think]I haven't worn this in a while… It felt right for tonight." tone="soft, slightly nostalgic, a small private smile, thoughtful but not overtly sad"   # 我已经有一阵子没穿这身衣服了……不过今晚，我觉得应该穿上它。
@@ -502,6 +508,8 @@ line L_d1_talk_home_thanks "[shy]Thank you for helping today. It meant a lot." t
 # B24 (its alternative B28 "Mind the path here…" is not used: one of the two, not both)
 line L_d1_talk_home_air "[think]The air's cooler now. I always like the walk back at night." tone="hushed, relaxed walking small-talk"   # 现在凉快多了。我一直挺喜欢晚上走回家的。
 line L_d1_talk_home_tomorrow "[joy]I hope tomorrow we can do it all again, together." tone="warm, drowsy, hopeful"   # 希望明天我们还能一起做这些。
+line L_d1_talk_home_porch "[shy]See the porch light? The house always looks extra cosy from out here." tone="soft, drowsy, fond and content"   # 看到门廊的灯了吗？从外面看，房子总是显得特别暖和。
+line L_d1_talk_home_tea "[fun]If you're still chilly when we get inside, I can warm up a little milk." tone="warm, caring, gentle night hush"   # 进屋要是还觉得凉，我可以给你热一点牛奶。
 
 task d1_goodnight once when d1.stars_done and !d1.goodnight
   # 观星最晚停在 03:00（可能已过午夜）。晚安时只有在 12:00–23:30 之间才跳到 23:30；过了午夜（0–3 点）不跳，否则会向前跳一整天。

@@ -46,6 +46,8 @@ var d2.chopping false
 line L_d2_chat_morning "[joy]Smell that? The grass is still wet with dew." tone="light, breathing in the morning air"   # 闻到了吗？草上还带着露水呢。
 line L_d2_chat_basket "[fun]I'd carry the basket, but I think you'd beat me there anyway~" tone="playful, teasing"   # 我本来想拎篮子的，不过你大概还是会比我先到吧~
 line L_d2_chat_birds "[shy]The birds are loud today. I think they're happy you're here too." tone="soft, a little shy"   # 今天的鸟叫得好响。我想它们也很高兴你在这儿。
+line L_d2_chat_soup "[joy]Fresh carrots and tomatoes make the best soup — wait till you smell it simmering." tone="warm, eager, lightly teasing"   # 新鲜的胡萝卜和番茄炖汤最香了——等会儿闻到锅里的味道你就知道了。
+line L_d2_chat_familiar "[shy]You're already walking around here like you know every corner of the yard." tone="soft, fond, quietly pleased"   # 你走起路来，已经像熟悉院子里每个角落一样啦。
 
 # ---------------------------------------------------------------- D2-01 早安 08:30
 
@@ -215,7 +217,7 @@ task d2_harvest once when d2.sheep_done and !d2.harvest_done
   if !d2.harvest_skipped
     say L_d2_harvest_kitchen "[joy]Let's take them to the kitchen!" tone="bright, eager"   # 我们把它们拿去厨房吧！
   end
-  lead kitchen_counter else=L_d1_lead_wait catchup=L_d1_lead_back
+  lead kitchen_counter chat=L_d2_chat_ else=L_d1_lead_wait catchup=L_d1_lead_back
   set d2.harvest_done true
 end
 

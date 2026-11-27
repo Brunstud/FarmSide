@@ -13,7 +13,8 @@ namespace FarmSide.Story.EditorTools
     public static class LeadDistanceMenu
     {
         const string Command = "FarmSide/Tools/Build/Story/Apply Lead Distance Default";
-        public const float Default = 5f;
+        public const float Default = 6.5f;
+        public const float DefaultResume = 3.5f;
 
         [MenuItem(Command, false, 1111)]
         static void Apply()
@@ -53,10 +54,14 @@ namespace FarmSide.Story.EditorTools
         static bool Fix(NPCMotor motor, bool undo)
         {
             var so = new SerializedObject(motor);
-            var prop = so.FindProperty("tuning.leadWaitDistance");
-            if (prop == null || prop.floatValue != 0f) return false;   // only the uninitialised (0) ones
+            var waitProp = so.FindProperty("tuning.leadWaitDistance");
+            var resumeProp = so.FindProperty("tuning.leadResumeDistance");
+            bool fixWait = waitProp != null && waitProp.floatValue == 0f;
+            bool fixResume = resumeProp != null && resumeProp.floatValue == 0f;
+            if (!fixWait && !fixResume) return false;   // only the uninitialised (0) ones
             if (undo) Undo.RecordObject(motor, "Apply Lead Distance Default");
-            prop.floatValue = Default;
+            if (fixWait) waitProp.floatValue = Default;
+            if (fixResume) resumeProp.floatValue = DefaultResume;
             so.ApplyModifiedPropertiesWithoutUndo();
             if (undo) EditorUtility.SetDirty(motor);
             return true;
