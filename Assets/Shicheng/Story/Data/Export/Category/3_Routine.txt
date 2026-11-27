@@ -1,5 +1,5 @@
 # 3_Routine
-# Lines: 29
+# Lines: 36
 # Scene: 庄园 · 日常路线
 # 日常走路聊天、领路、邀请和晚安。
 L_r_invite_tea|[warm, hopeful] I'm making tea by the fire, Sunshine. Want to sit with me for a bit?
@@ -31,3 +31,10 @@ L_d2_goodnight_soft|[whispering, tender, careful not to wake them] Goodnight, Su
 L_d1_talk_home_thanks|[sincere, soft] Thank you for helping today. It meant a lot.
 L_d1_talk_home_tomorrow|[warm, drowsy, hopeful] I hope tomorrow we can do it all again, together.
 L_d1_talk_home_air|[hushed, relaxed walking small-talk] The air's cooler now. I always like the walk back at night.
+L_d1_chat_sun|[bright, cheerful, relaxed] Isn't the sun lovely today? Perfect weather to be outside.
+L_d1_chat_soil|[enthusiastic, light, welcoming] Wait till you see the garden beds — everything smells like fresh earth after the rain.
+L_d1_chat_pace|[playful, warm, reassuring] No rush at all — the farm isn't going anywhere.
+L_d1_talk_home_porch|[soft, drowsy, fond and content] See the porch light? The house always looks extra cosy from out here.
+L_d1_talk_home_tea|[warm, caring, gentle night hush] If you're still chilly when we get inside, I can warm up a little milk.
+L_d2_chat_soup|[warm, eager, lightly teasing] Fresh carrots and tomatoes make the best soup — wait till you smell it simmering.
+L_d2_chat_familiar|[soft, fond, quietly pleased] You're already walking around here like you know every corner of the yard.

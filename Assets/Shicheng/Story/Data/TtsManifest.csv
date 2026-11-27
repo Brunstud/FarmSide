@@ -3,7 +3,10 @@ L_d1_all_done,Teaching,4,locked,4dfda883aea79244da839979f30f6e45bf1524cc5b643394
 L_d1_all_done_2,Teaching,4,locked,e2fe2b85adb29203d5e60f7e46e4cab79b01809d73f47a3c75675994bf26b8d8,"impressed, warm",Assets/Shicheng/Story/Resources/StoryAudio/4_Teaching/L_d1_all_done_2.mp3
 L_d1_change,Cemetery,1,locked,e52988317b474b99356bf804b3d25de8ae0d06df6c3bbdc71fa01c4f6519aaf8,"gentle, a little shy, casual",Assets/Shicheng/Story/Resources/StoryAudio/1_Cemetery/L_d1_change.mp3
 L_d1_chat_lambs,Routine,3,locked,cad7c2df0628fb681dc152bc3ac5601d7d3a809d603ee00799fe5bf83be4c6d3,"fond, a little proud",Assets/Shicheng/Story/Resources/StoryAudio/3_Routine/L_d1_chat_lambs.mp3
+L_d1_chat_pace,Routine,3,pending,07a6ae61bfd65756b4a40b1f2582d7e760431fa745ee68b522c28f57fec7de8c,"playful, warm, reassuring",
+L_d1_chat_soil,Routine,3,pending,bcff8b2a1df44cc74132f5346fa054c02e1c8ce7447556c2717e77e4684a49d1,"enthusiastic, light, welcoming",
 L_d1_chat_step,Routine,3,locked,b24085b748e6b8bc3d02321a5f377028b45cb1cbb5973184af238195ef7f5a49,"playful, caring",Assets/Shicheng/Story/Resources/StoryAudio/3_Routine/L_d1_chat_step.mp3
+L_d1_chat_sun,Routine,3,pending,342f750c9d0ff90d3c5d993168667b70ef820ec1b37ec03e471c70d2363ddae5,"bright, cheerful, relaxed",
 L_d1_chores_done,Ungrouped,5,locked,f47c9a4d2ea932ae8b19bce9ced86dfa9ceb560ee000bbee670cfa8bd27ae6a6,"bright, quickly cheerful again",Assets/Shicheng/Story/Resources/StoryAudio/5_Ungrouped/L_d1_chores_done.mp3
 L_d1_dress_better,Ungrouped,5,locked,69a14af3fb7f4737d72fb08eece282edadb7e1f0bbf557349648c3f902b2af7b,"pleased, playful",Assets/Shicheng/Story/Resources/StoryAudio/5_Ungrouped/L_d1_dress_better.mp3
 L_d1_dress_clothes,Ungrouped,5,locked,2466e0fb5e1ceebb24b37c49bf2f3d933ab5d5d3f20f05777c1396b10d0a9e33,"bright, inviting",Assets/Shicheng/Story/Resources/StoryAudio/5_Ungrouped/L_d1_dress_clothes.mp3
@@ -68,8 +71,13 @@ L_d1_stars_years,Stargazing,1,locked,3233eee0d9c8b200fde203bf9008c64dee41d7d6d6f
 L_d1_sweep_good,Teaching,4,locked,6decb5ca4cab5622a39e880fe513683b0647fbc281664dfeafa646ec79eb5927,"impressed, happy",Assets/Shicheng/Story/Resources/StoryAudio/4_Teaching/L_d1_sweep_good.mp3
 L_d1_sweep_intro,Teaching,4,locked,a24b5246b68cfe7f21045b2d9e5a79394776f35b83f53cee8b317a4c4e149dc5,"cheerful, energetic",Assets/Shicheng/Story/Resources/StoryAudio/4_Teaching/L_d1_sweep_intro.mp3
 L_d1_sweep_nudge,Teaching,4,locked,22ecfe711a3251c033ddeb7c20bda7a7e7e424473a36d615391a31bdacb9050e,"easygoing, warm",Assets/Shicheng/Story/Resources/StoryAudio/4_Teaching/L_d1_sweep_nudge.mp3
+L_d1_talk_graves_breeze,Cemetery,1,pending,8b3688f24a6c84da62c5a4cbfd894f6bcc71e0ab5cb2e11a8c72013f9ae5a5b3,"gentle, grateful, unhurried",
 L_d1_talk_graves_farm,Cemetery,1,locked,52d673718a11eb11017e3d6281c6fed09fd9571bd1356c819ac2a9de79c34129,"easy, almost incidental walking chatter, no melancholy",Assets/Shicheng/Story/Resources/StoryAudio/1_Cemetery/L_d1_talk_graves_farm.mp3
+L_d1_talk_graves_lantern,Cemetery,1,pending,da6670df36b921eb3025e17a60dc965739a7b34db3e6942d4f4d895fa5a1c667,"soft, observant, quiet evening warmth",
+L_d1_talk_graves_quiet,Cemetery,1,pending,006a35b8225baf294fef052a0d3491d95540bb0d4aa095dbb924f1279cf894f0,"easy, incidental walking chatter, calm",
 L_d1_talk_home_air,Routine,3,locked,dca833388910354c9ebb7dc4fb181c63422e736a4c1574972069e6f37ee1c6da,"hushed, relaxed walking small-talk",Assets/Shicheng/Story/Resources/StoryAudio/3_Routine/L_d1_talk_home_air.mp3
+L_d1_talk_home_porch,Routine,3,pending,e52fc412e9d76d53c556c8cc27a16420d6d3d787504d46683a1822426d4b2b10,"soft, drowsy, fond and content",
+L_d1_talk_home_tea,Routine,3,pending,fa534ec6a0c00b81571404055ec567e0a08cebed1fd393fa678270445656aead,"warm, caring, gentle night hush",
 L_d1_talk_home_thanks,Routine,3,locked,0796b64f56127eef4ec2eb725e8603745872da9738d830d4e6a2bb5f019edcd6,"sincere, soft",Assets/Shicheng/Story/Resources/StoryAudio/3_Routine/L_d1_talk_home_thanks.mp3
 L_d1_talk_home_tomorrow,Routine,3,locked,ba1bcc8f7f50abfc51346f887474bfeb855851dfd6281c164e3fb3b3b09caebf,"warm, drowsy, hopeful",Assets/Shicheng/Story/Resources/StoryAudio/3_Routine/L_d1_talk_home_tomorrow.mp3
 L_d1_talk_stars_breeze,Stargazing,1,locked,d5aaf56a45cb4b032b2140a7c0c0ab030806e84583ad5d98eabf18fccf8ad815,"relaxed, quietly content, enjoying the night air",Assets/Shicheng/Story/Resources/StoryAudio/1_Stargazing/L_d1_talk_stars_breeze.mp3
@@ -114,7 +122,9 @@ L_d2_caught_watch,Routine,3,locked,f42ca0b14959c3903415a80f6bc8358f9ec6954b1c125
 L_d2_caught_what,Routine,3,locked,3faa680b9ae95573830b1d2efe2e368bb4694fefc3f1a47be13249ea01ead6d4,"very quiet, flat, completely still",Assets/Shicheng/Story/Resources/StoryAudio/3_Routine/L_d2_caught_what.mp3
 L_d2_chat_basket,Routine,3,locked,d6fc52c9c30c8339ae0015d926751852bb1f846612813ee9f5e4e8881cf322f7,"playful, teasing",Assets/Shicheng/Story/Resources/StoryAudio/3_Routine/L_d2_chat_basket.mp3
 L_d2_chat_birds,Routine,3,locked,1ea8a6dac503a5559c7063eb8b2f66f6cc7c962dc47fde4e2c6e96a92dad6644,"soft, a little shy",Assets/Shicheng/Story/Resources/StoryAudio/3_Routine/L_d2_chat_birds.mp3
+L_d2_chat_familiar,Routine,3,pending,dfd00da6ad2b7824bc2f43f65ab99145f390b6b0ac9ac6ef247c5947208b4882,"soft, fond, quietly pleased",
 L_d2_chat_morning,Routine,3,locked,8afe5f38fe3694ed1d6cc2750fd550b46a853bd55c77068385203486c5e88edc,"light, breathing in the morning air",Assets/Shicheng/Story/Resources/StoryAudio/3_Routine/L_d2_chat_morning.mp3
+L_d2_chat_soup,Routine,3,pending,7962e31cda4e14c2e52c75af9166977fd846194fd7e29db934755fe01bbbbf62,"warm, eager, lightly teasing",
 L_d2_cook_chop,Teaching,4,locked,ad1f207fa8175fc85d7b73b9cb1e27bc61c3cfe3b0a7c0a94bf34f286e032b73,"gentle, guiding",Assets/Shicheng/Story/Resources/StoryAudio/4_Teaching/L_d2_cook_chop.mp3
 L_d2_cook_chop_good,Teaching,4,locked,cf0a0ece62040cafa53be328d7c78897bbf531cfbd04c531ae9a3c0096d5dc53,pleased,Assets/Shicheng/Story/Resources/StoryAudio/4_Teaching/L_d2_cook_chop_good.mp3
 L_d2_cook_done,Lunch,1,locked,8a28a500c875904afb4c6fdbfe29a9285cb70e89f49a803c4edd4ef5bdba6fab,"specific genuine praise, delighted but not shouting",Assets/Shicheng/Story/Resources/StoryAudio/1_Lunch/L_d2_cook_done.mp3
