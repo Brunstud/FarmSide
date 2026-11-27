@@ -106,6 +106,24 @@ namespace FarmSide.Menu
         public MenuTitleMode TitleMode { get; private set; }
         internal MenuConfig Config => config;
 
+        /// <summary>Reset Progress is offered only on the Settings page of a quiet menu (no credits, ending, welcome or transition).</summary>
+        internal bool CanResetProgress => sceneFlow != null && isActiveAndEnabled && CurrentPage == Page.Settings && !automaticCredits &&
+            !transitioning && !endingArrival && !farewelling && !kuri.IsEndingWelcomePlaying && sceneFlow.CanResetProgress;
+
+        internal bool TryResetProgress(out ProgressReset.Receipt receipt)
+        {
+            receipt = default;
+            if (!CanResetProgress) return false;
+            receipt = sceneFlow.ResetProgress(this);
+            return true;
+        }
+
+        internal void ClearFarmLifeHint()
+        {
+            farmLifeHintPending = false;
+            farmLifeHintSpoken = null;
+        }
+
         internal void CloseSettings()
         {
             if (CurrentPage == Page.Settings && !transitioning) ShowPage(Page.Home);

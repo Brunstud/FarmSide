@@ -14,6 +14,25 @@ namespace FarmSide.Menu
         public bool farmLifeHinted;
         [NonSerialized] bool readOnly;
 
+        /// <summary>Reset Progress: an all-default record that can be saved again (also replaces a read-only newer-version record).</summary>
+        internal static EndingProgress Fresh() => new EndingProgress { version = CurrentVersion };
+
+        /// <summary>Reset Progress: deletes the record, its .tmp and its .bak. True when every file is gone afterwards.</summary>
+        internal static bool DeleteFiles()
+        {
+            bool clean = true;
+            foreach (var path in new[] { FilePath, FilePath + ".tmp", FilePath + ".bak" })
+            {
+                try { if (File.Exists(path)) File.Delete(path); }
+                catch (Exception error)
+                {
+                    clean = false;
+                    Debug.LogWarning($"[FarmSide] Could not delete {path}. {error.Message}");
+                }
+            }
+            return clean;
+        }
+
         public static string FilePath => Path.Combine(Application.persistentDataPath, "farm_side_ending_progress.json");
 
         public static EndingProgress Read()
