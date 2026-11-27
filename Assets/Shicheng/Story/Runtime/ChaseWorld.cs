@@ -152,9 +152,10 @@ namespace FarmSide.Story.Runtime
         {
             position = default;
             if (string.IsNullOrWhiteSpace(pointId)) return false;
-            if (!NPCPoint.All.TryGetValue(pointId, out var point) || point == null || !point.isActiveAndEnabled)
+            var pointTransform = StoryPointPlacement.ResolvePoint(pointId);
+            if (pointTransform == null)
                 return WarnOnce(pointId, $"[Chase] StoryPoint '{pointId}' not found; skipped. Run FarmSide/Tools/Build/NPC/Add Chase Story Points (fill missing) and place it.");
-            position = point.transform.position;
+            position = pointTransform.position;
             if (position.sqrMagnitude < 1e-4f)
                 return WarnOnce(pointId, $"[Chase] StoryPoint '{pointId}' is still at (0,0,0) (not placed); skipped.");
             if (!AgentReady(out var agent)) return false;

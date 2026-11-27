@@ -504,8 +504,8 @@ public class NPCMotor : MonoBehaviour
         return $"{core?.ActiveLayer}/{core?.ActiveRunner?.Task?.Id}";
     }
     internal string DoorDiagnostics => $"task={TaskLabel()} goal={goalLabel}/{requestedGoal:F2} pos={transform.position:F2} next={Agent.nextPosition:F2} " +
-        $"path={Agent.pathStatus} pending={Agent.pathPending} mesh={Agent.isOnNavMesh} link={Agent.isOnOffMeshLink} " +
-        $"speed={CurrentSpeed:F2} attempted={attempted:F3} actual={completed:F3} blocker={clearance.Blocker} " +
+        $"path={Agent.pathStatus} hasPath={Agent.hasPath} pending={Agent.pathPending} remaining={Agent.remainingDistance:F2} mesh={Agent.isOnNavMesh} link={Agent.isOnOffMeshLink} " +
+        $"speed={CurrentSpeed:F2} attempted={attempted:F3} actual={completed:F3} blocker={clearance.Blocker} saturated={clearance.Saturated} " +
         $"wait={Time.time-progressAt:F2}s retry={retried}";
 
     bool GoToCore(Vector3 worldPos, float stopDistance, bool behaviourPoint, bool via, bool continuing = false)
@@ -526,7 +526,7 @@ public class NPCMotor : MonoBehaviour
         requestedGoal = worldPos;
         hasRequestedGoal = true;
         stopAtGoal = stopDistance;
-        if (same && (Agent.hasPath || Agent.isOnOffMeshLink || AtFinalPoint)) return true;
+        if (same && (Agent.hasPath || Agent.isOnOffMeshLink || doorGate.ApproachActive || AtFinalPoint)) return true;
         var filter = new NavMeshQueryFilter { agentTypeID = Agent.agentTypeID, areaMask = Agent.areaMask };
         if (!NavMesh.SamplePosition(worldPos, out var hit, 0.55f, filter) || Mathf.Abs(hit.position.y-worldPos.y) > 0.45f)
         { FailNavigation("destination sample"); return false; }
@@ -558,13 +558,15 @@ public class NPCMotor : MonoBehaviour
         return reason == null;
     }
 
-    internal bool InternalLeg(Vector3 target, DoorTraversalPortal stayOnSide = null)
+    internal bool InternalLeg(Vector3 target, out Vector3 endpoint, DoorTraversalPortal stayOnSide = null)
     {
+        endpoint = default;
         var filter = new NavMeshQueryFilter { agentTypeID = Agent.agentTypeID, areaMask = Agent.areaMask };
         if (!NavMesh.SamplePosition(target, out var hit, 0.19f, filter) ||
             !Calculate(transform.position, hit.position, out int n, out _)) return false;
         if (stayOnSide && stayOnSide.Crosses(transform.position, routeCorners, n, out _, out _)) return false;
         Agent.stoppingDistance = 0.025f;
+        endpoint = hit.position;
         return Agent.SetPath(planned);
     }
 
@@ -814,9 +816,12 @@ public class NPCMotor : MonoBehaviour
             if (!useRootMotion)
             {
                 var next = Agent.nextPosition;
-                if (StepAllowed(transform.position, next)) transform.position = next;
+                if (next != transform.position && StepAllowed(transform.position, next))
+                {
+                    transform.position = next;
+                    doorGate.Moved(next);
+                }
                 else Agent.nextPosition = transform.position;
-                doorGate.Moved(transform.position);
             }
         }
         if (hasAlternative && !doorGate.Pending && Vector3.Distance(transform.position, alternative) < 0.32f)
@@ -985,8 +990,10 @@ public class NPCMotor : MonoBehaviour
             if (doorGate.ApproachActive && doorGate.Portal.confirmed)
             {
                 var p = doorGate.Portal;
+                // Tick resumes the original destination once the body has already cleared the doorway.
+                if (!p.ContainsBody(transform.position, TransitRadius)) return;
                 var exit = p.Depth(linkEnd) >= 0 ? p.sideA : p.sideB;
-                if (!InternalLeg(exit.position)) FailNavigation("link exit path");
+                if (!InternalLeg(exit.position, out _)) FailNavigation("link exit path");
             }
             else ResumeDestination();
             return;
@@ -1282,7 +1289,7 @@ public class NPCMotor : MonoBehaviour
         Vector3 dir = Agent.steeringTarget - transform.position;
         dir.y = 0f;
         if (dir.sqrMagnitude < 0.0001f) { dir = Agent.desiredVelocity; dir.y = 0f; }
-        return doorGate.Steer(transform.position, dir);
+        return dir;
     }
 
     /// <summary>Path distance left until the stop point (destination minus the agent's stopping distance).</summary>

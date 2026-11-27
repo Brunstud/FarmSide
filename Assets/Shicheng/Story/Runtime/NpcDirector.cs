@@ -276,7 +276,8 @@ namespace FarmSide.Story.Runtime
 
             c.ParseErrors = StoryValidator.CountErrors(c.Library.Issues) + StoryValidator.CountErrors(tableIssues);
 
-            ICollection<string> points = managedFarmSession || NPCPoint.All.Count > 0 ? NPCPoint.All.Keys : null;
+            var knownPoints = StoryPointPlacement.KnownPointIds();
+            ICollection<string> points = knownPoints ?? (managedFarmSession ? (ICollection<string>)Array.Empty<string>() : null);
             c.Issues = StoryValidator.Validate(c.Library, points, p => StoryAudioPaths.LoadResource(p) != null, externalKeys);
             c.Issues.AddRange(tableIssues);
             c.Routine.Validate(managedFarmSession ? null : points, c.Issues, Settings.sleepPoint);

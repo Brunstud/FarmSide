@@ -200,9 +200,9 @@ namespace FarmSide.Story.Runtime
             Quaternion fromRot = transform.rotation;
             Vector3 toPos = fromPos;
             Quaternion toRot = fromRot;
-            if (!string.IsNullOrEmpty(pointId) && NPCPoint.All.TryGetValue(pointId, out var point) && point != null)
+            var p = StoryPointPlacement.ResolvePoint(pointId);
+            if (p != null)
             {
-                var p = point.transform;
                 float yaw = p.eulerAngles.y + (target == NpcPose.Sit ? sitYawOffset : lieYawOffset);
                 toRot = Quaternion.Euler(0f, yaw, 0f);
                 toPos = p.position + toRot * (target == NpcPose.Sit ? sitOffset : lieOffset);
@@ -314,8 +314,8 @@ namespace FarmSide.Story.Runtime
                 if ((seat.seatPoint.position - transform.position).sqrMagnitude <= 2.5f * 2.5f) SetPose(wanted, point);
                 return;
             }
-            if (point != null && NPCPoint.All.TryGetValue(point, out var p) && p != null &&
-                (p.transform.position - transform.position).sqrMagnitude <= 1f)
+            var p = StoryPointPlacement.ResolvePoint(point);
+            if (p != null && (p.position - transform.position).sqrMagnitude <= 1f)
                 SetPose(wanted, point);
         }
 

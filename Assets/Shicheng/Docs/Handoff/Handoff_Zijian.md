@@ -4,7 +4,11 @@
 
 ### a) 门廊与室外网格接缝（P0）
 
-`Outdoor Structure/Yunfan House Reservation` 下的 Removable House Ground Patch 与 Yunfan 的 FrontDoor apron 叠接。Shicheng_NPC/DoorLink 外端约 (-0.002,0,-7.619)。已通过端点短采样；这不能证明去掉 Link 后两块网格仍连通。请对照 `Assets/Zijian/Scenes/Zijian_Outdoor.unity`、`Assets/Zijian/Editor/OutdoorNavMeshSetup.cs` 和 `Assets/Zijian/Navigation/Outdoor Humanoid NavMesh.asset`，从 farmhouse_door 到 living_room 往返，并在隔离测试场景比较有无 Link 的路径、实际所有者和外端落脚高度。若接缝确实错层或断裂，在源工具修复并重烘室外面。验收时原门廊、农田和玩家落地均正常。回传两端命中坐标、角点、方向和视频；Shicheng 继续保留受门控的 Link。
+`Outdoor Structure/Yunfan House Reservation` 下的 `Removable House Ground Patch - 12x12m` 与 Yunfan 的门廊几何叠接。当前两个 NavMeshSurface 分别收集 `Outdoor Structure` 和 `Indoor_Root/House` 的子级物理 Collider。室外面会收集 Ground Patch 的 Collider。 `House/Exterior/Static` 下的 `Porch_Deck` 和两个 `Porch_Post` 的 BoxCollider 则在室内面的收集范围内。实际多边形的重叠范围待在 Unity 中核对。
+
+请对照 `Assets/Zijian/Scenes/Zijian_Outdoor.unity`、`Assets/Zijian/Editor/OutdoorNavMeshSetup.cs` 和 `Assets/Zijian/Navigation/Outdoor Humanoid NavMesh.asset`，与 Yunfan 核对 `FrontDoor` 门槛、门廊平台和两根支撑柱。优先由室内面覆盖整块门廊平台及柱子周边，保留柱子实体所需的导航避让空间。沿实测门廊边缘裁剪室外覆盖，消除多余重叠，保留门廊与室外的双向接缝。裁剪范围依据实际几何和烘焙边界。
+
+`Shicheng_NPC/DoorLink` 外端约为 (−0.002, 0, −7.619)，已有短采样记录。请重烘后从该端实际落脚的多边形检查能否继续寻路，并在隔离测试场景比较有无 Link 的路径、实际 Link owner 和外端落脚高度。用真实栗子走完 `farmhouse_door` ↔ `living_room`，确认出门、入门和绕柱均可通行，门廊、农田和玩家落地正常。回传接缝及柱子周边的 NavMesh 截图、修改范围、两端命中坐标、双向完整 `path.corners` 和实际试走结果。Shicheng 继续保留受门控的 Link。
 
 ### b) 两个隧道门的实际净空与追逐边界（P2）
 

@@ -479,7 +479,7 @@ namespace FarmSide.Menu
 
         void RestoreMenu()
         {
-            if (!isActiveAndEnabled || !main.isLoaded || !menuScene.isLoaded) return;
+            if (this == null || !isActiveAndEnabled || !main.isLoaded || !menuScene.isLoaded) return;
             rollingBack = true;
             Mode = FarmRunMode.Menu;
             SceneManager.sceneLoaded += HideLateFarmScene;

@@ -13,8 +13,8 @@ public sealed class NpcDoorGate
     bool engaged, crossing, entered, exited, granted;
     int side;
     float tail;
+    Vector3 entryEnd;
     public string WaitReason { get; private set; }
-    Vector3 Direction => -Portal.Normal * side;
     Transform Entry => side > 0 ? Portal.sideA : Portal.sideB;
     Transform Exit => side > 0 ? Portal.sideB : Portal.sideA;
     bool Guided => Portal.confirmed && Entry && Exit;
@@ -81,9 +81,12 @@ public sealed class NpcDoorGate
         if (!Portal || !engaged || owner.Agent.isOnOffMeshLink) return false;
         // Inside the throat, keep the exit leg and lease; reversing through a moving leaf is unsafe.
         if (entered || Portal.Depth(owner.transform.position) * side <= owner.Agent.radius)
-            return !Guided || owner.InternalLeg(Exit.position);
+        {
+            crossing = true;
+            return !Guided || owner.InternalLeg(Exit.position, out _);
+        }
         crossing = false;
-        return Guided && owner.InternalLeg(Entry.position, Portal);
+        return Guided && owner.InternalLeg(Entry.position, out entryEnd, Portal);
     }
 
     public void Tick(float remaining, float speed, bool onLink)
@@ -107,24 +110,28 @@ public sealed class NpcDoorGate
                 (depth > Portal.Depth(Entry.position) * side + 0.12f ||
                  Mathf.Abs(Portal.Lateral(pos)) > t.doorLateralTolerance))
             {
-                if (!owner.InternalLeg(Entry.position, Portal)) { owner.FailNavigation("entry path"); return; }
+                if (!owner.InternalLeg(Entry.position, out entryEnd, Portal)) { owner.FailNavigation("entry path"); return; }
+                Log($"Approach target={entryEnd:F2}");
             }
-            else crossing = true;
-            if (Guided && crossing && !onLink && !owner.InternalLeg(Exit.position)) { owner.FailNavigation("exit path"); return; }
+            else
+            {
+                crossing = true;
+                if (Guided && !onLink && !owner.InternalLeg(Exit.position, out _))
+                { owner.FailNavigation("exit path"); return; }
+            }
         }
         if (!sensor || !opener.Request(sensor, owner.transform)) { Hold("门绑定或 NPC 权限"); return; }
 
         if (!crossing)
         {
-            if (!Guided) crossing = true;
-            else
+            if (Guided)
             {
-                Vector3 offset = pos - Entry.position;
-                if (Mathf.Abs(Vector3.Dot(offset, Portal.Normal)) > 0.32f ||
-                    Mathf.Abs(Portal.Lateral(pos)) > t.doorLateralTolerance || Mathf.Abs(offset.y) > 0.22f) return;
-                crossing = true;
-                if (!owner.InternalLeg(Exit.position)) { owner.FailNavigation("exit path"); return; }
+                // The agent ends this leg at the sampled position, which can be off the authored centreline.
+                if (remaining > 0.32f || (pos - entryEnd).sqrMagnitude > 0.32f * 0.32f) return;
+                Log("ApproachReached");
+                if (!owner.InternalLeg(Exit.position, out _)) { owner.FailNavigation("exit path"); return; }
             }
+            crossing = true;
         }
 
         if (depth < -0.02f && !exited) { exited = true; Log("ExitedDoorway"); }
@@ -135,26 +142,9 @@ public sealed class NpcDoorGate
             owner.ResumeDestination();
             return;
         }
-        // Check before entering the swept volume and again on every actual step. Hatch floor follows the ramp.
+        // Wait for the leaf before entering its sweep. The motor checks clearance along each actual step.
         if (depth > Portal.swingDepth + radius + 0.12f && !onLink) return;
         if (!sensor.StableForPassage) { Hold(sensor.IsGrabbed ? "玩家抓门" : "等待开度"); return; }
-        if (!exited && Mathf.Abs(Portal.Lateral(pos)) <= t.doorLateralTolerance &&
-            Vector3.Angle(owner.transform.forward, Direction) > t.doorHeadingTolerance &&
-            depth <= radius + 0.22f) { Hold("对正"); return; }
-        float ahead = Mathf.Min(0.5f, Mathf.Max(0f, depth + Portal.swingDepth + radius));
-        Vector3 check = pos + Direction * ahead;
-        check.y += Portal.Floor(Portal.Depth(check)) - Portal.Floor(Portal.Depth(pos));
-        if (!owner.ClearStep(pos, check)) { Hold("实体净空"); return; }
-        if (!granted) { granted = true; Log("ClearanceGranted"); }
-    }
-
-    public Vector3 Steer(Vector3 position, Vector3 planned)
-    {
-        if (!ApproachActive || !crossing) return planned;
-        float depth = Portal.Depth(position) * side;
-        if (depth > Portal.swingDepth + 0.25f || Mathf.Abs(Portal.Lateral(position)) > Portal.halfWidth) return planned;
-        float lateral = Portal.Lateral(position);
-        return Direction * 0.42f - Portal.transform.right * Mathf.Clamp(lateral, -0.35f, 0.35f);
     }
 
     public bool AllowsStep(Vector3 from, Vector3 to)
@@ -164,15 +154,16 @@ public sealed class NpcDoorGate
         float before = Portal.Depth(from) * side;
         float after = Portal.Depth(to) * side;
         if (after >= before || after > owner.TransitRadius + 0.05f) return true;
-        if (!Portal.Sensor || !Portal.Sensor.StableForPassage) return false;
-        if (before >= 0 && (Mathf.Abs(Portal.Lateral(to)) > owner.tuning.doorLateralTolerance ||
-            Vector3.Angle(owner.transform.forward, Direction) > owner.tuning.doorHeadingTolerance)) return false;
-        return true;
+        return Portal.Sensor && Portal.Sensor.StableForPassage;
     }
 
     public void Moved(Vector3 pos)
     {
-        if (ApproachActive && !entered && Portal.Depth(pos) * side <= owner.TransitRadius)
+        if (!ApproachActive || !crossing) return;
+        float depth = Portal.Depth(pos) * side;
+        if (!granted && Portal.ContainsBody(pos, owner.TransitRadius) && Portal.Sensor && Portal.Sensor.StableForPassage)
+        { granted = true; Log("ClearanceGranted"); }
+        if (!entered && depth <= owner.TransitRadius)
         { entered = true; Log("EnteredDoorway"); }
     }
 
@@ -180,6 +171,6 @@ public sealed class NpcDoorGate
     public void Log(string message)
     {
         if (owner && owner.tuning.logDoorTraversal && Portal)
-            Debug.Log($"[Door] {Time.time:F2} {message} {Portal.sensorPath} side={side} d={Portal.Depth(owner.transform.position):F2} lateral={Portal.Lateral(owner.transform.position):F2} angle={Portal.Sensor?.ActualAngle:F1} grabbed={Portal.Sensor?.IsGrabbed} allowed={Portal.Sensor?.allowNpcOpening} {owner.DoorDiagnostics}", owner);
+            Debug.Log($"[Door] {Time.time:F2} {message} {Portal.sensorPath} phase={(crossing ? "Traversing" : engaged ? "Approach" : "Detected")} side={side} d={Portal.Depth(owner.transform.position):F2} lateral={Portal.Lateral(owner.transform.position):F2} angle={Portal.Sensor?.ActualAngle:F1} grabbed={Portal.Sensor?.IsGrabbed} allowed={Portal.Sensor?.allowNpcOpening} {owner.DoorDiagnostics}", owner);
     }
 }
