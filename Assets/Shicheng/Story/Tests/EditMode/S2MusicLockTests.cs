@@ -182,5 +182,40 @@ namespace FarmSide.Story.Tests
             Assert.AreEqual(ExclusiveStep.Lost, step);
             Assert.IsFalse(p.Heard);
         }
+
+        // ---------------------------------------------------------------- B: priority & night override
+
+        [Test]
+        public void NightTrackPriorityAndOverride_ClearsOnDaytimeAndStoryCues()
+        {
+            // Night <-> Daytime transitions never wait for doorway settle delay; only Indoor <-> Outdoor settles.
+            Assert.AreEqual(0f, DailyMusic.SettleDelay(DailyKind.Night, DailyKind.Indoor, 0.8f), 1e-5f);
+            Assert.AreEqual(0f, DailyMusic.SettleDelay(DailyKind.Night, DailyKind.Outdoor, 0.8f), 1e-5f);
+            Assert.AreEqual(0f, DailyMusic.SettleDelay(DailyKind.Indoor, DailyKind.Night, 0.8f), 1e-5f);
+            Assert.AreEqual(0.8f, DailyMusic.SettleDelay(DailyKind.Indoor, DailyKind.Outdoor, 0.8f), 1e-5f);
+
+            // Priority hierarchy: Exclusive > Scene/Story cue > Menu > Night > Outdoor > Indoor.
+            Assert.AreEqual("exclusive:ending_b_song", MusicPriority.ResolveOwner(true, "ending_b_song", "fireside", true, DailyKind.Night));
+            Assert.AreEqual("cue:fireside", MusicPriority.ResolveOwner(false, null, "fireside", false, DailyKind.Night));
+            Assert.AreEqual("menu", MusicPriority.ResolveOwner(false, null, null, true, DailyKind.Night));
+            Assert.AreEqual("daily:night", MusicPriority.ResolveOwner(false, null, null, false, DailyKind.Night));
+            Assert.AreEqual("daily:outdoor", MusicPriority.ResolveOwner(false, null, null, false, DailyKind.Outdoor));
+            Assert.AreEqual("daily:indoor", MusicPriority.ResolveOwner(false, null, null, false, DailyKind.Indoor));
+
+            // Night track must be suppressed when exclusive locked, an eligible cue plays, in menu, or when daytime begins.
+            Assert.IsFalse(MusicPriority.ShouldSuppressNight(false, false, false, true));
+            Assert.IsTrue(MusicPriority.ShouldSuppressNight(true, false, false, true), "exclusive lock overrides night");
+            Assert.IsTrue(MusicPriority.ShouldSuppressNight(false, true, false, true), "story/scene cue overrides night");
+            Assert.IsTrue(MusicPriority.ShouldSuppressNight(false, false, false, false), "daytime overrides night");
+
+            // Arbiter + Eligible: Story cue beats Daily cue and overrides night; daytime cue blocked at night unless sustained Day 1.
+            var m = new MusicArbiter();
+            m.Start("sheep_care", MusicLayer.Daily, 10, false);
+            Assert.IsNull(m.Best(c => MusicPriority.Eligible((string)c, true, false)), "daytime cue cannot play at night");
+            m.Start("fireside", MusicLayer.Story, 10, false);
+            Assert.AreEqual("fireside", m.Best(c => MusicPriority.Eligible((string)c, true, false)), "story cue overrides night");
+            m.End("fireside");
+            Assert.AreEqual("sheep_care", m.Best(c => MusicPriority.Eligible((string)c, false, false)), "daytime cue plays once morning arrives");
+        }
     }
 }

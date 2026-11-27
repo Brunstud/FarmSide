@@ -747,7 +747,8 @@ namespace FarmSide.Story.Runtime
         {
             if (Core == null) return false;
             var t = actor.transform;
-            var data = StorySave.Capture(Core, Board, State, Rewards, Clock, true, t.position, t.eulerAngles.y, SunshineRegistry.Instance);
+            var data = StorySave.Capture(Core, Board, State, Rewards, Clock, true, t.position, t.eulerAngles.y, SunshineRegistry.Instance,
+                Social != null ? Social.Fixed : null, Social != null ? Social.Board : null);
             bool ok = StorySaveFile.Write(StorySave.ToJson(data));
             if (ok && reason == "manual") ownsSave = true;
             LastSaveInfo = ok
@@ -788,7 +789,8 @@ namespace FarmSide.Story.Runtime
                 {
                     SunshineRegistry.Restore(snap);
                     return SunshineRegistry.Instance;
-                });
+                }, Social != null ? Social.Fixed : null, Social != null ? Social.Board : null);
+                Social?.RefreshViewNow();
                 Daily.Reset();
                 heldTracker.Clear();   // P1-a patch: held.* is not saved; items still in hand are announced again next frame
                 if (data.hasNpc) actor.WarpTo(data.npcPosition, data.npcYaw, WarpReason.SaveLoad);

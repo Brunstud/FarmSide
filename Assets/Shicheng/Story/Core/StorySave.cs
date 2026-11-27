@@ -29,6 +29,23 @@ namespace FarmSide.Story
         public float left;
     }
 
+    [Serializable]
+    public sealed class SaveBoardTask
+    {
+        public string id;
+        public int count;
+        public bool done;
+    }
+
+    [Serializable]
+    public sealed class SaveCommission
+    {
+        public int kind;
+        public bool done;
+        public double postedAt;
+        public double doneAt;
+    }
+
     /// <summary>
     /// P3b: everything the story needs to continue in a new session (JSON, <see cref="StorySave.CurrentVersion"/>).
     /// Every field has a default, so older / partial files still load.
@@ -61,6 +78,12 @@ namespace FarmSide.Story
         /// <summary>P1 (version 2): the run's identities (SunshineRegistry): seed, names, deaths.</summary>
         public bool hasIdentity;
         public IdentitySnapshot identity = new IdentitySnapshot();
+        /// <summary>C: task board snapshot (FixedTaskBoard for Day 1-2, CommissionBoard for Day 3+).</summary>
+        public bool hasTaskBoard;
+        public int fixedBoardDay;
+        public List<SaveBoardTask> fixedBoardTasks = new List<SaveBoardTask>();
+        public List<SaveCommission> commissions = new List<SaveCommission>();
+        public List<int> commissionsUsedToday = new List<int>();
     }
 
     /// <summary>
@@ -76,7 +99,8 @@ namespace FarmSide.Story
         public const int CurrentVersion = 2;
 
         public static StorySaveData Capture(Director director, Blackboard board, NpcStateModel state, RewardBook rewards,
-            StoryClock clock, bool hasNpc = false, Vector3 npcPosition = default, float npcYaw = 0f, SunshineIdentity identity = null)
+            StoryClock clock, bool hasNpc = false, Vector3 npcPosition = default, float npcYaw = 0f, SunshineIdentity identity = null,
+            FixedTaskBoard fixedBoard = null, CommissionBoard commissionBoard = null)
         {
             var data = new StorySaveData { version = CurrentVersion, savedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) };
 
@@ -120,6 +144,27 @@ namespace FarmSide.Story
             data.hasNpc = hasNpc;
             data.npcPosition = npcPosition;
             data.npcYaw = npcYaw;
+
+            if (fixedBoard != null || commissionBoard != null)
+            {
+                data.hasTaskBoard = true;
+                if (fixedBoard != null)
+                {
+                    data.fixedBoardDay = fixedBoard.Day;
+                    foreach (var e in fixedBoard.Entries)
+                        if (e != null && e.Def != null)
+                            data.fixedBoardTasks.Add(new SaveBoardTask { id = e.Def.Id, count = e.Count, done = e.Done });
+                }
+                if (commissionBoard != null)
+                {
+                    foreach (var e in commissionBoard.Entries)
+                        if (e != null)
+                            data.commissions.Add(new SaveCommission { kind = (int)e.Kind, done = e.Done, postedAt = e.PostedAt, doneAt = e.DoneAt });
+                    foreach (var k in commissionBoard.UsedTodayKinds)
+                        data.commissionsUsedToday.Add((int)k);
+                    data.commissionsUsedToday.Sort();
+                }
+            }
             return data;
         }
 
@@ -149,6 +194,9 @@ namespace FarmSide.Story
             if (data.currentStory == null) data.currentStory = "";
             if (data.idleMode == null) data.idleMode = "";
             if (data.identity == null) data.identity = new IdentitySnapshot();
+            if (data.fixedBoardTasks == null) data.fixedBoardTasks = new List<SaveBoardTask>();
+            if (data.commissions == null) data.commissions = new List<SaveCommission>();
+            if (data.commissionsUsedToday == null) data.commissionsUsedToday = new List<int>();
             if (data.version > CurrentVersion)
                 StoryLog.Warn($"[Story] save file version {data.version} is newer than this build ({CurrentVersion}); reading what is known, the rest is ignored.");
             return data;
@@ -162,7 +210,8 @@ namespace FarmSide.Story
         /// SunshineRegistry.Restore); stats missing from the file take the defaults of that identity.
         /// </summary>
         public static void Apply(StorySaveData data, Director director, Blackboard board, NpcStateModel state, RewardBook rewards, StoryClock clock,
-            Func<IdentitySnapshot, SunshineIdentity> restoreIdentity = null)
+            Func<IdentitySnapshot, SunshineIdentity> restoreIdentity = null,
+            FixedTaskBoard fixedBoard = null, CommissionBoard commissionBoard = null)
         {
             if (data == null) return;
 
@@ -210,6 +259,29 @@ namespace FarmSide.Story
                     StoryLog.Warn($"[Story] save: story task '{data.currentStory}' no longer exists; it is not restarted.");
                 else
                     director.StartTaskById(data.currentStory);
+            }
+
+            if (data.hasTaskBoard)
+            {
+                if (fixedBoard != null)
+                {
+                    var items = new List<(string, int, bool)>();
+                    if (data.fixedBoardTasks != null)
+                        foreach (var t in data.fixedBoardTasks)
+                            if (t != null && !string.IsNullOrEmpty(t.id)) items.Add((t.id, t.count, t.done));
+                    fixedBoard.Restore(data.fixedBoardDay, items);
+                }
+                if (commissionBoard != null)
+                {
+                    var items = new List<(CommissionKind, bool, double, double)>();
+                    if (data.commissions != null)
+                        foreach (var c in data.commissions)
+                            if (c != null) items.Add(((CommissionKind)c.kind, c.done, c.postedAt, c.doneAt));
+                    var used = new List<CommissionKind>();
+                    if (data.commissionsUsedToday != null)
+                        foreach (int k in data.commissionsUsedToday) used.Add((CommissionKind)k);
+                    commissionBoard.Restore(items, used);
+                }
             }
         }
 

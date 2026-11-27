@@ -193,6 +193,13 @@ namespace FarmSide.Story
         /// </summary>
         public static DailyKind Choose(bool night, bool houseKnown, bool inside) =>
             night ? DailyKind.Night : (houseKnown && !inside ? DailyKind.Outdoor : DailyKind.Indoor);
+
+        /// <summary>
+        /// Doorway settle delay applies only to Indoor &lt;-&gt; Outdoor; switching into or out of Night (e.g. waking up at 08:30
+        /// or jumping past 19:00 / 06:00) takes effect immediately so the night track never leaks into morning.
+        /// </summary>
+        public static float SettleDelay(DailyKind current, DailyKind wish, float doorwayDelay) =>
+            current == DailyKind.Night || wish == DailyKind.Night ? 0f : Math.Max(0f, doorwayDelay);
     }
 
     /// <summary>
@@ -505,6 +512,22 @@ namespace FarmSide.Story
         /// <summary>One line per switch (development builds): old cue, new cue, reason, tier / priority.</summary>
         public static string SwitchLine(string oldName, string newName, string reason, string tier, MusicLayer layer, int priority, bool night, float fade) =>
             $"[BGM] switch '{oldName ?? "-"}' -> '{newName ?? "-"}' ({reason ?? "re-evaluated"}; tier {tier}, layer {layer}, priority {priority}, {(night ? "night" : "day")}, crossfade {fade:0.#} s)";
+
+        /// <summary>
+        /// Pure-logic priority check: Exclusive lock &gt; Scene/Story/eligible Daily cue &gt; Menu &gt; Night &gt; Daytime Outdoor &gt; Indoor.
+        /// True when the night track must be silenced/suppressed (another track owns output or it is no longer night).
+        /// </summary>
+        public static bool ShouldSuppressNight(bool exclusiveLocked, bool hasActiveCue, bool menuMode, bool isNight) =>
+            exclusiveLocked || hasActiveCue || menuMode || !isNight;
+
+        /// <summary>Pure-logic resolver describing the winning BGM source right now (for priority and override verification).</summary>
+        public static string ResolveOwner(bool exclusiveLocked, string exclusiveId, string bestEligibleCue, bool menuMode, DailyKind dailyKind)
+        {
+            if (exclusiveLocked) return "exclusive:" + (exclusiveId ?? "");
+            if (!string.IsNullOrEmpty(bestEligibleCue)) return "cue:" + bestEligibleCue;
+            if (menuMode) return "menu";
+            return dailyKind == DailyKind.Night ? "daily:night" : dailyKind == DailyKind.Outdoor ? "daily:outdoor" : "daily:indoor";
+        }
     }
 
     /// <summary>V1.0 (pure logic): the front-gate alarm is heard alone for a moment, then fades away while the chase music takes over.</summary>

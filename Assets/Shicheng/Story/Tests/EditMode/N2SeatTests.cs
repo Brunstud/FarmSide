@@ -134,5 +134,26 @@ namespace FarmSide.Story.Tests
             Assert.AreEqual(1f, SeatMath.FlatDistanceToSegment(new Vector3(0f, 0f, 2f), home, outside), 1e-5f);
             Assert.AreEqual(2f, SeatMath.FlatDistanceToSegment(new Vector3(2f, 0f, 0f), home, home), 1e-5f, "chair at home = a point");
         }
+
+        [Test]
+        public void GetOffTiming_ExitsEarlyAndDetectsTransitionOut()
+        {
+            Assert.That(SeatTiming.DefaultGetOffExitTime, Is.InRange(0.6f, 0.7f));
+            Assert.That(SeatTiming.DefaultGetOffBlend, Is.InRange(0.15f, 0.25f));
+            Assert.AreEqual(0.4f, SeatTiming.ClampGetOffExitTime(0.1f), 1e-5f);
+            Assert.AreEqual(0.95f, SeatTiming.ClampGetOffExitTime(1.2f), 1e-5f);
+            Assert.AreEqual(0.05f, SeatTiming.ClampGetOffBlend(0f), 1e-5f);
+            Assert.AreEqual(0.5f, SeatTiming.ClampGetOffBlend(1f), 1e-5f);
+
+            var win = SeatTiming.ClampWindowBeforeExit(new Vector2(0.35f, 0.75f), 0.65f);
+            Assert.LessOrEqual(win.y, 0.60f + 1e-5f, "MatchTarget ends before getOffExitTime");
+            Assert.Less(win.x, win.y);
+
+            const int SitToStandHash = 100, IdleHash = 200;
+            Assert.IsFalse(SeatTiming.ReachedOrTransitioningOut(true, false, SitToStandHash, 0, SitToStandHash, 0.50f, 0.65f, true));
+            Assert.IsTrue(SeatTiming.ReachedOrTransitioningOut(true, false, SitToStandHash, 0, SitToStandHash, 0.65f, 0.65f, true), "exit time reached");
+            Assert.IsTrue(SeatTiming.ReachedOrTransitioningOut(true, true, SitToStandHash, IdleHash, SitToStandHash, 0.62f, 0.65f, true), "animator started blending out");
+            Assert.IsTrue(SeatTiming.ReachedOrTransitioningOut(true, false, IdleHash, 0, SitToStandHash, 0.10f, 0.65f, true), "animator already in Idle");
+        }
     }
 }

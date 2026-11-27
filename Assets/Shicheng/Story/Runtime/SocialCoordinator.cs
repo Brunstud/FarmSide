@@ -30,6 +30,8 @@ namespace FarmSide.Story.Runtime
         public const string SignalArrived = "social:arrived";
         public const string SignalDone = "social:done";
         const string DayTickPrefix = DayService.SignalPrefix;
+        const string DayStartPrefix = "day_start:";
+        int lastDayRefresh;
 
         public enum Mode { None, Find, Check, Stalk }
         enum Phase { Going, Following, Looking, Talking }
@@ -582,7 +584,8 @@ namespace FarmSide.Story.Runtime
         {
             if (!Ready || string.IsNullOrEmpty(signal)) return;
             if (signal == SignalArrived) { if (Current == Mode.Find || Current == Mode.Check) arrived = true; return; }
-            if (signal.StartsWith(DayTickPrefix, StringComparison.Ordinal)) { OnDayTick(signal); return; }
+            if (signal.StartsWith(DayTickPrefix, StringComparison.Ordinal)) { OnDayRefreshSignal(signal.Substring(DayTickPrefix.Length)); return; }
+            if (signal.StartsWith(DayStartPrefix, StringComparison.Ordinal)) { OnDayRefreshSignal(signal.Substring(DayStartPrefix.Length)); return; }
             if (Fixed.Active) OnFixedSignal(signal);
             var entry = Board.OnSignal(signal, RealNow);
             if (entry != null) OnCompleted(entry);
@@ -602,17 +605,26 @@ namespace FarmSide.Story.Runtime
         {
             int want = WantedFixedDay();
             if (want == Fixed.Day) return;
-            if (want == 0) Fixed.Off(); else Fixed.Reset(want);
+            if (want == 0) Fixed.Off();
+            else if (Fixed.Day > 0 && want > Fixed.Day) Fixed.RefreshDay(want);
+            else Fixed.Reset(want);
             RefreshView();
             Debug.Log(want == 0 ? "[Social] board: fixed Day 1-2 list off (commission mode)." : $"[Social] board: fixed list for Day {want}.", this);
         }
 
-        /// <summary>08:00: done lines go and every counter starts from 0 again (Day 1's lines stay on Day 2; Day 2 adds milking and sweeping).</summary>
-        void OnDayTick(string signal)
+        /// <summary>08:00 (day_tick / day_start): completed tasks leave the board, unfinished tasks remain for the new day.</summary>
+        void OnDayRefreshSignal(string dayToken)
         {
+            if (int.TryParse(dayToken, out int day) && day > 0)
+            {
+                if (day == lastDayRefresh) return;
+                lastDayRefresh = day;
+                ClearDoneNow();
+                if (Fixed.Active && day <= BoardTaskCatalog.LastFixedDay) Fixed.RefreshDay(day);
+                RefreshView();
+                return;
+            }
             ClearDoneNow();
-            if (!Fixed.Active) return;
-            if (int.TryParse(signal.Substring(DayTickPrefix.Length), out int day) && day >= 1 && day <= BoardTaskCatalog.LastFixedDay) Fixed.Reset(day);
             RefreshView();
         }
 
@@ -717,6 +729,8 @@ namespace FarmSide.Story.Runtime
             View = FindFirstObjectByType<TaskBoardView>(FindObjectsInactive.Include);
             if (View != null) RefreshView();
         }
+
+        public void RefreshViewNow() => RefreshView();
 
         void RefreshView()
         {

@@ -366,6 +366,36 @@ namespace FarmSide.Story
             entries.Clear();
             usedToday.Clear();
         }
+
+        public IReadOnlyCollection<CommissionKind> UsedTodayKinds => usedToday;
+
+        public void Restore(IEnumerable<(CommissionKind Kind, bool Done, double PostedAt, double DoneAt)> savedEntries,
+            IEnumerable<CommissionKind> savedUsedToday)
+        {
+            entries.Clear();
+            usedToday.Clear();
+            if (savedEntries != null)
+            {
+                foreach (var item in savedEntries)
+                {
+                    int idx = (int)item.Kind;
+                    if (idx < 0 || idx >= CommissionCatalog.All.Length) continue;
+                    entries.Add(new CommissionEntry
+                    {
+                        Kind = item.Kind,
+                        Done = item.Done,
+                        PostedAt = item.PostedAt,
+                        DoneAt = item.DoneAt,
+                    });
+                }
+            }
+            if (savedUsedToday != null)
+                foreach (var k in savedUsedToday)
+                {
+                    int idx = (int)k;
+                    if (idx >= 0 && idx < CommissionCatalog.All.Length) usedToday.Add(k);
+                }
+        }
     }
 
     /// <summary>What a finished commission pays (D-19: Affection and Trust up; Control not lowered unless the parameter says so).</summary>

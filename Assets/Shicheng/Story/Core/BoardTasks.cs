@@ -82,6 +82,46 @@ namespace FarmSide.Story
                 if (def.FirstDay <= Day) entries.Add(new BoardTaskEntry { Def = def });
         }
 
+        /// <summary>
+        /// Overnight day refresh: remove tasks completed on the previous day, keep unfinished tasks with their counts intact,
+        /// and add any newly unlocked tasks for <paramref name="day"/>.
+        /// </summary>
+        public int RefreshDay(int day)
+        {
+            int targetDay = Math.Max(1, day);
+            int prevDay = Day;
+            int removed = entries.RemoveAll(e => e.Done);
+            Day = targetDay;
+            foreach (var def in BoardTaskCatalog.All)
+            {
+                if (def.FirstDay > targetDay) continue;
+                bool unlockedToday = prevDay <= 0 ? def.FirstDay <= targetDay : def.FirstDay > prevDay;
+                if (unlockedToday && !entries.Exists(e => e.Def.Id == def.Id))
+                    entries.Add(new BoardTaskEntry { Def = def });
+            }
+            return removed;
+        }
+
+        public void Restore(int day, IEnumerable<(string Id, int Count, bool Done)> saved)
+        {
+            entries.Clear();
+            Day = Math.Max(0, day);
+            if (saved == null) return;
+            foreach (var item in saved)
+            {
+                BoardTaskDef match = null;
+                foreach (var def in BoardTaskCatalog.All)
+                    if (def.Id == item.Id) { match = def; break; }
+                if (match == null) continue;
+                entries.Add(new BoardTaskEntry
+                {
+                    Def = match,
+                    Count = Math.Max(0, item.Count),
+                    Done = item.Done,
+                });
+            }
+        }
+
         public void Off()
         {
             entries.Clear();
