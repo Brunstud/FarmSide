@@ -10180,6 +10180,11 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FarmSide.Menu.MenuM7Part
   id: posts.collider.left
+--- !u!1 &618560721 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: -1728013695380148634, guid: bd9fa8c2f3a758e47a12af6254263e1b, type: 3}
+  m_PrefabInstance: {fileID: 754468569}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &628273310
 GameObject:
   m_ObjectHideFlags: 0
@@ -11462,7 +11467,10 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: -9055416251393219258, guid: bd9fa8c2f3a758e47a12af6254263e1b, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1826653972}
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: -1728013695380148634, guid: bd9fa8c2f3a758e47a12af6254263e1b, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 754468574}
   m_SourcePrefab: {fileID: -3956505258223990651, guid: bd9fa8c2f3a758e47a12af6254263e1b, type: 3}
 --- !u!4 &754468570 stripped
 Transform:
@@ -11484,12 +11492,25 @@ MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: -4297446187249348513, guid: bd9fa8c2f3a758e47a12af6254263e1b, type: 3}
   m_PrefabInstance: {fileID: 754468569}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
+  m_GameObject: {fileID: 618560721}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: bfba4ccd3f854e64f868ce83553071a9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: VRM10::UniVRM10.Vrm10Instance
+--- !u!114 &754468574
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 618560721}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fd01a953d93f4ec4959e50e7a3fcec84, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FarmSide.Story.Runtime.NpcFaceLightGuard
+  config: {fileID: 11400000, guid: 2944234624df49408c550fcd36ba1d9c, type: 2}
 --- !u!1 &782090351
 GameObject:
   m_ObjectHideFlags: 0
@@ -17617,6 +17638,8 @@ MonoBehaviour:
   headWeight: 0.8
   bodyWeight: 0.1
   clampWeight: 0.5
+  lyingHeadScale: 0.5
+  skyWander: 0.18
 --- !u!114 &955709394
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -19473,6 +19496,14 @@ MonoBehaviour:
   referenceDistance: 1.6
   maxScaleFactor: 1.7
   scaleFollowSpeed: 4
+  tiltToHead: 1
+  maxPitchUp: 25
+  maxPitchDown: 25
+  pitchFollowSpeed: 6
+  skyPitch: 50
+  skyDistance: 1.4
+  skyLift: 0.1
+  skyStagger: 0.3
 --- !u!223 &1304516280
 Canvas:
   m_ObjectHideFlags: 0
@@ -23042,6 +23073,14 @@ MonoBehaviour:
   referenceDistance: 1.6
   maxScaleFactor: 1.7
   scaleFollowSpeed: 4
+  tiltToHead: 1
+  maxPitchUp: 25
+  maxPitchDown: 25
+  pitchFollowSpeed: 6
+  skyPitch: 50
+  skyDistance: 1.4
+  skyLift: 0.1
+  skyStagger: 0.3
 --- !u!223 &1897761711
 Canvas:
   m_ObjectHideFlags: 0
