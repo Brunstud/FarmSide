@@ -20,6 +20,8 @@ namespace FarmSide.Story.Runtime
         public float smoothingSeconds = 0.5f;
         [Min(0f), Tooltip("Maximum added linear emission in Auto mode.")]
         public float liftStrength = 0.05f;
+        [Min(0.1f), Tooltip("Runtime ceiling for effective face radiance (Y * scale). Clamps scale down whenever incoming light exceeds this threshold.")]
+        public float maxFaceLuminance = FaceLightMath.DefaultMaxFaceLuminance;
 
         [Serializable]
         public struct ZoneOverride
@@ -48,6 +50,7 @@ namespace FarmSide.Story.Runtime
             kMax = Mathf.Max(1f, kMax);
             smoothingSeconds = Mathf.Max(0f, smoothingSeconds);
             liftStrength = Mathf.Max(0f, liftStrength);
+            maxFaceLuminance = Mathf.Max(0.1f, maxFaceLuminance);
         }
     }
 }

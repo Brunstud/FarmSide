@@ -11,20 +11,19 @@ namespace FarmSide.Story.Runtime
     {
         const double SampleInterval = 0.5;
         const double LightRefreshInterval = 1.0;
-        const float NeutralTolerance = 0.0001f;
         const string FaceSkin = "N00_000_00_Face_00_SKIN";
         const string BodySkin = "N00_000_00_Body_00_SKIN";
-        static readonly int BaseColor = Shader.PropertyToID("_Color");
-        static readonly int ShadeColor = Shader.PropertyToID("_ShadeColor");
-        static readonly int EmissionColor = Shader.PropertyToID("_EmissionColor");
-        static readonly int EmissionMap = Shader.PropertyToID("_EmissionMap");
-        static readonly int BaseMap = Shader.PropertyToID("_MainTex");
+        static readonly int BaseColor = Shader.PropertyToID(FaceLightMath.ColorProperty);
+        static readonly int ShadeColor = Shader.PropertyToID(FaceLightMath.ShadeColorProperty);
+        static readonly int EmissionColor = Shader.PropertyToID(FaceLightMath.EmissionColorProperty);
+        static readonly int EmissionMap = Shader.PropertyToID(FaceLightMath.EmissionMapProperty);
+        static readonly int BaseMap = Shader.PropertyToID(FaceLightMath.BaseMapProperty);
 
         [SerializeField] FaceLightConfig config;
 
         readonly List<SkinSlot> skin = new List<SkinSlot>();
-        readonly Vector3[] shDirections = new Vector3[1];
-        readonly Color[] shColors = new Color[1];
+        readonly Vector3[] shDirections = new Vector3[3];
+        readonly Color[] shColors = new Color[3];
         MaterialPropertyBlock working;
         Light[] lights = Array.Empty<Light>();
         AvatarLoader avatarLoader;
@@ -95,12 +94,13 @@ namespace FarmSide.Story.Runtime
             else
             {
                 float delta = Time.unscaledDeltaTime;
-                K = Mathf.Clamp(FaceLightMath.Smooth(K, targetScale, delta, config.smoothingSeconds), config.kMin, config.kMax);
+                float minBound = Mathf.Min(config.kMin, targetScale);
+                K = Mathf.Clamp(FaceLightMath.Smooth(K, targetScale, delta, config.smoothingSeconds), minBound, config.kMax);
                 lift = FaceLightMath.Smooth(lift, targetLift, delta, config.smoothingSeconds);
             }
 
             foreach (var slot in skin)
-                if (Mathf.Abs(K - 1f) <= NeutralTolerance && lift <= NeutralTolerance) slot.Restore();
+                if (FaceLightMath.IsNeutral(K, lift)) slot.Restore();
                 else slot.Apply(working, K, lift);
 
 #if UNITY_EDITOR
@@ -129,15 +129,19 @@ namespace FarmSide.Story.Runtime
             var settings = config.Resolve(zoneId);
             Mode = settings.mode;
             targetScale = FaceLightMath.TargetScale(Mode, Y, config.lowerLuminance, config.upperLuminance,
-                config.kMin, config.kMax, settings.fixedScale);
+                config.kMin, config.kMax, settings.fixedScale, config.maxFaceLuminance);
             targetLift = Mode == FaceLightMode.Auto ? config.liftStrength * FaceLightMath.LowWeight(Y, config.lowerLuminance) : 0f;
         }
 
         float EstimateLuminance(Vector3 position, Vector3 normal)
         {
             shDirections[0] = normal;
+            shDirections[1] = Vector3.up;
+            shDirections[2] = Vector3.down;
             RenderSettings.ambientProbe.Evaluate(shDirections, shColors);
-            float y = Luminance(shColors[0]);
+            float shNormal = Luminance(shColors[0]);
+            float shEqualized = 0.5f * (Luminance(shColors[1]) + Luminance(shColors[2]));
+            float y = Mathf.Max(shNormal, shEqualized);
             var sun = RenderSettings.sun;
             bool hasSun = IsRealtime(sun) && sun.type == LightType.Directional;
             var main = hasSun ? sun : null;
@@ -157,7 +161,7 @@ namespace FarmSide.Story.Runtime
                 float rangeSq = light.range * light.range;
                 if (distanceSq >= rangeSq || distanceSq <= 0.000001f) continue;
                 Vector3 direction = toLight / Mathf.Sqrt(distanceSq);
-                float facing = Mathf.Max(0f, Vector3.Dot(normal, direction));
+                float facing = FaceLightMath.EffectiveFacing(Vector3.Dot(normal, direction));
                 if (facing <= 0f) continue;
 
                 // URP's inverse-square attenuation with a smooth cutoff at the range.
@@ -175,7 +179,7 @@ namespace FarmSide.Story.Runtime
             }
 
             if (main != null && (main.cullingMask & layer) != 0)
-                y += LightLuminance(main) * Mathf.Max(0f, Vector3.Dot(normal, -main.transform.forward));
+                y += LightLuminance(main) * FaceLightMath.EffectiveFacing(Vector3.Dot(normal, -main.transform.forward));
             return y;
         }
 
@@ -253,13 +257,14 @@ namespace FarmSide.Story.Runtime
             enabled = false;
         }
 
-        sealed class SkinSlot
+        sealed class SkinSlot : IFaceLightPropertySink
         {
             readonly Renderer renderer;
             readonly int index;
             readonly Material material;
             readonly MaterialPropertyBlock saved = new MaterialPropertyBlock();
             Color baseColor, shadeColor, emission;
+            MaterialPropertyBlock activeBlock;
             float lastScale, lastLift;
             bool applied;
 
@@ -273,7 +278,8 @@ namespace FarmSide.Story.Runtime
             public void Apply(MaterialPropertyBlock block, float k, float lift)
             {
                 if (renderer == null) return;
-                if (applied && Mathf.Abs(lastScale - k) <= NeutralTolerance && Mathf.Abs(lastLift - lift) <= NeutralTolerance) return;
+                if (applied && Mathf.Abs(lastScale - k) <= FaceLightMath.NeutralTolerance &&
+                    Mathf.Abs(lastLift - lift) <= FaceLightMath.NeutralTolerance) return;
                 renderer.GetPropertyBlock(block, index);
                 if (!applied)
                 {
@@ -285,30 +291,44 @@ namespace FarmSide.Story.Runtime
                     applied = true;
                 }
 
-                block.SetColor(BaseColor, ScaleLinear(baseColor, k));
-                block.SetColor(ShadeColor, ScaleLinear(shadeColor, k));
-                Color emissiveLinear = emission.linear;
-                if (lift > 0f && emissiveLinear.maxColorComponent == 0f)
+                activeBlock = block;
+                if (!FaceLightMath.TryWriteProperties(this, ToLinear(baseColor), ToLinear(shadeColor), ToLinear(emission), k, lift))
                 {
-                    // Kuri's stock emission map is black. Use the skin texture to retain facial detail in the lift.
-                    var texture = block.HasTexture(BaseMap) ? block.GetTexture(BaseMap) : material.GetTexture(BaseMap);
-                    block.SetTexture(EmissionMap, texture != null ? texture : Texture2D.whiteTexture);
+                    activeBlock = null;
+                    Restore();
+                    return;
                 }
-                emissiveLinear.r += lift;
-                emissiveLinear.g += lift;
-                emissiveLinear.b += lift;
-                block.SetColor(EmissionColor, emissiveLinear.gamma);
+                activeBlock = null;
                 renderer.SetPropertyBlock(block, index);
                 lastScale = k;
                 lastLift = lift;
             }
 
+            void IFaceLightPropertySink.SetLinearColor(string propertyName, FaceLightRgba linearColor)
+            {
+                int id = propertyName switch
+                {
+                    FaceLightMath.ColorProperty => BaseColor,
+                    FaceLightMath.ShadeColorProperty => ShadeColor,
+                    FaceLightMath.EmissionColorProperty => EmissionColor,
+                    _ => Shader.PropertyToID(propertyName),
+                };
+                activeBlock.SetColor(id, new Color(linearColor.R, linearColor.G, linearColor.B, linearColor.A).gamma);
+            }
+
+            void IFaceLightPropertySink.BindBaseMapAsEmission()
+            {
+                // Kuri's stock emission map is black. Use the skin texture to retain facial detail in the lift.
+                var texture = activeBlock.HasTexture(BaseMap) ? activeBlock.GetTexture(BaseMap) : material.GetTexture(BaseMap);
+                activeBlock.SetTexture(EmissionMap, texture != null ? texture : Texture2D.whiteTexture);
+            }
+
             Color ReadColor(MaterialPropertyBlock block, int id) => block.HasColor(id) ? block.GetColor(id) : material.GetColor(id);
 
-            static Color ScaleLinear(Color color, float scale)
+            static FaceLightRgba ToLinear(Color color)
             {
                 Color linear = color.linear;
-                return new Color(linear.r * scale, linear.g * scale, linear.b * scale, color.a).gamma;
+                return new FaceLightRgba(linear.r, linear.g, linear.b, color.a);
             }
 
             public void Restore()

@@ -100,8 +100,11 @@ namespace FarmSide.Story.Steps
     /// restored; on resume the step starts again in Advance. While advancing, an unreachable point for
     /// UnreachableTimeout skips the step (same rule as goto).
     /// </summary>
-    public sealed class LeadStep : Step
+    public sealed class LeadStep : Step, IWalkStep
     {
+        public bool IsWalkingNow(StepContext c) => c?.State is LeadRun r && r.Phase != Phase.Arrived;
+        public void OnWalkClick(StepContext c) { }
+        public string WalkFollowLine => ElseLine;
         public const float DefaultNear = 3.5f, DefaultWait = 6.5f, DefaultBack = 12f;
         public const float CatchUpDistance = 2.5f;
         public const float MinPersonalSpace = 1.5f;

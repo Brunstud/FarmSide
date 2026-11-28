@@ -193,6 +193,7 @@ namespace FarmSide.Story.Steps
         public string WaitPattern => GiftPrefix + ItemId;
         public override bool WantsSignals => true;
         protected override bool KeepWaitingAfterNudges => Must;
+        protected override bool AnswersClicks => true;
 
         public override StepStatus Enter(StepContext c)
         {

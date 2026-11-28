@@ -176,6 +176,16 @@ namespace FarmSide.Story.Steps
                             c.Handle = 0;
                             c.TimerStart = c.Now;
                         }
+                        string clickHint = PickClickHint(c);
+                        if (!string.IsNullOrEmpty(clickHint))
+                        {
+                            ClickHints.MarkReady(clickHint);
+                            if (ClickHints.TryTake())
+                            {
+                                StoryLog.Info($"[Story] {Location} clicked: teach hint {clickHint}");
+                                if (c.Actor.Say(clickHint, out int hintHandle)) { c.Handle = hintHandle; return StepStatus.Running; }
+                            }
+                        }
                         if (Timeout > 0 && c.Now - c.TimerStart >= Timeout)
                         {
                             if (Nudge.Length > 0 && c.Counter < MaxNudges)
@@ -200,6 +210,13 @@ namespace FarmSide.Story.Steps
                 }
             }
             return StepStatus.Running;
+        }
+
+        string PickClickHint(StepContext c)
+        {
+            if (Nudge.Length > 0) return Nudge[Math.Min(c.Counter, Nudge.Length - 1)];
+            if (Intro.Length > 0) return Intro[Intro.Length - 1];
+            return null;
         }
 
         void BeginWait(StepContext c, Run run)

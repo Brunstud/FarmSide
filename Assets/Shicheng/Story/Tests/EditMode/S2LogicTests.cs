@@ -3,7 +3,7 @@ using NUnit.Framework;
 namespace FarmSide.Story.Tests
 {
     /// <summary>V0.5 S2 (pure logic): check-in line routing (#16 zone vs item, #17 control tiers) and the click reply priority (Part 2).</summary>
-    public class S2LogicTests
+    public class S2LogicTests : StoryTestBase
     {
         static string One(float control, bool zone, bool item, int streak, out string key)
         {
@@ -47,10 +47,11 @@ namespace FarmSide.Story.Tests
         [Test]
         public void ClickReplyPriorityIsHintThenCommissionThenBusyThenPool()
         {
-            var c = new ClickContext { MainHintReady = true, CommissionLine = "C", BusyActivity = true, BusyReady = true, PoolLine = "P" };
-            Assert.AreEqual(ClickReplyKind.MainHint, ClickReplyPlanner.Decide(c, out _));
-            c.MainHintReady = false;
-            Assert.AreEqual(ClickReplyKind.Commission, ClickReplyPlanner.Decide(c, out string line));
+            var c = new ClickContext { MainHintReady = true, MainHintLine = "H", CommissionLine = "C", BusyActivity = true, BusyReady = true, PoolLine = "P" };
+            Assert.AreEqual(ClickReplyKind.MainHint, ClickReplyPlanner.Decide(c, out string line));
+            Assert.AreEqual("H", line);
+            c.MainHintReady = false; c.MainHintLine = null;
+            Assert.AreEqual(ClickReplyKind.Commission, ClickReplyPlanner.Decide(c, out line));
             Assert.AreEqual("C", line);
             c.CommissionLine = null;
             Assert.AreEqual(ClickReplyKind.Busy, ClickReplyPlanner.Decide(c, out _));
@@ -60,14 +61,109 @@ namespace FarmSide.Story.Tests
             c.PoolLine = null;
             Assert.AreEqual(ClickReplyKind.FaceOnly, ClickReplyPlanner.Decide(c, out _));
 
-            // never interrupt: protected states, rapid clicks and a story task that owns her only turn / look
-            var full = new ClickContext { MainHintReady = true, CommissionLine = "C", PoolLine = "P", BusyActivity = true, BusyReady = true };
-            full.Protected = true;
+            // mid-walk: WalkOverlay (main hint preferred over follow-me fallback), never FaceOnly unless protected/rapid
+            var walk = new ClickContext { Walking = true, MainHintLine = "H", WalkFollowLine = "L_r_study_this_way", CommissionLine = "C", PoolLine = "P" };
+            Assert.AreEqual(ClickReplyKind.WalkOverlay, ClickReplyPlanner.Decide(walk, out line));
+            Assert.AreEqual("H", line);
+            walk.MainHintLine = null;
+            Assert.AreEqual(ClickReplyKind.WalkOverlay, ClickReplyPlanner.Decide(walk, out line));
+            Assert.AreEqual("L_r_study_this_way", line);
+
+            // never interrupt: protected states, rapid clicks and scripted Day 1-2 click owners only turn / look
+            var full = new ClickContext { MainHintReady = true, MainHintLine = "H", WalkFollowLine = "L_r_study_this_way", CommissionLine = "C", PoolLine = "P", BusyActivity = true, BusyReady = true };
+            full.Protected = true; full.Walking = true;
             Assert.AreEqual(ClickReplyKind.FaceOnly, ClickReplyPlanner.Decide(full, out _));
             full.Protected = false; full.Rapid = true;
             Assert.AreEqual(ClickReplyKind.FaceOnly, ClickReplyPlanner.Decide(full, out _));
-            full.Rapid = false; full.MainHintReady = false; full.StoryActive = true;
-            Assert.AreEqual(ClickReplyKind.FaceOnly, ClickReplyPlanner.Decide(full, out _), "Day 1-2 scripted flows (d2_fridge_hint, free time) keep the click");
+            full.Rapid = false; full.Walking = false; full.MainHintReady = false; full.ScriptedClickOwner = true;
+            Assert.AreEqual(ClickReplyKind.FaceOnly, ClickReplyPlanner.Decide(full, out _), "Day 1-2 scripted click owners (d2_fridge_hint, arrived free time) keep the click");
+        }
+
+        [Test]
+        public void MidWalkClickDoesNotStopHerAndPromotesToLeadUntilArrival()
+        {
+            const string Script =
+                "var how \"none\"\n" +
+                "task t once\n" +
+                "  free_time blk from=8.5 to=10.5 at=sheep_pen act=feed on_contact=found on_timeout=late\n" +
+                "end\n" +
+                "task found priority=routine\n" +
+                "  set how \"contact\"\n" +
+                "end\n" +
+                "task late priority=routine\n" +
+                "  set how \"timeout\"\n" +
+                "end\n";
+            var lib = Load(Script);
+            var board = new Blackboard();
+            lib.ApplyDefaults(board);
+            var actor = new FakeActor { StatusAfterMoveCommand = MoveStatus.Moving, PlayerDistance = 4f };
+            var dir = new Director(lib, board, actor);
+            dir.Tick();
+
+            // Mid-walk to sheep_pen: FreeTimeStep is Walking, clicking does NOT stop her or end the block
+            var ft = dir.Story.CurrentStep as Steps.FreeTimeStep;
+            var ctx = dir.Story.CurrentContext;
+            Assert.IsNotNull(ft);
+            Assert.IsTrue(ft.IsWalkingNow(ctx));
+            ft.OnWalkClick(ctx);
+            dir.PostSignal(FreeTime.ClickSignal);
+            actor.Now += 0.5;
+            dir.Tick();
+            Assert.AreEqual("none", board.GetString("how"), "mid-walk click must not end free_time");
+            Assert.AreEqual(MoveStatus.Moving, actor.MoveStatus, "mid-walk click must not stop her");
+            CollectionAssert.DoesNotContain(actor.Log, "stop");
+            Assert.IsTrue(Steps.FreeTimeStep.IsLeadMode(ctx), "promoted to lead");
+            Assert.IsFalse(Steps.FreeTimeStep.IsLeadWaiting(ctx), "player within 6.5 m: keep walking");
+
+            // Player lags behind > 6.5 m -> waits; catches up <= 3.5 m -> resumes walking
+            actor.PlayerDistance = 9f;
+            actor.Now += 0.5;
+            dir.Tick();
+            Assert.IsTrue(Steps.FreeTimeStep.IsLeadWaiting(ctx), "waits when player falls past leadWaitDistance");
+            actor.PlayerDistance = 2.5f;
+            actor.Now += 0.5;
+            dir.Tick();
+            Assert.IsFalse(Steps.FreeTimeStep.IsLeadWaiting(ctx), "resumes once player catches up");
+            Assert.AreEqual(MoveStatus.Moving, actor.MoveStatus);
+
+            // Arrival restores normal click-to-contact logic
+            actor.MoveStatus = MoveStatus.Arrived;
+            actor.Now += 0.5;
+            dir.Tick();
+            Assert.IsFalse(ft.IsWalkingNow(ctx), "arrived: no longer walking");
+            dir.PostSignal(FreeTime.ClickSignal);
+            actor.Now += 0.5;
+            dir.Tick();
+            Assert.AreEqual("contact", board.GetString("how"), "after arrival, click triggers on_contact");
+        }
+
+        [Test]
+        public void TeachStepAnswersClickWithTaskHintWithoutConsumingNudge()
+        {
+            ClickHints.Reset();
+            const string Script =
+                "line L_intro \"Do the chore.\" tone=\"x\"\n" +
+                "line L_nudge \"Hint for the chore.\" tone=\"x\"\n" +
+                "line L_praise \"Great job.\" tone=\"x\"\n" +
+                "task t once\n" +
+                "  teach intro=L_intro nudge=L_nudge wait=task_done:chore praise=L_praise timeout=45 nudges=1 must\n" +
+                "end\n";
+            var lib = Load(Script);
+            var board = new Blackboard();
+            lib.ApplyDefaults(board);
+            var actor = new FakeActor { LineDuration = 1.0 };
+            var dir = new Director(lib, board, actor);
+            dir.Tick();
+            actor.Now += 1.5;   // intro finishes -> enters Phase.Wait
+            dir.Tick();
+            Assert.IsTrue(ClickHints.MainHintReady, "teach wait exposes its task hint");
+            Assert.AreEqual("L_nudge", ClickHints.CurrentHintLine);
+            ClickHints.Request();
+            actor.Now += 0.1;
+            dir.Tick();
+            CollectionAssert.Contains(actor.Log, "say L_nudge", "click speaks the task hint immediately");
+            Assert.AreEqual(0, dir.Story.CurrentContext.Counter, "click hint does not consume a timed nudge");
+            ClickHints.Reset();
         }
 
         [Test]
