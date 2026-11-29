@@ -23,7 +23,7 @@
 |---|---|---|---|
 | **Day 1** | `Story/Data/Scripts/day1.story`：`intro_wake`(:55) → `d1_dress`(:82) → `d1_chores`(:114) → `d1_walk`(:175) → `d1_field`(:200) → `d1_afternoon`(:229，内含 `free_time d1_afternoon from=14.5 to=17.5` :236) → `d1_tea`(:264) → `d1_graves`(:321) → `d1_stars`(:349，`clock flow until=3` :366) → `d1_goodnight`(:390) → `d1_bedtime`(:409)。反应：`d1_light_thanks`(:104)、`d1_hand_mirror`(:158)；routine：`d1_afternoon_found/_invite`(:241/:250) | `Story/Core/Director.cs`、`TaskRunner.cs`、`StoryClock.cs`、`FreeTime.cs`；睡眠转场 `Story/Runtime/SleepController.cs`，规则 `Story/Core/SleepRules.cs`、`Bedtime.cs` | 时刻：.story 里的 `clock jump <时> [blend]`（:56/:115/:176/:201/:266/:322/:350/:393）与 `free_time`；Day 1–2 床规则 `SleepRules.BedtimeHour=22 / NightEndHour=6`（`SleepRules.cs:38-39`）；睡前计时 `NpcStatsConfig.asset` 的 `bedtimeDrowsySeconds/bedtimeSleepSeconds`（:108/:109） |
 | **Day 2** | `day2.story`：`d2_wake`(:49) → `d2_morning`(:79，`free_time d2_morning from=8.5 to=10.5` :80) → `d2_sheep`(:103) → `d2_harvest`(:138) → `d2_lunch`(:177) → `d2_afternoon`(:243，`free_time d2_afternoon from=12 to=18` :248) → `d2_fireside`(:276) → `d2_leave`(:395) → `d2_investigate`(:421) → `d2_return`(:488，睡后 `day=3`) | 同上 | 同上；午餐后 `clock jump 12 3`(:227)、下午结束 `clock jump 18`(:280) |
-| **Day 3 自由模式** | `reactions.story`（`react_*`，全局反应）；`d3_social.story`：`d3_social_find`(:73) / `d3_social_check`(:80) / `d3_social_hold`(:87) / `d3_hm`(:92)；日常活动表 `Data/activities.csv`（`schedule.csv` 是遗留表，文件首行注释写明） | `Story/Runtime/SocialCoordinator.cs`（找人/查看/尾随/委托）、`TaskBoardView.cs`、`Core/SocialLogic.cs`、`Core/DailyRoutine.cs`（DailyPlanner）、`NpcDirector.ObserveDay`(:534)、`Core/DayService.cs`、`Runtime/SleepController.cs`、`Core/NpcState.cs`（8 项状态、detection→Control） | 时钟 `NpcStatsConfig.asset: freeClockMinPerSec`(:107，=3 游戏分/真实秒；`StoryClock.DefaultFlowMinutesPerSecond` `StoryClock.cs:50`)；`DayService.DayStartHour=8`(`DayService.cs:19`)；睡眠窗口 `SleepRules.FreeSleepFrom/FreeSleepUntil`(`SleepRules.cs:43/45`，18:00–05:00)；Control/Detection `NpcStatsSettings`（`NpcState.cs:211-219`）；找人/查看/尾随/板 `SocialSettings`（`SocialLogic.cs:13-51`） |
+| **Day 3 自由模式** | `reactions.story`（`react_*`，全局反应）；`kuri_social.story`：`d3_social_find`(:73) / `d3_social_check`(:80) / `d3_social_hold`(:87) / `d3_hm`(:92)；日常活动表 `Data/activities.csv`（`schedule.csv` 是遗留表，文件首行注释写明） | `Story/Runtime/SocialCoordinator.cs`（找人/查看/尾随/委托）、`TaskBoardView.cs`、`Core/SocialLogic.cs`、`Core/DailyRoutine.cs`（DailyPlanner）、`NpcDirector.ObserveDay`(:534)、`Core/DayService.cs`、`Runtime/SleepController.cs`、`Core/NpcState.cs`（8 项状态、detection→Control） | 时钟 `NpcStatsConfig.asset: freeClockMinPerSec`(:107，=3 游戏分/真实秒；`StoryClock.DefaultFlowMinutesPerSecond` `StoryClock.cs:50`)；`DayService.DayStartHour=8`(`DayService.cs:19`)；睡眠窗口 `SleepRules.FreeSleepFrom/FreeSleepUntil`(`SleepRules.cs:43/45`，18:00–05:00)；Control/Detection `NpcStatsSettings`（`NpcState.cs:211-219`）；找人/查看/尾随/板 `SocialSettings`（`SocialLogic.cs:13-51`） |
 | **危险茶** | `d3_tea.story`：`d3_tea_run`(:21) | `Runtime/MainLineCoordinator.cs`：`OnControlMax`(:186) → `StartTea`(:198) → `OnOffer`(:212) → `OnAccepted`(:253) / `OnExpired`(:268)；阶段机 `Core/MainLine.cs` 的 `TeaFlow`(:30)；`Runtime/DangerousTeaCup.cs`；触发 `NpcState.cs:812-818`（Control ≥ 100 发 `control_max`） | 递杯 30 s = `TeaFlow.DefaultOfferSeconds`(`MainLine.cs:32`，**常量，不在 asset**)；制茶 6 s = `d3_tea.story:24` 的 `act make_tea 6`；杯/刀 = `Resources/FarmSideItemCatalog.asset` 的 `tea_cup` / `knife` |
 | **主线（保险丝 → 供电 → 正门钥匙）** | `d3_main.story`：`d3_fuse`(:28，`on=fuse_installed|task_done:restore_power`)、`d3_gate_key`(:33)、`d3_old_key`(:38)（都是 reaction，只写黑板 `d3.fuse/d3.gate_key/d3.old_key`） | `MainLineCoordinator`（每帧写 `d3.active`，:95-96） | 无数值参数；顺序由信号链决定（D-13） |
 | **追逐战 1（正门警报）** | `d3_main.story`：`d3_chase1_go`(:46) | `MainLineCoordinator.OnGateOpenFront`(:279)、`OnChase1Reset`(:321)、`TickRestart`(:328)；规则 `Core/MainLine.cs` 的 `MainLineLogic`(:129)；追逐核心 `Core/ChaseTask.cs`、`Core/ChaseLogic.cs`、`Runtime/ChaseWorld.cs`、`Runtime/ChaseShouts.cs`、`Runtime/NpcEyeGlow.cs`；死亡 `Identity/DeathCoordinator.cs` | `NpcStatsConfig.asset: chase:`(:112-158)；回厨房停 3 s = `d3_main.story:49` 的 `wait 3`；喊叫 8–15 s = `ChaseShoutRules.MinSeconds/MaxSeconds`(`MainLine.cs:225-226`) |
@@ -46,7 +46,7 @@
   ```
   `tone` 里不能有 `[` `]`（`StoryParser.cs:1078`，会变成 `[tone]` 提示），不能为空（`:1072`）；`[joy]` 这类标签在文字里。
 - **怎么验证**：菜单 `FarmSide/Tools/Validation/Story/Validate All Scripts`（`StoryMenus.cs:83`）→ 已配过音的行会出现警告 "changed after the TTS export … 需要重新生成"（`Core/Voice.cs:237`）；重新导出 `FarmSide/Tools/Build/Story/Export TTS Script`（`StoryVoiceTools.cs:122`）→ 生成 `Story/Data/Export/tts_export.csv / .txt / tts_manifest.json`（先清空该目录旧文件，`StoryVoiceTools.cs:12-19` 注释）→ 用外部 TTS 按 `<ID>.wav|.mp3` 命名放进 `Story/Resources/StoryAudio/`（`Voice.cs:16-17`）→ 再 Validate。
-- **常见坑**：①没有 ID 的草稿台词 `say "text"` 不能配音，只给警告（`StoryParser.cs:1133`）；②改 ID = 配音文件对不上，别改；③追逐喊叫是固定 3 档 × 3 句 `L_d3_shout_<档>_<n>`（`ChaseShoutRules.LineId` `MainLine.cs:236`），委托台词是每类 `L_d3_post_<类>_1/2` + `L_d3_done_<类>`，数量被 `FlowLintTests.EveryLineTheCoordinatorsBuildExists`(`Tests/EditMode/FlowLintTests.cs:187`) 锁死，改数量要同步改代码和测试；④台词文字改了，hash 对不上就算"需重配"，只改标点也会触发；⑤`d3_social.story` 里的台词被 `D3DSocialTests.TheSocialLinesAreEnglishWithATone`（`Tests/EditMode/D3DSocialTests.cs:320-346`）约束：ID 以 `L_d3_` 开头、必须有非空 `tone`、**不能含中文字符**（中文只能放 `#` 注释里）、有配音的行**文字两两不重复**、总数 ≥ 40，并且 `"Oh! There you are, Sunshine."`、`"Could you not...? For me?"` 这两句的文字和 `L_d3_hm` 的 tone `"curious, wary"` 被逐字断言，改这三处要同步改测试。
+- **常见坑**：①没有 ID 的草稿台词 `say "text"` 不能配音，只给警告（`StoryParser.cs:1133`）；②改 ID = 配音文件对不上，别改；③追逐喊叫是固定 3 档 × 3 句 `L_d3_shout_<档>_<n>`（`ChaseShoutRules.LineId` `MainLine.cs:236`），委托台词是每类 `L_d3_post_<类>_1/2` + `L_d3_done_<类>`，数量被 `FlowLintTests.EveryLineTheCoordinatorsBuildExists`(`Tests/EditMode/FlowLintTests.cs:187`) 锁死，改数量要同步改代码和测试；④台词文字改了，hash 对不上就算"需重配"，只改标点也会触发；⑤`kuri_social.story` 里的台词被 `D3DSocialTests.TheSocialLinesAreEnglishWithATone`（`Tests/EditMode/D3DSocialTests.cs:320-346`）约束：ID 以 `L_d3_` 开头、必须有非空 `tone`、**不能含中文字符**（中文只能放 `#` 注释里）、有配音的行**文字两两不重复**、总数 ≥ 40，并且 `"Oh! There you are, Sunshine."`、`"Could you not...? For me?"` 这两句的文字和 `L_d3_hm` 的 tone `"curious, wary"` 被逐字断言，改这三处要同步改测试。
 
 ### 配方 2：增删 / 调整一个节拍
 
@@ -136,7 +136,7 @@
 
 ### 配方 8：增加一类委托、改任务板容量 / 奖励
 
-- **改哪里**：①`Core/SocialLogic.cs`：枚举 `CommissionKind`(:165)、表 `CommissionCatalog.All`(:204)，每行 `(Kind, id, 完成信号模式, 面板信号, 板上标签)`；②`Data/Scripts/d3_social.story`：每类 2 句发布台词 `L_d3_post_<id>_1/_2` + 1 句完成台词 `L_d3_done_<id>`（命名由 `SocialCoordinator.cs:344/476` 拼出）；③`Data/rewards.csv`（可选，玩家自己做家务的 +1，表头 `signal,affection,trust,suspicion,once,note`）；④信号登记（配方 11）。容量与奖励 = `SocialSettings`：`boardCapacity=5`（运行时被夹在 1–5，`SocialCoordinator.cs:135`）、`maxActive=3`、`postChance=1`、`affectionMin/Max=2/4`、`trustFastSeconds=180`、`trustSlowSeconds=600`、`controlReduction=0`、`boardClearHour=8`（`SocialLogic.cs:41-51`）。
+- **改哪里**：①`Core/SocialLogic.cs`：枚举 `CommissionKind`(:165)、表 `CommissionCatalog.All`(:204)，每行 `(Kind, id, 完成信号模式, 面板信号, 板上标签)`；②`Data/Scripts/kuri_social.story`：每类 2 句发布台词 `L_d3_post_<id>_1/_2` + 1 句完成台词 `L_d3_done_<id>`（命名由 `SocialCoordinator.cs:344/476` 拼出）；③`Data/rewards.csv`（可选，玩家自己做家务的 +1，表头 `signal,affection,trust,suspicion,once,note`）；④信号登记（配方 11）。容量与奖励 = `SocialSettings`：`boardCapacity=5`（运行时被夹在 1–5，`SocialCoordinator.cs:135`）、`maxActive=3`、`postChance=1`、`affectionMin/Max=2/4`、`trustFastSeconds=180`、`trustSlowSeconds=600`、`controlReduction=0`、`boardClearHour=8`（`SocialLogic.cs:41-51`）。
 - **怎么改**（加"挤牛奶"）：
   ```csharp
   // SocialLogic.cs:165   枚举只能追加在末尾（All[(int)kind] 按下标取，:218）
@@ -145,7 +145,7 @@
   new CommissionDef(CommissionKind.Milk, "milk", "milked:*", "milked:cow_1", "Milk the cow"),
   ```
   ```
-  # d3_social.story 追加（ID 前缀必须是 L_d3_post_milk_ / L_d3_done_milk）
+  # kuri_social.story 追加（ID 前缀必须是 L_d3_post_milk_ / L_d3_done_milk）
   line L_d3_post_milk_1 "[joy]Could you milk the cow for me?" tone="warm, asking"   # 能帮我挤牛奶吗？
   line L_d3_post_milk_2 "[fun]The cow looks ready for milking!" tone="playful, light"   # 奶牛好像该挤奶了！
   line L_d3_done_milk "[joy]Fresh milk, thank you!" tone="bright, grateful"   # 新鲜牛奶，谢谢！
@@ -201,37 +201,17 @@
 
 ### 配方 12：把某事件从"面板模拟"换成"队友真实信号"（别名表怎么用）
 
-- **现状（grep 核实）**：`gate_open:front` 在 `Assets` 下除 Shicheng 自己的文件外**没有任何发射点**；Yunfan 目录里**没有** `player_in_bed`；`npc:click` 在 `Story/Runtime` 里没有发射点（#005 未实现）。`task_done:restore_power` / `task_done:get_gate_key` 是 Yunfan 的 TaskTracker 已在发的真实名字，`d3_main.story:28/33` 已经同时接收。
-- **改哪里**：`Core/SignalAliases.cs` 的 `Renames` 数组（:30）。每行 `new Rename(旧名, 规范名, 负责人)`：**规范名 = 队友代码里实际发的名字**，旧名 = 我们脚本 / 面板里用过的名字；入口 `StoryBus.OnGameEvent`（`Runtime/StoryBus.cs:61`）与 `Director.PostSignal`（`Core/Director.cs:207`）都会先翻译，之后所有监听者只看到规范名；旧名永远继续被接受（面板按钮不会失效）。带天数后缀的信号（`player_in_bed:3`）由 `DayArgumentSignals` 剥掉（`SignalAliases.cs:43`，`TryStripDay` :63），队友要是给别的信号也加 `:n`，把名字加进那个数组。
-- **怎么改**（假设 Zijian 的正门锁实际发 `gate:front_open`）：
-  ```csharp
-  // SignalAliases.cs:30 Renames 追加
-  new Rename("gate_open:front", "gate:front_open", "Zijian"),   // FarmGateLock.cs:<行>
-  ```
-  然后把我们这边用旧名的地方统一改成规范名：`MainLineCoordinator.SignalGateOpenFront`（`MainLineCoordinator.cs:32`）、`d3_main.story` 的 `on=`（如有）、面板按钮（`StorySignalPanel.cs:445`）、测试。
-- **怎么验证**：Test Runner 跑 `F2bSignalNameTests`（Renames 的翻译、幂等和 owner 登记）+ `FlowLintTests`；Play 里真实触发队友动作，F1 / 面板 "日志 Log" 区看到 `system` / `game` 来源的该信号（`StorySignalPanel.cs:536-551`），并确认 `MainLineLogic` 的幂等（`did.alarm`）：面板按钮与真实信号同时到只会处理一次。
-- **常见坑**：①**只列语义完全相同的对**；不确定的（`radio_on`、`candle_lit:*`、`washed:plate_n`、`light_on:bedroom`、`clue:*`）在 Handoff F2b 里是悬而未决，不要猜；②只改我们这边，**不要改队友目录**（`Assets/Yunfan`、`Assets/Zijian`、`Assets/_Shared` 只读，要队友改请写进 `Docs/Handoff/`）；③如果队友的名字带动态后缀（如 `gate:front_open:2`）别名表不能处理，需要扩展剥后缀逻辑 **【未核实】是否已有通用手段**；④`gate_open:front` 的方案 B（Shicheng 侧只读轮询门的 `IsOpen`）只在 Handoff F1 里作为推荐方案出现，当前未实现。
-
-### 配方 13：改睡眠窗口
-
-- **改哪里**：Day 3+ 玩家床：**只改** `Core/SleepRules.cs:43` `FreeSleepFrom = 18f` 与 `:45` `FreeSleepUntil = 5f`（区间是 `from ≤ 小时 < until`，可跨午夜；05:00 整点不能睡）。面板文字、按钮（"跳到 17:59 / 04:59"）、日志都由这两个常量派生（`SleepRules.cs:47`、`StorySignalPanel.cs:360/367/368`、`SleepController.cs:103`）。
-- **怎么改**：
-  ```csharp
-  public const float FreeSleepFrom  = 18f;  →  20f
-  public const float FreeSleepUntil = 5f;   →  6f
-  ```
-  其他相关但**不是同一个东西**的数：Day 1–2 床规则 `BedtimeHour=22 / NightEndHour=6`（:38-39）；睡眠后起床时刻 `WakeHour=8.5`（:40）；每天换日点 `DayService.DayStartHour=8`（`DayService.cs:19`）；栗子自己的睡眠 `latestSleepHour=1 / latestWakeHour=8 / sleepBelow=10 / wakeAbove=90`（`NpcState.cs:159-165`）；不开火 `noCookFrom=22 / noCookUntil=5`（:174-176）。
-- **怎么验证**：面板 "状态 State" 区：`跳到 17:59`（窗口前一分钟）→ `player_in_bed` → 只出心声 "I'm not sleepy yet."；到窗口内再点 → 闭眼睡到 08:30；勾 `Sleep Blocked` 再点只出心声（`StorySignalPanel.cs:363-371`）。Test Runner：`F2bSignalNameTests`（:160-162 写死 18 / 5 / "18:00-05:00"）与 `D3ATimeSleepDeathTests`。
-- **常见坑**：①**这两个测试会因你改窗口而失败**，一起改；②Decisions D-03 里写的 22:00–08:00 已被 F2b 的 18–05 取代（D-03 文字未更新，按代码为准）；③真床目前不会发 `player_in_bed`（Yunfan 的 Bed 要他自己改，Handoff F2b；我们不做场景侧适配），所以现在只能靠面板按钮验证；④窗口外 / `SleepBlocked` 只播心声 `bed_too_early`；转场中重复点击由 `Busy` 吃掉。
-
----
+- **现状（G 批，2026-11-22 核实队友代码）**：两人回传的信号**全部是真实的**，登记在 `Core/TeammateSignals.cs`（每行：信号模式 · 发出者 · 文件:行 · 频率）；`gate_open:front` = Zijian `FarmGateLock.cs:34`，`player_in_bed:<n>` = Yunfan `Bed.cs:43`（每次抓枕头，无 `player_out_of_bed`）。面板按钮只是调试捷径，"正在等待"区每个按钮旁标 `real: Yunfan/Zijian`。已不再发出的名字在 `TeammateSignals.Retired`（`task_done:kitchen_light`、`player_out_of_bed`），校验器对等待它们的脚本报 "would never end"。`npc:click` 仍只有面板。
+- **改哪里**：①队友新增 / 改了信号 → `TeammateSignals.All` 加 / 改一行；②我们脚本里用的旧名 → `Core/SignalAliases.cs` 的 `Renames`（旧名 → 队友的名字，旧名永远被接受）；③剧本里**玩家可能先做完**的等待写 `wait_signal <模式> seen …`（G 新增：开始等待时若 `seen.*` 里已有匹配的信号就直接通过；`wait_until seen.<键>` 本来就是锁存的）。
+- **怎么验证**：Test Runner 跑 `GSignalHookupTests`、`GCommissionHarvestTests`、`F2bSignalNameTests`、`FlowLintTests`；Unity 里先跑 `FarmSide/Tools/Validate/Integration Check`，Play 时看 Story Signal Panel 的 **Signal Log（最近 30 条）**：来源列应是 `Yunfan` / `Zijian`（真实），不是 `Panel`。逐项清单见 `Docs/Handoff/Handoff_README.md` §6。
+- **常见坑**：①连发信号（`fed:*` 每只、`task_done:harvest` 每株、`stove_on` / `radio_on` / `light_on:bedroom` 每次）——剧情等待只认第一次，委托一条只完成一次（`CommissionBoard.OnSignal`）；②`served:dish` 每天只有一次，委托"做菜"同一天只发布一次（`CommissionDef.OncePerDay`）；③不要改队友目录（`Assets/Yunfan`、`Assets/Zijian`、`Assets/_Shared` 只读），调用队友组件只走 `Runtime/TeammateBridge.cs`（SendMessage / 按名字找对象，无编译依赖）。
 
 ## 3. DSL 速查
 
 结构：`var <键> <默认值>`（顶层）；`line <ID> "文字" [tone="…"]`（顶层，只定义）；`task <id> [选项] [when <条件>]` … `end`；任务内 `when`（必须在第一个步骤前，只能一个）、`if <条件>` / `else` / `end`；`#` 开头的词为注释；缩进自由（`StoryParser.cs:27-43`）。
 
 **任务头选项**（`StoryParser.cs:305-366`）：`priority=story|reaction|routine`、`once`、`cooldown=秒`、`interrupt=story|none`（仅 reaction 有效）、`on=<信号模式>`、`time=frozen|free`。示例：
-`task d3_hm priority=reaction cooldown=10 on=kuri:hm`（`d3_social.story:92`）
+`task d3_hm priority=reaction cooldown=10 on=kuri:hm`（`kuri_social.story:92`）
 
 **条件**（`Core/Condition.cs:8-22`）：`and/or/not`（也接受 `&& || !`）、`== != >= <= > <`、括号；操作数 = 黑板键 / `true|false` / 数字 / `"字符串"`；未定义键裸写为 false。示例：`when d1.field_done and !d1.afternoon_done`
 
@@ -243,7 +223,7 @@
 | `offstage` / `onstage` | `offstage`；`onstage <点> [face=player|point] [onlyUnseen=true|false]` → `onstage cemetery` | day2.story:415/501 |
 | `warp` | `warp <点> [face=…] [onlyUnseen=…]` → `warp basement_entrance onlyUnseen=false` | d3_main.story:76 |
 | `lead` | `lead <点> [near=3] [wait=6] [back=12] [chat=前缀|id,id] [require="条件"] [else=行] [missing=行] [catchup=行] [run] [via] [timeout=秒]` → `lead living_room else=L_d1_lead_wait catchup=L_d1_lead_back` | day1.story:100 |
-| `seek` | `seek player [dist=<米>] [call=<行>] [timeout=<秒>]` → `seek player timeout=40` | d3_social.story:74 |
+| `seek` | `seek player [dist=<米>] [call=<行>] [timeout=<秒>]` → `seek player timeout=40` | kuri_social.story:74 |
 | `approach` | `approach player [距离] [run] [on_see=<任务>]` → `approach player 1.5 run` | day1.story:159 |
 | `free_time` | `free_time <id> from=<时> to=<时> at=<点> act=<活动> [pose=sit|lie] [on_contact=<任务>] [on_timeout=<任务>] [contact=2.5] [seen=1] [no_contact_in=<区>] [blend=3]` → `free_time d1_afternoon from=14.5 to=17.5 at=sheep_fence act=tend_sheep on_contact=d1_afternoon_found on_timeout=d1_afternoon_invite` | day1.story:236 |
 | `face` / `look` | `face player|none|<点>` / `look player|none|<点>` | d3_main.story:78-79 |

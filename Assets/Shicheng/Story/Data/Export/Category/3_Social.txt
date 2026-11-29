@@ -1,0 +1,66 @@
+# 3_Social
+# Lines: 62
+# Scene: Day 3 · 自由活动
+# 自由活动时的聊天、寻找和委托。
+L_d3_hm|[curious, wary] Hm?
+L_d3_chat_c_1|[warm, soft] I was just thinking about you, Sunshine.
+L_d3_chat_c_2|[shy, soft laugh] Is it silly that I walked all this way just to say hi?
+L_d3_chat_c_3|[tender, quiet] The house feels warmer when you're around, you know.
+L_d3_chat_c_4|[playful, bashful] I made a little list of things I want to do with you. Don't laugh.
+L_d3_chat_c_5|[soft, a little needy] Stay close for a bit, okay? Just a little while.
+L_d3_chat_f_1|[friendly, casual] Oh, hi there. Enjoying the farm?
+L_d3_chat_f_3|[polite, easy] I was passing by. Need anything, Sunshine?
+L_d3_chat_f_4|[cheerful, light] The sheep are in a good mood today. You could visit them.
+L_d3_chat_f_5|[light, teasing] Just checking you're still in one piece!
+L_d3_chat_f_6|[warm, easygoing] Work hard, rest well. That's the farm way.
+L_d3_check_req_1|[soft, pleading, trying to smile] Could you not...? For me?
+L_d3_check_req_2|[gentle, worried] I'd feel better if you stayed away from there. Please?
+L_d3_check_req_3|[soft, uneasy] Hey... could you put that down? It makes me nervous.
+L_d3_check_rem_1|[calm, firm, an edge underneath] Sunshine. I asked you nicely. Don't make me ask again.
+L_d3_check_rem_2|[low, hurt, tight] Why do you keep doing that? You know it hurts me.
+L_d3_check_rem_3|[flat, controlled] That isn't yours to touch. Come away from there.
+L_d3_check_ok_1|[light, easy] Just making sure you're alright. Carry on!
+L_d3_check_ok_2|[playful, relaxed] Don't mind me. I'm only looking.
+L_d3_check_ok_3|[relaxed, pleased] All good here? Good.
+L_d3_cover_1|[bright, covering, a little too quick] Oh! There you are, Sunshine.
+L_d3_cover_2|[bright, flustered, covering] Oh! I was just looking for you!
+L_d3_cover_3|[cheerful, overly casual, covering] Ah, Sunshine! There you are. I've been all over.
+L_d3_post_water_1|[warm, asking] Could you water the field today? The plants look thirsty.
+L_d3_post_water_2|[soft, hopeful] If you have a moment, the crops could use some water.
+L_d3_post_sweep_1|[light, asking] The floors could use a sweep, if you feel like it.
+L_d3_post_sweep_2|[playful, asking] Dust everywhere! Would you mind sweeping up a little?
+L_d3_post_tea_1|[shy, sweet] Would you make me a cup of tea sometime? I'd love that.
+L_d3_post_tea_2|[warm, hopeful] I've been craving tea. Maybe you could make me some?
+L_d3_post_dish_1|[warm, curious] Maybe you could cook something for us? I'd love to taste it.
+L_d3_post_dish_2|[playful, curious] I'm curious what you'd make for dinner. Care to try a dish?
+L_d3_post_harvest_1|[warm, asking] The vegetables look ready. Could you bring in the harvest?
+L_d3_post_harvest_2|[cheerful, light] The field is full of ripe things. Harvest day, maybe?
+L_d3_post_sheep_1|[warm, asking] The sheep might be hungry. Would you feed them for me?
+L_d3_post_sheep_2|[soft, fond] The little ones would love some food from you.
+L_d3_post_milk_1|[warm, asking] The cow's ready for milking. Would you give it a try?
+L_d3_post_milk_2|[playful, hopeful] Fresh milk would be lovely today, if you have a moment~
+L_d3_post_till_1|[warm, asking] Could you till a bed in the field? The soil's gone hard again.
+L_d3_post_till_2|[playful, light] The hoe misses you. Maybe turn over a bed or two?
+L_d3_post_shear_1|[fond, asking] One of the sheep is getting so woolly. Would you shear her?
+L_d3_post_shear_2|[soft, no pressure] A little trim would keep them cool. Only if you like~
+L_d3_post_houseplant_1|[soft, asking] The plant by the window looks thirsty again. Could you water it?
+L_d3_post_houseplant_2|[warm, light] Would you give the house plant a drink? It perks up for you.
+L_d3_done_water|[bright, grateful] The field looks so green. Thank you, Sunshine!
+L_d3_done_sweep|[warm, pleased] It's so clean in here now. Thank you!
+L_d3_done_tea|[shy, touched] Oh, tea for me? You're so sweet.
+L_d3_done_dish|[delighted, warm] That smells wonderful. Thank you for cooking!
+L_d3_done_harvest|[cheerful, proud] What a haul! You did great.
+L_d3_done_sheep|[soft, content] The sheep are happy. So am I.
+L_d3_done_milk|[delighted, warm] Fresh milk! You're a natural, Sunshine.
+L_d3_done_till|[pleased, grateful] Nice and soft again. Thank you for the hard work!
+L_d3_done_shear|[playful, fond] She looks so light now. I think she's smiling.
+L_d3_done_houseplant|[soft, touched] Look at it perk up. Thank you for remembering.
+L_d3_chat_g_1|[relieved but casual, natural helpfulness] Oh, there you are! Everything alright?
+L_d3_chat_sheep|[fond, playful, matter-of-fact] Clover's been following me around all day. She's such a sweetheart!
+L_d3_chat_fire|[soft nostalgia, honest not sentimental] I still think about that evening by the fire sometimes.
+L_d3_done_houseplant_2|[genuinely grateful, specific praise] You remembered to water the little plant. Thank you!
+L_d3_boundary_1|[soft boundary, quietly definite] I'd rather you didn't go in there, Sunshine.
+L_d3_key_ask|[light, curious, friendly on the surface, careful underneath] Oh, Sunshine... what are you going to do with that?
+L_d3_key_demand|[quiet, firm, controlled, a thin edge of pleading] Put it down, Sunshine. Please. Right now.
+L_d3_key_press|[low, flat, patient on the surface, heavier than before, an edge underneath] I said put it down. Don't make me ask again.
+L_d3_key_release|[soft relief, warm, the smile coming back, easing the tension] There. Thank you, Sunshine. See? That wasn't so hard.

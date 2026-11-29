@@ -41,10 +41,34 @@ public class NpcSubtitleAnchor : MonoBehaviour
     [Tooltip("How quickly the size follows the distance (higher = faster).")]
     public float scaleFollowSpeed = 4f;
 
+    [Header("Pitch (tilt toward the player's head)")]
+    [Tooltip("Tip the canvas up / down by the elevation of the player's head above / below the text, so it stays readable from above or below. " +
+             "The horizontal facing is unchanged. Off = always upright. Not used while the caption is in the sky (it already faces the eyes).")]
+    public bool tiltToHead = true;
+    [Tooltip("Largest upward lean (degrees): the head is above the text and the canvas turns its face up.")]
+    [Range(0f, 80f)] public float maxPitchUp = FarmSide.Story.SubtitleTilt.DefaultMaxUp;
+    [Tooltip("Largest downward lean (degrees): the head is below the text.")]
+    [Range(0f, 80f)] public float maxPitchDown = FarmSide.Story.SubtitleTilt.DefaultMaxDown;
+    [Tooltip("How quickly the pitch follows the head (higher = faster, 0 = no smoothing).")]
+    public float pitchFollowSpeed = FarmSide.Story.SubtitleTilt.DefaultFollowSpeed;
+
+    [Header("Q3: sky (stargazing)")]
+    [Tooltip("While the player lies on PlayerAnchor_Stargaze (or after 'subtitle sky') each sentence appears up where they look: " +
+             "the head's heading raised by this angle (degrees, 0-80), fixed in the world. Same canvas = same colour / font / size.")]
+    [Range(0f, 80f)] public float skyPitch = FarmSide.Story.SubtitleSpotRules.DefaultPitch;
+    [Tooltip("Metres from the eyes (the inner voice uses 1.4).")]
+    [Min(0.3f)] public float skyDistance = 1.4f;
+    [Tooltip("Metres up along the caption from the sky point (the inner voice sits 0.15 m below the view centre).")]
+    public float skyLift = 0.1f;
+    [Tooltip("Extra metres up while the player's inner voice is on screen, so the two never overlap.")]
+    public float skyStagger = 0.3f;
+
     Transform cam;
-    bool detached;
+    bool detached, inSky;
+    FarmSide.Story.ISubtitleSpotActor spotActor;
     Vector3 baseScale;
     float scaleFactor = 1f;
+    float pitch;   // current smoothed pitch (degrees, + = canvas face turned up)
 
     void Start()
     {
@@ -57,22 +81,33 @@ public class NpcSubtitleAnchor : MonoBehaviour
     /// <summary>Snap to the spot between her and the player, facing the player. Called at each sentence start.</summary>
     public void Place()
     {
-        if (!TryGetTarget(out var pos, out var rot)) return;
+        inSky = TrySky(out var pos, out var rot);
+        if (inSky)
+        {
+            transform.SetPositionAndRotation(pos, rot);
+            UpdateScale(true);
+            ApplyPitch(true);
+            UpdateFloor();
+            return;
+        }
+        if (!TryGetTarget(out pos, out rot)) return;
         transform.SetPositionAndRotation(pos, rot);
         UpdateScale(true);
+        ApplyPitch(true);
         UpdateFloor();
     }
 
     void LateUpdate()
     {
         if (owner == null) { Destroy(gameObject); return; }   // the NPC was destroyed
-        if (mode == Mode.FollowAround && TryGetTarget(out var pos, out var rot))
+        if (mode == Mode.FollowAround && !inSky && TryGetTarget(out var pos, out var rot))
         {
             float k = 1f - Mathf.Exp(-followSpeed * Time.deltaTime);
             transform.position = Vector3.Lerp(transform.position, pos, k);
             transform.rotation = Quaternion.Slerp(transform.rotation, rot, k);
         }
         UpdateScale(false);
+        ApplyPitch(false);
         UpdateFloor();
     }
 
@@ -81,6 +116,28 @@ public class NpcSubtitleAnchor : MonoBehaviour
         if (detached) return;
         transform.SetParent(null, true);   // keep world scale; moved only by this script from now on
         detached = true;
+    }
+
+    /// <summary>
+    /// Q3: the sky spot, when her subtitles go there (SubtitleSpotRules.Resolve: script override, else the stargaze anchor).
+    /// Fixed for the whole sentence like the inner voice; faces the eyes.
+    /// </summary>
+    bool TrySky(out Vector3 pos, out Quaternion rot)
+    {
+        pos = default;
+        rot = Quaternion.identity;
+        if (owner == null) return false;
+        if (cam == null && Camera.main != null) cam = Camera.main.transform;
+        if (spotActor == null) spotActor = owner.GetComponentInParent<FarmSide.Story.ISubtitleSpotActor>();
+        var wanted = spotActor != null ? spotActor.SubtitleMode : FarmSide.Story.SubtitleMode.Auto;
+        if (FarmSide.Story.SubtitleSpotRules.Resolve(wanted, FarmSide.Story.Runtime.PlayerAnchorController.ActiveName, cam != null)
+            != FarmSide.Story.SubtitleSpot.Sky) return false;
+
+        Vector3 dir = FarmSide.Story.SubtitleSpotRules.SkyDirection(cam.forward, cam.up, skyPitch);
+        rot = Quaternion.LookRotation(dir, Vector3.up);   // faces away from the eyes = reads correctly
+        bool voice = PlayerVoiceSubtitle.Exists && PlayerVoiceSubtitle.Instance.Showing;
+        pos = cam.position + dir * skyDistance + rot * Vector3.up * FarmSide.Story.SubtitleSpotRules.Lift(skyLift, skyStagger, voice);
+        return true;
     }
 
     bool TryGetTarget(out Vector3 pos, out Quaternion rot)
@@ -112,13 +169,28 @@ public class NpcSubtitleAnchor : MonoBehaviour
         transform.localScale = baseScale * scaleFactor;
     }
 
+    // U-A: keep the heading (yaw) the canvas already has and only change its pitch toward the head (SubtitleTilt, tested).
+    void ApplyPitch(bool snap)
+    {
+        if (!detached) return;
+        if (cam == null && Camera.main != null) cam = Camera.main.transform;
+        float target = 0f;
+        if (tiltToHead && !inSky && cam != null)
+            target = FarmSide.Story.SubtitleTilt.Elevation(transform.position, cam.position, maxPitchDown, maxPitchUp);
+        pitch = FarmSide.Story.SubtitleTilt.Smooth(pitch, target, pitchFollowSpeed, Time.deltaTime, snap);
+        if (Mathf.Abs(pitch) < 0.01f && Mathf.Abs(target) < 0.01f) pitch = 0f;
+        if (inSky) return;   // the sky caption is oriented by TrySky
+        transform.rotation = FarmSide.Story.SubtitleTilt.Rotation(transform.eulerAngles.y, pitch);
+    }
+
     // FloorOverride is in canvas pixels below the text's bottom edge.
     void UpdateFloor()
     {
         if (player == null || owner == null) return;
-        if (!lettersFallToGround) { player.FloorOverride = null; return; }
+        if (!lettersFallToGround || inSky) { player.FloorOverride = null; return; }   // Q3: in the sky the style's own short drop
         float scale = transform.lossyScale.y;
         if (scale < 1e-6f) return;
-        player.FloorOverride = -(transform.position.y - owner.position.y) / scale;
+        // U-A: the letters fall along the tilted canvas, so the fall is longer by 1 / cos(pitch) to still reach the ground
+        player.FloorOverride = -(transform.position.y - owner.position.y) / scale * FarmSide.Story.SubtitleTilt.FallCompensation(pitch);
     }
 }

@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using DeskSide.Avatar;
+using FarmSide.Story.Runtime;
 using UniVRM10;
 using UnityEngine;
 
@@ -10,6 +11,9 @@ namespace FarmSide.Menu
     {
         public const string StandingState = "Base Layer.Standing";
         public const string ShiftState = "Base Layer.Weight Shift";
+        /// <summary>S6: the right-hand wave (X Bot@Waving). Added to MenuKuriIdle.controller by "Add Wave To Menu Kuri Controller".</summary>
+        public const string WaveState = "Base Layer.Wave";
+        const float FallbackWaveSeconds = 2.4f;
 
         [SerializeField] MenuConfig config;
         [SerializeField] Vrm10Instance model;
@@ -25,7 +29,10 @@ namespace FarmSide.Menu
         Transform viewer;
         MenuTitleMode mode;
         Coroutine welcome;
-        float hoverSince, nextDialogue, nextShift, shiftEnds;
+        float hoverSince, nextDialogue, nextShift, shiftEnds, waveEnds;
+        bool hoverSpeaks = true;
+        float hoverDelay = -1f;
+        Transform glanceTarget;
         Vector2 aim;
         bool ready, hoverSpoken, endingRequested, showingSettings;
 
@@ -73,6 +80,7 @@ namespace FarmSide.Menu
         {
             if (welcome != null) StopCoroutine(welcome);
             welcome = null;
+            glanceTarget = null;
             if (speech != null)
             {
                 speech.Stop();
@@ -98,8 +106,14 @@ namespace FarmSide.Menu
             gaze.LookAt(target != null && gazePoint != null ? gazePoint : target);
         }
 
-        public void SetHover(MenuConfig.HoverPerformance performance)
+        /// <summary>True while a voice / subtitle line of hers is running (scripted or hover).</summary>
+        public bool IsSpeaking => speech != null && speech.IsPlaying;
+
+        /// <param name="dialogueDelay">Seconds of steady hover before the line (negative = MenuConfig.hoverDialogueDelay).</param>
+        public void SetHover(MenuConfig.HoverPerformance performance, bool speak = true, float dialogueDelay = -1f)
         {
+            hoverSpeaks = speak;
+            hoverDelay = dialogueDelay;
             if (pendingHover == performance) return;
             pendingHover = performance;
             hoverSince = Time.unscaledTime;
@@ -123,13 +137,21 @@ namespace FarmSide.Menu
             if (ending)
             {
                 Present(KuriMenuReaction.EndingCongratulations, config.congratulationsSmile, new Vector2(0f, 0.06f));
+                PlayWave();   // M14: the right hand lifts and waves to the player
                 foreach (var line in config.EndingWelcomeLines)
                     yield return PlayLineAndWait(line);
             }
             else if (mode == MenuTitleMode.Initial || config.playRevealedWelcome)
             {
                 Present(KuriMenuReaction.Happy, config.welcomeSmile, Vector2.zero);
-                yield return PlayLineAndWait(mode == MenuTitleMode.Initial ? config.initialWelcome : config.revealedWelcome);
+                var first = mode == MenuTitleMode.Initial ? config.FirstWelcomeLines : null;
+                if (first != null)
+                {
+                    PlayWave();   // M01: the right-hand wave
+                    foreach (var line in first) yield return PlayLineAndWait(line);
+                }
+                else
+                    yield return PlayLineAndWait(mode == MenuTitleMode.Initial ? config.initialWelcome : config.revealedWelcome);
             }
 
             welcome = null;
@@ -142,6 +164,50 @@ namespace FarmSide.Menu
             }
         }
 
+        /// <summary>True while one of her scripted lines (welcome, M04-M13) is being performed.</summary>
+        public bool IsPerforming => welcome != null;
+
+        /// <summary>
+        /// S6: perform lines now (the previous speech is cut). False when the ending welcome owns her. The line tags carry the
+        /// expression; reaction / strength is the base face before the first tag. wave = the right-hand wave (M04).
+        /// </summary>
+        public bool PlayScript(MenuConfig.Line[] lines, KuriMenuReaction reaction, float strength, bool wave = false, Transform glance = null)
+        {
+            if (!isActiveAndEnabled || speech == null || IsEndingWelcomePlaying || lines == null || lines.Length == 0) return false;
+            StopMenuSpeech();
+            welcome = StartCoroutine(Script(lines, reaction, strength, wave, glance));
+            return true;
+        }
+
+        IEnumerator Script(MenuConfig.Line[] lines, KuriMenuReaction reaction, float strength, bool wave, Transform glance)
+        {
+            Present(reaction, strength, Vector2.zero);
+            if (wave) PlayWave();
+            glanceTarget = glance;   // P2: eyes and head turn to this point while she speaks (the Farm Life plank); no new animation
+            foreach (var line in lines) yield return PlayLineAndWait(line);
+            glanceTarget = null;
+            welcome = null;
+            ApplyHover();
+            hoverSince = Time.unscaledTime;
+        }
+
+        /// <summary>
+        /// S6: the right-hand wave, only when MenuKuriIdle.controller has the "Wave" state (otherwise the face and the line alone).
+        /// Back to Standing when it has played; the weight-shift idle waits until then.
+        /// </summary>
+        public void PlayWave()
+        {
+            if (animator == null || animator.runtimeAnimatorController == null) return;
+            int hash = Animator.StringToHash(WaveState);
+            if (!animator.HasState(0, hash)) return;
+            float seconds = FallbackWaveSeconds;
+            foreach (var clip in animator.runtimeAnimatorController.animationClips)
+                if (clip != null && clip.name.IndexOf("wav", StringComparison.OrdinalIgnoreCase) >= 0) { seconds = clip.length; break; }
+            animator.CrossFadeInFixedTime(hash, config.animationFade, 0);
+            waveEnds = Time.time + Mathf.Max(0.5f, seconds - config.animationFade);
+            shiftEnds = 0f;
+        }
+
         IEnumerator PlayLineAndWait(MenuConfig.Line line)
         {
             if (!PlayLine(line)) yield break;
@@ -150,8 +216,12 @@ namespace FarmSide.Menu
 
         bool PlayLine(MenuConfig.Line line)
         {
-            if (speech == null || line == null || string.IsNullOrWhiteSpace(line.text)) return false;
-            speech.Play(line.voice, line.text);
+            // P2: text and voice by id (menu.story / Resources/StoryAudio/<id>); MenuConfig's own text and clip are the fallback
+            string text = MenuLineBook.TextOf(line);
+            if (speech == null || line == null || string.IsNullOrWhiteSpace(text)) return false;
+            var clip = MenuLineBook.VoiceOf(line);
+            speech.Play(clip, text, line.id);   // subtitles, expression tags and lip sync (LipSyncDriver on the voice source) follow this clip
+            // V1.0: the Menu music dips while she speaks: NpcLinePlayer.Play ducks (BeginVoice / EndVoice), the same path as the story
             return true;
         }
 
@@ -161,8 +231,8 @@ namespace FarmSide.Menu
             {
                 float held = Time.unscaledTime - hoverSince;
                 if (activeHover != pendingHover && held >= config.hoverStability) ApplyHover();
-                if (!hoverSpoken && activeHover != null && activeHover == pendingHover &&
-                    held >= Mathf.Max(config.hoverStability, config.hoverDialogueDelay) &&
+                if (!hoverSpoken && hoverSpeaks && activeHover != null && activeHover == pendingHover &&
+                    held >= Mathf.Max(config.hoverStability, hoverDelay >= 0f ? hoverDelay : config.hoverDialogueDelay) &&
                     Time.unscaledTime >= nextDialogue && speech != null && !speech.IsPlaying)
                 {
                     hoverSpoken = true;
@@ -215,11 +285,11 @@ namespace FarmSide.Menu
 
         void UpdateGaze()
         {
-            if (gazePoint == null || viewer == null) return;
+            if (gazePoint == null || (viewer == null && glanceTarget == null)) return;
             float glance = Reaction == KuriMenuReaction.Idle
                 ? 0.15f * Mathf.Pow(Mathf.Max(0f, Mathf.Sin(Time.time * 0.53f)), 8f) : 0f;
-            var offset = viewer.right * (aim.x + glance) + viewer.up * aim.y;
-            gazePoint.position = Vector3.Lerp(gazePoint.position, viewer.position + offset, 1f - Mathf.Exp(-5f * Time.deltaTime));
+            var focus = glanceTarget != null ? glanceTarget.position : viewer.position + viewer.right * (aim.x + glance) + viewer.up * aim.y;
+            gazePoint.position = Vector3.Lerp(gazePoint.position, focus, 1f - Mathf.Exp(-5f * Time.deltaTime));
         }
 
         void ScheduleShift()
@@ -230,7 +300,13 @@ namespace FarmSide.Menu
 
         void UpdateIdle()
         {
-            if (animator == null || shiftClip == null) return;
+            if (animator != null && waveEnds > 0f && Time.time >= waveEnds)
+            {
+                waveEnds = 0f;
+                animator.CrossFadeInFixedTime(StandingState, config.animationFade, 0);
+                ScheduleShift();
+            }
+            if (animator == null || shiftClip == null || waveEnds > 0f) return;
             if (shiftEnds > 0f)
             {
                 if (Time.time < shiftEnds && Reaction != KuriMenuReaction.Serious) return;

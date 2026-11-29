@@ -14,7 +14,7 @@ public static class SimulatorCollisionPlayValidation
     static FarmSimulatorCollision guard;static XROrigin rig;static XRSimulatedHMD hmd;static FarmGateLock front,side;
     static int step;static double next,deadline;
     [InitializeOnLoadMethod]static void Register(){EditorApplication.playModeStateChanged-=Changed;EditorApplication.playModeStateChanged+=Changed;}
-    public static void Run(){EditorSceneManager.OpenScene("Assets/Zijian/Scenes/Zijian_Outdoor.unity",OpenSceneMode.Single);SessionState.SetBool(Key,true);SessionState.SetBool(Key+"Fail",false);EditorApplication.EnterPlaymode();}
+    public static void Run(){EditorSceneManager.OpenScene("Assets/Scenes/Main.unity",OpenSceneMode.Single);EditorSceneManager.OpenScene("Assets/Zijian/Scenes/Zijian_Outdoor.unity",OpenSceneMode.Additive);SessionState.SetBool(Key,true);SessionState.SetBool(Key+"Fail",false);EditorApplication.EnterPlaymode();}
     static void Changed(PlayModeStateChange state)
     {
         if(!SessionState.GetBool(Key,false))return;

@@ -62,7 +62,7 @@ public static class CemeteryPlayValidation
             var fixedStones = site.GetComponentsInChildren<NavMeshObstacle>();
             Require(fixedStones.Length == 4, "Expected four fixed graves");
             Require(!memorial.gameObject.activeInHierarchy && fixedStones.All(s => s.carving &&
-                string.IsNullOrEmpty(s.GetComponentInChildren<TMP_Text>().text)), "Initial grave state");
+                (s.name == "Grave_Sora" ? s.GetComponentInChildren<TMP_Text>().text == "Sora" : !string.IsNullOrWhiteSpace(s.GetComponentInChildren<TMP_Text>().text))), "Initial grave state");
             site.enabled = false;
             Require(Graveyard.Current == null, "Disabled cemetery was still registered");
             site.enabled = true;

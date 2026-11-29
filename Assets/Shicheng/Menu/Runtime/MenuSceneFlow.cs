@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using FarmSide.Finale;
+using FarmSide.Story;
 using FarmSide.Story.Runtime;
 using Unity.XR.CoreUtils;
 using UnityEngine;
@@ -40,7 +41,13 @@ namespace FarmSide.Menu
         FarmRunMode loadingMode;
         bool busy, rollingBack;
 
-        public FarmRunMode Mode { get; private set; }
+        FarmRunMode runMode;
+        /// <summary>P1: the Menu music (StoryBgmController.menuClip) follows Mode == Menu.</summary>
+        public FarmRunMode Mode
+        {
+            get => runMode;
+            private set { runMode = value; StoryBgmController.MenuMode = value == FarmRunMode.Menu; }
+        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void GuardInitialBootstrap()
@@ -176,6 +183,7 @@ namespace FarmSide.Menu
             menu.BindSceneFlow(this);
             ApplyMenuProgress(menu);
             if (menu.TryGetComponent<MenuRig>(out var rig)) rig.BindMain(origin, sky, stars);
+            MenuMoveBounds.GetOrAdd(menu, this, origin);
             RouteMainMusic(menu.Config);
             return true;
         }
@@ -570,6 +578,11 @@ namespace FarmSide.Menu
                 HideRoots(SceneManager.GetSceneByPath(FinalePath));
                 foreach (var name in SceneBootstrap.Scenes) HideRoots(SceneManager.GetSceneByName(name));
                 SetFarmSystems(false);
+                // P2: the farm unload resets the music to "the music of now": make that the Menu song (the right one for the state) already,
+                // so the game's default music never flashes in between. After an Ending A the Revealed song is the very clip of the ending cue.
+                if (endingReturn) endingAArrival = true;
+                ApplyMenuMusic(destination.Config);
+                StoryBgmController.MenuMode = true;
                 yield return UnloadFarm();
                 director = null;
                 if (ActivateMenu(scene))
@@ -578,6 +591,7 @@ namespace FarmSide.Menu
                     ShowMenuPresentation();
                     if (endingReturn) destination.PrepareEndingArrival();
                 }
+                else StoryBgmController.MenuMode = Mode == FarmRunMode.Menu;
             }
             finally
             {

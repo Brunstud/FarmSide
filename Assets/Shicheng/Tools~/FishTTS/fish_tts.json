@@ -1,0 +1,18 @@
+{
+  "reference_id": "9b4959cdf58240f8b06d7263531e5e07",
+  "model": "s2.1-pro-free",
+  "format": "mp3",
+  "mp3_bitrate": 128,
+  "speed": 1.0,
+  "concurrency": 2,
+  "out_dir": "../../Story/Resources/StoryAudio",
+  "category_dir": "../../Story/Data/Export/Category",
+  "story_dir": "../../Story/Data",
+  "skip_categories": [],
+  "skip_ids": ["L_d1_stars_hum"],
+  "speed_overrides": {
+    "L_d3_shout_*": 1.08,
+    "L_d1_goodnight": 0.94,
+    "L_d2_talk_*": 0.95
+  }
+}

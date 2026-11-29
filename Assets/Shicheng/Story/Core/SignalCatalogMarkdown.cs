@@ -19,7 +19,7 @@ namespace FarmSide.Story
             sb.Append("# 信号清单（Signal Catalog）\n\n");
             sb.Append("> 自动生成：**FarmSide → Tools → Story → Export Signal Catalog**（").Append(now.ToString("yyyy-MM-dd HH:mm")).Append("）。不要手改；改了 .story 以后重新导出。\n");
             sb.Append("> 扫描：").Append(string.Join("、", catalog.Files)).Append("。信号一律通过 `GameEvents.Raise(\"…\")` 发出（区分大小写）。\n");
-            sb.Append("> 「怎么等」：`wait_signal` 只认**开始等待之后**发出的信号；`条件读 seen/held` 表示剧情读黑板键 `seen.<信号>` / `held.<物品>`，信号早发晚发都算。\n");
+            sb.Append("> 「怎么等」：`wait_signal` 只认**开始等待之后**发出的信号（G：写了 `seen` 的 `wait_signal … seen` 也认之前发过的）；`条件读 seen/held` 表示剧情读黑板键 `seen.<信号>` / `held.<物品>`，信号早发晚发都算。\n");
             sb.Append("> 调试：Play 模式下 **FarmSide → Debug → Story Signal Panel** 可以一键发出这里的每一个信号。\n\n");
 
             var incoming = new Dictionary<string, List<SignalUse>>(StringComparer.Ordinal);
@@ -88,7 +88,8 @@ namespace FarmSide.Story
             sb.Append("- 参数里的 `<n>` 是地块编号（`plot_1`、`plot_2`…），`<crop>` 是 `carrot` / `tomato`，`<itemId>` 用小写加下划线（`tea_cup`、`hand_mirror`）。\n");
             sb.Append("- `item_pickup:<itemId>` / `item_drop:<itemId>`：拿起 / 放下时各发一次（剧情据此维护 `held.<itemId>`）。\n");
             sb.Append("- `gift:<itemId>` 由栗子的接物（`receive`）自动发出，队友不需要发。\n");
-            sb.Append("- 床：玩家**每次**点击 / 躺上床发 `player_in_bed:<n>`，起身发 `player_out_of_bed:<n>`（n = 当天剧情天数；不带天数的写法也认；能不能睡由 Shicheng 判断；睡眠转场、早晚安都读它）；`bed_refused` / `bed_too_early` 由 Shicheng 的 SleepController 发出。\n");
+            sb.Append("- `outfit:changed:<key>`（key = work / stargazing / kitchen / sleepwear）：O1，NpcOutfit 真的换了栗子的衣服之后发一次（`outfit <key>`、`free_time … outfit=<key>`（O2，她到达书房后请求）或黑屏阶段换装）；超时 / 已经穿着不发，不记入 `seen.*`，队友不需要发。和旧名 `outfit:work`（玩家穿衣，= `task_done:get_dressed`）无关。\n");
+            sb.Append("- 床：玩家**每次**抓枕头 Yunfan 发 `player_in_bed:<n>`（n = 当天剧情天数；不带天数的写法也认；连抓连发，Shicheng 1 s 去抖；**没有** `player_out_of_bed`，被拒绝的一次和醒来时由 Shicheng 复位）；能不能睡由 Shicheng 判断；`bed_refused` / `bed_too_early` 由 Shicheng 的 SleepController 发出。\n");
             sb.Append("- `task_done:<剧情任务 id>`、`lesson_done:*` 由剧情系统自己发出；室内家务完成用 Yunfan 已在发的名字（`task_done:sweep_dust` 等，见 SignalAliases；我们旧用的 `task_done:indoor_*` 等仍被接受）。\n");
             // P1-b: signals the outline does not define yet.
             var added = new List<string>();
@@ -96,6 +97,14 @@ namespace FarmSide.Story
                 if (incoming.ContainsKey(kv.Key) || outgoing.ContainsKey(kv.Key)) added.Add("`" + kv.Key + "`: " + kv.Value);
             if (added.Count > 0)
                 sb.Append("- **新增**（总脉络里还没有的信号，见进度文件的决策记录）：").Append(string.Join("; ", added)).Append("\n");
+
+            // G: what the teammates' code really raises (TeammateSignals), with the raising file:line
+            sb.Append("\n## 4. 队友真实发出的信号（G，发出者 · 真实）\n\n");
+            sb.Append("| 信号 | 发出者 · 真实 | 代码位置（Assets/<发出者>/Scripts/） | 频率 |\n|---|---|---|---|\n");
+            foreach (var r in TeammateSignals.All)
+                sb.Append("| `").Append(Cell(r.Pattern.Replace("|", " / "))).Append("` | ").Append(r.Owner).Append(" · 真实 | ").Append(Cell(r.Source))
+                  .Append(" | ").Append(Cell(r.Repeat)).Append(" |\n");
+            sb.Append("\n已不再发出（剧本不得等待）：").Append(string.Join("、", Array.ConvertAll(TeammateSignals.Retired, x => "`" + x + "`"))).Append("。\n");
             return sb.ToString();
         }
 

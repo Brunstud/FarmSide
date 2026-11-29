@@ -82,9 +82,13 @@ namespace FarmSide.Story.Steps
         /// <summary>R2-P1: "optional" — skip the walk (she stays where she is) when the point is not placed yet
         /// (<see cref="IPointQuery"/>; bodies without it always walk).</summary>
         public bool Optional;
+        /// <summary>P0-02: system key (read-only, not saved): the last goto was skipped because the point was missing or unreachable,
+        /// so a script can skip the performance that belongs to that place (e.g. feeding the sheep) instead of doing it where she stands.</summary>
+        public const string FailedKey = "goto.failed";
 
         public override StepStatus Enter(StepContext c)
         {
+            c.Board.SetSystem(FailedKey, StoryValue.From(false));
             if (Optional && c.Actor is IPointQuery points && !points.IsPointPlaced(PointId))
             {
                 StoryLog.Info($"[Story] {Location} goto {PointId} optional: the point is not placed yet; she stays where she is.");
@@ -99,7 +103,9 @@ namespace FarmSide.Story.Steps
         public override StepStatus Tick(StepContext c)
         {
             if (SightWatch.Fire(c, this, OnSee)) return StepStatus.Done;
-            return MoveWait.Tick(c, this, (Run ? "running to " : "walking to ") + PointId + (OnSee != null ? " (watching for the player)" : ""));
+            var st = MoveWait.Tick(c, this, (Run ? "running to " : "walking to ") + PointId + (OnSee != null ? " (watching for the player)" : ""));
+            if (st == StepStatus.Done && c.Actor.MoveStatus != MoveStatus.Arrived) c.Board.SetSystem(FailedKey, StoryValue.From(true));
+            return st;
         }
 
         public override void Exit(StepContext c, bool interrupted)
@@ -213,7 +219,9 @@ namespace FarmSide.Story.Steps
     {
         public const string Player = "player";
         public const string None = "none";
-        public static bool IsSpecial(string t) => t == Player || t == None;
+        /// <summary>S5: "look obj:Sheep_Clover" = a scene object by name (no NPCPoint); ignored when the object is not there.</summary>
+        public const string ObjectPrefix = "obj:";
+        public static bool IsSpecial(string t) => t == Player || t == None || t.StartsWith(ObjectPrefix, System.StringComparison.Ordinal);
     }
 
     // ====================================================================== speech / waiting
@@ -232,6 +240,20 @@ namespace FarmSide.Story.Steps
 
         public override StepStatus Enter(StepContext c)
         {
+            // U-D: the Day 1 stargazing climax keeps every NPC line quiet around its first beat: the line is HELD (not cut, not skipped)
+            // and starts when the gate opens (or after DialogueGate.MaxHoldSeconds, so a stuck gate never hangs the story).
+            if (DialogueGate.Closed)
+            {
+                c.Flag = true;
+                c.TimerStart = c.Now;
+                c.WaitReason = $"held ({DialogueGate.Reason}) {LineId}";
+                return StepStatus.Running;
+            }
+            return Begin(c);
+        }
+
+        StepStatus Begin(StepContext c)
+        {
             if (!c.Actor.Say(LineId, out int handle))
             {
                 StoryLog.Warn($"[Story] {Location} could not say '{LineId}', continuing.");
@@ -243,7 +265,16 @@ namespace FarmSide.Story.Steps
             return StepStatus.Running;
         }
 
-        public override StepStatus Tick(StepContext c) => c.Actor.IsSpeaking(c.Handle) ? StepStatus.Running : StepStatus.Done;
+        public override StepStatus Tick(StepContext c)
+        {
+            if (c.Flag)   // held by the dialogue gate
+            {
+                if (DialogueGate.Closed && c.Now - c.TimerStart < DialogueGate.MaxHoldSeconds) return StepStatus.Running;
+                c.Flag = false;
+                return Begin(c);
+            }
+            return c.Actor.IsSpeaking(c.Handle) ? StepStatus.Running : StepStatus.Done;
+        }
 
         public override void Exit(StepContext c, bool interrupted)
         {
@@ -416,10 +447,14 @@ namespace FarmSide.Story.Steps
         }
     }
 
-    /// <summary>wait_player &lt;distance&gt; [timeout=s] [else=lineId] [nudges=n]</summary>
+    /// <summary>wait_player &lt;distance&gt; [timeout=s] [else=lineId] [nudges=n] [must]</summary>
     public sealed class WaitPlayerStep : NudgeWaitStep
     {
         public float Distance;
+        /// <summary>S5: after the nudges keep waiting quietly (the stargazing music may only start with the player there).</summary>
+        public bool Must;
+
+        protected override bool KeepWaitingAfterNudges => Must;
 
         protected override bool Satisfied(StepContext c) => c.Actor.PlayerDistance <= Distance;
 
@@ -444,12 +479,28 @@ namespace FarmSide.Story.Steps
     public sealed class WaitSignalStep : NudgeWaitStep, ISignalWait
     {
         public string Pattern;
+        /// <summary>
+        /// G: "wait_signal ... seen" — a matching signal recorded before this step (seen.*) also counts, checked when the
+        /// step starts. For beats the player may finish before she asks (chores have no day lock).
+        /// </summary>
+        public bool AcceptSeen;
 
         public string WaitPattern => Pattern;
 
         public override bool WantsSignals => true;
 
         protected override bool Satisfied(StepContext c) => c.Flag;
+
+        public override StepStatus Enter(StepContext c)
+        {
+            if (AcceptSeen && !c.Flag && SignalMemory.AnySeen(c.Board, Pattern, out string matched))
+            {
+                c.Flag = true;
+                c.Board?.SetSystem(SignalMemory.WaitMatchedKey, StoryValue.From(matched));
+                StoryLog.Info($"[Story] {Location} '{matched}' already happened: the wait passes at once.");
+            }
+            return base.Enter(c);
+        }
 
         public override void CollectRefs(StoryRefs refs)
         {

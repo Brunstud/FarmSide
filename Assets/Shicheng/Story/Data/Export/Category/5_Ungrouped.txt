@@ -1,0 +1,57 @@
+# 5_Ungrouped
+# Lines: 53
+# Scene: Day 1–2 · 多处
+# 尚未命中规则的开场、家务、采收等台词。
+L_d1_wake_oh|[pleasantly surprised, bright] Oh! You're awake!
+L_d1_wake_morning|[pleased, warm, lightly surprised] Good morning!
+L_d1_wake_intro|[simple, proud, friendly, unforced] I'm Kuri. This is my farm.
+L_d1_dress_light|[optional helpful observation, no imposed task] It's a little dim in here. Feel free to turn on a light.
+L_d1_dress_clothes|[bright, inviting] And your work clothes are in the wardrobe. Want to change? We've got a fun day ahead!
+L_d1_dress_found|[delighted, surprised] Oh, you found them already!
+L_d1_dress_better|[pleased, playful] Much better! Now, the wardrobe~
+L_d1_dress_follow|[cheerful, upbeat] Perfect! Follow me~
+L_d1_echo_light|[cheerful, appreciative] You got the lights on first thing — I love a bright start to the day.
+L_d1_plants_talk|[musing, half-joking, the last part quiet and slow] I talk to them sometimes. They never talk back… but they never leave either.
+L_d1_chores_done|[bright, quickly cheerful again] Hehe. The field's waiting for us!
+L_d1_list_board|[gentle, practical introduction, not a full inventory readout] I keep a little list on the board by the door. Just a few things that help around the farm.
+L_d1_list_help|[grateful and inviting, no guilt] If you find time to help with one or two, I'd really appreciate it.
+L_d1_walk_go|[excited, inviting] Come on, I'll show you the way!
+L_d1_sheep|[burst of fond recognition, like greeting pets] And these are Clover and Mallow!
+L_d1_sheep_cute|[delighted, affectionate, a little giddy] The sheep are so cute!
+L_d1_sheep_oops|[sheepish, giggling] …Oh wait, the field's the other way. Hehe.
+L_d1_field_done|[proud, beaming] Look! We did it. They'll be ready by tomorrow.
+L_d1_free_intro|[light, content, easygoing] That's the main work done! Have a wander — and if you get bored, come find me~
+L_d1_free_list|[light, offhand, easygoing] The list on the board has a few small things, if you get bored.
+L_d1_echo_found|[soft, quietly happy] I'm glad you came looking for me.
+L_d1_tea_home|[calm, content] The sun's getting low. Let's head back inside.
+L_d1_echo_plants|[fond, light] The plants by the window look so perky since you watered them.
+L_d1_tea_ask|[hesitant, hopeful, a little shy] Would you… make me some tea? I'd really like that.
+L_d1_tea_bring|[shy, happy] Is that for me?
+L_d1_tea_taste|[genuinely moved, soft] …Oh! This is lovely.
+L_d1_tea_honey|[tender, smiling] Honey would make it perfect — but this is perfect too.
+L_d1_tea_somewhere|[warm, a little mysterious] There's somewhere I'd like to show you.
+L_d2_wake_oh|[pleasantly surprised, bright] Oh! You're up already!
+L_d2_wake_morning|[warm, cheerful, a little sing-song] Good morning, Sunshine! Did you sleep well?
+L_d2_wake_clothes|[playful reminder, bright] Clothes!
+L_d2_free_intro_am|[eager, affectionate, slightly playful] Come find me at the pen. Clover and Mallow are waiting to meet you!
+L_d2_free_list|[light, gentle, no pressure] There are a few new things on the list today, if you feel like it.
+L_d2_sheep_call|[calling cheerfully across the yard] Over here, Sunshine! By the sheep pen~
+L_d2_sheep_fetch|[relieved, warm] There you are! Come on, they're waiting for you.
+L_d2_echo_found|[soft, pleased] I hoped you'd come early. The lambs did too~
+L_d2_sheep_fav|[fond introductions, characterful contrast] This is Clover. She follows me everywhere. And Mallow's the quiet one.
+L_d2_sheep_easy|[soft, content, almost dreamy] Sheep are easy to love. They never wander off.
+L_d2_sheep_field|[excited, eager] Now — our field! I bet the carrots are ready.
+L_d2_harvest_already|[delighted, impressed, a little proud] You've already brought the harvest in? Look at you, Sunshine!
+L_d2_harvest_first|[excited, proud, a little breathless] Our first harvest!
+L_d2_echo_both|[excited, specific, eager] Carrots and tomatoes, side by side… I've been dreaming about both since yesterday!
+L_d2_harvest_water|[encouraging, hopeful] Give them a little water first, then see if they're ready to come up~
+L_d2_harvest_good|[delighted, genuinely impressed] Look at the size of them! You grew these, Sunshine.
+L_d2_harvest_later|[no disappointment, smoothly reassuring] Hmm, they might need one more night. We can use the vegetables in the fridge instead.
+L_d2_harvest_kitchen|[bright, eager] Let's take them to the kitchen!
+L_d2_free_intro_pm|[lightly tired after a happy meal, appreciative, casual leave-taking] Mm… I think I'll rest in my study for a little while. I had a lovely time, Sunshine.
+L_d2_leave_graves|[sleepy, gentle, matter-of-fact] Mm… I'm going to visit the graves on the hill. You go on to bed, okay?
+L_d2_leave_goodnight|[soft, fond] I like to say goodnight to them. Don't wait up~
+L_d1_field_sun|[sunny casual delight, not a wink about a name] Isn't the sunshine lovely today? The vegetables always look happier in it.
+L_d1_free_clover|[light affectionate promise, no big revelation] I'm going to look after Clover for a while. Maybe I'll introduce you properly tomorrow.
+L_d2_harvest_bag|[practical, useful prompt, not a command] You can carry the vegetables to the kitchen in that bag, if you like.
+L_d2_harvest_basket|[practical, useful prompt, not a command] The vegetables on the table can go into the basket, so you can carry them back.

@@ -7,8 +7,8 @@ using UnityEngine;
 namespace FarmSide.Story.EditorTools
 {
     /// <summary>
-    /// D3-C / D3-D setup commands (d3_social.story is registered together with the C scripts). Both are idempotent and only add what is missing (nothing is removed or moved):
-    ///   FarmSide/Tools/Build/Story/Register Day 3 Scripts   - d3_main.story / d3_tea.story into FarmNpcContent (the default
+    /// D3-C / D3-D setup commands (kuri_social.story is registered together with the C scripts). Both are idempotent and only add what is missing (nothing is removed or moved):
+    ///   FarmSide/Tools/Build/Story/Register Day 3 Scripts   - d3_main.story / d3_tea.story / kuri_social.story / ending_b.story (session E) into FarmNpcContent (the default
     ///        content of the farm NPC) and into any open-scene NpcDirector that already lists day2.story.
     ///   FarmSide/Tools/Build/Story/Add Day 3 Props          - Prefabs/D3_Knife (placeholder blade) and the ItemCatalog knife prefab.
     ///        The danger tea uses the one scene cup (tea_cup); an old Prefabs/D3_DangerousTea is only reported, never touched.
@@ -19,7 +19,9 @@ namespace FarmSide.Story.EditorTools
         const string ContentAsset = "Assets/Shicheng/Story/Resources/FarmNpcContent.asset";
         const string CatalogAsset = "Assets/Shicheng/Story/Resources/FarmSideItemCatalog.asset";
         const string PrefabFolder = "Assets/Shicheng/Prefabs";
-        static readonly string[] D3Scripts = { "d3_main.story", "d3_tea.story", "d3_social.story" };
+        // V0.3 P2: menu.story (every Menu line; read by id in the Menu scene) is registered with them.
+        // Session E: ending_b.story (Ending B lines, ending_b_house, the Farm Life reactions) rides along with the Day 3 scripts.
+        static readonly string[] D3Scripts = { "d3_main.story", "d3_tea.story", "kuri_social.story", "ending_b.story", "menu.story" };
 
         // ------------------------------------------------------------------ scripts
 
@@ -110,6 +112,44 @@ namespace FarmSide.Story.EditorTools
             Debug.Log(changes.Count == 0
                 ? "[Story] Day 3 props are already in place."
                 : $"[Story] Day 3 props: {string.Join(", ", changes)}. Tune holdPosition / holdEuler of the knife in the ItemCatalog so they sit in her palm.", catalog);
+        }
+
+        /// <summary>
+        /// G: the old door key the Finale's old door takes (Prefabs/Key.prefab, KeyItem keyId = basement) as "OldDoorKey" in the
+        /// open Shicheng_Finale scene, only when no object named like OldDoorKey exists in any open scene (idempotent, Undo).
+        /// Where it starts does not matter: at run time TeammateBridge puts it on Zijian's OldDoorKeyPedestal/OldDoorKeySpot.
+        /// </summary>
+        [MenuItem("FarmSide/Tools/Build/Story/Add Old Door Key", false, 1025)]
+        static void AddOldDoorKey()
+        {
+            for (int s = 0; s < UnityEngine.SceneManagement.SceneManager.sceneCount; s++)
+            {
+                var open = UnityEngine.SceneManagement.SceneManager.GetSceneAt(s);
+                if (!open.isLoaded) continue;
+                foreach (var root in open.GetRootGameObjects())
+                    foreach (var t in root.GetComponentsInChildren<Transform>(true))
+                    {
+                        string n = ItemRules.Normalize(t.name);
+                        if (n.Contains("olddoorkey") && !n.Contains("pedestal") && !n.Contains("spot"))
+                        {
+                            Debug.Log($"[Story] Old door key already in the scene: {TeammateBridge.PathOf(t)} ({open.name}). Nothing added.", t);
+                            return;
+                        }
+                    }
+            }
+            var finale = UnityEngine.SceneManagement.SceneManager.GetSceneByName("Shicheng_Finale");
+            if (!finale.IsValid() || !finale.isLoaded)
+            {
+                Debug.LogWarning("[Story] Open Shicheng_Finale first (FarmSide/Open All Scenes), then run Add Old Door Key again.");
+                return;
+            }
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabFolder + "/Key.prefab");
+            if (prefab == null) { Debug.LogWarning("[Story] " + PrefabFolder + "/Key.prefab not found."); return; }
+            var key = (GameObject)PrefabUtility.InstantiatePrefab(prefab, finale);
+            key.name = "OldDoorKey";
+            Undo.RegisterCreatedObjectUndo(key, "Add Old Door Key");
+            UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(finale);
+            Debug.Log("[Story] Added OldDoorKey (Key.prefab, keyId basement) to Shicheng_Finale. At run time it is moved onto the maze pedestal. Save the scene.", key);
         }
 
         static GameObject MakeKnife()

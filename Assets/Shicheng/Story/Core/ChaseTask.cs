@@ -46,15 +46,28 @@ namespace FarmSide.Story
     }
 
     /// <summary>
+    /// V0.2 B06: optional extras of the chase world (NpcDirector's ChaseWorld implements it; test worlds need not).
+    /// Without it the catch is distance + clear line only and the stab goes through the Animator trigger.
+    /// </summary>
+    public interface IChaseCatchWorld
+    {
+        /// <summary>Reachable for a catch: |height difference| &lt;= maxHeight and a NavMesh path no longer than maxPath (no path = false).</summary>
+        bool CatchReachable(float maxHeight, float maxPath, out string why);
+        /// <summary>The capture: hard stop (no stop clip, no root motion) and straight from Run / Jog into Stabbing.</summary>
+        void Strike();
+    }
+
+    /// <summary>
     /// D3-B (D-08..D-10, simplified): the one chase core shared by the danger tea and Chase 1. Owned by the
     /// <see cref="Director"/>; while active it holds the Story layer (ordinary reactions and the routine cannot take her
     /// body; an interrupt=story reaction suspends it and it picks up again afterwards).
     ///   Prepare (0.5 s placeholder) -&gt; Chase -&gt; (6 s unseen) Lost: to the last-seen position
-    ///   -&gt; Search: circle there for a few seconds -&gt; Patrol (random StoryPoints, walk, look around at each).
+    ///   -&gt; Search: circle there for a few seconds -&gt; Patrol (random StoryPoints, jog at the tier speed, look around at each).
     ///   Player outside the estate while she cannot see them (Lost / Search / Patrol) -&gt; Guard (nearest guard point, holds);
     ///   back inside while she guards -&gt; Lost at the entry position, then circle, then patrol.
-    ///   Any state that sees the player -&gt; Chase. Catch: 1 m, 0.4 s, clear line -&gt; Caught (stab, chase:caught,
-    ///   DeathCoordinator.Die(cause)) -&gt; Exit.
+    ///   Any state that sees the player -&gt; Chase. Catch: 1 m, 0.15 s, clear line, |dy| &lt;= 1.2 m, NavMesh path &lt;= 1.6 m
+    ///   (V0.2 B06) -&gt; Caught (hard stop, Run / Jog -&gt; Stabbing, chase:caught, after caughtDelay DeathCoordinator.Die(cause)
+    ///   once) -&gt; Exit.
     /// Signals: chase:start, chase:state:&lt;state&gt; (every change), chase:lost, chase:caught, chase:end.
     /// Not here (later): ambush, re-entry search, pressure curve, noise.
     /// </summary>
@@ -105,7 +118,8 @@ namespace FarmSide.Story
 
         double stateSince, nextSight, legStart, unreachableSince = double.NaN, caughtAt, lookStart, retryAt;
         float lookSeconds, lookBaseYaw, lookTurns = 1f;
-        bool looking, suspended, hasMark;
+        bool looking, suspended, hasMark, deathIssued;
+        string lastCatchBlock;
         Vector3 mark;
         Leg leg;
         string legPoint;
@@ -265,10 +279,20 @@ namespace FarmSide.Story
                     break;
                 case ChaseState.Caught:
                     caughtAt = Now;
-                    Actor.StopMoving();
-                    Actor.Face("player");
-                    Actor.Look("player");
-                    Actor.PlayAction("stab");   // Animator trigger Stab (NPCPoseSetup); without it she just stands
+                    deathIssued = false;
+                    if (World is IChaseCatchWorld strike)
+                    {
+                        // B06: no StopMoving brake (that plays Walk Stop): hard stop + cross-fade Run / Jog -> Stabbing
+                        strike.Strike();
+                        Actor.Look("player");
+                    }
+                    else
+                    {
+                        Actor.StopMoving();
+                        Actor.Face("player");
+                        Actor.Look("player");
+                        Actor.PlayAction("stab");   // Animator trigger Stab (NPCPoseSetup); without it she just stands
+                    }
                     director.EmitSystem(SignalCaught);
                     break;
             }
@@ -292,7 +316,8 @@ namespace FarmSide.Story
         {
             var s = S;
             Tier = ChaseGaitTable.Tier(World.Anxiety, s.anxietyTierFrom);
-            bool walk = State == ChaseState.Search || State == ChaseState.Patrol || State == ChaseState.Prepare || State == ChaseState.Caught;
+            // B09: Patrol jogs at the tier speed like the chase itself; Search (circling on the spot), Prepare and Caught stay walk
+            bool walk = State == ChaseState.Search || State == ChaseState.Prepare || State == ChaseState.Caught;
             Gait = walk ? NpcGait.Walk : ChaseGaitTable.GaitOf(Tier);
             TargetSpeed = walk ? 0f : ChaseGaitTable.TargetSpeed(Tier, s.playerRefSpeed, s.tierSpeedRatio);
             World.ApplyGait(Gait, TargetSpeed);
@@ -319,7 +344,7 @@ namespace FarmSide.Story
             if (!legIssued) IssueLeg();
 
             float d = World.PlayerDistance;
-            bool clear = d <= s.catchDistance && World.ClearLineToPlayer();
+            bool clear = d <= s.catchDistance && World.ClearLineToPlayer() && CatchReachable(s);
             if (catchTimer.Step(now, d, clear))
             {
                 Enter(ChaseState.Caught);
@@ -366,13 +391,26 @@ namespace FarmSide.Story
             }
         }
 
+        /// <summary>B06: height and NavMesh path checks (only asked when already within catchDistance with a clear line).</summary>
+        bool CatchReachable(ChaseSettings s)
+        {
+            if (!(World is IChaseCatchWorld probe)) return true;
+            bool ok = probe.CatchReachable(Mathf.Max(0.1f, s.catchMaxHeight), s.catchDistance * Mathf.Max(1f, s.catchPathFactor), out string why);
+            string block = ok ? null : why;
+            if (block != lastCatchBlock && block != null) StoryLog.Info($"[Chase] in reach but no catch: {block}");
+            lastCatchBlock = block;
+            return ok;
+        }
+
         void TickCaught(double now)
         {
-            if (now - caughtAt < S.caughtDelay) return;
+            // B06: one capture = one death; the state never re-enters Caught (only TickChase enters it)
+            if (deathIssued || now - caughtAt < S.caughtDelay) return;
+            deathIssued = true;
             var cause = Cause;
             StoryLog.Info($"[Chase] caught -> DeathCoordinator.Die({cause})");
-            DeathCoordinator.Die(cause);
-            Finish();
+            try { DeathCoordinator.Die(cause); }
+            finally { Finish(); }   // a throwing Died listener must not leave the chase stuck in Caught
         }
 
         // ------------------------------------------------------------------ search / patrol / guard

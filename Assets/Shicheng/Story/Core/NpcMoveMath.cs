@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace FarmSide.Story
@@ -46,12 +47,43 @@ namespace FarmSide.Story
         public float doorOpenWaitSeconds = 1.2f;
         [Tooltip("Give up waiting after this long (s) and walk on (door held shut by the player, never opened, ...). Keep below NpcActor.stuckSeconds.")]
         public float doorMaxHoldSeconds = 3.5f;
+        [Tooltip("N1: she asks a door on her path to open when the path distance to it is at most this (m), without braking. " +
+                 "Never less than walking speed x (door open time + 0.1 s) + 0.5 m. The hold above is only the fallback for locked / held doors.")]
+        public float doorPreOpenDistance = 2.0f;
+        [Tooltip("N1: about to set off with a door this close (path metres) that is not opening yet: wait for it ...")]
+        public float doorStartGateDistance = 2.5f;
+        [Tooltip("... at most this long (s), then walk anyway.")]
+        public float doorStartGateSeconds = 1.0f;
+
+        [Header("Door approach (P3, normal mode): go through a waypoint before the door")]
+        [Tooltip("Doors (NPCDoorSensor object name) whose crossing is routed through an NPCPoint first, so she does not clip the door's side " +
+                 "when she leaves at a shallow angle. Only the point's position is used. Add more doors here later.")]
+        public List<DoorApproachEntry> doorApproachWaypoints = new List<DoorApproachEntry>
+        {
+            new DoorApproachEntry { doorName = "FrontDoor", pointId = "door_in" },
+        };
 
         [Header("Follow (#011, 'follow on')")]
         [Tooltip("Distance (m) she keeps from the player while following. The talk distance (affection / control) is not used here.")]
         public float followDistance = 3.0f;
         [Tooltip("Extra distance (m) beyond the stop clip before she starts walking again (replaces NPCMotor.restartMargin while following).")]
         public float followResumeMargin = 0.75f;
+        [Tooltip("lead 领路时玩家落后超过这个距离她就停下等，不是 follow 的 3 m；单条 lead 的 wait= 优先 " +
+                 "(Patch J; global default for 'lead', a script's wait= wins).")]
+        [Min(1f)]
+        public float leadWaitDistance = 5.0f;
+    }
+
+    /// <summary>P3: one row of <see cref="NpcMoveTuning.doorApproachWaypoints"/>.</summary>
+    [Serializable]
+    public sealed class DoorApproachEntry
+    {
+        [Tooltip("Name of the NPCDoorSensor object, e.g. FrontDoor.")]
+        public string doorName;
+        [Tooltip("NPCPoint id she walks to first (position only, no stop, no arrival logic), e.g. door_in.")]
+        public string pointId;
+        [Tooltip("Also route the way IN (outside to inside). Default off: only from inside to outside.")]
+        public bool applyWhenEntering = false;
     }
 
     /// <summary>Pure movement logic (no scene dependency), unit-tested by M1LiteMoveTests.</summary>

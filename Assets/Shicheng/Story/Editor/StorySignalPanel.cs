@@ -53,11 +53,10 @@ namespace FarmSide.Story.EditorTools
         void Rescan()
         {
             var files = new List<KeyValuePair<string, string>>();
-            if (Directory.Exists(StoryRoot))
-                foreach (var f in Directory.GetFiles(StoryRoot, "*.story", SearchOption.AllDirectories).OrderBy(x => x, StringComparer.Ordinal))
+            if (Directory.Exists(TtsDisk.ScriptDirectory))
+                foreach (var f in Directory.GetFiles(TtsDisk.ScriptDirectory, "*.story").OrderBy(x => x, StringComparer.Ordinal))
                 {
                     string path = f.Replace('\\', '/');
-                    if (path.StartsWith(StoryRoot + "/Story/Tests/", StringComparison.Ordinal)) continue;
                     files.Add(new KeyValuePair<string, string>(Path.GetFileName(path), File.ReadAllText(path)));
                 }
             diskCatalog = SignalCatalog.Scan(files);
@@ -135,7 +134,7 @@ namespace FarmSide.Story.EditorTools
             if (showSocial) DrawSocial(c, live);
             showSignals = Section(showSignals, "全部信号 All signals");
             if (showSignals) DrawSignals(c, live);
-            showLog = Section(showLog, "日志 Log (last 50)");
+            showLog = Section(showLog, "Signal Log（最近 30 条 · 来源）");
             if (showLog) DrawLog();
             EditorGUILayout.EndScrollView();
         }
@@ -195,14 +194,24 @@ namespace FarmSide.Story.EditorTools
                     GUILayout.Label(mark, GUILayout.Width(18));
                     edits[key] = EditorGUILayout.TextField(text);
                     if (GUILayout.Button("Send", GUILayout.Width(60))) c.Perform(a, edits[key]);
+                    GUILayout.Label(RealTag(a.Signal), small, GUILayout.Width(90));
                 }
                 else
                 {
                     GUILayout.Label(mark, GUILayout.Width(18));
                     if (GUILayout.Button(a.Label, EditorStyles.miniButtonLeft)) c.Perform(a);
                     GUILayout.Label(Kind(a), small, GUILayout.Width(70));
+                    GUILayout.Label(RealTag(a.Signal), small, GUILayout.Width(90));
                 }
             }
+        }
+
+        /// <summary>G: "real: Yunfan" when a teammate's code raises the signal (the button is only a debug shortcut then).</summary>
+        static string RealTag(string signal)
+        {
+            if (string.IsNullOrEmpty(signal)) return "";
+            string owner = TeammateSignals.OwnerOf(signal);
+            return owner != null ? "real: " + owner : "";
         }
 
         string Edited(WaitAction a) => a.Kind == WaitActionKind.Signal && a.FromPattern && edits.TryGetValue(a.Signal, out var s) ? s : null;
@@ -279,10 +288,14 @@ namespace FarmSide.Story.EditorTools
             }
 
             var tasks = live ? c.StoryTasks() : new List<StoryTask>();
-            var names = tasks.Select(t => $"{t.File} / {t.Id}").ToArray();
+            // U-E: every entry shows the day and time a jump to it restores, so the pick tells where the clock will be
+            var starts = tasks.Select(t => c.StartOf(t)).ToArray();
+            var names = tasks.Select((t, i) => $"{(starts[i].HasTime ? starts[i].Label : "no time")}  ·  {t.File} / {t.Id}").ToArray();
             using (new EditorGUILayout.HorizontalScope())
             {
                 jumpIndex = Mathf.Clamp(EditorGUILayout.Popup("Jump To Task", jumpIndex, names.Length > 0 ? names : new[] { "-" }), 0, Math.Max(0, names.Length - 1));
+                if (tasks.Count > 0 && jumpIndex < starts.Length)
+                    GUILayout.Label("→ " + starts[jumpIndex].LabelWithMode, GUILayout.Width(150));   // U-E: next to the button
                 if (GUILayout.Button("Jump", GUILayout.Width(60)) && tasks.Count > 0) c.JumpTo(tasks[jumpIndex].Id, prepareJump);
             }
             prepareJump = EditorGUILayout.ToggleLeft("prepare: earlier tasks of the file count as done, later ones reset, its 'when' made true", prepareJump);
@@ -439,7 +452,8 @@ namespace FarmSide.Story.EditorTools
             if (!live) { EditorGUILayout.HelpBox("Not playing.", MessageType.None); return; }
             var line = c.director.MainLine;
             if (line != null) EditorGUILayout.LabelField(line.Describe(), wrap);
-            EditorGUILayout.LabelField("Only the formal story from Day 3 reacts (State: phase Free; set key day = 3). Sources: panel unless noted.", small);
+            EditorGUILayout.LabelField("Only the formal story from Day 3 reacts (State: phase Free; set key day = 3). Real sources (G): gate_open:front = Zijian, " +
+                "task_done:restore_power / get_gate_key = Yunfan, item_pickup:* = our XR item recognition; the buttons are debug shortcuts.", small);
             DrawMainLineRow(c, ("Control=100", "control_max"), ("Accept Tea", MainLineCoordinator.SignalAccepted));
             DrawMainLineRow(c, ("fuse_installed", "fuse_installed"), ("gate_key", "item_pickup:gate_key"));
             DrawMainLineRow(c, ("gate_open:front", MainLineCoordinator.SignalGateOpenFront), ("old_door_key", "item_pickup:old_door_key"));
@@ -460,7 +474,8 @@ namespace FarmSide.Story.EditorTools
         /// <summary>
         /// D3-D: the switch (Sandbox / Farm Life only; the formal Day 3+ story always runs it), the three triggers, the commission
         /// dropdown and one completion-signal button per kind. Sources: day_tick is A's real signal; the completion signals come from
-        /// teammates (watered / served / fed ... not found in their code yet), so the buttons are the panel source; fed:sheep is a placeholder name.
+        /// teammates' real code (G: TeammateSignals — watered / tilled / fed / milked / sheared by Zijian, sweep / served / house plant by
+        /// Yunfan, gift:tea_cup by our tea hand-over); the buttons stay as debug shortcuts.
         /// </summary>
         void DrawSocial(StoryDebugController c, bool live)
         {
@@ -483,10 +498,19 @@ namespace FarmSide.Story.EditorTools
                 if (GUILayout.Button("08:00 clear done")) social.ClearDoneNow();
                 if (GUILayout.Button("Clear board")) social.ClearBoard();
             }
-            GUILayout.Label("Completion signals (panel source; only count after the posting):", small);
+            GUILayout.Label("Completion signals (real sources: Yunfan / Zijian / tea hand-over; these buttons are debug shortcuts, only count after the posting):", small);
+            for (int row = 0; row < defs.Length; row += 4)
+                using (new EditorGUILayout.HorizontalScope())
+                    for (int i = row; i < Mathf.Min(row + 4, defs.Length); i++)
+                        if (GUILayout.Button(new GUIContent(defs[i].PanelSignal, defs[i].Label + " · " + (TeammateSignals.OwnerOf(defs[i].PanelSignal) ?? "Shicheng")))) c.Raise(defs[i].PanelSignal);
+
+            // I-C: the Day 1-2 fixed board. One button per line = +1 count by sending the line's signal (wood / stone: Zijian has not
+            // sent collected:wood / mined:stone yet, see Handoff_Zijian "木头与石头").
+            GUILayout.Label("Day 1–2 Board (fixed list, Day 1–2 story only; each button = +1 for that line):", small);
+            var tasks = BoardTaskCatalog.All;
             using (new EditorGUILayout.HorizontalScope())
-                foreach (var def in defs)
-                    if (GUILayout.Button(new GUIContent(def.PanelSignal, def.Label))) c.Raise(def.PanelSignal);
+                foreach (var def in tasks)
+                    if (GUILayout.Button(new GUIContent("+1 " + def.Id, def.Label + " · " + def.PanelSignal + " · target " + def.Target + " · from Day " + def.FirstDay))) c.Raise(def.PanelSignal);
         }
 
         // ------------------------------------------------------------------ all signals
@@ -540,16 +564,24 @@ namespace FarmSide.Story.EditorTools
                 GUILayout.FlexibleSpace();
                 if (GUILayout.Button("Clear", GUILayout.Width(60))) StorySignalLog.Clear();
             }
+            // G: Signal Log — the last 30 signals with who raised them: Yunfan / Zijian (their real code, TeammateSignals),
+            // Shicheng (our own emits), Panel (debug buttons), Scene (anything else). Use it to confirm real signals arrive.
             var entries = StorySignalLog.Entries;
+            EditorGUILayout.LabelField("Yunfan / Zijian = real teammate signal · Shicheng = ours · Panel = debug button · Scene = unknown object", small);
             if (entries.Count == 0) EditorGUILayout.LabelField("(empty)", small);
-            for (int i = entries.Count - 1; i >= 0; i--)
+            int shown = 0;
+            for (int i = entries.Count - 1; i >= 0 && shown < LogRows; i--, shown++)
             {
                 var e = entries[i];
-                string color = e.From == StorySignalLog.Source.Panel ? "#7FD4FF" : e.From == StorySignalLog.Source.System ? "#C8A2FF" : "#B4E197";
+                string who = TeammateSignals.SourceLabel(e.Id, e.From == StorySignalLog.Source.Panel, e.From == StorySignalLog.Source.System);
+                string color = who == "Panel" ? "#7FD4FF" : who == "Shicheng" ? "#C8A2FF" : who == "Yunfan" ? "#FFD27F" : who == "Zijian" ? "#B4E197" : "#BBBBBB";
                 string hour = e.GameHour >= 0 ? StoryClock.Format(e.GameHour) : "--:--";
-                EditorGUILayout.LabelField($"<color=#888888>{e.Time,7:0.0}s {hour}</color>  <color={color}>{e.From.ToString().ToLowerInvariant(),-6}</color>  {Escape(e.Id)}", wrap);
+                EditorGUILayout.LabelField($"<color=#888888>{e.Time,7:0.0}s {hour}</color>  <color={color}>{who,-8}</color>  {Escape(e.Id)}", wrap);
             }
         }
+
+        /// <summary>G: rows of the Signal Log.</summary>
+        const int LogRows = 30;
 
         static string Escape(string s) => string.IsNullOrEmpty(s) ? "" : s.Replace("<", "‹").Replace(">", "›");
     }

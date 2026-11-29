@@ -149,7 +149,12 @@ namespace FarmSide.Finale
             {
                 nextNameCheck = Time.unscaledTime + 1f;
                 string n = FarmSide.Story.Runtime.PlayerIdentity.Current;
-                if (!string.IsNullOrEmpty(n) && n != ShownName) SetName(n, ShownName.Length > 0);
+                if (!string.IsNullOrEmpty(n) && n != ShownName)
+                {
+                    // V0.2 B11: a death in bed (Tea) changes the name while the eyes are closed. Show the change once the player can see it.
+                    if (PlayerSleeping()) nextNameCheck = Time.unscaledTime + 0.2f;
+                    else SetName(n, ShownName.Length > 0);
+                }
             }
         }
 
@@ -252,6 +257,7 @@ namespace FarmSide.Finale
             if (visual == null || visual.Text == null) return;
             if (glitchRoutine != null) StopCoroutine(glitchRoutine);
             glitchRoutine = null;
+            ResetNameStyle();
             if (!animated)
             {
                 visual.Text.text = ShownName;
@@ -282,7 +288,46 @@ namespace FarmSide.Finale
             if (visual != null && visual.Text != null) visual.Text.text = target;
             dial?.SetAlpha(1f);
             PlayClick();
+            yield return NameHighlight();
             glitchRoutine = null;
+        }
+
+        /// <summary>V0.2 B11: ~1.5 s colour flash + size pulse of the new name (only after an identity change, never when the hand is raised).</summary>
+        IEnumerator NameHighlight()
+        {
+            float seconds = config != null ? config.wristNamePulseSeconds : 1.5f;
+            if (visual == null || visual.Text == null || seconds <= 0f) yield break;
+            Color baseColor = WristNameStyle.BaseColor(config);
+            Color flash = config != null ? config.wristNameFlashColor : baseColor;
+            float peak = config != null ? config.wristNamePulseScale : 1.15f;
+            for (float e = 0f; e < seconds; e += Time.unscaledDeltaTime)
+            {
+                if (visual == null || visual.Text == null) yield break;
+                float k = e / seconds;
+                float blink = Mathf.Abs(Mathf.Sin(k * Mathf.PI * 2f)) * (1f - k);   // two blinks that die away
+                Color c = Color.Lerp(baseColor, flash, blink);
+                c.a = Mathf.Lerp(0.35f, 1f, Mathf.Clamp01(k / 0.25f));              // the new name fades in
+                visual.Text.color = c;
+                visual.Text.transform.localScale = Vector3.one * Mathf.Lerp(1f, peak, blink);
+                yield return null;
+            }
+            ResetNameStyle();
+        }
+
+        void ResetNameStyle()
+        {
+            if (visual == null || visual.Text == null) return;
+            visual.Text.color = WristNameStyle.BaseColor(config);
+            visual.Text.transform.localScale = Vector3.one;
+        }
+
+        static FarmSide.Story.Runtime.SleepController sleepController;
+
+        /// <summary>The sleep transition runs (eyes closed / opening): the name change waits until it is over.</summary>
+        static bool PlayerSleeping()
+        {
+            if (sleepController == null) sleepController = FindAnyObjectByType<FarmSide.Story.Runtime.SleepController>();
+            return sleepController != null && sleepController.IsSleeping;
         }
 
         /// <summary>The ribbon slides off the hand and fades out (then the tag is gone).</summary>

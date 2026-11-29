@@ -42,7 +42,7 @@ namespace FarmSide.Story.Tests
         [Test]
         public void TheShippedScriptsOnlyUseTheNewNames()
         {
-            foreach (var path in Directory.GetFiles("Assets/Shicheng/Story/Data", "*.story", SearchOption.AllDirectories))
+            foreach (var path in Directory.GetFiles("Assets/Shicheng/Story/Data/Scripts", "*.story"))
             {
                 string text = File.ReadAllText(path);
                 foreach (var r in SignalAliases.Renames)

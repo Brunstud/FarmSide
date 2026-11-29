@@ -430,6 +430,19 @@ namespace FarmSide.Story
                     if (!Args(0, 0, "offstage") || !NoAttrs()) return null;
                     return new OffstageStep();
 
+                case "outfit":
+                    // O1: change clothes out of sight and wait for it (unknown keys: StoryValidator).
+                    if (!Args(1, 1, "outfit <key>") || !NoAttrs()) return null;
+                    return new OutfitStep { Key = args[0].Text };
+
+                case "subtitle":
+                {
+                    // Q3: subtitle auto|npc|sky (where her subtitles appear; auto = sky while the player is on the stargaze anchor)
+                    if (!Args(1, 1, "subtitle auto|npc|sky") || !NoAttrs()) return null;
+                    if (!SubtitleSpotRules.TryParse(args[0].Text, out var mode)) { error($"subtitle auto|npc|sky (got '{args[0].Text}')"); return null; }
+                    return new SubtitleStep { Mode = mode };
+                }
+
                 case "onstage":
                 {
                     // P1-b: onstage <pointId> [face=player|point] [onlyUnseen=true|false]
@@ -474,8 +487,8 @@ namespace FarmSide.Story
 
                 case "seek":
                 {
-                    // R1: seek player [distance]; R2-P1: [dist=<m>] [call=<lineId>] [timeout=<s>] (no distance = talk distance)
-                    const string usage = "seek player [dist=<m>] [call=<lineId>] [timeout=<s>]";
+                    // R1: seek player [distance]; R2-P1: [dist=<m>] [call=<lineId>] [timeout=<s>] (no distance = talk distance); S-D: [wait=<s>]
+                    const string usage = "seek player [dist=<m>] [call=<lineId>] [timeout=<s>] [wait=<s>]";
                     if (!Args(1, 2, usage)) return null;
                     if (args[0].Text != TargetNames.Player) { error($"seek only supports 'player' (got '{args[0].Text}') — usage: {usage}"); return null; }
                     var seek = new SeekStep();
@@ -485,7 +498,8 @@ namespace FarmSide.Story
                         if (kv.Key == "dist" && args.Count == 1 && TryFloat(kv.Value, out float dist) && dist >= 0.3f) seek.Distance = dist;
                         else if (kv.Key == "call" && LineTable.IsValidId(kv.Value)) seek.CallLine = kv.Value;
                         else if (kv.Key == "timeout" && TryFloat(kv.Value, out float t) && t >= 1f) seek.Timeout = t;
-                        else { error($"bad option '{kv.Key}={kv.Value}' — usage: {usage} (dist >= 0.3, timeout >= 1)"); return null; }
+                        else if (kv.Key == "wait" && TryFloat(kv.Value, out float w) && w >= 0f) seek.WaitLimit = w;
+                        else { error($"bad option '{kv.Key}={kv.Value}' — usage: {usage} (dist >= 0.3, timeout >= 1, wait >= 0)"); return null; }
                     }
                     return seek;
                 }
@@ -493,13 +507,14 @@ namespace FarmSide.Story
                 case "warp":
                 {
                     // B1 patch: warp <pointId> [face=player|point] [onlyUnseen=true|false]
-                    const string usage = "warp <pointId> [face=player|point] [onlyUnseen=true|false]";
+                    const string usage = "warp <pointId> [face=player|point] [onlyUnseen=true|false] [reason=Day1Morning|Day2Morning|EndingB|BeforeFinalRoom|DeathReset|OldDoorFlash|FinaleReset]";
                     if (!Args(1, 1, usage)) return null;
                     var warp = new WarpStep { PointId = args[0].Text };
                     foreach (var kv in attrs)
                     {
                         if (kv.Key == "face" && (kv.Value == "player" || kv.Value == "point")) warp.FacePlayer = kv.Value == "player";
                         else if (kv.Key == "onlyUnseen" && (kv.Value == "true" || kv.Value == "false")) warp.OnlyUnseen = kv.Value == "true";
+                        else if (kv.Key == "reason" && WarpRules.TryParse(kv.Value, out var reason)) warp.Reason = reason;
                         else { error($"bad option '{kv.Key}={kv.Value}' — usage: {usage}"); return null; }
                     }
                     return warp;
@@ -652,18 +667,66 @@ namespace FarmSide.Story
 
                 case "wait_player":
                 {
-                    if (!Args(1, 1, "wait_player <distance> [timeout=s] [else=lineId] [nudges=n]")) return null;
+                    bool must = args.Count > 1 && args[args.Count - 1].Text == "must" && !args[args.Count - 1].Quoted;   // S5
+                    if (must) args.RemoveAt(args.Count - 1);
+                    if (!Args(1, 1, "wait_player <distance> [timeout=s] [else=lineId] [nudges=n] [must]")) return null;
                     if (!TryFloat(args[0].Text, out float d) || d < 0) { error($"bad distance '{args[0].Text}'"); return null; }
-                    var step = new WaitPlayerStep { Distance = d };
+                    var step = new WaitPlayerStep { Distance = d, Must = must };
                     return ReadNudgeAttrs(step, attrs, error) ? step : null;
                 }
 
                 case "wait_signal":
                 {
-                    if (!Args(1, 1, "wait_signal <signal pattern>[|<pattern>...] [timeout=s] [else=lineId] [nudges=n]")) return null;
+                    // G: a bare "seen" after the pattern = a signal recorded before the step counts too
+                    bool acceptSeen = false;
+                    for (int i = args.Count - 1; i >= 1; i--)
+                        if (args[i].Text == "seen" && !args[i].Quoted) { acceptSeen = true; args.RemoveAt(i); }
+                    if (!Args(1, 1, "wait_signal <signal pattern>[|<pattern>...] [seen] [timeout=s] [else=lineId] [nudges=n]")) return null;
                     if (SignalPattern.Alternatives(args[0].Text).Length == 0) { error("wait_signal needs a signal pattern"); return null; }
-                    var step = new WaitSignalStep { Pattern = args[0].Text };
+                    var step = new WaitSignalStep { Pattern = args[0].Text, AcceptSeen = acceptSeen };
                     return ReadNudgeAttrs(step, attrs, error) ? step : null;
+                }
+
+                case "teach":
+                {
+                    // K-B: a teaching beat that skips itself (and its nudges) when the player already did it; see TeachStep.
+                    const string usage = "teach intro=<lineId>[|<lineId>...] nudge=<lineId>[|...] wait=<signal>[&<signal>...] praise=<lineId> [timeout=s] [nudges=n] [must] [act=name:seconds] [all=<lineId>]";
+                    bool must = false;
+                    for (int i = args.Count - 1; i >= 0; i--)
+                        if (args[i].Text == "must" && !args[i].Quoted) { must = true; args.RemoveAt(i); }
+                    if (!Args(0, 0, usage)) return null;
+                    var step = new TeachStep { Must = must };
+                    foreach (var kv in attrs)
+                    {
+                        switch (kv.Key)
+                        {
+                            case "intro": step.Intro = TeachStep.SplitLines(kv.Value); break;
+                            case "nudge": step.Nudge = TeachStep.SplitLines(kv.Value); break;
+                            case "wait": step.Needs = TeachStep.SplitNeeds(kv.Value); break;
+                            case "praise": step.Praise = kv.Value.Length > 0 ? kv.Value : null; break;
+                            case "all": step.Group = kv.Value.Length > 0 ? kv.Value : null; break;
+                            case "timeout":
+                                if (TryFloat(kv.Value, out float t) && t >= 0) step.Timeout = t;
+                                else { error($"bad timeout '{kv.Value}'"); return null; }
+                                break;
+                            case "nudges":
+                                if (int.TryParse(kv.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) && n >= 0) step.MaxNudges = n;
+                                else { error($"bad nudges '{kv.Value}'"); return null; }
+                                break;
+                            case "act":
+                                if (!TeachStep.TryParseAct(kv.Value, out string actName, out float actSeconds)) { error($"bad act '{kv.Value}' (name:seconds)"); return null; }
+                                step.ActName = actName;
+                                step.ActSeconds = actSeconds;
+                                break;
+                            default:
+                                error($"unknown option '{kv.Key}=' — usage: {usage}");
+                                return null;
+                        }
+                    }
+                    if (step.Needs.Length == 0) { error("teach needs wait=<signal> — usage: " + usage); return null; }
+                    foreach (var need in step.Needs)
+                        if (SignalPattern.Alternatives(need).Length == 0) { error("teach needs a signal pattern in wait="); return null; }
+                    return step;
                 }
 
                 case "wait_until":
@@ -863,7 +926,7 @@ namespace FarmSide.Story
 
         // ------------------------------------------------------------------ P0: lead
 
-        const string LeadUsage = "lead <pointId> [near=3] [wait=6] [back=12] [chat=<lineId prefix | id,id,...>] " +
+        const string LeadUsage = "lead <pointId> [near=3] [wait=5] [back=12] [chat=<lineId prefix | id,id,...>] " +
                                  "[require=\"<condition>\"] [else=lineId] [missing=lineId] [catchup=lineId] [run] [via] [timeout=s]";
 
         static Step ParseLead(List<Token> args, Dictionary<string, string> attrs, Action<string> error)
@@ -941,7 +1004,7 @@ namespace FarmSide.Story
         // ------------------------------------------------------------------ R1: free_time
 
         const string FreeTimeUsage = "free_time <id> from=<hour> to=<hour> at=<pointId> act=<activity> [pose=sit|lie] " +
-                                     "[on_contact=<taskId>] [on_timeout=<taskId>] [contact=2.5] [seen=1] [no_contact_in=<zoneId>] [blend=3]";
+                                     "[on_contact=<taskId>] [on_timeout=<taskId>] [via=<pointId>] [contact=2.5] [seen=1] [no_contact_in=<zoneId>] [contact_on=<signal>] [contact_from=<hour>] [blend=3] [outfit=<key>]";
 
         static Step ParseFreeTime(List<Token> args, Dictionary<string, string> attrs, Action<string> error)
         {
@@ -957,6 +1020,10 @@ namespace FarmSide.Story
                         if (!TryHour(kv.Value, out float h)) { error($"bad {kv.Key}= hour '{kv.Value}' (0-24)"); ok = false; break; }
                         if (kv.Key == "from") { step.From = h; hasFrom = true; }
                         else { step.To = h; hasTo = true; }
+                        break;
+                    case "via":
+                        if (string.IsNullOrEmpty(kv.Value)) { error($"via= needs a point id — usage: {FreeTimeUsage}"); ok = false; break; }
+                        step.Via = kv.Value;
                         break;
                     case "at":
                     case "act":
@@ -983,9 +1050,22 @@ namespace FarmSide.Story
                         else if (kv.Key == "seen") step.SeenSeconds = f;
                         else step.Blend = f;
                         break;
+                    case "contact_on":
+                        if (SignalPattern.Alternatives(kv.Value).Length == 0) { error("contact_on= needs a signal pattern"); ok = false; break; }
+                        step.ContactOn = kv.Value;
+                        break;
+                    case "contact_from":
+                        if (!TryHour(kv.Value, out float contactFrom)) { error($"bad contact_from= hour '{kv.Value}' (0-24)"); ok = false; break; }
+                        step.ContactFrom = contactFrom;
+                        break;
                     case "no_contact_in":
                         if (!Blackboard.IsValidKey(kv.Value)) { error($"bad zone id '{kv.Value}' in no_contact_in="); ok = false; break; }
                         step.NoContactZone = kv.Value;
+                        break;
+                    case "outfit":
+                        // O2: asked for when she arrives at her spot (non-blocking)
+                        if (!OutfitKeys.IsKnown(kv.Value)) { error($"unknown outfit '{kv.Value}' in outfit= ({string.Join(" / ", OutfitKeys.All)})"); ok = false; break; }
+                        step.OutfitKey = kv.Value;
                         break;
                     default:
                         error($"unknown option '{kv.Key}=' — usage: {FreeTimeUsage}");

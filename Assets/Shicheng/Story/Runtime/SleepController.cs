@@ -62,11 +62,21 @@ namespace FarmSide.Story.Runtime
         Blackboard Board => director != null ? director.Board : null;
         float Hour => GameClock.I != null ? GameClock.I.hour : 12f;
 
+        /// <summary>G: Yunfan's bed raises player_in_bed:&lt;n&gt; on every grab: debounce, sleep_day1 never sleeps (BedEntry).</summary>
+        readonly BedEntry bedEntry = new BedEntry();
+
         void OnSignal(string id)
         {
             switch (id)
             {
-                case SignalMemory.SignalInBed: Request(false); break;
+                case SignalMemory.SignalInBed:
+                    if (!bedEntry.Accept(id, Time.realtimeSinceStartupAsDouble))
+                    {
+                        Debug.Log("[Sleep] player_in_bed repeated within 1 s: ignored.", this);
+                        break;
+                    }
+                    if (BedEntry.ClearsInBed(Request(false))) StartCoroutine(ClearInBedNextFrame());
+                    break;
                 case SleepRules.SignalRequest: Request(true); break;
                 case SleepRules.SignalDrowsy:
                 {
@@ -112,6 +122,17 @@ namespace FarmSide.Story.Runtime
                     break;
             }
             return decision;
+        }
+
+        /// <summary>
+        /// G: the bed has no "got up" signal. A refused grab must not leave player_in_bed true (Day 2 return / bedtime check
+        /// would think the player is lying down). One frame later, so the director's own record of the signal comes first.
+        /// </summary>
+        IEnumerator ClearInBedNextFrame()
+        {
+            yield return null;
+            var board = Board;
+            if (board != null && !IsSleeping) board.SetSystem(SignalMemory.PlayerInBedKey, StoryValue.From(false));
         }
 
         bool afterDeath;
@@ -161,10 +182,13 @@ namespace FarmSide.Story.Runtime
             {
                 afterDeath = false;
                 // D-05 Tea: she is already standing by the bed when the eyes open (react_good_morning also warps her).
-                if (director != null && director.actor != null) director.actor.WarpToPoint("bed_side", true);
+                if (director != null && director.actor != null) director.actor.WarpToPoint("bed_side", true, FarmSide.Story.WarpReason.DeathReset);
             }
             double until = Time.realtimeSinceStartupAsDouble + blackSeconds;
             while (Time.realtimeSinceStartupAsDouble < until) yield return null;
+            // O1: she greets the player in the new day's outfit; give a slow load up to 3 s more of black.
+            until += 3.0;
+            while (NpcOutfit.BlackSyncPending && Time.realtimeSinceStartupAsDouble < until) yield return null;
             // Still black: the good-morning reaction may warp her next to the bed before the eyes open.
             StorySignalLog.RaiseSystem(SignalMemory.SignalAwake);
             yield return null;

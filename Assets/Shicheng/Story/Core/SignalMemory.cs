@@ -32,7 +32,7 @@ namespace FarmSide.Story
         public const int MaxKeyLength = 96;
 
         /// <summary>Signals not recorded under seen.* (free text).</summary>
-        static readonly string[] Unrecorded = { "hint:" };
+        static readonly string[] Unrecorded = { "hint:", OutfitKeys.SignalChangedPrefix };   // O1: would also read as seen.outfit.work
 
         public const string PlayerInBedKey = "player_in_bed";
         public const string PlayerAsleepKey = "player_asleep";
@@ -58,13 +58,13 @@ namespace FarmSide.Story
             (key.StartsWith(SeenPrefix, StringComparison.Ordinal) || key.StartsWith(HeldPrefix, StringComparison.Ordinal) ||
              key.StartsWith(StoryZoneCatalog.PlayerInPrefix, StringComparison.Ordinal) ||
              key == PlayerInBedKey || key == PlayerAsleepKey || key == ModeFreeKey ||
-             key == Stage.OffstageKey || key == SightWatch.DebugKey || FreeTime.IsKey(key) || BedtimeCurfew.IsKey(key) || key == Steps.LeadStep.GaveUpKey);
+             key == Stage.OffstageKey || key == SightWatch.DebugKey || FreeTime.IsKey(key) || BedtimeCurfew.IsKey(key) || SongClock.IsKey(key) || key == Steps.LeadStep.GaveUpKey || key == Steps.GotoStep.FailedKey);
 
         /// <summary>False for system keys that a save file must not keep (held.*, the sleep state).</summary>
         public static bool IsSaved(string key) => key == null ||
             (!key.StartsWith(HeldPrefix, StringComparison.Ordinal) && !key.StartsWith(StoryZoneCatalog.PlayerInPrefix, StringComparison.Ordinal) &&
              key != PlayerInBedKey && key != PlayerAsleepKey && key != ModeFreeKey &&
-             key != Stage.OffstageKey && key != SightWatch.DebugKey && !FreeTime.IsKey(key) && !BedtimeCurfew.IsKey(key) && key != Steps.LeadStep.GaveUpKey);
+             key != Stage.OffstageKey && key != SightWatch.DebugKey && !FreeTime.IsKey(key) && !BedtimeCurfew.IsKey(key) && !SongClock.IsKey(key) && key != Steps.LeadStep.GaveUpKey && key != Steps.GotoStep.FailedKey);
 
         /// <summary>Keys scripts may read without declaring them (seen.*, held.*, wait.matched).</summary>
         public static bool IsKnownReadKey(string key) => IsSystemKey(key) || key == WaitMatchedKey;
@@ -114,6 +114,56 @@ namespace FarmSide.Story
             string first = ToKeyPart(parts[0]), last = ToKeyPart(parts[parts.Length - 1]);
             if (first == null || last == null) return null;
             return Compose(SeenPrefix, first + "." + last);
+        }
+
+        /// <summary>
+        /// G: the seen key pattern of a signal pattern ("tilled:plot_*" -&gt; "seen.tilled.plot_*"; '*' / '?' are kept),
+        /// or null. Same conversion as <see cref="ToKeyPart"/> otherwise.
+        /// </summary>
+        public static string SeenKeyPattern(string signalPattern)
+        {
+            if (string.IsNullOrEmpty(signalPattern)) return null;
+            var sb = new StringBuilder(signalPattern.Length);
+            foreach (char raw in signalPattern)
+            {
+                char c = raw >= 'A' && raw <= 'Z' ? (char)(raw + 32) : raw;
+                bool ok = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '*' || c == '?';
+                if (ok) sb.Append(c);
+                else if (sb.Length > 0 && sb[sb.Length - 1] != '.') sb.Append('.');
+            }
+            while (sb.Length > 0 && sb[sb.Length - 1] == '.') sb.Length--;
+            return sb.Length > 0 ? SeenPrefix + sb : null;
+        }
+
+        /// <summary>
+        /// G ("wait_signal ... seen"): has a signal matching the pattern already been recorded under seen.*? Each '|' alternative
+        /// is tried in order (also under its canonical name); <paramref name="matched"/> = that alternative (the concrete
+        /// signal when it has no wildcard). Lets a beat pass when the player did the thing before she asked.
+        /// </summary>
+        public static bool AnySeen(Blackboard board, string signalPattern, out string matched)
+        {
+            matched = null;
+            if (board == null || string.IsNullOrEmpty(signalPattern)) return false;
+            foreach (var alternative in SignalPattern.Alternatives(signalPattern))
+            {
+                foreach (var form in new[] { alternative, SignalAliases.Canonical(alternative) })
+                {
+                    string keyPattern = SeenKeyPattern(form);
+                    if (keyPattern == null) continue;
+                    if (!SignalPattern.HasWildcard(keyPattern))
+                    {
+                        if (board.GetBool(keyPattern)) { matched = alternative; return true; }
+                        continue;
+                    }
+                    foreach (var key in board.Keys)
+                        if (key.StartsWith(SeenPrefix, StringComparison.Ordinal) && SignalPattern.Match(keyPattern, key) && board.GetBool(key))
+                        {
+                            matched = alternative;
+                            return true;
+                        }
+                }
+            }
+            return false;
         }
 
         /// <summary>Write seen.* / held.* for one signal (system writes). Returns true when something was recorded.</summary>

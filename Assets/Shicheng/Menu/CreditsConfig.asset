@@ -29,8 +29,29 @@ MonoBehaviour:
     - name: Zijian
       contribution: Outdoor Scene and Tasks
       description: 
+  - title: Fonts
+    entries:
+    - name: "Fredoka \u2014 SIL Open Font License"
+      contribution: 
+      description: 
   scrollSpeed: 33
   openingHold: 2
   endingHold: 3
   allowEndingASkip: 1
   allowEndingBSkip: 1
+  endingBClosing: Good night, Sunshine.
+  endingBScrollScale: 0.85
+  endingBHeartbeat: {fileID: 0}
+  endingBHeartbeats: 4
+  endingBAmbience: {fileID: 0}
+  endingBAmbienceVolume: 0.45
+  endingBParticles: 40
+  endingBArcDegrees: 150
+  endingBRadius: 2.4
+  endingBBlackSeconds: 4
+  endingBTitleSeconds: 6
+  endingBClosingHold: 4
+  endingBSong: {fileID: 8300000, guid: 236afc5a0714e194b810ebf5558a144b, type: 3}
+  firstVocalSample: 1039878
+  titleFadeIn: 0.3
+  endingBSongVolume: 0.5

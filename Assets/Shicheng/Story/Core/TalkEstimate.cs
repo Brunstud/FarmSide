@@ -9,6 +9,7 @@ namespace FarmSide.Story
     /// R2-P1: rough real duration of the talk inside a flowing clock window ("clock flow &lt;mps&gt; until=&lt;h&gt;" ...
     /// "clock fixed"), used to check where the game clock ends (Day 1 stargazing: 2 game minutes per second, cap 01:00).
     /// Estimate = <see cref="SecondsPerWord"/> per spoken word (say / think, tags like [joy] removed) + every wait's seconds.
+    /// S5: "wait_until song.time >= N" (a talk cut to a song) = the talk is at least N seconds in when it goes on.
     /// The start hour is the task's last "clock jump" before the flow step. Steps are counted in order, both branches of
     /// an if included (an upper bound). The validator turns "ends past until=" into a warning (the clock just stops there).
     /// </summary>
@@ -22,6 +23,7 @@ namespace FarmSide.Story
         /// </summary>
         public const double WarnSeconds = 110.0;
 
+        static readonly Regex SongWait = new Regex(@"song\.time\s*>=\s*([0-9.]+)", RegexOptions.Compiled);
         static readonly Regex Tags = new Regex(@"\[[^\]]*\]", RegexOptions.Compiled);
 
         public sealed class Result
@@ -78,15 +80,21 @@ namespace FarmSide.Story
             };
             for (int i = flowIndex - 1; i >= 0; i--)
                 if (task.Steps[i] is ClockStep j && j.Mode == ClockStep.Kind.Jump) { r.StartHour = j.Hour; break; }
+            double at = 0;
             for (int i = flowIndex + 1; i < task.Steps.Count; i++)
             {
                 var step = task.Steps[i];
+                int before = r.Words;
                 if (step is ClockStep c && c.Mode != ClockStep.Kind.Jump) break;   // clock fixed / another flow ends it
-                if (step is WaitStep w) r.WaitSeconds += w.Seconds;
+                if (step is WaitStep w) { r.WaitSeconds += w.Seconds; at += w.Seconds; }
                 else if (step is SayStep s) r.Words += Words(LineText(lib, s.LineId, s.InlineText));
                 else if (step is ThinkStep t) r.Words += Words(LineText(lib, t.LineId, t.InlineText));
+                else if (step is WaitUntilStep u && SongWait.Match(u.Condition?.Source ?? "") is Match m && m.Success &&
+                         double.TryParse(m.Groups[1].Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double songTime))
+                    at = Math.Max(at, songTime);
+                at += (r.Words - before) * SecondsPerWord;
             }
-            r.Seconds = r.Words * SecondsPerWord + r.WaitSeconds;
+            r.Seconds = at;
             return r;
         }
 

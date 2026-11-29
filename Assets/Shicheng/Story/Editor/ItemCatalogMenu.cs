@@ -23,6 +23,35 @@ namespace FarmSide.Story.EditorTools
         const string CreateCommand = "FarmSide/Tools/Build/Story/Create Item Catalog";
         const string ValidateCommand = "FarmSide/Tools/Validation/Story/Validate Item Catalog";
 
+        const string LeftHandCommand = "FarmSide/Tools/Build/Story/Fill Left Hand Hold Offsets";
+
+        /// <summary>
+        /// V0.2 B04 (Kuri is left-handed): for every entry whose left-hand offsets are not set yet (leftHoldSet off), write the
+        /// right-hand offsets mirrored (position x, rotation y / z negated) into holdPositionLeft / holdEulerLeft and tick
+        /// leftHoldSet, so they show up for tuning in the Inspector. Entries already set are never touched (idempotent);
+        /// one Undo step. Selects the catalog afterwards.
+        /// </summary>
+        [MenuItem(LeftHandCommand, false, 1021)]
+        static void FillLeftHand()
+        {
+            var catalog = AssetDatabase.LoadAssetAtPath<ItemCatalog>(AssetPath);
+            if (catalog == null) { Debug.LogWarning($"[Story] {AssetPath} not found: run {CreateCommand} first."); return; }
+            var filled = new List<string>();
+            foreach (var e in catalog.items)
+            {
+                if (e == null || e.leftHoldSet) continue;
+                if (filled.Count == 0) Undo.RecordObject(catalog, "Fill Left Hand Hold Offsets");
+                ItemCatalog.Entry.Mirror(e.holdPosition, e.holdEuler, out e.holdPositionLeft, out e.holdEulerLeft);
+                e.leftHoldSet = true;
+                filled.Add($"{e.id} pos {e.holdPositionLeft} rot {e.holdEulerLeft}");
+            }
+            if (filled.Count > 0) { EditorUtility.SetDirty(catalog); AssetDatabase.SaveAssets(); }
+            Selection.activeObject = catalog;
+            Debug.Log(filled.Count == 0
+                ? "[Story] Fill Left Hand Hold Offsets: every entry already has left-hand offsets (nothing changed)."
+                : $"[Story] Fill Left Hand Hold Offsets: {filled.Count} entr(ies) filled from the mirrored right hand — tune them in the Inspector (tea_cup, knife first):\n  " + string.Join("\n  ", filled), catalog);
+        }
+
         [MenuItem(CreateCommand, false, 1021)]
         static void Create()
         {

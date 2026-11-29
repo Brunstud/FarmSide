@@ -40,6 +40,15 @@ namespace FarmSide.Story
     {
         bool NextGoalIsVia { get; set; }
     }
+
+    /// <summary>
+    /// Patch J: optional body hook with the global default wait distance of "lead" (NPCMotor.tuning.leadWaitDistance).
+    /// Without it (EditMode logic tests) lead falls back to <see cref="Steps.LeadStep.DefaultWait"/>.
+    /// </summary>
+    public interface ILeadTuningActor
+    {
+        float LeadWaitDistance { get; }
+    }
 }
 
 namespace FarmSide.Story.Steps
@@ -61,13 +70,14 @@ namespace FarmSide.Story.Steps
     /// R2-P1 "timeout=&lt;s&gt;": she gives up on a player who does not follow — once the player has not been within near= m for
     /// that many seconds (the count restarts whenever they are), the step ends where she is and the system key
     /// lead.gave_up is true (false when a lead step finishes normally). Without timeout= she waits as long as it takes.
+    /// I-A: each chat line is spoken once per task run (<see cref="TaskRunner.LeadChatPlayed"/>); when the pool is used up she is quiet.
     /// Pausing (director) exits the step like any other: she stops, the line in progress may finish first, the gait is
     /// restored; on resume the step starts again in Advance. While advancing, an unreachable point for
     /// UnreachableTimeout skips the step (same rule as goto).
     /// </summary>
     public sealed class LeadStep : Step
     {
-        public const float DefaultNear = 3f, DefaultWait = 6f, DefaultBack = 12f;
+        public const float DefaultNear = 3f, DefaultWait = 5f, DefaultBack = 12f; // P1-04: wait when the player is more than 5 m behind
         public const float CatchUpDistance = 2.5f;
         public const float ChatMinSeconds = 8f, ChatMaxSeconds = 12f;
         public const float WaitElseDelay = 3f, RequireElseDelay = 0.5f;
@@ -76,7 +86,23 @@ namespace FarmSide.Story.Steps
         public const float CatchUpCooldown = 4f;
 
         public string PointId;
-        public float Near = DefaultNear, Wait = DefaultWait, Back = DefaultBack;
+        public float Near = DefaultNear, Back = DefaultBack;
+        float waitOverride = float.NaN;
+        /// <summary>wait= from the script (setting it makes it an override); without one: the fallback constant. At runtime use <see cref="EffectiveWait"/>.</summary>
+        public float Wait { get => float.IsNaN(waitOverride) ? DefaultWait : waitOverride; set => waitOverride = value; }
+        /// <summary>True when the script gave wait= (it beats the global default).</summary>
+        public bool HasWaitOverride => !float.IsNaN(waitOverride);
+
+        /// <summary>
+        /// Patch J: the wait distance in force: the script's wait= if any, else the body's global default
+        /// (NPCMotor.tuning.leadWaitDistance), else the constant. Never above Back (keeps near &lt;= wait &lt; back).
+        /// </summary>
+        public float EffectiveWait(INpcActor actor)
+        {
+            float w = HasWaitOverride ? waitOverride
+                    : actor is ILeadTuningActor t && t.LeadWaitDistance >= 1f ? t.LeadWaitDistance : DefaultWait;
+            return Math.Max(Near, Math.Min(w, Back - 0.1f));
+        }
         /// <summary>Explicit chat line ids (chat=a,b,c), or null.</summary>
         public List<string> ChatIds;
         /// <summary>chat=&lt;prefix&gt;: every line id starting with it, or null.</summary>
@@ -172,7 +198,7 @@ namespace FarmSide.Story.Steps
                 {
                     if (!required) { EnterWait(c, r, true); break; }
                     if (ShouldCatchUp(c, r, d)) { EnterCatchUp(c, r); break; }
-                    if (d > Wait) { EnterWait(c, r, false); break; }
+                    if (d > EffectiveWait(c.Actor)) { EnterWait(c, r, false); break; }
 
                     var status = c.Actor.MoveStatus;
                     if (Via && (status == MoveStatus.Arrived ||
@@ -395,12 +421,15 @@ namespace FarmSide.Story.Steps
         {
             var pool = ChatPool(c);
             ScheduleChat(c, r);
+            // I-A: every chat line is spoken once per task run (never again after a pause / resume or on the next leg)
+            var played = c.Runner?.LeadChatPlayed;
+            if (played != null) pool.RemoveAll(played.Contains);
             if (pool.Count == 0) return;
             if (pool.Count > 1 && r.LastChat != null) pool.Remove(r.LastChat);
             string id;
             lock (Random) id = pool[Random.Next(pool.Count)];
             r.LastChat = id;
-            Say(c, r, id);
+            if (Say(c, r, id)) played?.Add(id);
         }
 
         /// <summary>Chat lines available now (explicit ids, or every line whose id starts with the prefix).</summary>
@@ -414,10 +443,12 @@ namespace FarmSide.Story.Steps
             return pool;
         }
 
-        static void Say(StepContext c, LeadRun r, string lineId)
+        static bool Say(StepContext c, LeadRun r, string lineId)
         {
-            if (string.IsNullOrEmpty(lineId)) return;
-            if (c.Actor.Say(lineId, out int handle)) r.Handle = handle;
+            if (string.IsNullOrEmpty(lineId)) return false;
+            if (!c.Actor.Say(lineId, out int handle)) return false;
+            r.Handle = handle;
+            return true;
         }
 
         static string Format(float d) => float.IsInfinity(d) ? "no player" : d.ToString("0.0", CultureInfo.InvariantCulture) + " m";

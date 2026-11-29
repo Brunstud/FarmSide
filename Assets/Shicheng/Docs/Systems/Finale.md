@@ -223,7 +223,7 @@ Idle ──(相机进入 EntryTrigger)──► Running ──(被碰到或主�
 
 | 线索 | 实现 | 设计意图 |
 | --- | --- | --- |
-| **手腕名牌**（玩家） | 左手控制器上的丝带圈 + 小名牌，TMP 写 `CopyRegistry.CurrentName`，微弱自发光（底板 Glow + 文字不受光，亮度在配置里）。被抓重来时 1 s 乱码 → 新名字 | 抬起左手才知道"我现在叫什么"；名字变了，没人告诉你为什么。**将来由 NPC 剧情在第一天给玩家系上**（发 `wrist_tag:attach`，并把 `wristTagShowFromStart` 关掉） |
+| **手腕名牌**（玩家） | 左手控制器上的丝带圈 + 小名牌，TMP 写 `CopyRegistry.CurrentName`，微弱自发光（底板 Glow + 文字不受光，亮度在配置里）。被抓重来时 1 s 乱码 → 新名字（V0.2 B11：名字放大 ×1.4、琥珀色 `#FFC94A` + 描边，换名后 1.5 s 高亮脉冲；Tea 死亡在睁眼后才播；参数在 FinaleConfig 的 Wrist name highlight 组） | 抬起左手才知道"我现在叫什么"；名字变了，没人告诉你为什么。**将来由 NPC 剧情在第一天给玩家系上**（发 `wrist_tag:attach`，并把 `wristTagShowFromStart` 关掉） |
 | **机器人名牌** | 每个机器人左手腕（Humanoid LeftHand 骨骼）同款丝带名牌，写它的 `characterName`。**不发光**，只有被手电照到才看得清（3 m 内能读） | 它们戴着和你一样的名牌——它们曾经也是"你" |
 | **名字墙** | 入口内左墙自动换列，约 40 个名字。开局刻四位前任并划掉，刻痕每五道一组，只有 Sora 保持完整。后续每次死亡刻一名，首次六次在对应名字下留普通颜料遗言 | 名字、刻痕和遗言显示逃亡的历史 |
 | **死亡地点的机器人** | 前六个死亡的角色保留记录，在各自的死亡点附近重建 | 沿原路能找到原来的角色 |
@@ -434,7 +434,7 @@ Main 上现有的 `MenuSceneFlow.Ending` 记录转场、欢迎、封门、Credit
 
 **Ending B**。暖色遮挡期间以 `FinalePlayer.TeleportTo` 调整唯一 XR Origin，玩家脚底落在 `PlayerSpawns/ending_return_spawn`，水平面向 `EndingAnchors/ending_b_kuri_wait`。两者在 Shicheng_NPC 的 StoryPoints 内按唯一 ID 查找，均须确认。栗子在静态表演期间释放导航控制，保留原模型、Animator、表情和空间字幕。Shicheng 的 EntryGate 关闭并恢复门扇碰撞，暖门光幕熄灭，木板、封条和钉子在睁眼前就位。地下室环境归 Yunfan，封闭的是 Shicheng_Finale 的旧门。请在叠加场景中检查门框与地下室通道的对齐。
 
-三句对白按惊讶、释然、微笑播放。门边 3D AudioSource 在对白后依次播放关门、敲击、拉封条和重击。最后一个声音结束后留六秒自由观察，再在当时水平视线前展示世界空间 EndingB Credits。完成后进入 EndingBFreeRoam。Main 原地恢复输入及 NPC 导演，保留地下室、农场、封板、碰撞和 Finale 的终局状态。
+三句对白按惊讶、释然、微笑播放。门边 3D AudioSource 在对白后依次播放关门、敲击、拉封条和重击。三句对白现在是 `ending_b.story` 里的声明行 `L_endb_welcome_1..3`（文字不变，可走 TTS）。**会话 E 之后的流程**（P1：《夢灯籠》在 `TeleportTo` 成功的那一刻启动，见下方 S2 / P1 说明）：三句欢迎 → 封门音效 → 最后一个声音结束后停 `endingBSealHold`（1 s）→ 0.25 s 切黑 → 全屏装置 Credits（`EndingBCreditsRig`：黑场心跳 → 糖果 FarmSide 标题卡 → 圆柱滚动名单 → 终卡；Credits 期间遮罩 queue 临时降到 4990；可跳过）→ 地窖一幕（`CellarB`，S2：4 s 静默后 `L_endb_cellar_1` / `_2`，点击她或走近 1.3 m 接受，15 s 超时）→ 黑场里回家（`WakeSpawn`、时钟 08:30、栗子到 `bed_side`）→ `CompleteEnding(true)` → 晨起两句 `ending_b_house`（说完发 `story:farm_life_begin`）→ EndingBFreeRoam（Farm Life）。旧版「六秒自由观察 + 世界空间展示板 Credits、原地恢复输入」已退役（`EndingBSet` 展示板仍随 `Setup Ending B Presentation` 生成，用于封门）。**S2 / P1**：`FinalePlayer.TeleportTo` 成功的那一刻（暖光遮挡下，欢迎三句之前）`StoryBgmController.PlayExclusiveOnce(CreditsConfig.endingBSong)`（不再等切黑），前奏垫在三句欢迎和封门音效下面；整曲跨封门 / Credits / 地窖 / 回家 / Farm Life 播完才恢复日常曲，只启动一次。欢迎三句和封门音效期间歌曲自动压 3 dB（`SetExclusiveDuck`，封门音效结束即恢复，只此一段）。**时序保护**：进入封门前按歌曲播放进度（`timeSamples`）算出切黑时刻，要早于 `firstVocalSample` − 1 s；否则只压缩等待——① 封门音效间隔 0.18 s → 0.04 s，② `endingBSealHold` 1 s → 0.5 s，③ 黑场心跳段 4 s → 1 s（只把花瓣 / 心跳提前，不移动切黑）——不删对白、不改歌曲速度；压缩后仍超出就在日志里写出超出秒数。开发构建打日志 `Ending B song timeline`：传送 / 切黑 / firstVocal 三个时刻（歌曲进度，秒）。Credits 装置接手时歌曲已在播：Phase 0 只等到 `firstVocalSample`（花瓣 / 光尘在 `EndingBPacing.DustPlan` 给出的时刻淡入，切黑晚了就立刻开始，早了就在黑场心跳之后慢淡入，不是纯黑静止），标题在 timeSamples 到达的第一帧淡入，停 `endingBTitleSeconds`；没有歌曲、没有 clip 或没标记 `firstVocalSample` 时沿用旧计时（黑 `endingBBlackSeconds` → 标题卡）。保留地下室、农场、封板、碰撞和 Finale 的终局状态。
 
 **Sandbox 正常访问**。Open All Scenes 载入农场后，在地下室旧门外约两米处可拾取地下室钥匙和手电。若场景已有匹配物品则复用。手动插钥匙、推门并持亮灯越过门槛。冷白出口触发 A，深入房间让暖门点亮后折返触发 B。无需先完成 Day 1–3，也无需 Preview。选门开始后立即停用追捕和死亡结算。
 
@@ -445,12 +445,12 @@ Main 上现有的 `MenuSceneFlow.Ending` 记录转场、欢迎、封门、Credit
 1. 在 Edit Mode 执行 `FarmSide/Tools/Build/Finale/Setup Ending B Presentation`。该命令在独立预览场景创建 `Assets/Shicheng/Prefabs/EndingBSet.prefab`，并绑定到现有 FinaleConfig 的 Ending B Set。已绑定时重复执行会直接返回。展示板复用 Menu Builder 的 Credits 布局及同一份 CreditsConfig。无需执行 Build Finale Scene。
 2. 可在 FinaleConfig 的 Seal Door Close、Seal Hammer、Seal Tape、Seal Final Hit 上绑定四个真实 AudioClip。留空时相应段落静音。封板和展示板共用上述 Prefab，无需手工拖入场景。
 3. 执行 Setup Story Points 补齐缺少的玩家回归点。在地下室摆放玩家与栗子两个点，使门位于玩家身后。选择这两个点执行 Confirm Selected Story Points，再手工保存。磁盘中的栗子点已确认，玩家回归点已摆放，若其 Configured 仍未保存则先确认并保存。A 可以先独立测试。详见 [StoryPoints.md](../StoryPoints.md)。
-4. Open All Scenes → Play → `FarmSide/Tools/Debug/Finale/Preview Ending A`。检查白色遮挡、Hierarchy 仅余 Main + Menu、一个启用的 XR Origin / AudioListener / EventSystem、三句空间字幕和滚动名单。名单后检查庭院内原地恢复活动。退出 Play，再进入并选 Preview Ending B。检查即时回头也已封门、门扇阻挡、字幕和声音方位、自由观察及地下室名单。重复触发时仍只完成一次。再进入新的 Sandbox 验证日程、Reaction 和 Finale 死亡重试。
+4. Open All Scenes → Play → `FarmSide/Tools/Debug/Finale/Preview Ending A`。检查白色遮挡、Hierarchy 仅余 Main + Menu、一个启用的 XR Origin / AudioListener / EventSystem、三句空间字幕和滚动名单。名单后检查回到 Revealed Home（V0.2 B03：Ending A 不再进入庭院自由走，改为 Menu 模式 + MenuMoveBounds）。退出 Play，再进入并选 Preview Ending B。检查即时回头也已封门、门扇阻挡、字幕和声音方位、封门后切黑、全屏 Credits、地窖一幕与回家早餐。重复触发时仍只完成一次。再进入新的 Sandbox 验证日程、Reaction 和 Finale 死亡重试。
 5. Editor / Development 的默认快捷键是 Ctrl+2 和 Ctrl+7。预览使用正式演出，跳过终局回合记录与正式选择、完成信号。有 Main 的场景由 StoryGameplay 或 SandboxGameplay 的实际门触发正式演出。Quest 上另验双眼覆盖、物理转头、玩家脚底和空间声方向。
 
 **Quest 打包前**。仓库默认构建列表目前仅含 Main、NPC、Indoor、Outdoor。由 Build Profile 所有者核对实际 Quest 配置，在 Main 保持首场景的前提下启用 Shicheng_Menu 和 Shicheng_Finale。Editor 的按路径加载不会验证 APK 已打包这两个场景。
 
-**M6 自由游玩与存档**。正式完成事件由 Main 在 Credits 交接及尝试写入之后发出，Preview 走同一控制交接。A 保留庭院，B 保留地下室和封门。详见 [EndingProgress.md](EndingProgress.md)。
+**M6 自由游玩与存档**。正式完成事件由 Main 在 Credits 交接及尝试写入之后发出，Preview 走同一控制交接。A 完成后回到 Revealed 菜单 Home（B03），B 保留地下室和封门、回家后进入 Farm Life（`story:ending_b_complete` 在黑场回家时发出）。详见 [EndingProgress.md](EndingProgress.md)。
 
 ## M7 身份、机器人与线索（设计已定稿；M7.2 身份系统已接入（P1-a）；M7.3 数量与名字已实现（P1-a 补丁，2026-11-21），外观差异和 M7.4 线索待实现（P3））
 
@@ -461,7 +461,7 @@ Main 上现有的 `MenuSceneFlow.Ending` 记录转场、欢迎、封门、Credit
 | # | 童谣 | 名字 | 死因 | 机器人层 |
 |---|---|---|---|---|
 | 1 | 小兔子（爱吃胡萝卜） | 每次运行随机 | 危险茶 | A |
-| 2 | 小鹿（春天要回家） | 每次运行随机 | 危险茶 | A |
+| 2 | 小刺猬（怕生） | 每次运行随机 | 危险茶 | A |
 | 3 | 小狐狸（想看山那边） | 每次运行随机 | 追逐时被刀杀 | B |
 | 4 | 小白猫 | **Sora**（固定） | 走到终局门口又回来，陪她直到老死 | 没有机器人；名字不划掉；葬在花坡 |
 | 5 | 小羊 = 玩家 | 随机 | — | — |

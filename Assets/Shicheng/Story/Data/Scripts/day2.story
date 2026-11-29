@@ -6,7 +6,7 @@
 # morning 08:30 -> 10:30 at the sheep pen, afternoon 12:00 -> 18:00 resting in her study (D3-A). Nominal hours: D2-01 08:30,
 # D2-02 10:30, D2-03 11:00, D2-04 11:30 -> 12:00, D2-05 18:00. Harvest / cooking / serving wait for one summary signal
 # each (task_done:harvest, task_done:cook_soup, served:dish). D2-01 raises day_start:2 (Yunfan decides which room items reset).
-# From D2-05 on nothing changes except the fireside echo reading seen.task_done.harvest.
+# S5 (V0.2, Docs/Design/V02_Diff.md): lunch and fireside talks rewritten; the player's feelings are never spoken for them.
 # Lines: English, invite never command, say where things are, no pointing, no demonstrations (KuriCharacterBible 2.2 / 26 / 27).
 # Each line is followed by a Chinese reference comment (中文对照). tone="..." is the Fish Audio S2 prompt.
 # affection: D2-04 +8, D2-05 +20 (the story is its only writer on Day 1-2). suspicion: D2-08 only (+5 hallway / +25 study).
@@ -21,10 +21,14 @@ var d2.wake false
 var d2.morning_done false
 var d2.sheep_done false
 var d2.harvest_done false
+# G：Day 2 收获兜底触发过（作物还没熟，用厨房的食材做饭）
+var d2.harvest_skipped false
 var d2.lunch_done false
 var d2.afternoon_done false
 var d2.fireside_done false
 var d2.left false
+# I-A: the player may not enter her study from the start of the fireside talk until she leaves (StudyEntryBlocker reads it)
+var d2.study_blocked false
 var d2.note_read false
 var d2.spotted false
 var d2.caught_hall false
@@ -54,20 +58,21 @@ task d2_wake once when d1.done and !d2.wake
   # R1 #008：新的一天开始。Yunfan 订阅它并决定重置哪些环境物品；剧情自己不重置任何物品，也不清任何 d1.* 状态
   emit day_start:2
   # 和 Day 1 一样从门外进来（她和门口都不在玩家视野里时瞬移；5 秒后还看得到就改成走过去）；不做敲门
-  warp bedroom_door
+  warp bedroom_door reason=Day2Morning
   look player
   say L_d2_wake_oh
   # R2-P1：Day 2 起不再一律走到 bed_side：找到玩家（对话距离停下、面向玩家；玩家在床上 = 床边最近的可走处）再打招呼
   seek player
   face player
   look player
+  # S5 (B14): the farm's Kuri waves with her left hand (state WaveLeft = the right-hand wave mirrored; missing = a nod if any + her smile)
+  anim waveleft
   say L_d2_wake_morning "[joy][wave]Good morning, Sunshine! Did you sleep well?" tone="warm, cheerful, a little sing-song"   # 早上好呀，Sunshine！睡得好吗？
-  wait 1
+  wait 0.5
   say L_d2_wake_clothes "[fun]Clothes!" tone="playful reminder, bright"   # 衣服！
-  say L_d2_free_intro_am "[joy]Today I'll show you how to look after the sheep! I'll head over first — come find me whenever you like." tone="bright, easygoing, trusting"   # 今天教你照顾小羊！我先过去——你什么时候想来就来找我。
+  say L_d2_free_intro_am "[joy]Come find me at the pen. Clover and Mallow are waiting to meet you!" tone="eager, affectionate, slightly playful"   # 来羊圈找我吧。Clover 和 Mallow 正等着认识你呢！（B15）
   # R2-P1：板子上的清单（可选任务）今天有新的小事
   say L_d2_free_list "[shy]There are a few new things on the list today, if you feel like it." tone="light, gentle, no pressure"   # 今天清单上有几件新的小事，你想做的话。
-  say L_d2_wake_pen "[joy]Meet me at the sheep pen — you remember where it is!" tone="cheerful, trusting"   # 羊圈见——你还记得在哪儿吧！
   set d2.wake true
   look none
 end
@@ -98,11 +103,14 @@ end
 # ---------------------------------------------------------------- D2-02 小羊 10:30【养殖区待补充】
 
 line L_d2_sheep_call "[fun]Over here, Sunshine! By the sheep pen~" tone="calling cheerfully across the yard"   # 这边，Sunshine！在羊圈这儿~
+line L_d2_shear_nudge "[fun]Take your time — just pick whichever one is closest~" tone="patient, gentle"   # 不急——挑离你最近的那只就好~
 line L_d2_sheep_fetch "[joy]There you are! Come on, they're waiting for you." tone="relieved, warm"   # 你在这儿呀！来，它们在等你呢。
 
 task d2_sheep once when d2.morning_done and !d2.sheep_done
   # R1：名义时刻 10:30（自由时间提前结束时平滑跳过去；到点出口时已经是 10:30，跳转被跳过）
   clock jump 10.5 3
+  # V1.0: BGM "Cattails" while the sheep are tended (StoryBgmController cue sheep_care; it ends with task_done:d2_sheep)
+  emit sheep_care:start
   # R1 可选任务回响：提前来找她（「看过小羊」没有现成的判定键，省略）
   if did.found_d2_am
     face player
@@ -110,20 +118,43 @@ task d2_sheep once when d2.morning_done and !d2.sheep_done
   end
   goto sheep_pen
   # 喂羊：头顶显示 "Feeding the sheep…"（养殖任务做好前只有标签和台词）
-  act feed 5
+  # P0-02: goto.failed = the point is missing / unreachable (warned in the Console); skip the feeding instead of doing it where she stands
+  if !goto.failed
+    act feed 5
+  end
   wait_player 4 timeout=60 else=L_d2_sheep_call nudges=2
   # 玩家一直没来：她走过去接（已经在 4 米内时这两步立即完成）
   approach player 4
-  lead sheep_pen near=4 wait=7 back=14 else=L_d1_lead_wait catchup=L_d2_sheep_fetch
+  lead sheep_pen near=4 back=14 else=L_d1_lead_wait catchup=L_d2_sheep_fetch
   goto sheep_pen
-  act feed 4
-  say L_d2_sheep_fav "[joy]This one's my favorite. She follows me everywhere." tone="fond, beaming"   # 这只是我最喜欢的。我走到哪儿她就跟到哪儿。
-  wait 2
+  if !goto.failed
+    act feed 4
+  end
+  look obj:Sheep_Clover
+  say L_d2_sheep_fav "[joy]This is Clover. She follows me everywhere. And Mallow's the quiet one." tone="fond introductions, characterful contrast"   # 这只是 Clover。她走到哪儿都爱跟着我。Mallow 就安静多啦。（B16）
+  look obj:Sheep_Mallow
+  wait 1.2
   # 圣经 9.1：小羊 = 被温柔照顾、命运由人安排；说得像一句再平常不过的话
   say L_d2_sheep_easy "[shy]Sheep are easy to love. They never wander off." tone="soft, content, almost dreamy"   # 小羊很容易让人爱上。它们从来不会走丢。
-  wait 2
+  wait 1.2
   face player
   look player
+  # I-C: shear one sheep (Zijian's sheared:sheep, once per sheep per day; the first one completes it).
+  # Already sheared earlier (latched seen.*) -> skip with an echo. No shears are mentioned: Zijian's sheep is simply selected.
+  # Not done: nudge at 30 s and 60 s, at 90 s (parameter) she covers and the story goes on.
+  if seen.sheared.sheep
+    say L_d2_shear_already "[surprised]Oh, you've already sheared one? Look how soft that wool is~" tone="pleased, a little surprised"   # 噢，你已经剪过一只啦？这羊毛好软~
+    reward affection 2
+  else
+    say L_d2_shear_ask "[shy]Would you like to shear one? Any of them will do~" tone="shy, inviting"   # 想不想剪一只？哪只都可以~
+    wait_until seen.sheared.sheep timeout=30 else=L_d2_shear_nudge nudges=2
+    if seen.sheared.sheep
+      say L_d2_shear_done "[joy]Oh, look how soft! Thank you~" tone="delighted, warm"   # 噢，你看多软！谢谢你~
+      reward affection 2
+    else
+      say L_d2_shear_later "[fun]Maybe later~" tone="easy, covering gracefully"   # 那就等会儿吧~
+    end
+  end
   say L_d2_sheep_field "[joy]Now — our field! I bet the carrots are ready." tone="excited, eager"   # 好啦——去我们的田里！胡萝卜肯定已经熟了。
   look none
   set d2.sheep_done true
@@ -134,6 +165,13 @@ end
 # 不再要求两样都拿在手上（玩家可以带自己收的菜，也可以用冰箱里的），去厨房的 lead 没有 require。
 
 line L_d2_harvest_nudge "[fun]Just grab them by the leaves and give a little tug~ Carrots and tomatoes!" tone="encouraging, light"   # 抓住叶子轻轻一拔就好~ 胡萝卜和番茄！
+# R2-B: DISABLED steps (ids kept so the lines.csv rows and the voice file stay valid; nothing plays them):
+#   L_d2_harvest_water = the "water them a little more" step (watering is no longer part of the lesson);
+#   L_d2_harvest_bag   = the old bag hint, merged into the one basket hint below.
+line L_d2_harvest_water "[fun]Give them a little water first, then see if they're ready to come up~" tone="encouraging, hopeful"   # 先给它们浇点水，再看看能不能收了~（R2-B 已禁用）
+line L_d2_harvest_bag "[fun]You can carry the vegetables to the kitchen in that bag, if you like." tone="practical, useful prompt, not a command"   # 想的话，可以用那个袋子把蔬菜带到厨房去哦。（R2-B 已禁用，并入下一句）
+# R2-B (pending: no voice yet): the one merged hint after the harvest
+line L_d2_harvest_basket "[fun]The vegetables on the table can go into the basket, so you can carry them back." tone="practical, useful prompt, not a command"   # 桌上收获的菜可以用篮子装起来带回去。
 
 task d2_harvest once when d2.sheep_done and !d2.harvest_done
   clock jump 11 3
@@ -151,15 +189,29 @@ task d2_harvest once when d2.sheep_done and !d2.harvest_done
     if did.sow_both
       say L_d2_echo_both "[joy]Carrots and tomatoes, side by side… I've been dreaming about both since yesterday!" tone="excited, specific, eager"   # 胡萝卜和番茄并排长着……我从昨天就一直惦记着它们俩！
     end
-    say L_d2_harvest_water "[fun]Give them a little water first, then see if they're ready to come up~" tone="encouraging, hopeful"   # 先给它们浇点水，再看看能不能收了~
-    wait_until seen.task_done.harvest timeout=60 else=L_d2_harvest_nudge nudges=2
-    wait_until seen.task_done.harvest
-    say L_d2_harvest_good "[surprised]Look at the size of them! You grew these, Sunshine." tone="delighted, genuinely impressed"   # 你看它们多大！这是你种出来的，Sunshine。
+    # R2-B: the "give them a little water" step is disabled (L_d2_harvest_water is only declared above); she goes straight to waiting for the harvest.
+    # G：Zijian 的规则——施过肥一夜成熟，只浇水要两晚，未浇未施肥会萎蔫，所以作物可能还没熟。
+    # 兜底（参数：下面的 timeout=30 × 3 段 ≈ 90 s 没有 task_done:harvest）：她圆场一句，改用厨房现成的食材继续（做饭不依赖收获）。
+    wait_until seen.task_done.harvest timeout=30 else=L_d2_harvest_nudge nudges=2
+    if seen.task_done.harvest
+      say L_d2_harvest_good "[surprised]Look at the size of them! You grew these, Sunshine." tone="delighted, genuinely impressed"   # 你看它们多大！这是你种出来的，Sunshine。
+      # B17 / R2-B: the one merged hint (basket; Zijian's object is the grabbable HARVEST BAG beside the field, no bag signal: a hint only)
+      say L_d2_harvest_basket
+    else
+      set d2.harvest_skipped true
+      say L_d2_harvest_later "[fun]Hmm, they might need one more night. We can use the vegetables in the fridge instead." tone="no disappointment, smoothly reassuring"   # 嗯，它们可能还得再长一晚。我们先用冰箱里的蔬菜做饭吧。（B18）
+    end
   end
-  say L_d2_harvest_kitchen "[joy]Let's take them to the kitchen!" tone="bright, eager"   # 我们把它们拿去厨房吧！
+  if !d2.harvest_skipped
+    say L_d2_harvest_kitchen "[joy]Let's take them to the kitchen!" tone="bright, eager"   # 我们把它们拿去厨房吧！
+  end
   lead kitchen_counter else=L_d1_lead_wait catchup=L_d1_lead_back
   set d2.harvest_done true
 end
+
+# K-B: one short line for a run of already-done teaching steps (TeachStep all=).
+line L_d2_all_done "[surprised]Oh, you got ahead of me — that's all done!" tone="delighted, a little sheepish"   # 噢，你比我还快——这些都做完啦！
+line L_d2_all_done_2 "[shy]You've even got the room all cosy already." tone="soft, pleasantly surprised"   # 你连房间都布置得暖暖的了。
 
 # ---------------------------------------------------------------- D2-04 做饭、吃饭 11:30 → 12:00（口头一步一步指导，不示范）
 # R1：切菜（chopped:carrot / chopped:tomato）→ 烹饪只等 task_done:cook_soup → 洗两只盘子 → 上桌只等 served:dish → 共进午餐（原样）。
@@ -170,9 +222,21 @@ line L_d2_cook_nudge_pot "[fun]Into the pot on the stove — both of them~" tone
 line L_d2_cook_nudge_stir "[fun]Just a few slow circles with the ladle~" tone="patient, gentle"   # 用汤勺慢慢搅几圈就好~
 line L_d2_cook_nudge_stove "[fun]The knob on the front of the stove — to the right, like yesterday~" tone="patient, gentle"   # 灶台前面的旋钮——向右拧，和昨天一样~
 line L_d2_cook_nudge_wash "[fun]Two plates, by the sink. A quick rinse is plenty~" tone="patient, gentle"   # 两个盘子，在水池边。冲一下就够啦~
-line L_d2_cook_nudge_serve "[shy]One plate for you, one for me~" tone="soft, hopeful"   # 一盘给你，一盘给我~
+line L_d2_cook_nudge_table "[shy]The bowl by the stove — the placemat's just there on the table~" tone="soft, hopeful"   # 灶台边那碗——餐垫就在桌上~
 line L_d2_lunch_come "[shy]Come sit with me? The food's getting cold~" tone="soft, inviting"   # 来和我坐一起吧？饭菜要凉啦~
 line L_d2_cook_fridge "[fun]There's carrot and tomato in the fridge too~" tone="helpful, light"   # 冰箱里也有胡萝卜和番茄哦~
+
+line L_d2_cook_chop "[joy]Let's start by chopping them on the board here. Little pieces, so they cook fast." tone="gentle, guiding"   # 先在这块板上把它们切开。切小块，熟得快。
+line L_d2_cook_chop_good "[joy]Oh, nice and even!" tone="pleased"   # 噢，切得好均匀！
+line L_d2_cook_pot "[joy]Now into the pot — it's on the stove." tone="gentle, guiding"   # 现在下锅——锅在灶台上。
+line L_d2_cook_stove "[joy]Then the knob to the right, just like the tea yesterday." tone="warm, remembering"   # 然后把旋钮向右拧，就像昨天泡茶那样。
+line L_d2_cook_stir "[fun]Give it a little stir? The ladle's hanging right by the pot." tone="light, guiding"   # 搅一搅？汤勺就挂在锅边。
+# R2-B: DISABLED guidance "turn on the stove" (L_d2_cook_stove / L_d2_cook_nudge_stove stay declared, nothing plays them): Yunfan's SoupPot
+# only needs the chopped ingredients, the salt and the stir; the stove is not part of it.
+# R2-B (pending: no voice yet): the new "salt first" guidance, between putting it in the pot and the stir
+line L_d2_cook_salt "[joy]Next, a little salt. The shaker's in the cabinet beside the stove." tone="gentle, guiding"   # 接着撒一点盐。盐罐在灶台旁边的柜子里。
+line L_d2_cook_nudge_salt "[fun]Just a sprinkle of salt over the pot before you stir~" tone="patient, gentle"   # 搅之前先往锅里撒一点盐~
+line L_d2_cook_wash "[joy]Could you rinse two plates for us first? They're by the sink." tone="gentle, asking a small favour"   # 能先帮我们冲两个盘子吗？就在水池边。
 
 task d2_lunch once when d2.harvest_done and !d2.lunch_done
   clock jump 11.5 3
@@ -180,49 +244,56 @@ task d2_lunch once when d2.harvest_done and !d2.lunch_done
   face player
   look player
   say L_d2_cook_intro "[joy]Lunch! I'll tell you each step — you do the cooking, and I'll be your assistant." tone="playful, warm"   # 做午饭啦！我一步一步告诉你——你来做，我给你当助手。
-  # 1 切菜（胡萝卜和番茄都切）
-  say L_d2_cook_chop "[joy]Let's start by chopping them on the board here. Little pieces, so they cook fast." tone="gentle, guiding"   # 先在这块板上把它们切开。切小块，熟得快。
-  # 迟迟不切菜：第一次提醒冰箱里也有（玩家可能只种了一样 / 没拿菜），第二次提醒刀；切菜期间点击她也提示冰箱（d2_fridge_hint）
+  # K-B: teach = intro (skipped when already done) + nudges + praise; a run of already-done steps gets one short line.
+  # 1 切菜（胡萝卜和番茄都切）。迟迟不切：第一次提醒冰箱里也有，第二次提醒刀；切菜期间点击她也提示冰箱（d2_fridge_hint）
   set d2.chopping true
-  wait_until seen.chopped.carrot and seen.chopped.tomato timeout=45 else=L_d2_cook_fridge nudges=1
-  wait_until seen.chopped.carrot and seen.chopped.tomato timeout=45 else=L_d2_cook_nudge_chop nudges=1
-  wait_until seen.chopped.carrot and seen.chopped.tomato
+  teach intro=L_d2_cook_chop nudge=L_d2_cook_fridge|L_d2_cook_nudge_chop wait=chopped:carrot&chopped:tomato praise=L_d2_cook_chop_good timeout=45 nudges=2 must all=L_d2_all_done
   set d2.chopping false
-  say L_d2_cook_chop_good "[joy]Oh, nice and even!" tone="pleased"   # 噢，切得好均匀！
-  # 2 烹饪：口头说明下锅、开火、搅拌，只等「菜做好了」（task_done:cook_soup）；提醒依次用三句旧提示
-  say L_d2_cook_pot "[joy]Now into the pot — it's on the stove." tone="gentle, guiding"   # 现在下锅——锅在灶台上。
-  say L_d2_cook_stove "[joy]Then the knob to the right, just like the tea yesterday." tone="warm, remembering"   # 然后把旋钮向右拧，就像昨天泡茶那样。
-  say L_d2_cook_stir "[fun]Give it a little stir? The ladle's hanging right by the pot." tone="light, guiding"   # 搅一搅？汤勺就挂在锅边。
-  wait_until seen.task_done.cook_soup timeout=45 else=L_d2_cook_nudge_pot nudges=1
-  wait_until seen.task_done.cook_soup timeout=45 else=L_d2_cook_nudge_stove nudges=1
-  wait_until seen.task_done.cook_soup timeout=45 else=L_d2_cook_nudge_stir nudges=1
-  wait_until seen.task_done.cook_soup
-  say L_d2_cook_simmer "[fun]Now we let it bubble. Smells good already~" tone="cosy, happy"   # 现在让它咕嘟一会儿。已经好香了~
+  # 2 烹饪：口头说明下锅、开火、搅拌，只等「菜做好了」（task_done:cook_soup）；提醒依次用三句旧提示。
+  # S5 (L01)：must = 走到下一行时菜一定已经做好了，所以夸奖只会在做完菜之后说
+  teach intro=L_d2_cook_pot|L_d2_cook_salt|L_d2_cook_stir nudge=L_d2_cook_nudge_pot|L_d2_cook_nudge_salt|L_d2_cook_nudge_stir wait=task_done:cook_soup timeout=45 nudges=3 must all=L_d2_all_done
+  face player
+  say L_d2_cook_done "[surprised]Oh, look at that! It turned out wonderful. I can't wait to try it!" tone="specific genuine praise, delighted but not shouting"   # 噢，你看！做得真不错。我已经等不及想尝尝啦！
   # 3 洗盘子（两个：plate_1、plate_2）
-  say L_d2_cook_wash "[joy]While it cooks — could you rinse two plates for us? They're by the sink." tone="gentle, asking a small favour"   # 趁它在煮——能帮我们冲两个盘子吗？就在水池边。
-  wait_until seen.washed.plate_1 and seen.washed.plate_2 timeout=45 else=L_d2_cook_nudge_wash nudges=2
-  wait_until seen.washed.plate_1 and seen.washed.plate_2
-  # 4 盛菜上桌：只等「上桌完成」（served:dish）
-  say L_d2_cook_serve "[shy]And now… two plates. One for you, one for me." tone="soft, quietly happy"   # 现在……盛两盘。一盘给你，一盘给我。
-  wait_until seen.served.dish timeout=45 else=L_d2_cook_nudge_serve nudges=2
-  wait_until seen.served.dish
-  say L_d2_cook_done "[surprised]Look at that! You made a real lunch, Sunshine." tone="delighted, proud of them"   # 你看！你做了一顿真正的午饭，Sunshine。
+  teach intro=L_d2_cook_wash nudge=L_d2_cook_nudge_wash wait=washed:plate_1&washed:plate_2 timeout=45 nudges=2 must all=L_d2_all_done
+  # 4 I-C: 两个盘子都洗完后她才提示"把菜端到桌上"，只等「上桌完成」（served:dish）。
+  # 玩家提前放好了（seen.served.dish 已锁存）就不再提示；迟迟不放：30 s 提醒一次，60 s 提示餐垫（S5 B19：她不说自己端），90 s 照常继续（不卡关）。
+  if !seen.served.dish
+    say L_d2_cook_table "[joy]Now let's put it on the table — the placemat's all set~" tone="gentle, inviting, a little proud of the setup"   # 现在把菜端到桌上吧——餐垫都摆好啦~
+    wait_until seen.served.dish timeout=30 else=L_d2_cook_nudge_table nudges=1
+    if !seen.served.dish
+      say L_d2_cook_table_skip "[fun]The placemat's right in front of you. That's where the dish goes~" tone="patient concrete reminder, not an action promise"   # 餐垫就在你面前。把菜放到那儿就好啦～
+      wait_until seen.served.dish timeout=30
+    end
+  end
   # 两人在餐桌坐下吃饭
   pose sit at=dining_table
   face player
   look player
+  say L_d2_lunch_sit "[shy]Come sit with me. I saved you a place." tone="small anticipatory smile, saved not overemphasized"   # 过来和我一起坐吧。我给你留了位置呢。
   wait_player 2.5 timeout=30 else=L_d2_lunch_come nudges=2
+  # S6: VR anchor: PlayerAnchor_Lunch (the opposite chair, facing her); released at the end of the meal (anchor:release below)
+  emit anchor:enter:lunch
+  wait_signal anchor:ready:lunch timeout=8
+  # V03-B: B07 lunch music (cue "lunch"; ends with this task)
+  emit lunch:seated
   act eat 6
-  say L_d2_lunch_taste "[joy]Mm! The carrots are so sweet. I think they liked you." tone="happy, mouth half full"   # 嗯！胡萝卜好甜。我觉得它们喜欢你。
-  wait 3
-  say L_d2_lunch_two "[think]I haven't cooked for two in a long time." tone="wistful, almost to herself"   # 我好久没有做两个人的饭了。
+  # S5 (L03-L08)：约 45–65 秒的小高峰；不替玩家说感受
+  say L_d2_lunch_taste "[joy]Mmm… That's really good!" tone="real tasting reaction with a mouthful smile, no exaggerated eating sounds"   # 嗯……真的好好吃！
+  say L_d2_lunch_sweet "[joy]The carrots are sweet, and the tomatoes give it just the right little tang." tone="savouring, brighter on sweet, a tiny delighted lift on tang"   # 胡萝卜甜甜的，番茄又带一点刚刚好的酸味。
+  act eat 8
+  look none
+  say L_d2_lunch_two "[think]I haven't had lunch like this with someone in a long time." tone="a tiny unplanned admission, soft trailing edge, no crying"   # 我已经很久没有像这样，和别人一起吃午饭了。
+  wait 1.5
+  look player
+  say L_d2_lunch_nice "[shy]I'd almost forgotten how nice it feels." tone="a little surprised at her own honesty, then a warm smile"   # 我都快忘了，这样有多好了。
   wait 2
-  say L_d2_lunch_while "[neutral]…Well. Not in a while." tone="quiet, correcting herself, a small pause"   # ……嗯。有一阵子没有了。
-  wait 1
   # 习惯三：迅速重新微笑
-  say L_d2_lunch_more "[joy]Hehe. Eat up! There's plenty more in the pot." tone="bright again, quickly cheerful"   # 嘿嘿。多吃点！锅里还有好多。
-  act eat 6
+  say L_d2_lunch_more "[fun]Hehe. Listen to me, getting sentimental over soup." tone="light self-conscious chuckle, releases the tension without erasing the sincerity"   # 嘿嘿。听听我说的，居然为了汤多愁善感起来了。
+  act eat 8
+  say L_d2_lunch_thanks "[shy]Thank you for making lunch with me, Sunshine. Really." tone="grateful, lower volume on Really"   # 谢谢你和我一起做这顿午饭，Sunshine。真的。
   reward affection 8
+  emit anchor:release
   # D3-A：午餐结束 12:00（不再占 13:00–15:00）
   clock jump 12 3
   pose stand
@@ -238,21 +309,28 @@ end
 # ---------------------------------------------------------------- R1 下午自由时间 12:00 → 18:00（Flow，3 游戏分钟/秒，现实 2 分钟）
 # 她有点累，去书房坐着休息；玩家独处，可以整理房屋、浇花、探索，有机会注意到异常。进书房 = 心声；3 秒后还在里面 = 硬闯，
 # 她温和地把玩家领出来（reactions.story：react_study_resting / react_study_intrude / study_walk_out），自由时间继续。
-# 在书房里不算「找到她」（no_contact_in=study）；在门口等处被她看见、或点击她 = 找到她。两个出口都接 D2-05。
+# 在书房里不算「找到她」（no_contact_in=study）；在门口等处被她看见、点击她、或 16:00 后敲书房门（knock:study，Yunfan R2 g 待回传；
+# 没有这个信号时其余方式照常）= 找到她；18:00 没人来 = 她自己来找玩家。两个出口只会走一个，都接 D2-05。
 
+# O2 (C03): outfit=sleepwear = once she has sat down in the study she asks for her sleepwear (window A: door shut, out of sight), so all three
+# exits (knock / 18:00 invite / early contact) find her already in it. A contact before she has arrived in the study changes nothing.
 task d2_afternoon once when d2.lunch_done and !d2.afternoon_done
   face player
   look player
-  say L_d2_free_intro_pm "[shy]Mm… I'm a little tired. I think I'll rest in my study for a while. Make yourself at home~" tone="soft, a little sleepy, content"   # 嗯……我有点累了。我去书房休息一会儿。你随意哦~
+  # S5 (L09)：午餐后直接去书房；厨房始终开放
+  say L_d2_free_intro_pm "[shy]Mm… I think I'll rest in my study for a little while. I had a lovely time, Sunshine." tone="lightly tired after a happy meal, appreciative, casual leave-taking"   # 嗯……我想去书房稍微休息一会儿。今天中午真的很开心，Sunshine。
   look none
-  free_time d2_afternoon from=12 to=18 at=study_room act=rest pose=sit no_contact_in=study on_contact=d2_afternoon_found on_timeout=d2_afternoon_invite
+  free_time d2_afternoon from=12 to=18 at=study_room act=rest pose=sit no_contact_in=study contact_on=knock:study contact_from=16 outfit=sleepwear on_contact=d2_afternoon_found on_timeout=d2_afternoon_invite
   set d2.afternoon_done true
 end
 
 task d2_afternoon_found priority=routine
+  # she comes out to the player (already close = nothing to walk)
+  pose stand
+  approach player 2
   face player
   look player
-  say L_d2_free_found_pm "[shy]Oh — you came to get me? Hehe, I must have dozed off." tone="sleepy, pleasantly surprised, warm"   # 噢——你来叫我啦？嘿嘿，我好像打了个盹。
+  say L_d2_free_found_pm "[surprised]Oh! You came to get me? Hehe… I must have lost track of time." tone="genuine delighted surprise, light sleepy embarrassment"   # 噢！你是来叫我的吗？嘿嘿……我都忘了时间了。（B22）
   reward affection 1
   set did.found_d2_pm true
 end
@@ -260,140 +338,123 @@ end
 task d2_afternoon_invite priority=routine
   face player
   look player
-  say L_d2_free_invite_pm "[shy]There you are~ I rested longer than I meant to. Will you sit by the fire with me for a while?" tone="soft, warm, gently inviting"   # 你在这儿呀~ 我休息得比想的久了点。陪我在壁炉边坐一会儿好吗？
+  say L_d2_free_invite_pm "[shy]There you are~ I rested longer than I meant to. Come sit by the fire with me?" tone="soft affectionate relief, one invitation only"   # 你在这儿呀～我好像休息得比想的久。来壁炉边陪我坐坐，好吗？（B23）
 end
 
 # ---------------------------------------------------------------- D2-05 壁炉长谈 18:00 ⭐⭐ 全篇最大的高峰
 # 节奏：点蜡烛 → 点壁炉 → 开收音机（BGM）→ 新闻插播，她轻声一句，收音机自己换台 → 六段长谈。
 # 每段之后沉默 5–10 秒（共 6 次，最后一次在 "forever" 之后）：先 wait 5，再 wait_gaze timeout=5（玩家看向她就提前结束 = "用视线回应"）。
-# 第一段只提真实发生过的事（seen.* / d1.*）。不说 Sora 的名字，不暴露囚禁真相（圣经 26.6、29）。
+# S5：沉默缩到 wait 1.5 + wait_gaze 3。没有玩家心声；不说 Sora 的名字，不暴露囚禁真相（圣经 26.6、29）。
 
 line L_d2_fire_come "[shy]Come sit by the fire with me?" tone="soft, inviting"   # 来壁炉边陪我坐坐吧？
 line L_d2_fire_nudge_candle "[shy]There's a candle on the mantel, and matches right beside it~" tone="soft, patient"   # 壁炉台上有蜡烛，火柴就在旁边~
 line L_d2_fire_nudge_fire "[shy]The fireplace too, if you don't mind? The logs are already in~" tone="soft, patient"   # 壁炉也点上好吗？木柴已经放好了~
 line L_d2_fire_nudge_radio "[shy]The radio, too? It's just over there on the shelf~" tone="soft, patient"   # 收音机也打开吧？就在那边的架子上~
 
+line L_d2_fire_ask "[shy]Could you light the candle? And the fire, too?" tone="small hopeful request, ordinary farm-life tone, not too coy"   # 可以帮我点上蜡烛吗？还有壁炉里的火？
+line L_d2_fire_radio "[joy]There. That's much better. Shall we have the radio on?" tone="relaxation on better, small inviting lift at the end"   # 好啦，这下舒服多了。再把收音机打开，好吗？
+
 task d2_fireside once when d2.afternoon_done and !d2.fireside_done
   if day < 2
     set day 2
   end
+  # I-A: the study is closed to the player while she talks (cleared in d2_leave; StudyEntryBlocker also clears it if this task dies)
+  set d2.study_blocked true
   clock jump 18
   face player
-  say L_d2_fire_evening "[think]The sun's going down already. Where does the day go?" tone="soft, a little wistful"   # 太阳已经要下山了。一天怎么过得这么快？
+  say L_d2_fire_evening "[think]The sun's gone down already. Where did the day go?" tone="softly surprised by the time, warmly present, unhurried"   # 太阳都已经下山啦。今天怎么过得这么快？
   lead fireplace else=L_d1_lead_wait catchup=L_d1_lead_back
   pose sit at=fireplace
   face player
   look player
+  # S5 (B07): the mirror was put on the mantel too late for d1_mirror_thanks
+  if d1.mirror_done and seen.item_placed.hand_mirror.fireplace and !d1.mirror_thanked
+    say L_d1_mirror_there
+    set d1.mirror_thanked true
+  end
   wait_player 3 timeout=30 else=L_d2_fire_come nudges=2
   # 圣经 7.1 习惯一：请求前微微歪头（待动画）
   anim head_tilt
-  say L_d2_fire_ask "[shy]Could you light a candle? And the fireplace, too?" tone="hesitant, hopeful, a little shy"   # 能点一支蜡烛吗？壁炉也点上？
-  wait_signal candle_lit:* timeout=40 else=L_d2_fire_nudge_candle nudges=2
-  say L_d2_fire_candle "[joy]Mm. Lovely." tone="soft, pleased"   # 嗯。真好看。
-  wait_until seen.task_done.light_fire timeout=40 else=L_d2_fire_nudge_fire nudges=2
-  wait_until seen.task_done.light_fire
-  say L_d2_fire_cosy "[shy]There. Isn't that cosy?" tone="warm, settling in"   # 好了。是不是很温暖？
-  say L_d2_fire_radio "[joy]One more thing — could you turn on the radio? I like a little music in the evening." tone="gentle, asking a small favour"   # 还有一件事——能打开收音机吗？晚上我喜欢听一点音乐。
-  wait_until seen.radio_on timeout=40 else=L_d2_fire_nudge_radio nudges=2
-  wait_until seen.radio_on
+  # K-B: teach (skips itself when done); candle -> fireplace -> radio. Nudges as before.
+  teach intro=L_d2_fire_ask nudge=L_d2_fire_nudge_candle wait=candle_lit:* timeout=40 nudges=2 all=L_d2_all_done_2
+  teach nudge=L_d2_fire_nudge_fire wait=task_done:light_fire timeout=40 nudges=2 must all=L_d2_all_done_2
+  # I-A: "Mm. Lovely." and "There. Isn't that cosy?" merged into the radio request
+  teach intro=L_d2_fire_radio nudge=L_d2_fire_nudge_radio wait=radio_on timeout=40 nudges=2 must all=L_d2_all_done_2
+  # S6: VR anchor: the chores are done (they need walking), so now the player sits beside her (PlayerAnchor_Fireside) for the talk;
+  # released at the end of this task (anchor:release below)
+  emit anchor:enter:fireside
+  wait_signal anchor:ready:fireside timeout=8
   # 收音机音乐（BGM_Player 订阅，P4 占位）
   emit bgm:fireside
+  # I-C: StoryBgmController's fireside cue (start here, end when she leaves in d2_leave)
+  emit fireside:start
   # 新闻插播："…still no word on the missing—"（收音机自己的音频，Yunfan）。她不用走过去，收音机自己换台
   wait 4
-  say L_d2_radio_notthis "[neutral]Oh, not this one…" tone="quiet, soft, a little tired"   # 噢，不要这个……
+  say L_d2_radio_notthis "[neutral]Oh… not this one." tone="brief understated discomfort, low, careful, then quickly moving on"   # 噢……不要听这个。
   emit radio:switch
-  wait 2
-  say L_d2_radio_better "[shy]There. That's better." tone="soft, content"   # 好了。这样好多了。
-  wait 3
+  wait 0.6
 
-  # ── ① 回顾这两天（只说真实发生过的事）
-  say L_d2_talk_nice "[shy]Can I tell you something? These two days have been… really nice." tone="soft, a little nervous, sincere"   # 我可以告诉你一件事吗？这两天……真的很好。
+  # S5 (V0.2 F05-F25): lunch -> two cups -> the deer -> the one who stayed -> now -> "forever". Silence, the fire and a look are the player's
+  # answer (wait_gaze, never longer than its timeout); no line speaks for the player.
+  # ── ① 此刻与午餐
+  say L_d2_talk_warmer "[shy]Do you hear that? The radio makes the whole room feel warmer." tone="gentle conversational opening, relaxing into the rhythm of the room"   # 你听。开着收音机，好像整个房间都更暖和了。
+  wait 1
+  say L_d2_talk_nice "[shy]These two days have been… really nice." tone="soft, a little nervous, sincere"   # 这两天……真的很好。
+  say L_d2_talk_lunch "[think]This afternoon, I kept thinking about our lunch." tone="simple everyday recollection, as if surprising herself"   # 今天下午，我一直在想我们中午一起吃饭的事。
   wait 1.5
-  if seen.item_found.hand_mirror
-    say L_d2_talk_mirror "[fun]You found my mirror on your very first morning. I'd given up on it, you know." tone="fond, gently amused"   # 你第一天早上就找到了我的镜子。我本来都放弃了呢。
-    if seen.item_placed.hand_mirror.fireplace
-      say L_d2_talk_mirror_mantel "[joy]And there it is, right on the mantel where you put it." tone="warm, pleased"   # 你看，它就在壁炉台上，你放的地方。
-    end
-  end
-  if seen.sowed.carrot
-    if seen.task_done.harvest
-      say L_d2_talk_carrots "[joy]We planted carrots together, and today we ate them. That's never happened so fast before." tone="delighted, a little wondering"   # 我们一起种下胡萝卜，今天就吃到了。以前从来没有这么快过。
-    else
-      say L_d2_talk_planted "[joy]We planted carrots together. I keep thinking about them growing out there in the dark." tone="dreamy, happy"   # 我们一起种了胡萝卜。我老是想着它们在外面的黑暗里慢慢长大。
-    end
-  end
-  if seen.gift.tea_cup
-    say L_d2_talk_tea "[shy]And the tea you made me. I still remember the first sip." tone="tender, a little shy"   # 还有你给我泡的茶。我到现在还记得第一口的味道。
-  end
-  if d1.stars_done
-    say L_d2_talk_stars "[joy]And Biscuit and Crumb. You actually looked up to find them." tone="playful, fond"   # 还有饼干和饼干屑。你真的抬头去找它们了。
-  end
-  say L_d2_talk_list "[shy]I keep a little list in my head. Of everything we've done." tone="soft, confiding"   # 我脑子里有一张小小的清单。记着我们一起做过的每一件事。
-  wait 5
-  wait_gaze timeout=5
+  wait_gaze timeout=3
 
-  # ── ② 她的回忆（圣经 10.2：下午茶、小羊第一次站起来）
-  say L_d2_talk_teatime "[think]When I was little, we had tea every afternoon. Right here, by this fire." tone="remembering, slow, warm"   # 我小时候，每天下午都要喝茶。就在这儿，在这个壁炉边。
-  say L_d2_talk_honey "[fun]Someone always put too much honey in mine. I never said a word. I liked that they remembered." tone="smiling at the memory"   # 总有人往我的茶里放太多蜂蜜。我从来没说过。我喜欢他们记得我。
-  wait 2
-  say L_d2_talk_lamb "[joy]And the first lamb I ever looked after — she couldn't stand. Her legs kept folding like paper." tone="tender, storytelling"   # 我照顾的第一只小羊——她站不起来。腿总是像纸一样折下去。
-  say L_d2_talk_lamb_night "[shy]I sat with her the whole night. And in the morning she just… stood up. Wobbly, but she stood." tone="soft, quietly moved"   # 我陪了她一整夜。到了早上，她就……站起来了。摇摇晃晃的，可她站起来了。
+  # ── ② 两只杯子（回收 Day 1 的茶）
+  say L_d2_talk_teatime "[fun]When I was little, tea was always far too sweet. My family loved honey." tone="brief sunny family memory, a faint smile"   # 我小时候，茶总是甜得过头。我的家人特别喜欢放蜂蜜。
+  say L_d2_talk_cups "[think]I used to set out two cups for tea… then quietly put one away." tone="warm memory turning gently hollow, pause after tea, fall on away, no sobbing"   # 以前我常常不自觉地摆上两只茶杯……然后悄悄收回一只。
+  say L_d2_talk_didnt "[shy]Today, I didn't have to." tone="a whisper of happy realization, a tiny breath afterward"   # 但今天，我不用了。
   wait 1.5
-  say L_d2_talk_lamb_always "[think]I think that's when I decided I'd always look after things. So they'd never be alone." tone="thoughtful, gentle, certain"   # 我想就是从那时候起，我决定要一直照顾好身边的一切。这样它们就永远不会孤单。
-  wait 5
-  wait_gaze timeout=5
+  wait_gaze timeout=3
 
-  # ── ③ 孤独
-  say L_d2_talk_winter "[sad]It gets so quiet here in winter." tone="quiet, wistful"   # 冬天的时候，这里好安静。
-  wait 2
-  say L_d2_talk_snow "[sad]The snow covers the field, the sheep stay in, and the radio's the only one who talks." tone="soft, a little lonely"   # 雪盖住了田，小羊都待在圈里，只有收音机还在说话。
-  say L_d2_talk_cups "[think]Some days I'd set out two cups without thinking… and then put one back." tone="quiet, a small self-conscious laugh"   # 有时候我会不自觉地摆出两只杯子……然后再把一只放回去。
+  # ── ③ 小鹿和两只碗（只讲开头；三册书在书房，非必读）
+  say L_d2_talk_deer_1 "[think]There's a story I loved when I was little. About a deer who lived in a chestnut forest." tone="gentle nostalgia, slightly brighter at deer, bedtime-story invitation"   # 我小时候特别喜欢一个故事。讲的是一只住在栗子森林里的小鹿。
+  say L_d2_talk_deer_2 "[think]She kept two little bowls by her door. One for herself… and one for whoever might come by." tone="soft storybook cadence without childish affectation, gentle emphasis on whoever"   # 她在门边放着两只小碗。一只给自己……另一只，给可能来做客的朋友。
+  say L_d2_talk_deer_3 "[shy]She met all sorts of animals. And even when the forest was quiet, she kept that second bowl ready." tone="warm on animals, more private and lower at quiet, no menace in second bowl"   # 她认识了各种各样的小动物。即使森林里很安静，她也始终把第二只碗准备好。
+  say L_d2_talk_deer_4 "[shy]I think I liked that part best." tone="almost a confession, small self-conscious smile"   # 我想，我最喜欢的就是这一段。
   wait 1.5
-  say L_d2_talk_used "[neutral]You get used to it. …Mostly." tone="light on the surface, sad underneath"   # 会习惯的。……大部分时候。
-  wait 5
-  wait_gaze timeout=5
+  wait_gaze timeout=3
 
   # ── ④ 曾经有人陪过她（暗指 Sora，不说名字）
-  say L_d2_talk_someone "[think]Someone stayed with me once. For a very long time." tone="slow, careful, tender"   # 曾经有个人陪过我。很久很久。
-  wait 1.5
-  say L_d2_talk_radio_sleep "[shy]We'd listen to this radio until one of us fell asleep. It was usually her." tone="fond, a soft laugh"   # 我们会一起听这台收音机，直到有一个人睡着。通常是她先睡着。
+  say L_d2_talk_someone "[think]Someone once stayed here with me for a very long time." tone="lower register, quiet tenderness, words weighed carefully, no dramatic whisper"   # 以前有一个人，在这里陪了我很久很久。
   say L_d2_talk_stayed "[think]She could have gone anywhere, you know. But she stayed." tone="quiet, proud, holding on to it"   # 你知道吗，她本来可以去任何地方的。但她留下来了。
-  wait 2
   say L_d2_talk_hill "[sad]She's up on the hill now. With the flowers." tone="very soft, calm, not crying"   # 她现在在山坡上。和花在一起。
-  wait 5
-  wait_gaze timeout=5
-
-  # ── ⑤ 欣赏玩家，害羞地移开视线（圣经 7.3）
-  say L_d2_talk_then_you "[joy]But then you came." tone="warm, the mood lifting"   # 可是后来，你来了。
-  say L_d2_talk_careful "[shy]You do the little things I ask, and you do them so carefully. Like they matter." tone="sincere, admiring"   # 我请你做的小事，你都做得那么认真。好像它们很重要一样。
-  say L_d2_talk_smiled "[shy]I don't think I've smiled this much in a long time." tone="shy, sincere, almost whispered"   # 我好像很久没有笑得这么多了。
-  # 害羞：短暂移开视线，再看回来
-  look none
+  say L_d2_talk_hill_night "[think]I still go up there to say goodnight." tone="habitual affection, not a revelation"   # 我现在还是会去那里，和她说声晚安。
   wait 1.5
-  say L_d2_talk_strange "[shy]…Sorry. That was a strange thing to say, wasn't it?" tone="embarrassed, a small laugh"   # ……对不起。这话说得有点奇怪，对吧？
+  wait_gaze timeout=3
+
+  # ── ⑤ 房子太大了，然后你来了（圣经 7.3：说完移开一下视线，再看回来）
+  say L_d2_talk_toobig "[neutral]Some evenings, this house feels a little too big." tone="understatement, calm with a faint hollow note"   # 有些傍晚，我会觉得这栋房子有点太大了。
+  say L_d2_talk_then_you "[joy]But then you came." tone="warm, the mood lifting"   # 可是后来，你来了。
+  say L_d2_talk_careful "[shy]You make even the little everyday things feel important." tone="admiration for their company, gentle and intimate, no manipulation"   # 你会让那些再普通不过的小事，也变得很重要。
+  look none
+  wait 0.8
   look player
-  wait 5
-  wait_gaze timeout=5
+  wait 1.5
+  wait_gaze timeout=3
 
   # ── ⑥ "永远"
   say L_d2_talk_this "[think]The fire. The radio. You, right here." tone="slow, savouring each word"   # 炉火。收音机。还有你，就在这里。
-  wait 2
   say L_d2_talk_forever "[shy]If only it could stay like this forever." tone="soft, longing, completely sincere"   # 要是能永远这样就好了。
-  # 这句之后的沉默最重要：玩家看向她，就是回答
-  wait 5
-  wait_gaze timeout=5
+  # 这句之后的沉默最重要（1.5–2.5 秒）：玩家看向她，就是回答
+  wait 1.5
+  wait_gaze timeout=1
   # 习惯三：迅速重新微笑
-  say L_d2_talk_sentimental "[joy]…Hehe. Listen to me. The fire's making me sentimental." tone="light again, a little embarrassed"   # ……嘿嘿。听听我在说什么。都是炉火让我变得多愁善感了。
-  wait 1
+  say L_d2_talk_sentimental "[joy]…Hehe. The fire's making me sentimental." tone="light again, a little embarrassed"   # ……嘿嘿。都是炉火让我变得多愁善感了。
   say L_d2_talk_thanks "[shy]Thank you for tonight, Sunshine." tone="warm, quiet, heartfelt"   # 谢谢你今晚陪我，Sunshine。
   reward affection 20
+  emit anchor:release
   set d2.fireside_done true
 end
 
 # ---------------------------------------------------------------- D2-06 她离开 22:00
 
 task d2_leave once when d2.fireside_done and !d2.left
-  wait 4
+  wait 1.2
   clock jump 22
   pose stand
   # 伸懒腰（待动画）
@@ -402,13 +463,19 @@ task d2_leave once when d2.fireside_done and !d2.left
   look player
   say L_d2_leave_graves "[joy]Mm… I'm going to visit the graves on the hill. You go on to bed, okay?" tone="sleepy, gentle, matter-of-fact"   # 嗯……我要去山上看看那些墓。你先去睡吧，好吗？
   say L_d2_leave_goodnight "[shy]I like to say goodnight to them. Don't wait up~" tone="soft, fond"   # 我喜欢去跟他们道个晚安。不用等我~
+  # I-A: she is leaving: the study is open again (the key and the safe come later at night)
+  set d2.study_blocked false
+  emit fireside:end
   # 深夜：纸条读到之前，床不能用来睡觉（点床时 react_bed_refused 的心声）
   set bed_locked true
   emit bed:locked
   look none
   goto farmhouse_door
   # 玩家的心声（她出门的时候）
-  think L_d2_think_mirror "…That mirror. And the card on the fireplace." nowait   # ……那面镜子。还有壁炉上的卡片。
+  # I-A: latched seen.* — a player who already used the mirror on the card does not get the pointer again
+  if !seen.clue.mirror_card
+    think L_d2_think_mirror "…That mirror. And the card on the fireplace." nowait   # ……那面镜子。还有壁炉上的卡片。
+  end
   set d2.left true
   goto cemetery
   # 离场：到了墓地，在玩家看不见时隐藏（不阻塞，调查马上开始）
@@ -429,6 +496,8 @@ task d2_investigate once when d2.left and !d2.note_read
   end
   set bed_locked true
   emit bed:locked
+  set d2.study_blocked false
+  # I-A: every step below reads the latched seen.* keys, so anything the player already did is skipped without waiting
   # 1 用手镜照壁炉卡片
   wait_until seen.clue.mirror_card timeout=90
   if !seen.clue.mirror_card
@@ -451,13 +520,15 @@ task d2_investigate once when d2.left and !d2.note_read
   wait_until seen.item_pickup.study_key
   clock jump 23.33 2
   # 4 进入书房（StoryZone study：enter:study，player.in.study；玩家在里面才算）
-  wait_until player.in.study timeout=90
-  if !player.in.study
+  wait_until player.in.study or seen.task_done.safe_opened timeout=90
+  if !player.in.study and !seen.task_done.safe_opened
     think L_d2_hint_study "This key… it has to be for her study."   # 这把钥匙……一定是她书房的。
   end
-  wait_until player.in.study
-  # 心声要委婉，不能让玩家太早起疑
-  think L_d2_think_study "It's getting late… she'll be back soon. I shouldn't be poking around her room. Just a quick look."   # 已经很晚了……她快回来了。我不该在她房间里乱翻的。就看一眼。
+  wait_until player.in.study or seen.task_done.safe_opened
+  # 心声要委婉，不能让玩家太早起疑（保险箱已经开过就不再说）
+  if !seen.task_done.safe_opened
+    think L_d2_think_study "It's getting late… she'll be back soon. I shouldn't be poking around her room. Just a quick look."   # 已经很晚了……她快回来了。我不该在她房间里乱翻的。就看一眼。
+  end
   clock jump 23.67 2
   # 5 解谜，打开保险箱
   wait_until seen.task_done.safe_opened timeout=120
@@ -467,19 +538,31 @@ task d2_investigate once when d2.left and !d2.note_read
   wait_until seen.task_done.safe_opened
   clock jump 0 2
   # 6 读到纸条（保险箱里：前任们的照片、终身合同、逃生地图和前任留下的纸条；纸条道具上第三条加粗）
-  wait_until seen.clue.safe_note timeout=60
-  if !seen.clue.safe_note
-    think L_d2_hint_note "There's a folded note under the photos."   # 照片下面压着一张折起来的纸条。
+  # R2-E: after the safe opens the player's inner voice points at the tiny print (the magnifier on the desk); Yunfan raises clue:safe_note together
+  # with task_done:read_map when the magnifier reads the print on the map (TaskTracker signal), either one counts. Only THEN the three things
+  # are thought and she starts back (door sound at the same moment), followed by "she's back, don't let her find me". If the print is never
+  # read she still comes back after the hint + 120 s (no soft lock: the bed stays locked and the whole night used to hang here).
+  wait_until seen.clue.safe_note or seen.task_done.read_map timeout=6
+  if !seen.clue.safe_note and !seen.task_done.read_map
+    think L_d2_hint_magnifier "The print on this is tiny… maybe the magnifying glass on the desk would help."   # 这上面的字太小了……也许桌上的放大镜能派上用场。
   end
-  wait_until seen.clue.safe_note
-  # 玩家在心里读纸条（字幕不支持粗体：第三条单独一句、停顿来强调；粗体在纸条道具上）
-  think L_d2_note_head "There are three things you need to do:"   # 你需要做三件事：
-  think L_d2_note_one "One. Keep what you found in the study a secret."   # 一、对你在书房里发现的东西保密。
-  think L_d2_note_two "Two. Put the fuse back in the cellar."   # 二、把保险丝装回地下室。
-  wait 1.5
-  think L_d2_note_three "Three. Suspect Kuri. But never make her your enemy."   # 三、怀疑栗子。但永远不要和她为敌。
+  wait_until seen.clue.safe_note or seen.task_done.read_map timeout=120
+  # she starts back now (distant front door; this also ends the investigation music)
+  emit sfx:front_door
+  if seen.clue.safe_note or seen.task_done.read_map
+    # 玩家在心里读纸条（字幕不支持粗体：第三条单独一句、停顿来强调；粗体在纸条道具上）
+    think L_d2_note_head "There are three things you need to do:"   # 你需要做三件事：
+    think L_d2_note_one "One. Keep what you found in the study a secret."   # 一、对你在书房里发现的东西保密。
+    think L_d2_note_two "Two. Put the fuse back in the cellar."   # 二、把保险丝装回地下室。
+    wait 1.5
+    think L_d2_note_three "Three. Suspect Kuri. But never make her your enemy."   # 三、怀疑栗子。但永远不要和她为敌。
+    wait 1
+  end
+  think L_d2_think_back "She's back. I'd better not let her find me."   # 她回来了。我最好别让她发现。
   set d2.note_read true
 end
+
+# R2-E: L_d2_hint_magnifier cues the next investigation step.
 
 # ---------------------------------------------------------------- D2-08 她回来（00:10）
 # 路线 cemetery → farmhouse_door → bed_side（先看一眼玩家）→ study_room。路上一直看（goto … on_see=d2_spotted）：
@@ -489,9 +572,7 @@ task d2_return once when d2.note_read and !d2.done
   if day < 2
     set day 2
   end
-  # 远处的开门声（占位音效，新增信号 sfx:front_door）
-  emit sfx:front_door
-  think L_d2_think_back "She's back. I need to get to my room — now." nowait   # 她回来了。我得马上回房间——现在。
+  # R2-E: the distant door (sfx:front_door) and "She's back…" (L_d2_think_back) now come at the end of d2_investigate, right after the three things.
   # 床可以用了；但躺下以后先不睡着，等她来看过（sleep.hold）
   set bed_locked false
   emit bed:unlocked
@@ -541,7 +622,7 @@ task d2_spotted priority=routine
     look player
     wait 1
     say L_d2_caught_what "[neutral]…What are you doing in here?" tone="very quiet, flat, completely still"   # ……你在这里做什么？
-    wait 2
+    wait 1.2
     say L_d2_caught_late "[neutral]It's late. You should be asleep." tone="calm, serious, no smile at all"   # 很晚了。你应该在睡觉。
     reward suspicion 25
     set d2.caught_study true

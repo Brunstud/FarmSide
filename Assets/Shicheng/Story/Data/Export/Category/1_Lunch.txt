@@ -1,0 +1,16 @@
+# 1_Lunch
+# Lines: 12
+# Scene: Day 2 · 厨房与餐桌
+# 午餐情节与餐桌闲聊，教学台词另有分组。
+L_d2_lunch_come|[soft, inviting] Come sit with me? The food's getting cold~
+L_d2_cook_intro|[playful, warm] Lunch! I'll tell you each step — you do the cooking, and I'll be your assistant.
+L_d2_cook_done|[specific genuine praise, delighted but not shouting] Oh, look at that! It turned out wonderful. I can't wait to try it!
+L_d2_lunch_taste|[real tasting reaction with a mouthful smile, no exaggerated eating sounds] Mmm… That's really good!
+L_d2_lunch_two|[a tiny unplanned admission, soft trailing edge, no crying] I haven't had lunch like this with someone in a long time.
+L_d2_lunch_more|[light self-conscious chuckle, releases the tension without erasing the sincerity] Hehe. Listen to me, getting sentimental over soup.
+L_d2_cook_table|[gentle, inviting, a little proud of the setup] Now let's put it on the table — the placemat's all set~
+L_d2_cook_table_skip|[patient concrete reminder, not an action promise] The placemat's right in front of you. That's where the dish goes~
+L_d2_lunch_sit|[small anticipatory smile, saved not overemphasized] Come sit with me. I saved you a place.
+L_d2_lunch_sweet|[savouring, brighter on sweet, a tiny delighted lift on tang] The carrots are sweet, and the tomatoes give it just the right little tang.
+L_d2_lunch_nice|[a little surprised at her own honesty, then a warm smile] I'd almost forgotten how nice it feels.
+L_d2_lunch_thanks|[grateful, lower volume on Really] Thank you for making lunch with me, Sunshine. Really.

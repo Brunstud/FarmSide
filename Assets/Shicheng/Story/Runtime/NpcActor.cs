@@ -17,8 +17,11 @@ namespace FarmSide.Story.Runtime
     [DisallowMultipleComponent]
     [RequireComponent(typeof(NPCMotor))]
     public partial class NpcActor : MonoBehaviour, INpcActor, IGaitActor, ILeadActor, IInnerVoice, IWarpActor, IWaypointActor,
-        ITalkDistanceActor, IPointQuery, IViaGoalActor, IDebugBodyActor
+        ITalkDistanceActor, IPointQuery, IViaGoalActor, IDebugBodyActor, ILeadTuningActor
     {
+        /// <summary>Patch J: global lead wait distance (NPCMotor.tuning.leadWaitDistance); 0 = field not initialised in an old instance.</summary>
+        public float LeadWaitDistance => motor != null ? motor.tuning.leadWaitDistance : 0f;
+
         [Header("Wiring (auto-filled from this GameObject when empty)")]
         public NPCMotor motor;
         public NPCGaze gaze;
@@ -35,24 +38,20 @@ namespace FarmSide.Story.Runtime
         public float arriveTolerance = 0.6f;
         [Tooltip("Not moving and not arrived for this long = stuck (reported as unreachable).")]
         public float stuckSeconds = 4f;
-        [Tooltip("After reaching a point, wait at most this long for the turn toward the point's forward.")]
+        [Tooltip("After reaching a point, wait at most this long for the turn toward the point's forward (capped by NpcStatsConfig > Dialogue Pacing > turnWait).")]
         public float faceSettleSeconds = 2.5f;
         [Tooltip("Re-plan interval (s) while approaching the (moving) player.")]
         public float approachRepath = 0.3f;
-
-        [Header("Lines")]
-        [Tooltip("Duration per character when there is no NpcLinePlayer (log-only fallback).")]
-        public float fallbackSecondsPerChar = 0.12f;
 
         [Header("Activity label")]
         public float labelHeight = 2.05f;
         [Tooltip("Activity name -> label text. Unknown names show the name itself.")]
         public List<ActivityName> activityNames = new List<ActivityName>
         {
-            new ActivityName("water", "浇水"), new ActivityName("cook", "做饭"), new ActivityName("sweep", "扫地"),
-            new ActivityName("feed", "喂食"), new ActivityName("harvest", "收获"), new ActivityName("eat", "吃饭"),
-            new ActivityName("sleep", "睡觉"), new ActivityName("read", "看书"), new ActivityName("wash", "洗衣"),
-            new ActivityName("rest", "休息"), new ActivityName("plant", "播种"), new ActivityName("clean", "打扫"),
+            new ActivityName("water", "Watering"), new ActivityName("cook", "Cooking"), new ActivityName("sweep", "Sweeping"),
+            new ActivityName("feed", "Feeding"), new ActivityName("harvest", "Harvesting"), new ActivityName("eat", "Eating"),
+            new ActivityName("sleep", "Sleeping"), new ActivityName("read", "Reading"), new ActivityName("wash", "Washing"),
+            new ActivityName("rest", "Resting"), new ActivityName("plant", "Planting"), new ActivityName("clean", "Cleaning"),
         };
 
         [Serializable]
@@ -206,6 +205,7 @@ namespace FarmSide.Story.Runtime
 
         void SetGoal(GoalKind kind)
         {
+            CancelSeatWalk();   // N2: a new command while she walks to a seat
             EnsureOnstage("story movement");   // P1-b
             ReleaseFollow("story movement");
             if (postEndingControl && !motor.CanNavigate)
@@ -263,6 +263,7 @@ namespace FarmSide.Story.Runtime
             goalPosition = position;
             goalStop = Mathf.Max(0f, stopDistance);
             goalMoving = true;
+            ForceStand();   // N2: the chase never waits for a get-up clip
             SetGoal(GoalKind.Position);
         }
 
@@ -278,6 +279,7 @@ namespace FarmSide.Story.Runtime
 
         public void StopMoving()
         {
+            CancelSeatWalk();   // N2
             goal = GoalKind.None;
             status = MoveStatus.Idle;
             if (motor != null) motor.Stop();
@@ -292,7 +294,7 @@ namespace FarmSide.Story.Runtime
             switch (goal)
             {
                 case GoalKind.Point: ok = motor.GoTo(goalPoint, goalVia); break;
-                case GoalKind.Position: ok = motor.GoTo(goalPosition, goalStop, !goalMoving); break;
+                case GoalKind.Position: ok = goalMoving ? motor.GoToMoving(goalPosition, goalStop) : motor.GoTo(goalPosition, goalStop, true); break;
                 case GoalKind.Player:
                     if (!FindPlayer()) { status = MoveStatus.Unreachable; return; }
                     frontalIssued = approachFrontal > 0.01f && FrontalSpot(out frontalSpot);
@@ -345,7 +347,7 @@ namespace FarmSide.Story.Runtime
                 if (goal == GoalKind.Point && !FacingPoint())
                 {
                     if (reachedAt < 0f) reachedAt = Time.time;
-                    if (Time.time - reachedAt < faceSettleSeconds) { status = MoveStatus.Moving; return; }
+                    if (Time.time - reachedAt < Mathf.Min(faceSettleSeconds, DialoguePacing.Current.turnWait)) { status = MoveStatus.Moving; return; }
                 }
                 Arrive();
                 return;
@@ -392,6 +394,7 @@ namespace FarmSide.Story.Runtime
 
         bool IsClose(NavMeshAgent agent)
         {
+            if (motor != null && motor.DoorApproachActive) return false;   // P3: on the way to door_in, not at the goal yet
             if (goal == GoalKind.Player && frontalIssued)
             {
                 // Frontal approach: arrived when standing on the spot in front of the player.
@@ -450,6 +453,15 @@ namespace FarmSide.Story.Runtime
             if (target == "player") return PlayerHead;
             if (target == "none" || string.IsNullOrEmpty(target)) return null;
             if (NPCPoint.All.TryGetValue(target, out var p)) return p.transform;
+            if (target.StartsWith(Steps.TargetNames.ObjectPrefix, StringComparison.Ordinal))   // S5: a scene object by name; not there = quietly nothing
+            {
+                var go = GameObject.Find(target.Substring(Steps.TargetNames.ObjectPrefix.Length));
+                // O2: a story point (e.g. grave_sora_focus) that is still at the origin or not confirmed counts as missing: no turn of the head
+                if (go != null && go.TryGetComponent<StoryPointPlacement>(out var placement) &&
+                    (!placement.Configured || go.transform.position.sqrMagnitude < 1e-4f)) go = null;
+                if (go == null) StoryLog.Info($"[Story] {name}: {verb} '{target}': no such object, skipped.");
+                return go != null ? go.transform : null;
+            }
             Debug.LogWarning($"[Story] {name}: {verb} target '{target}' not found (player / none / NPCPoint id).", this);
             return null;
         }
@@ -472,6 +484,16 @@ namespace FarmSide.Story.Runtime
             lookTargetName = t != null ? target : null;
         }
 
+        /// <summary>Session E (Ending B cellar): look at any transform (e.g. a spot on the floor in front of her).</summary>
+        public void LookAt(Transform target)
+        {
+            ReleaseFollow("story look");
+            if (gaze == null) return;
+            if (target != null) gaze.LookAt(target);
+            else gaze.Clear();
+            lookTargetName = target != null ? target.name : null;
+        }
+
         // ------------------------------------------------------------------ speech
 
         public bool Say(string lineId, out int handle)
@@ -483,18 +505,19 @@ namespace FarmSide.Story.Runtime
                 return false;
             }
 
-            // Voice: the audio column wins; otherwise (P3a) Resources/StoryAudio/<lineId>. No clip = subtitles + face only.
-            AudioClip clip = null;
-            if (!string.IsNullOrEmpty(line.Audio))
+            // Manual audio takes precedence over explicit and generated clips.
+            AudioClip clip = StoryAudioPaths.LoadManualById(lineId);
+            if (clip == null && !string.IsNullOrEmpty(line.Audio))
             {
-                clip = Resources.Load<AudioClip>(line.Audio);
+                clip = StoryAudioPaths.LoadResource(line.Audio);
                 if (clip == null) Debug.LogWarning($"[Story] audio '{line.Audio}' for line '{lineId}' not found under Resources; trying StoryAudio/{lineId}.", this);
             }
-            if (clip == null) clip = Resources.Load<AudioClip>(StoryAudioPaths.ResourcePathFor(lineId));
+            if (clip == null) clip = StoryAudioPaths.LoadById(lineId);
 
             handle = ++lastHandle;
             speakingHandle = handle;
             StoryLog.Info($"[Story]   say {lineId} ({line.Speaker}): {line.Text}");
+            // V1.0: the BGM ducking follows the voice itself (NpcLinePlayer.BeginVoice / EndVoice), so a cut line never leaves the music down
 
             if (linePlayer != null && linePlayer.isActiveAndEnabled)
             {
@@ -503,8 +526,8 @@ namespace FarmSide.Story.Runtime
             }
             else
             {
-                int chars = Mathf.Max(1, TagRegex.Replace(line.Text ?? "", "").Length);
-                fallbackSpeechEnd = Time.time + (clip != null ? clip.length : chars * fallbackSecondsPerChar);
+                string plain = TagRegex.Replace(line.Text ?? "", "");
+                fallbackSpeechEnd = Time.time + (clip != null ? clip.length + DialoguePacing.Current.AudioTail : DialoguePacing.Current.TextSeconds(plain));
             }
             return true;
         }
@@ -528,7 +551,8 @@ namespace FarmSide.Story.Runtime
             StoryLog.Info($"[Story]   anim {tag}");
             if (RouteLegacyPoseTag(tag)) return;   // B2: anim sit / lie / stand = pose (backward compatible)
             if (linePlayer != null) linePlayer.onAction.Invoke(tag);
-            TryPlayAnimation(tag);
+            if (!TryPlayAnimation(tag) && string.Equals(tag, "waveleft", StringComparison.OrdinalIgnoreCase))
+                TryPlayAnimation("nod");   // S5: no WaveLeft state yet (Add Poses To Locomotion Animator) = a nod if there is one, and the line's smile
         }
 
         // ------------------------------------------------------------------ activity / follow
@@ -574,6 +598,8 @@ namespace FarmSide.Story.Runtime
             {
                 EnsureOnstage("follow on");   // P1-b
                 // Hand the body over: clear what the story owns, then let the behaviour take it.
+                CancelSeatWalk();   // N2
+                if (pose != NpcPose.Stand && !poseChanging) SetPose(NpcPose.Stand, null);
                 goal = GoalKind.None;
                 status = MoveStatus.Idle;
                 motor.Stop();
@@ -628,7 +654,10 @@ namespace FarmSide.Story.Runtime
         /// Teleport to (the nearest NavMesh point to) position and face yawDegrees. Stops the current movement.
         /// Used by loading a save and by "appear behind player".
         /// </summary>
-        public bool WarpTo(Vector3 position, float yawDegrees)
+        public bool WarpTo(Vector3 position, float yawDegrees) => WarpTo(position, yawDegrees, WarpContext.Pending);
+
+        /// <summary>N1: same, with the reason NpcTeleport checks against the whitelist.</summary>
+        public bool WarpTo(Vector3 position, float yawDegrees, WarpReason reason)
         {
             if (motor == null || motor.Agent == null) return false;
             ForceStand();   // B2: a teleport ends any pose at once
@@ -640,8 +669,7 @@ namespace FarmSide.Story.Runtime
             StopMoving();
             // NPCMotor places itself on the NavMesh once it is ready (it samples around transform.position), so moving the
             // transform is enough before that; afterwards the agent is warped too.
-            if (motor.Agent.isActiveAndEnabled && motor.Agent.isOnNavMesh) motor.Agent.Warp(hit.position);
-            transform.SetPositionAndRotation(hit.position, Quaternion.Euler(0f, yawDegrees, 0f));
+            NpcTeleport.Warp(transform, motor.Agent.isOnNavMesh ? motor.Agent : null, hit.position, Quaternion.Euler(0f, yawDegrees, 0f), reason);
             return true;
         }
 
@@ -658,7 +686,7 @@ namespace FarmSide.Story.Runtime
             Vector3 feet = PlayerFeet();
             Vector3 spot = feet + back * Mathf.Max(0.3f, distance);
             float yaw = Quaternion.LookRotation(feet - spot, Vector3.up).eulerAngles.y;
-            if (!WarpTo(spot, yaw)) return false;
+            if (!WarpTo(spot, yaw, WarpReason.AppearBehind)) return false;
 
             ReleaseFollow("appear");
             if (motor != null) motor.SetFaceTarget(playerHead);
@@ -741,14 +769,17 @@ namespace FarmSide.Story.Runtime
             return true;
         }
 
-        public bool WarpToPoint(string pointId, bool facePlayer)
+        public bool WarpToPoint(string pointId, bool facePlayer) => WarpToPoint(pointId, facePlayer, WarpContext.Pending);
+
+        /// <summary>N1: same, with the reason NpcTeleport checks against the whitelist (the story steps pass it via WarpContext).</summary>
+        public bool WarpToPoint(string pointId, bool facePlayer, WarpReason reason)
         {
             if (!NPCPoint.All.TryGetValue(pointId ?? "", out var point) || point == null)
             {
                 Debug.LogWarning($"[Story] {name}: NPCPoint '{pointId}' not found, warp skipped.", this);
                 return false;
             }
-            if (!WarpTo(point.transform.position, point.transform.eulerAngles.y)) return false;
+            if (!WarpTo(point.transform.position, point.transform.eulerAngles.y, reason)) return false;
             ReleaseFollow("warp");
             if (facePlayer) Face("player");
             else Face("none");   // the point's forward is already applied; do not keep turning toward an old target
@@ -881,6 +912,60 @@ namespace FarmSide.Story.Runtime
         void RefreshLabel()
         {
             if (activityLabel != null && labelText != null && activityLabel.Visible) activityLabel.SetText(LabelWithHumming());
+        }
+
+        /// <summary>
+        /// V0.2 B06: cut straight into a base-layer state (no Any State trigger, so no Idle / Walk Stop in between).
+        /// The state's trigger is reset so it cannot fire again later. False when the controller has no such state.
+        /// </summary>
+        public bool CrossFadeState(string state, float seconds)
+        {
+            if (string.IsNullOrEmpty(state) || motor == null) return false;
+            var anim = motor.animator;
+            if (anim == null || anim.runtimeAnimatorController == null || !anim.isActiveAndEnabled) return false;
+            int full = Animator.StringToHash(anim.GetLayerName(0) + "." + state);
+            if (!anim.HasState(0, full)) return false;
+            foreach (var p in anim.parameters)
+                if (p.type == AnimatorControllerParameterType.Trigger && string.Equals(p.name, state, StringComparison.OrdinalIgnoreCase))
+                    anim.ResetTrigger(p.nameHash);
+            anim.CrossFadeInFixedTime(full, Mathf.Max(0f, seconds), 0);
+            return true;
+        }
+
+        /// <summary>V0.2 B04: the base layer is in (or blending into) this state.</summary>
+        public bool InAnimState(string state)
+        {
+            var anim = motor != null ? motor.animator : null;
+            if (anim == null || anim.runtimeAnimatorController == null || !anim.isActiveAndEnabled) return false;
+            int full = Animator.StringToHash(anim.GetLayerName(0) + "." + state);
+            if (anim.GetCurrentAnimatorStateInfo(0).fullPathHash == full) return true;
+            return anim.IsInTransition(0) && anim.GetNextAnimatorStateInfo(0).fullPathHash == full;
+        }
+
+        /// <summary>
+        /// V0.2 B04: end the held-out arm (ReachOut, holds its last frame) or a drink: back to Idle now, pending triggers
+        /// dropped. Nothing happens in any other state (walking ends ReachOut by itself through IsMoving).
+        /// </summary>
+        public void EndHoldOut()
+        {
+            var anim = motor != null ? motor.animator : null;
+            if (anim == null || anim.runtimeAnimatorController == null || !anim.isActiveAndEnabled) return;
+            foreach (var p in anim.parameters)
+                if (p.type == AnimatorControllerParameterType.Trigger && (p.name == "ReachOut" || p.name == "Drink")) anim.ResetTrigger(p.nameHash);
+            if (InAnimState("ReachOut") || InAnimState("Drinking")) CrossFadeState("Idle", 0.3f);
+        }
+
+        /// <summary>
+        /// Session E: back to Idle from any performance state (Cry, ReachOut, Drinking, Stab ...): every pending trigger is
+        /// dropped first so none of them fires later. False when the controller has no Idle state.
+        /// </summary>
+        public bool ReturnToIdle(float seconds)
+        {
+            var anim = motor != null ? motor.animator : null;
+            if (anim == null || anim.runtimeAnimatorController == null || !anim.isActiveAndEnabled) return false;
+            foreach (var p in anim.parameters)
+                if (p.type == AnimatorControllerParameterType.Trigger) anim.ResetTrigger(p.nameHash);
+            return CrossFadeState("Idle", seconds);
         }
 
         /// <summary>

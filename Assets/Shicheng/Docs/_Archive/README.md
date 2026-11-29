@@ -15,3 +15,16 @@
 | [TODO_Shicheng_2026-11-21.md](TODO_Shicheng_2026-11-21.md) | 旧版待办（S1 / R2 勾选细目），已过期；保留以便查细目 | [../TODO_Shicheng.md](../TODO_Shicheng.md)（2026-11-22 重写） |
 
 注：`_Archive` 里原文的相对链接只修到能打开；`Progress/D3-00.md`、`Progress_R2P1.md` 本就不存在，已改为纯文字。
+
+## Handoff_R1/（2026-11-24 归档）
+
+| 文件 | 归档原因 | 取代它的现行文档 |
+|---|---|---|
+| [Handoff_R1/Handoff_Yunfan.md](Handoff_R1/Handoff_Yunfan.md)、[Handoff_R1/Handoff_Zijian.md](Handoff_R1/Handoff_Zijian.md) | R1 对接清单，队友已完成（含 Zijian §J 木头 / 石头细节，R2 引用此处） | [../Handoff/Handoff_Yunfan.md](../Handoff/Handoff_Yunfan.md)、[../Handoff/Handoff_Zijian.md](../Handoff/Handoff_Zijian.md)（R2） |
+| [Handoff_R1/Return_Yunfan.md](Handoff_R1/Return_Yunfan.md)、[Handoff_R1/Return_Zijian.md](Handoff_R1/Return_Zijian.md) | 队友 R1 回传（真实信号、场景路径、NavMesh、日更新） | 同上；信号登记见 `Story/Core/TeammateSignals.cs`、[../SignalCatalog.md](../SignalCatalog.md) |
+
+## Handoff_R2/（2026-11-25 归档）
+
+| 文件 | 归档原因 | 取代它的现行文档 |
+|---|---|---|
+| [Handoff_R2/Handoff_Yunfan.md](Handoff_R2/Handoff_Yunfan.md) | Yunfan R2 对接清单，她已回传并经 Shicheng 反馈完毕（回传见 [../Handoff/Return_R2_Yunfan.md](../Handoff/Return_R2_Yunfan.md)） | [../Handoff/Handoff_Yunfan.md](../Handoff/Handoff_Yunfan.md)（R3 草稿，待扩充） |

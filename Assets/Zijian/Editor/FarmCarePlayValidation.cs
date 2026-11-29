@@ -369,6 +369,8 @@ public static class FarmCarePlayValidation
             Physics.simulationMode = SimulationMode.Script;
             hand = new GameObject("Farm validation ray").AddComponent<XRRayInteractor>();
             var farm = UnityEngine.Object.FindAnyObjectByType<FarmCare>();
+            var received = new System.Collections.Generic.List<string>();
+            GameEvents.OnEvent += received.Add;
             CheckShelfTargets(farm);
             VerifyExpandedPen(farm);
             VerifyAnimalMotion(farm);
@@ -623,13 +625,18 @@ public static class FarmCarePlayValidation
             ExpectRoof(3);
             ExpectMastery(3);
             Require(farm.Wood == 17 && farm.Stone == 12 && carried.gameObject.activeSelf, "Three repairs use earned materials");
+            Require(received.Count(e => e == "collected:wood") == 20 &&
+                received.Count(e => e == "mined:stone") == 15, "One story event per collected resource");
             Plant(beds[4], "Tomato Seed Packet");
             var tomatoLeaf = beds[4].GetComponentsInChildren<Transform>().First(t => t.name == "Leaf");
             var tomatoUpright = tomatoLeaf.localRotation;
             farm.NextDay();
-            var returned = logs.Single(l => l.gameObject.activeSelf);
+            var regrown = logs.Where(l => l.gameObject.activeSelf).ToArray();
+            Require(regrown.Length == 5, "Five logs available after depletion");
+            Require(rocks.All(r => r.GetComponentInChildren<XRSimpleInteractable>()), "Depleted outcrops return at dawn");
+            var returned = regrown[0];
             var returnedPosition = returned.transform.position;
-            Require(initial.All(p => Vector3.Distance(p, returnedPosition) > 3), "One log regrows in a new spot at dawn");
+            Require(regrown.Count(l => Vector3.Distance(l.transform.position, returnedPosition) < 3) == 1, "Regrown timber has separate positions");
             SelectObject(returned);
             Require(farm.Wood == 18, "Regrown log can be collected");
             Require(Quaternion.Angle(tomatoLeaf.localRotation, tomatoUpright) > 30f, "A dry tomato wilts");

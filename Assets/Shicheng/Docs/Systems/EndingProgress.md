@@ -17,7 +17,7 @@
 
 ## 何时记录
 
-`MenuSceneFlow.CompleteEnding` 在结局 Credits 自然结束或被允许 Skip 后调用，只有**正式穿门**（`EndingEntry.Door`）才写入永久进度并发出信号：
+`MenuSceneFlow.CompleteEnding` 调用时机：Ending A 在 Credits 自然结束或被允许 Skip 后；**Ending B（会话 E 起）在 Credits 与地窖一幕之后、黑场里回家（传送到 `WakeSpawn`、时钟 08:30）时才调用**，所以 `story:ending_b_complete` 在那一刻发出，不是 Credits 结束时。只有**正式穿门**（`EndingEntry.Door`）才写入永久进度并发出信号：
 
 | 结局 | 写入 | 信号 |
 | --- | --- | --- |
@@ -54,8 +54,8 @@
 
 | 模式 | 来源 | 说明 |
 | --- | --- | --- |
-| `PostEndingFreeRoam` | Ending A | 菜单页面隐藏（`HideEndingPages`），释放菜单天空并交还 Main 的 SkyController，GameClock 自由推进。玩家在 Courtyard 5×5 内活动，边界为隐形墙；M7 起摊台碰撞体同时启用。栗子仍是菜单里的同一个实例。`ReturnToMenu` 可从这里回到菜单 Home。 |
-| `EndingBFreeRoam` | Ending B | 栗子交还导演，从当前站位恢复 Reaction 与日常。D3-07/13 须验证即使收到旧警报或 Control 触顶，也不会重新触发危险茶或逃亡剧情。 |
+| `PostEndingFreeRoam`（V0.2 B03 起 Ending A 不再进入此模式） | 旧：Ending A | 旧行为：菜单页面隐藏（`HideEndingPages`，已删除），释放菜单天空，GameClock 自由推进，Courtyard 5×5 隐形墙。**现在 Ending A 的 Credits 结束后直接是 `Menu` 模式 + 完整 Revealed Home**（`MenuController.RestoreHomeAfterEnding`），走动由 `MenuMoveBounds` 负责（Ending A 半径），Restart / Farm Life 走普通 `FarmEntryBlocker` 通道。栗子仍是菜单里的同一个实例。`ReturnToMenu` 的庭院分支仍保留（枚举值与分支未删）。 |
+| `EndingBFreeRoam` | Ending B | 会话 E 流程：封门 → 全屏 Credits（`EndingBCreditsRig`）→ 地窖一幕（`CellarB`）→ 黑场回家（`PostCreditsHandoff`：玩家到 `WakeSpawn`，栗子到 `bed_side`，day + 1，发 `day_tick`）→ 晨起两句 `ending_b_house`（`EpilogueB`，说完发 `story:farm_life_begin`；移动从睁眼起就放开）→ Farm Life（栗子交还导演，恢复 Reaction 与日常）。D3-07/13 须验证即使收到旧警报或 Control 触顶，也不会重新触发危险茶或逃亡剧情（`MainLineLogic.Blocked`）。S2 / P1：《夢灯籠》从传送回去的那一刻起整曲跨封门 / Credits 至 Farm Life 不切歌（代码已改、未实机）。 |
 
 ## 编辑器工具
 

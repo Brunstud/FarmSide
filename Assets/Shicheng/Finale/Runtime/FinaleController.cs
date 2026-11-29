@@ -31,6 +31,8 @@ namespace FarmSide.Finale
         public const string SignalLiquidationDone = "finale:liquidation_done";
         public event System.Action CaughtStarted;
         public event System.Action WokeAfterDeath;
+        /// <summary>V1.0 (music): the entrance has closed behind the player (return door lit), the underground escape begins; raised again after every restart.</summary>
+        public const string SignalDeep = "finale:deep";
         public const string SignalEscaped = "story:finale_escaped";
         public const string SignalReturned = "story:finale_returned";
 
@@ -99,12 +101,13 @@ namespace FarmSide.Finale
             restartKeyboard?.Dispose();
         }
 
-        FarmSide.Menu.CreditsPlayer endingCredits;
-        internal void SetEndingCredits(FarmSide.Menu.CreditsPlayer credits) => endingCredits = credits;
+        // Session E: the board player (Ending A) or the full-screen Ending B rig; the menu button skips either.
+        FarmSide.Menu.ISkippableCredits endingCredits;
+        internal void SetEndingCredits(FarmSide.Menu.ISkippableCredits credits) => endingCredits = credits;
 
         void Update()
         {
-            if (State == FinaleState.Returned && endingCredits != null && endingCredits.IsPlaying &&
+            if (State == FinaleState.Returned && endingCredits is Object alive && alive != null && endingCredits.IsPlaying &&
                 (restartMenu.WasPressedThisFrame() || restartKeyboard?.WasPressedThisFrame() == true))
                 endingCredits.TrySkip();
             var cam = FinalePlayer.Camera;
@@ -120,7 +123,10 @@ namespace FarmSide.Finale
 
                 case FinaleState.Running:
                     if (returnDoor != null && !ReturnDoorLit && LocalZ(head) > config.returnDoorLightZ)
+                    {
                         returnDoor.LightUp(config.returnDoorLightSeconds);
+                        GameEvents.Raise(SignalDeep);
+                    }
                     if (Inside(exitTrigger, head)) ChooseDoor(false);
                     else if (ReturnDoorLit && Inside(returnTrigger, head)) ChooseDoor(true);
                     else lastDoorIssue = null;
@@ -186,6 +192,7 @@ namespace FarmSide.Finale
             if (returnDoor == null || ReturnDoorLit) return;
             debugReturnLight = true;
             returnDoor.LightUp(config.returnDoorLightSeconds);
+            GameEvents.Raise(SignalDeep);
         }
 
         // ------------------------------------------------------------------ caught
@@ -234,6 +241,7 @@ namespace FarmSide.Finale
             yield return null;   // let the rig settle before spawning around it
 
             director.SpawnRound(death.DeathNumber);
+            GameEvents.Raise(SignalDeep);   // V1.0: the door is lit from the start now: the escape music goes on (or returns after a give-up)
             if (wristTag != null) wristTag.SetName(registry.CurrentName, true);
             WokeAfterDeath?.Invoke();
             if (fader != null) yield return fader.FadeIn(config.fadeFromBlackSeconds);

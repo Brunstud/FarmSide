@@ -172,12 +172,11 @@ namespace FarmSide.Story.Tests
             string fixtures = Path.Combine(Application.dataPath, "Shicheng/Story/Tests/EditMode/Fixtures");
             var lib = new StoryLibrary();
             lib.LoadLines(File.ReadAllText(Path.Combine(fixtures, "test_lines.csv")), "test_lines.csv");
-            string fixture = Path.Combine(fixtures, "test_p1.story");
-            lib.AddScript("test_p1.story", File.ReadAllText(fixture));
+            lib.AddScript("csv_reference.story", "task csv_reference\n  say L_csv_demo\nend\n");
 
             var issues = StoryValidator.Validate(lib);
             Assert.IsEmpty(issues, string.Join("\n", issues));
-            Assert.IsNotNull(lib.Find("test_p1"));
+            Assert.IsNotNull(lib.Find("csv_reference"));
             Assert.IsTrue(lib.Lines.TryGet("L_csv_demo", out var demo));
             StringAssert.Contains("\"引号\"", demo.Text);
             StringAssert.Contains("\n", demo.Text);

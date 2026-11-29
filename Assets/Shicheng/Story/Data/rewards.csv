@@ -7,3 +7,4 @@ gift:carrot,4,0,0,false,她喜欢的东西（3.3：+3 到 +6）
 gift:tomato,4,0,0,false,她喜欢的东西
 gift:honey,5,0,0,false,她喜欢的东西
 gift:sweets,5,0,0,false,她喜欢的东西
+board_done:*,2,0,0,false,I-C：Day 1-2 任务板固定清单每完成一条 affection +2（SocialCoordinator 直接喂奖励表；Story 阶段信号奖励本来不生效，Control 不变）

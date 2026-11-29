@@ -9,7 +9,7 @@ namespace FarmSide.Story.Tests
     /// D3-D (pure logic): the find / check interval formulas and their end points, timers that stand still while paused, the task
     /// board (only signals after the posting, no repeated kind, at most 3 open, 08:00 clears only the done lines), the rewards
     /// (Control untouched by default, D-19), the stalk chances and the "seen for 1 s in a row" watch with its reset, the
-    /// no-repeat line pick, and the shipped d3_social.story (parses, validates, English lines with tones, the 3 + 1 tasks).
+    /// no-repeat line pick, and the shipped kuri_social.story (parses, validates, English lines with tones, the 3 + 1 tasks).
     /// </summary>
     public class D3DSocialTests : StoryTestBase
     {
@@ -121,7 +121,9 @@ namespace FarmSide.Story.Tests
             board.OnSignal("task_done:sweep_dust", 4);   // one done: two open
             Assert.IsTrue(board.CanPost(CommissionKind.Dish), "room for one more open");
             Assert.IsFalse(board.CanPost(CommissionKind.Sweep), "a done line still counts as on the board: no repeat before 08:00");
-            CollectionAssert.AreEquivalent(new[] { CommissionKind.Dish, CommissionKind.Harvest, CommissionKind.FeedSheep }, board.Postable());
+            // G: the pool grew (milk / till / shear / house plant, all real teammate signals)
+            CollectionAssert.AreEquivalent(new[] { CommissionKind.Dish, CommissionKind.Harvest, CommissionKind.FeedSheep,
+                CommissionKind.MilkCow, CommissionKind.Till, CommissionKind.ShearSheep, CommissionKind.Houseplant }, board.Postable());
         }
 
         [Test]
@@ -282,7 +284,7 @@ namespace FarmSide.Story.Tests
         static readonly string[] Points =
         {
             "bedroom_door", "bed_side", "living_room", "fireplace", "farmhouse_door", "sheep_pen", "sheep_fence", "farm_junction", "farm_field", "stargaze_return",
-            "kitchen_stove", "kitchen_counter", "dining_table", "house_back", "stargazing_kuri", "cemetery", "study_room",
+            "kitchen_stove", "kitchen_counter", "dining_table", "stargazing_kuri", "cemetery", "study_room",
             "knife_rack", "task_board_kuri", "basement_entrance", "maze_entrance", "maze_return_gate", "Chase1_Checkpoint", "ending_b_kuri_wait",
         };
 
@@ -291,12 +293,12 @@ namespace FarmSide.Story.Tests
         static StoryLibrary LoadShipped()
         {
             var lib = new StoryLibrary();
-            lib.AddScript("reactions.story", Read("reactions.story"));
+            lib.AddScript("reactions.story", Read("Scripts/reactions.story"));
             lib.AddScript("day1.story", Read("Scripts/day1.story"));
             lib.AddScript("day2.story", Read("Scripts/day2.story"));
             lib.AddScript("d3_main.story", Read("Scripts/d3_main.story"));
             lib.AddScript("d3_tea.story", Read("Scripts/d3_tea.story"));
-            lib.AddScript("d3_social.story", Read("Scripts/d3_social.story"));
+            lib.AddScript("kuri_social.story", Read("Scripts/kuri_social.story"));
             lib.LoadLines(Read("lines.csv"), "lines.csv");
             return lib;
         }
@@ -307,7 +309,7 @@ namespace FarmSide.Story.Tests
             var lib = LoadShipped();
             Assert.IsEmpty(lib.Issues.Where(i => i.IsError).Select(i => i.ToString()).ToList());
             var issues = StoryValidator.Validate(lib, Points)
-                .Where(i => (i.File ?? "").StartsWith("d3_social", System.StringComparison.Ordinal)).ToList();
+                .Where(i => (i.File ?? "").StartsWith("kuri_social", System.StringComparison.Ordinal)).ToList();
             Assert.IsEmpty(issues.Select(i => i.ToString()).ToList(), string.Join("\n", issues));
             foreach (var id in new[] { "d3_social_find", "d3_social_check", "d3_social_hold" })
                 Assert.AreEqual(TaskPriority.Story, lib.Find(id).Priority, id);
@@ -321,7 +323,7 @@ namespace FarmSide.Story.Tests
         public void TheSocialLinesAreEnglishWithATone()
         {
             var lib = LoadShipped();
-            var voiced = lib.InlineLines.Where(l => (l.File ?? "").StartsWith("d3_social", System.StringComparison.Ordinal) && LineTable.IsVoiced(l)).ToList();
+            var voiced = lib.InlineLines.Where(l => (l.File ?? "").StartsWith("kuri_social", System.StringComparison.Ordinal) && LineTable.IsVoiced(l)).ToList();
             Assert.GreaterOrEqual(voiced.Count, 40);
             foreach (var line in voiced)
             {

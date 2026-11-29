@@ -19,6 +19,8 @@ MonoBehaviour:
   - {fileID: 2811297602134710623, guid: 823a5046d582aa34e9fe8f4b4e4d62db, type: 3}
   - {fileID: 2811297602134710623, guid: 546da56f740fc044a8fe301e32a3bda0, type: 3}
   - {fileID: 2811297602134710623, guid: 11df169d4cd4318499e8493cbb36c439, type: 3}
+  - {fileID: 2811297602134710623, guid: 0c04db49c37bad9488ff884386ca7abd, type: 3}
+  - {fileID: 2811297602134710623, guid: 0fa5b91b16b943b7aa54415dc028acaa, type: 3}
   lines: {fileID: 4900000, guid: 000afe45fbebf6646b08f2af8db204c7, type: 3}
   rewards: {fileID: 4900000, guid: d0ed003d67aca2843b38aaa258b46b83, type: 3}
   schedule: {fileID: 4900000, guid: f696c4bb17348a941b1186449edafd4e, type: 3}

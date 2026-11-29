@@ -187,7 +187,14 @@ namespace FarmSide.Story.Steps
             bool wasOff = Stage.IsOffstage(c.Actor);
             if (c.Actor is IStageActor stage) stage.ComeOnstage();
             Stage.Mirror(c.Board, c.Actor);
-            if (warp == null || !warp.WarpToPoint(PointId, FacePlayer))
+            bool placed = false;
+            if (warp != null)
+            {
+                WarpContext.Begin(WarpReason.Onstage);
+                try { placed = warp.WarpToPoint(PointId, FacePlayer); }
+                finally { WarpContext.End(); }
+            }
+            if (!placed)
             {
                 StoryLog.Warn($"[Story] {Location} onstage: could not warp to '{PointId}'; walking there.");
                 return Walk(c);

@@ -43,7 +43,8 @@ namespace FarmSide.Menu
         }
 
         // Doodle atlas: 4 x 2 cells.
-        public enum Doodle { Rabbit, Deer, Fox, Cat, Sheep, Flower, Circle, Smudge }
+        // V0.2: the story's host is the deer, friend #2 is the hedgehog (three study books, KuriCharacterBible 32).
+        public enum Doodle { Rabbit, Hedgehog, Fox, Cat, Sheep, Flower, Circle, Smudge }
 
         public static Rect DoodleRect(Doodle doodle)
         {
@@ -52,8 +53,8 @@ namespace FarmSide.Menu
         }
 
         readonly MenuConfig config;
-        public Texture2D Wood, Slate, Chalk, Stripes, Palette, Doodles;
-        public Material StandWood, SignRest, SignHover, SignPressed, SignHighlight, SlateMat, Awning, Props, DoodleMat;
+        public Texture2D Wood, Slate, Chalk, Stripes, Palette, Doodles, Strike, TitleStar;
+        public Material StandWood, SignRest, SignHover, SignPressed, SignHighlight, SlateMat, Awning, Props, DoodleMat, StrikeMat, StarMat;
         public TMP_FontAsset ChalkFont;
         public Material ChalkText, InkText;
         public AudioClip WoodKnock;
@@ -111,6 +112,11 @@ namespace FarmSide.Menu
             Awning = MaterialAsset("M7_AwningCloth", simpleLit, Stripes, Color.white);
             Props = MaterialAsset("M7_Props", simpleLit, Palette, Color.white);
             DoodleMat = MaterialAsset("M7_ChalkDoodles", unlit, Doodles, config.chalk, transparent: true);
+            // Revealed title dressing: a chalk slash through the old title and the twinkling stars around FarmSide.
+            Strike = StrikeAtlas();
+            StrikeMat = MaterialAsset("M7_ChalkStrike", unlit, Strike, config.chalk, transparent: true);
+            TitleStar = TextureAsset("M7_TitleStar", 64, 64, StarPixel, TextureWrapMode.Clamp, false, true);
+            StarMat = MaterialAsset("M7_TitleStar", unlit, TitleStar, new Color(1f, 0.90f, 0.96f), transparent: true);
 
             ChalkFont = config.chalkFont != null ? config.chalkFont : CreateChalkFont();
             ChalkText = TextMaterial("M7_ChalkText", Chalk);
@@ -413,20 +419,59 @@ namespace FarmSide.Menu
         Texture2D DoodleAtlas()
         {
             string path = $"{Root}/Textures/M7_ChalkDoodles.png";
+            if (!File.Exists(path)) PaintDoodles(path);
+            return ImportTexture(path, TextureWrapMode.Clamp, true, true, FilterMode.Bilinear);
+        }
+
+        /// <summary>Repaint the doodle atlas in place (the scene keeps its meshes and material; nothing to rebuild).</summary>
+        [MenuItem("FarmSide/Tools/Build/Menu/Redraw Chalk Doodles", false, 1041)]
+        static void RedrawDoodles()
+        {
+            string path = $"{Root}/Textures/M7_ChalkDoodles.png";
+            PaintDoodles(path);
+            AssetDatabase.ImportAsset(path);
+            Debug.Log($"[Menu M7] Doodles redrawn: {path} (rabbit, hedgehog, fox, cat, sheep).");
+        }
+
+        static void PaintDoodles(string path)
+        {
+            var canvas = new ChalkCanvas(1024, 512);
+            DrawRabbit(canvas.Cell(0, 0));
+            DrawHedgehog(canvas.Cell(1, 0));
+            DrawFox(canvas.Cell(2, 0));
+            DrawCat(canvas.Cell(3, 0));
+            DrawSheep(canvas.Cell(0, 1));
+            DrawFlower(canvas.Cell(1, 1));
+            DrawCircle(canvas.Cell(2, 1));
+            DrawSmudge(canvas.Cell(3, 1));
+            WritePng(canvas.ToTexture(), path);
+        }
+
+        // One bold chalk slash (plus a short second pass) across a 4:1 strip: the wiped-out title is crossed out.
+        Texture2D StrikeAtlas()
+        {
+            string path = $"{Root}/Textures/M7_ChalkStrike.png";
             if (!File.Exists(path))
             {
-                var canvas = new ChalkCanvas(1024, 512);
-                DrawRabbit(canvas.Cell(0, 0));
-                DrawDeer(canvas.Cell(1, 0));
-                DrawFox(canvas.Cell(2, 0));
-                DrawCat(canvas.Cell(3, 0));
-                DrawSheep(canvas.Cell(0, 1));
-                DrawFlower(canvas.Cell(1, 1));
-                DrawCircle(canvas.Cell(2, 1));
-                DrawSmudge(canvas.Cell(3, 1));
+                // The pen's cell is 128 px square, so the 512 x 128 strip spans x 0..4, y 0..1.
+                var canvas = new ChalkCanvas(512, 128);
+                var pen = new Pen(canvas, 0f, 0f, 128f) { Width = 0.085f };
+                pen.Line(V(0.12f, 0.27f), V(1.3f, 0.40f), V(2.5f, 0.57f), V(3.88f, 0.74f));
+                pen.Width = 0.06f;
+                pen.Strength = 0.8f;
+                pen.Line(V(0.55f, 0.20f), V(1.9f, 0.37f), V(3.4f, 0.60f));
                 WritePng(canvas.ToTexture(), path);
             }
             return ImportTexture(path, TextureWrapMode.Clamp, true, true, FilterMode.Bilinear);
+        }
+
+        // Four-point sparkle with a soft core.
+        static Color StarPixel(float u, float v)
+        {
+            float x = Mathf.Abs(u - 0.5f) * 2f, y = Mathf.Abs(v - 0.5f) * 2f;
+            float arms = Mathf.Clamp01((1f - (Mathf.Pow(x, 0.55f) + Mathf.Pow(y, 0.55f))) * 3f);
+            float core = Mathf.Exp(-(x * x + y * y) * 22f);
+            return new Color(1f, 1f, 1f, Mathf.Clamp01(Mathf.Max(arms, core)));
         }
 
         sealed class ChalkCanvas
@@ -554,24 +599,27 @@ namespace FarmSide.Menu
             p.Ellipse(V(0.60f, 0.18f), V(0.06f, 0.028f));
         }
 
-        static void DrawDeer(Pen p)
+        static void DrawHedgehog(Pen p)
         {
-            p.Ellipse(V(0.46f, 0.42f), V(0.21f, 0.10f));
-            p.Line(V(0.62f, 0.48f), V(0.69f, 0.63f));
-            p.Line(V(0.58f, 0.50f), V(0.64f, 0.63f));
-            p.Ellipse(V(0.71f, 0.69f), V(0.08f, 0.06f), rotation: -15f);
-            p.Ellipse(V(0.63f, 0.76f), V(0.035f, 0.018f), rotation: 25f);
-            p.Line(V(0.70f, 0.75f), V(0.66f, 0.90f));
-            p.Line(V(0.675f, 0.84f), V(0.61f, 0.88f));
-            p.Line(V(0.75f, 0.75f), V(0.79f, 0.90f));
-            p.Line(V(0.775f, 0.84f), V(0.84f, 0.88f));
-            p.Dot(V(0.73f, 0.70f), 0.011f);
-            foreach (float x in new[] { 0.32f, 0.39f, 0.53f, 0.60f })
-                p.Line(V(x, 0.34f), V(x + (x < 0.45f ? -0.01f : 0.01f), 0.13f));
-            p.Dot(V(0.40f, 0.44f), 0.012f);
-            p.Dot(V(0.48f, 0.47f), 0.010f);
-            p.Dot(V(0.53f, 0.42f), 0.011f);
-            p.Line(V(0.26f, 0.45f), V(0.22f, 0.50f));
+            var c = V(0.42f, 0.38f);
+            Vector2 Around(float a, float r) => c + V(Mathf.Cos(a) * 0.25f * r, Mathf.Sin(a) * 0.23f * r);
+            p.Ellipse(c, V(0.25f, 0.23f), 25f, 180f);
+            for (int i = 0; i < 11; i++)
+            {
+                float a = (28f + i * 14.8f) * Mathf.Deg2Rad;
+                p.Line(Around(a, 1f), Around(a + 0.12f, 1.28f));
+            }
+            for (int i = 0; i < 6; i++)
+            {
+                float a = (45f + i * 24f) * Mathf.Deg2Rad;
+                p.Line(Around(a, 0.5f), Around(a + 0.12f, 0.74f));
+            }
+            p.Line(V(0.17f, 0.38f), V(0.20f, 0.30f), V(0.64f, 0.28f), V(0.74f, 0.31f), V(0.86f, 0.38f), V(0.72f, 0.45f), V(0.647f, 0.477f));
+            p.Dot(V(0.86f, 0.385f), 0.018f);
+            p.Dot(V(0.72f, 0.395f), 0.012f);
+            p.Ellipse(V(0.645f, 0.44f), V(0.03f, 0.035f));
+            p.Ellipse(V(0.32f, 0.26f), V(0.05f, 0.025f));
+            p.Ellipse(V(0.56f, 0.25f), V(0.05f, 0.025f));
         }
 
         static void DrawFox(Pen p)

@@ -2,6 +2,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.XR.Interaction.Toolkit;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
+using UnityEngine.XR.Interaction.Toolkit.Interactors;
 using Yunfan;
 
 public sealed class FarmHarvestBag : XRGrabInteractable
@@ -90,12 +91,42 @@ public sealed class FarmHarvestBag : XRGrabInteractable
     protected override void OnActivated(ActivateEventArgs args)
     {
         base.OnActivated(args);
-        if (!shelf || !isSelected) return;
-        var space = selected;
+        if (isSelected) Unpack(selected);
+    }
+
+    public override void ProcessInteractable(XRInteractionUpdateOrder.UpdatePhase phase)
+    {
+        base.ProcessInteractable(phase);
+        if (phase != XRInteractionUpdateOrder.UpdatePhase.Dynamic || !shelf) return;
+
+        // The stock rig sends Activate to held objects only. Read the pointing
+        // hand's trigger over this bag without changing other interactables.
+        foreach (var pocket in spaces)
+            if (TryPointedTrigger(pocket, pocket)) return;
+        TryPointedTrigger(this, selected);
+    }
+
+    bool TryPointedTrigger(XRBaseInteractable target, FarmBagSlot pocket)
+    {
+        foreach (var hover in target.interactorsHovering)
+        {
+            if (hover is XRBaseInputInteractor hand && !hand.hasSelection && hand.allowActivate &&
+                hand.activateInput.ReadWasPerformedThisFrame())
+            {
+                Unpack(pocket);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    internal void Unpack(FarmBagSlot space)
+    {
+        if (!shelf) return;
         if (!space)
             foreach (var candidate in spaces)
                 if (candidate.Contents.HasValue) { space = candidate; break; }
-        if (!space) return;
+        if (!space || !space.Contents.HasValue) return;
 
         var crop = space.Contents.Value;
         var position = transform.TransformPoint(new Vector3(0, .22f, .36f));
@@ -106,7 +137,7 @@ public sealed class FarmHarvestBag : XRGrabInteractable
         }
         else shelf.UnpackVegetable(crop.tomato, position, transform.rotation);
         space.Contents = null;
-        space.Highlight(false);
+        if (selected) selected.Highlight(false);
         selected = null;
         UpdateLabel();
     }
@@ -117,7 +148,7 @@ public sealed class FarmHarvestBag : XRGrabInteractable
         foreach (var space in spaces)
             if (space.Contents.HasValue) count++;
         string status = count == spaces.Length ? "FULL" : "HARVEST BAG";
-        string hint = selected ? "Select destination" : "Trigger to unpack";
+        string hint = selected ? "Grip to swap / Trigger to unpack" : "Point + trigger to unpack";
         label.text = $"{status}   {count}/{spaces.Length}\n{hint}";
     }
 }

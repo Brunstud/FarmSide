@@ -242,7 +242,7 @@ namespace FarmSide.Story.Tests
             var r = StartTask(lib, "t", a, board);
             TickAt(r, a, 0);
             CollectionAssert.Contains(a.Log, "approach player 2.5");
-            Assert.AreEqual(NpcGait.Walk, a.Gait, "walks (no run; jog later)");
+            Assert.AreEqual(NpcGait.Jog, a.Gait, "jogs while seeking (P1-05)");
             TickAt(r, a, 3);
             Assert.IsFalse(board.GetBool("done"));
             a.PlayerDistance = 2.7f;
@@ -364,7 +364,7 @@ namespace FarmSide.Story.Tests
         static StoryLibrary LoadShipped()
         {
             var lib = new StoryLibrary();
-            lib.AddScript("reactions.story", Read("reactions.story"));
+            lib.AddScript("reactions.story", Read("Scripts/reactions.story"));
             lib.AddScript("day1.story", Read("Scripts/day1.story"));
             lib.AddScript("day2.story", Read("Scripts/day2.story"));
             lib.LoadLines(Read("lines.csv"), "lines.csv");
@@ -480,7 +480,7 @@ namespace FarmSide.Story.Tests
         static StoryLibrary LoadShipped()
         {
             var lib = new StoryLibrary();
-            lib.AddScript("reactions.story", Read("reactions.story"));
+            lib.AddScript("reactions.story", Read("Scripts/reactions.story"));
             lib.AddScript("day1.story", Read("Scripts/day1.story"));
             lib.AddScript("day2.story", Read("Scripts/day2.story"));
             lib.LoadLines(Read("lines.csv"), "lines.csv");
@@ -494,7 +494,7 @@ namespace FarmSide.Story.Tests
         {
             var lib = LoadShipped();
             var d1 = Single<FreeTimeStep>(lib, "d1_afternoon");
-            Assert.AreEqual((14.5f, 17.5f, "sheep_fence", "tend_sheep"), (d1.From, d1.To, d1.At, d1.Activity));
+            Assert.AreEqual((14.5f, 17.5f, "sheep_pen", "tend_sheep"), (d1.From, d1.To, d1.At, d1.Activity));
             var am = Single<FreeTimeStep>(lib, "d2_morning");
             Assert.AreEqual((8.5f, 10.5f, "sheep_pen", "feed"), (am.From, am.To, am.At, am.Activity));
             var pm = Single<FreeTimeStep>(lib, "d2_afternoon");
@@ -522,15 +522,17 @@ namespace FarmSide.Story.Tests
             // R1: off the D1-04 walk to the field. (R2-P1 puts it back on the D1-09 walk home: stargaze_return -> farmhouse_door.)
             Assert.IsFalse(lib.Find("d1_walk").Steps.Any(st => st is LeadStep l && l.PointId == "farmhouse_door"), "farmhouse_door is off the D1-04 route");
 
-            var plants = lib.Find("d1_chores").Steps.OfType<WaitUntilStep>()
-                .Where(w => w.Condition.ToString().Contains("water_houseplant")).ToList();
+            // K-B: the chores / field beats are teach steps (skip themselves when already done).
+            var plants = lib.Find("d1_chores").Steps.OfType<TeachStep>()
+                .Where(w => w.WaitPattern.Contains("water_houseplant")).ToList();
             Assert.AreEqual(1, plants.Count, "the plants are optional: one wait with a timeout");
             Assert.AreEqual(20f, plants[0].Timeout);
-            Assert.IsNull(plants[0].ElseLine, "no nagging");
+            Assert.IsEmpty(plants[0].Nudge, "no nagging");
+            Assert.IsFalse(plants[0].Must, "optional: she never waits forever");
 
-            var sow = lib.Find("d1_field").Steps.OfType<WaitUntilStep>().Where(w => w.Condition.ToString().Contains("sowed")).ToList();
+            var sow = lib.Find("d1_field").Steps.OfType<TeachStep>().Where(w => w.WaitPattern.Contains("sowed")).ToList();
             Assert.IsNotEmpty(sow);
-            Assert.IsTrue(sow.All(w => w.Condition.ToString().Contains(" or ")), "one crop is enough");
+            Assert.IsTrue(sow.All(w => w.Needs.Length == 1), "one crop (any sowed:*) is enough");
 
             var stars = lib.Find("d1_stars").Steps;
             // D3-A: the one flow speed (no speed of its own) until she has finished (cap 03:00, may pass midnight); no jump to 23:00 afterwards.
@@ -552,17 +554,20 @@ namespace FarmSide.Story.Tests
             StringAssert.Contains("seen.task_done.harvest", harvest.OfType<IfStep>().First().Condition.ToString(), "already harvested -> skip the lesson");
             Assert.IsFalse(lib.Lines.Contains("L_d2_need_both"));
 
-            string lunch = string.Join(" | ", lib.Find("d2_lunch").Steps.OfType<WaitUntilStep>().Select(w => w.Condition.ToString()));
-            StringAssert.Contains("seen.task_done.cook_soup", lunch);
+            // K-B: cooking beats are teach steps; the table beat keeps its wait_until.
+            string lunch = string.Join(" | ", lib.Find("d2_lunch").Steps.OfType<WaitUntilStep>().Select(w => w.Condition.ToString())
+                .Concat(lib.Find("d2_lunch").Steps.OfType<TeachStep>().Select(t => t.WaitPattern)));
+            StringAssert.Contains("task_done:cook_soup", lunch);
             StringAssert.Contains("seen.served.dish", lunch);
             foreach (var old in new[] { "pot_added", "stirred", "served.plate", "stove_on" })
                 StringAssert.DoesNotContain(old, lunch);
-            Assert.IsFalse(lib.Find("d2_lunch").Steps.OfType<WaitSignalStep>().Any(), "no wait_signal stove_on");
+            // S6: the only wait_signal left is the VR anchor answer (anchor:ready:lunch)
+            Assert.IsFalse(lib.Find("d2_lunch").Steps.OfType<WaitSignalStep>().Any(w => !w.Pattern.StartsWith("anchor:ready:")), "no wait_signal stove_on");
             Assert.IsTrue(lib.Find("d2_lunch").Steps.OfType<ClockStep>().Any(c => c.Mode == ClockStep.Kind.Jump && c.Hour == 12f), "D3-A: lunch ends at 12:00");
 
             var fire = lib.Find("d2_fireside").Steps.OfType<IfStep>().Select(i => i.Condition.ToString()).ToList();
-            CollectionAssert.Contains(fire, "seen.task_done.harvest");
-            Assert.IsFalse(fire.Any(c => c.Contains("harvested")));
+            // S5 (V0.2): the fireside no longer lists the chores of the two days.
+            Assert.IsFalse(fire.Any(c => c.Contains("harvest")));
         }
 
         // ------------------------------------------------------------------ through the director

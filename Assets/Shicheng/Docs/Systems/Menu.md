@@ -38,7 +38,7 @@ M7 起，菜单是「Sunshine Farm 路边农产品小摊」，立在开阔的山
 
 ## Main、Menu 与 Gameplay 生命周期
 
-Main 提供唯一的 XR Origin、相机、AudioListener、`EventSystem + XRUIInputModule` 与 XRI 动作，也包含全局 Volume、背景音乐、`SceneBootstrap`、`GameClock`、`TimeRules` 和 `SkyController`。`GameClock.Awake` 注册时钟实例，`SkyController` 初始化环境并订阅整点，`TimeRules.OnEnable` 订阅 `GameEvents`，`StarField` 初始化星空，BGM 使用场景的 Play On Awake。`SceneBootstrap.Start` 对三个子场景逐个执行缺项加载，完成后发送 `AllScenesLoaded`。其加载判断只有场景是否已加载，无启动模式，且每个 Main 实例只有一次 Unity `Start`。旧 Menu 流程会在识别出已加载 Menu 时暂时禁用 Bootstrap，但识别或激活失败时仍可能回到共享自动启动入口。
+Main 提供唯一的 XR Origin、相机、AudioListener、`EventSystem + XRUIInputModule` 与 XRI 动作，也包含全局 Volume、背景音乐、`SceneBootstrap`、`GameClock`、`TimeRules` 和 `SkyController`。`GameClock.Awake` 注册时钟实例，`SkyController` 初始化环境并订阅整点，`TimeRules.OnEnable` 订阅 `GameEvents`，`StarField` 初始化星空，BGM_Player 的 AudioSource 勾着 Play On Awake；V0.3 P2 起 `StoryBgmController.Awake` 关掉它并停掉已响的默认曲，`Start` 看 `MenuMode`（`MenuSceneFlow.StartMain` 在首个 Start 之前设好）：菜单模式不启动默认曲，等菜单层给歌。`SceneBootstrap.Start` 对三个子场景逐个执行缺项加载，完成后发送 `AllScenesLoaded`。其加载判断只有场景是否已加载，无启动模式，且每个 Main 实例只有一次 Unity `Start`。旧 Menu 流程会在识别出已加载 Menu 时暂时禁用 Bootstrap，但识别或激活失败时仍可能回到共享自动启动入口。
 
 | 模式 | 进入方式与场景 | 运行规则 |
 | --- | --- | --- |
@@ -115,8 +115,24 @@ Shicheng_Menu
 
 ## 对白与字幕
 
-- Initial 入场等待约 0.8 秒后问候一次：*Welcome to FarmSide. I've been waiting for you so long.* **这是有意的设计**：招牌上写的是 Sunshine Farm，她却说出了真名 FarmSide，这是伏笔（[角色圣经 13.2](../Design/KuriCharacterBible.md)），不要改成 Sunshine Farm。Settings、Credits 与 Back 不重新触发。普通 Revealed 入场可在 MenuConfig 开启简短欢迎。
-- 持续悬停默认 2.2 秒才可触发按钮台词，同次悬停只触发一次，按钮台词共用 8 秒冷却。开场和结局祝贺优先，切页取消待播的 Hover 台词，已经开始的按钮台词可自然播完。
+- **惯用手**：Menu 场景的栗子用**右手**；庄园（Main / NPC 场景）的栗子默认**左手**（`NpcHands.Dominant`，递茶 ReachOut、刀、杯子均为左手），两者有意不同。
+- Initial 入场等待约 0.8 秒后问候（V0.2 的 M01–M03 只是候选，见下方「V0.2 菜单台词」）。**作者决定保留旧句伏笔**：`MenuConfig.firstWelcome` 默认为空，仍播 *Welcome to FarmSide. I've been waiting for you so long.*（`initialWelcome`）；M01–M03 作为候选留在 `MenuConfig.CandidateFirstWelcome()`，想试就填进 `firstWelcome`（带右手 Wave）。Settings、Credits 与 Back 不重新触发欢迎。普通 Revealed 入场可在 MenuConfig 开启简短欢迎。
+- **V0.3 P2 台词单一来源 = `Story/Data/Scripts/menu.story`**：全部菜单台词（欢迎、M01–M15、悬停、Farm Life 解锁提示，共 27 句）是该文件里的 `line L_menu_* "[tag]English" tone="..."` 声明，文件头有「ID → 何时播」表。`MenuConfig.Line.id` 按 ID 去 menu.story 取文本，声音取 `Resources/StoryAudio/<id>`（`voice` 字段非空优先）；菜单场景没有 Director，`MenuLineBook` 自己解析 FarmNpcContent 里登记的 menu.story（`Register Day 3 Scripts` 会登记；编辑器里文件本身是后备）。取不到 ID 时用 `MenuConfig` 里同内容的 C# 文本做后备（改台词请改 menu.story，不要改 C#）。有声音时：字幕与声音同步、口型随 clip 驱动（`Assign Menu Voices` 会给旧场景补 uLipSync）、对白期间 `StoryBgmController.DuckForVoice` 压低菜单音乐。TTS：`Export TTS Script` 自动包含 menu.story，行首表情 tag 不送 Fish。
+- **V0.2 菜单台词（S6，候选稿，未配音）**：台词在 `MenuConfig` 的「V0.2 Menu lines」组（旧资产没有这些字段，读 C# 默认值）。**悬停只换脸和视线，不再说话**（`speakHoverLines` 默认关；Farm Life 小木牌仍有悬停句）。一次性标记在每次进入菜单时清空（`OnEnable` / `RestoreHome`）。
+
+| 代号 | 触发 | 说明 |
+| --- | --- | --- |
+| M01–M03（候选，`firstWelcome` 为空时不播）| Initial 入场（首次）| M01 带右手 Wave（`[joy]`），M02、M03 接着说 |
+| M04 | 点击 Start / Restart | 右手 Wave + 一句，说完（上限 8 秒）才闭眼入 Day 1；农场进不去时跳过、直接报错；Farm Life 木牌不说 |
+| M05 | 每次进菜单第一次点 Settings | FOV 建议（FOV 设置本来就有）|
+| M06 | 未通关，第一次点 Credits | 只有表情，没有新动画 |
+| M07 + M08 | 通关后（Revealed），第一次点 Credits | 紧接着说 |
+| M09–M11 | 未通关，第一次把手 / 射线放到 Quit 上 | 失落一次，Quit 不被阻拦（点击随时退出）|
+| M12–M13 | 通关后第一次碰 Quit | 允许称呼 Sunshine |
+| M14 + M15 | Ending A 返回菜单的祝贺 | M14 带右手 Wave；与自动 Credits 不重复（手动 Credits 才触发 M06 / M07）|
+
+- 右手 Wave 用 `X Bot@Waving.fbx`（右手）。菜单控制器 `Generated/MenuKuriIdle.controller` 需要一个 `Wave` 状态：跑 **FarmSide/Tools/Build/Menu/Add Wave To Menu Kuri Controller (fill missing)**（重跑 Menu Scene 生成器也会补）。没有这个状态时只有台词和表情，没有挥手。M06 不做动画。
+- 持续悬停默认 2.2 秒才可触发按钮台词（**V0.2 S6 起整体默认关闭**，`speakHoverLines`；Farm Life 小木牌除外），同次悬停只触发一次，按钮台词共用 8 秒冷却。开场和结局祝贺优先，切页取消待播的 Hover 台词，已经开始的按钮台词可自然播完。
 - 菜单和农场复用同一 `NpcLinePlayer`、`NpcSubtitleAnchor`、`SubtitlePlayer`、`Style_En` 和 `kuri` 说话者样式。菜单采用 `FollowAround`，以栗子根节点为原点，绕其身体平滑朝向 `Camera.main`，并使用现有组件的距离缩放。两个 Canvas 按句轮流使用，上句可原地落字。Canvas 无射线模块，保留原有欢迎、Hover 和祝贺台词。
 - M7 把字幕锚点从 0.9 m 提到 1.65 m（`MenuConfig.subtitleHeight`），避免被台面挡住；字幕底部对齐，文字在台面之上、遮阳棚之下。Validate 报告会给出站姿和坐姿下与遮阳棚的净空。
 - 首次生成可通过 `MenuConfig` 配置 `subtitleHeight`、`subtitleRadius`、`subtitleScale`、`subtitleReferenceDistance`、`subtitleMaxScale`。已有菜单的布局请在场景中调整（M7 生成器只迁移仍为旧默认 0.9 m 的锚点）。菜单沿用自身的字体配置和默认静态 SDF，可给台词赋 AudioClip 后使用 `SpeechPlayer` 与已有口型。
@@ -130,7 +146,7 @@ Shicheng_Menu
 | Settings（种子袋箱） | 在招牌上调整 HouseMixer 音量与农舍无障碍设置 |
 | Credits（蜂蜜罐箱） | 在招牌上按当前标题模式滚动同一份名单，可 Pause / Resume 或 Back |
 | Quit（空箱，最靠近栗子） | Player 调用 `Application.Quit()`。Editor 输出日志并继续保持 Play Mode |
-| Farm Life（番茄篮上的小木牌，Revealed 且已解锁） | 替换篮子上的 "Fresh today" 价签，大字 Farm Life、小字 open every day~；进入无主线农场。悬停时栗子平静地说 *Just us and the farm. No rush.* |
+| Farm Life（番茄篮上的小木牌，Revealed 且已解锁） | 替换篮子上的 "Fresh today" 价签，大字 Farm Life、小字 open every day~；进入无主线农场。悬停 0.6 秒后栗子说 *The whole farm is yours! …Well, ours. Hehe~*（`L_menu_hover_revealed_farmlife`，同一次悬停只说一次，8 秒冷却）。第一次通关 Ending A、Credits 播完回到 Revealed 菜单后，她在对话间隙看向木牌并说一次 `L_menu_farmlife_unlock`（`EndingProgress.farmLifeHinted` 记录，每个存档一次；Initial 不提） |
 | Back | 回到 Home，保留当次标题模式 |
 
 所有木牌按下时下沉并播放木头敲击声（`MenuConfig.buttonPressClip`，留空用生成的占位音），路由到 HouseMixer/SFX。
@@ -151,7 +167,7 @@ Settings 复用 Main 的相机与 XRI EventSystem。World Space Canvas 使用 `T
 
 | 正式 Gameplay 参数 | 旧 Menu 可见 | 旧 Menu 有效性 | M4.5 映射 |
 | --- | --- | --- | --- |
-| Music | 有 | 有 SettingsBoard 监听器，音源须路由到 Music | `SettingsBoard.music` → `MusicVolume`，0–100%。当前 Main 的 BGM_Player 在接入 Menu 时路由到同一 Music 组 |
+| Music | 有 | 有 SettingsBoard 监听器，音源须路由到 Music | `SettingsBoard.music` → `MusicVolume`，0–100%。当前 Main 的 BGM_Player 在接入 Menu 时路由到同一 Music 组。V0.3 P2：菜单曲由 `StoryBgmController` 的 Menu 层提供（不新建播放器），`MenuConfig.menuMusicInitial`（MusicMenu-MakenCat，从未通关 Ending A）/ `menuMusicRevealed`（米塔の小曲，第一次通关 Ending A 之后每次进菜单，包括 Restart 回菜单）、`menuMusicVolume` 0.5、`menuMusicFade` 1.5 s，选曲用现有 EndingProgress 的 Revealed 标志（`MenuLogic.PickMenuSong`）。进入游戏 Menu 模式时默认曲不启动（Awake 关 Play On Awake）；点 Start / Farm Life 时菜单曲与淡黑同步淡出，之后日夜曲 / 起床八音盒接上；Ending B 的锁优先于菜单层；菜单环境音上限 0.3，比菜单曲小；缺 clip 保持原样不报错。`FarmSide/Tools/Build/Menu/Assign Menu Music` 填 clip（只补空）。（旧：P1 = `menuClip`（MusicMenu），随 `MenuSceneFlow.Mode == Menu` 播放）；Ending A 期间由 `ending_a` cue（米塔の小曲）盖过，名单后回到 Revealed 菜单时 `ending_a:end` 交还菜单曲 |
 | Sound Effects | 有 | 有 SettingsBoard 监听器和 SFX 点击反馈 | `SettingsBoard.sfx` → `SfxVolume`，0–100% |
 | Ambience | 有 | 有 SettingsBoard 监听器，影响路由到 Ambience 的音源 | `SettingsBoard.ambience` → `AmbienceVolume`，0–100%（M7 菜单环境声路由到此组） |
 | Plain Font | 隐藏 | 无法操作，缺字体绑定 | `SettingsBoard.plainFont`，复用 PatrickHand 与 TMP 默认字体 |
@@ -177,9 +193,9 @@ Settings 复用 Main 的相机与 XRI EventSystem。World Space Canvas 使用 `T
 
 启动菜单仍正常显示栗子。从农场进入 Ending A 的正式剧情重逢只由 Finale 冷白门触发，StoryGameplay 和 SandboxGameplay 均适用。
 
-菜单显示 FarmSide / A Tribute to MiSide / Restart，屏幕恢复可见后调用 `PlayEndingAWelcome()`。Main 监听 `EndingAWelcomeFinished`，三句空间对白结束后调用 `PlayCredits(CreditsMode.EndingA, onComplete)`。完成或允许的 Skip 进入庭院自由游玩。自由游玩的边界仍是 Courtyard 5×5 的隐形墙，没有围栏；边界外地面微微下沉、草明显变高，形成自然的尽头。摊台碰撞体在此时启用，玩家不能穿过台面、立柱和木箱。正式 A 将 Revealed 和 Farm Life 一起写入永久进度，正常穿门后的正式完成在两种农场模式中均可保存。Preview 和使用 Finale 调试访问后的穿门只影响当前会话。Restart 继续使用已有 Day 1 入口。
+菜单显示 FarmSide / A Tribute to MiSide / Restart，屏幕恢复可见后调用 `PlayEndingAWelcome()`。Main 监听 `EndingAWelcomeFinished`，空间对白（V0.2：M14、M15 两句；旧资产里序列化的是三句，同义）结束后调用 `PlayCredits(CreditsMode.EndingA, onComplete)`。完成或允许的 Skip 直接回到 Menu 模式的完整 Revealed Home（V0.2 B03，`MenuController.RestoreHomeAfterEnding`；不再进入 `PostEndingFreeRoam`，Restart / Farm Life / Settings 按钮可用）。走动边界由 `MenuMoveBounds`（Ending A 半径）负责，旧的 Courtyard 5×5 隐形墙 `EnsureCourtyardBounds` 保留但 Ending A 不再调用，没有围栏；边界外地面微微下沉、草明显变高，形成自然的尽头。摊台碰撞体在此时启用，玩家不能穿过台面、立柱和木箱。正式 A 将 Revealed 和 Farm Life 一起写入永久进度，正常穿门后的正式完成在两种农场模式中均可保存。Preview 和使用 Finale 调试访问后的穿门只影响当前会话。Restart 继续使用已有 Day 1 入口。
 
-暖门的 Credits 直接在地下室使用同一 CreditsConfig 和 CreditsPlayer。测试入口、点位、可选音效及 M6 完成信号见 [Finale.md](Finale.md)。Editor 与 Quest 需分别验证遮罩、字幕和回归后的每个菜单按钮。
+暖门（Ending B）的 Credits 不再在地下室用 CreditsPlayer 的世界空间展示板：会话 E 起由 `EndingBCreditsRig` 播放**全屏装置 Credits**（黑场心跳 → 糖果 FarmSide 标题卡 → 圆柱滚动名单 → 终卡，名单文字仍来自同一 CreditsConfig，`CreditsPlayer.BuildText` 复用），之后是地窖一幕与回家（见 [Finale.md](Finale.md) M5）。测试入口、点位、可选音效及 M6 完成信号见 [Finale.md](Finale.md)。Editor 与 Quest 需分别验证遮罩、字幕和回归后的每个菜单按钮。
 
 - **Day 1 出生点已摆放。** `bed_side` 及新增日程点需按 [StoryPoints.md](../StoryPoints.md) 确认配置和 NavMesh。正式剧情开场已有 P0 草稿（`day1.story`，节拍表见 [Day1_BeatSheet.md](../Design/Day1_BeatSheet.md)）。
 - Start 和 Restart 共用新一轮 Day 1 入口。重新载入 NPC 场景会生成新一轮黑板、状态、任务历史及触发缓存。沿用存档保护策略，保留已有剧情文件和永久解锁数据，且对新一轮入口跳过自动读档。Finale 死亡检查点重试仍在 Finale 内处理。
@@ -209,7 +225,7 @@ M4 的低木栏、边缘花草与石头、远景树剪影已由 M7 生成器删�
 
 「Sunshine Farm 路边农产品小摊，坐落在开阔的山顶草甸」。菜单是全作品唯一没有墙的地方：360° 草甸一直延伸到地平线，风吹草动，远处有风车和一棵挂秋千的孤树，一条土路从栗子身边伸向山谷，山谷里有一个很小的庄园剪影，夜里有一扇窗亮着。小摊是温馨的农场生活模拟的门面：木台面、条纹遮阳棚、粉笔招牌，按钮是插在木箱里的手绘木牌，栗子是站在台后的店主。
 
-童谣伏笔（[角色圣经 32.1](../Design/KuriCharacterBible.md)）：招牌上的五只涂鸦依次是兔、鹿、狐、猫、羊。通关后猫旁多一朵小花，羊被粉笔圈起来；台面上多出第二只茶杯；旧标题被擦掉，FarmSide 写在上面。
+童谣伏笔（[角色圣经 32.1](../Design/KuriCharacterBible.md)）：招牌上的五只涂鸦依次是兔、刺猬、狐、猫、羊（2026-11-25 刺猬取代鹿；跑 `FarmSide/Tools/Build/Menu/Redraw Chalk Doodles` 重画贴图）。通关后猫旁多一朵小花，羊被粉笔圈起来；台面上多出第二只茶杯；旧标题被擦掉，FarmSide 写在上面。
 
 ## 旧对象 → 新对象
 
@@ -236,8 +252,8 @@ M4 的低木栏、边缘花草与石头、远景树剪影已由 M7 生成器删�
 
 - **台面**：以玩家出生点为圆心的弧形台面（内半径 0.53 m、外半径 1.03 m、±60°，背面宽约 1.8 m），木纹贴图程序生成。前裙板、侧板、后腿与搁板在 `Counter Base`，随台面高度纵向缩放。
 - **木箱与木牌**：四个木箱以出生点为圆心排成对称的浅弧（−31.5°、−10.5°、+10.5°、+31.5°），木牌面在半径 0.55 m 处，站在原地伸手可按。从左到右：Start / Restart（番茄）、Settings（种子袋）、Credits（蜂蜜罐）、Quit（空箱，最靠近栗子）。悬停：木牌抬起 1.2 cm 并显示暖色描边；按下：下沉并播放木头敲击声。
-- **Farm Life 入口**：台面左端（−51.5°）的番茄篮。Initial 时篮子上插着纸质 "Fresh today" 价签（装饰）；Farm Life 解锁后价签换成一块 0.16 × 0.10 m 的小木牌（`MenuButton`，Command = FarmLife），大字 "Farm Life"、下方小字 "open every day~"。木牌面同样在 0.55 m 的弧上，与 Start 木牌留出约 1.2° 的间隔，Poke、射线、悬停和按下反馈与木箱木牌一致。
-- **招牌**：两根立柱挂着深绿粉笔招牌（Unlit 板面），Home 内容为 Sunshine Farm / a cozy farm life sim / CS 417 Project，四角与下沿是五只童谣动物涂鸦。Settings、Credits 显示在同一块招牌上。
+- **Farm Life 入口**：台面左端（−51.5°）的番茄篮。Initial 时篮子上插着牛皮纸 "Fresh today" 吊牌（装饰；会话 M-1 起绳子系在最前面那颗番茄的茎上，需跑 Menu Scene (M7 Revamp) 并保存场景才会出现）；Farm Life 解锁后价签换成一块 0.16 × 0.10 m 的小木牌（`MenuButton`，Command = FarmLife），大字 "Farm Life"、下方小字 "open every day~"。木牌面同样在 0.55 m 的弧上，与 Start 木牌留出约 1.2° 的间隔，Poke、射线、悬停和按下反馈与木箱木牌一致。
+- **招牌**：两根立柱挂着深绿粉笔招牌（Unlit 板面），Home 内容为 Sunshine Farm / a cozy farm life sim / CS 417 Project，四角与下沿是五只童谣动物涂鸦。Settings、Credits 显示在同一块招牌上。Revealed 时标题换成糖果风 FarmSide（Fredoka 字体，渐变 + 描边 + 阴影 + 星光，逐字错落）与被粉笔斜线划掉的 Sunshine Farm，副标题 A Tribute to MiSide（会话 M-2；需先跑 `Build Fredoka Title Font`，再跑 `Menu Scene (M7 Revamp)` 并保存 `Shicheng_Menu`；Initial 不变）。
 - **遮阳棚**：奶油色与鼠尾草绿条纹布、扇形垂边和两根斜撑；投射阴影。
 - **台面装饰**：一篮番茄（见上）、一捆胡萝卜、一罐蜂蜜、一只茶杯、一小瓶野花。道具只接收阴影。
 - **按钮音效**：`Farm Stand/Button Sounds`，HouseMixer/SFX。
@@ -276,12 +292,12 @@ M4 的低木栏、边缘花草与石头、远景树剪影已由 M7 生成器删�
 
 | Initial | Revealed |
 | --- | --- |
-| 标题 Sunshine Farm，副标题 a cozy farm life sim，项目标签 CS 417 Project | 第一行：原标题位置留下被擦掉的 Sunshine Farm（淡灰色、不透明度 35%，横向擦痕）；第二行：FarmSide，原标题 1.32 倍大、暖黄色粉笔 #FFE08A；第三行：小号 A Tribute to MiSide；项目标签隐藏 |
+| 标题 Sunshine Farm，副标题 a cozy farm life sim，项目标签 CS 417 Project | 第一行：原标题位置留下被擦掉的 Sunshine Farm（淡灰色、不透明度 35%，横向擦痕）；第二行：FarmSide，原标题 1.32 倍大；第三行：小号 A Tribute to MiSide；项目标签隐藏。会话 M-2 起 FarmSide 默认是糖果风（Fredoka Expanded Bold，粉色渐变 #FF9AD0 → #FF3D8F + 白描边 + 深粉阴影，3 颗星光；Sunshine Farm 上多一道粉笔斜线）；没跑 `Build Fredoka Title Font` 时回退为暖黄色粉笔 #FFE08A |
 | Start | Restart；已解锁时番茄篮上的 "Fresh today" 价签换成 Farm Life 小木牌 |
 | 一只茶杯 | 第二只茶杯 |
 | 五只童谣涂鸦 | 猫旁多一朵小花，羊被粉笔圈起来 |
 
-三行的布局（招牌坐标，单位 m）：擦痕行中心 y 0.175；FarmSide 下移 0.125 到 0.05；致敬行再下移 0.10 到 −0.05。Start Status 移到 −0.115，下方是三只动物涂鸦（顶边约 −0.125），致敬行距招牌下沿约 0.25 m。招牌随身高整体移动，三行之间的关系不变；Validate 会量出每行的实际宽高，检查三行之间、与涂鸦和 Start Status 不重叠、与招牌下沿的净空，并分别从站姿和坐姿视点检查是否被台面道具或木牌挡住。颜色、倍率和字号在 MenuConfig：`revealedTitleColor`、`revealedTitleScale`、`revealedSubtitleSize`、`erasedTitleColor`。
+三行的布局（招牌坐标，单位 m；**M7 初版数值，会话 M-2 起行距改按字体行高计算：下移 = (上一行行高 + 本行行高)/2 + 0.008，跑 Builder 时打印到 Console，且 Builder 写过一次就保留手调值**）：擦痕行中心 y 0.175；FarmSide 下移 0.125 到 0.05；致敬行再下移 0.10 到 −0.05。Start Status 移到 −0.115，下方是三只动物涂鸦（顶边约 −0.125），致敬行距招牌下沿约 0.25 m。招牌随身高整体移动，三行之间的关系不变；Validate 会量出每行的实际宽高，检查三行之间、与涂鸦和 Start Status 不重叠、与招牌下沿的净空，并分别从站姿和坐姿视点检查是否被台面道具或木牌挡住。颜色、倍率和字号在 MenuConfig：`revealedTitleColor`、`revealedTitleScale`、`revealedSubtitleSize`、`erasedTitleColor`。
 
 `MenuController` 的 **Preview Revealed Props → Initial / Revealed** 在编辑态也可用（一步 Undo），Revealed 会同时显示 Farm Life 小木牌。保存场景前请切回 Initial；Validate 会提示以 Revealed 状态保存的道具。生成器每次运行都会把它们重置为 Initial。
 
@@ -295,9 +311,10 @@ M4 的低木栏、边缘花草与石头、远景树剪影已由 M7 生成器删�
 | 分组 | 参数 | 默认 | 说明 |
 | --- | --- | --- | --- |
 | Titles | `initialTitle` / `initialSubtitle` / `initialProjectLabel` | Sunshine Farm / a cozy farm life sim / CS 417 Project | 生成器只替换仍为旧默认值的文本 |
-| | `revealedTitleColor` / `revealedTitleScale` / `revealedSubtitleSize` | #FFE08A / 1.32 / 0.36 | Revealed 的 FarmSide 与致敬行 |
+| | `revealedTitleColor` / `revealedTitleScale` / `revealedSubtitleSize` | #FFE08A / 1.32 / 0.36 | Revealed 的 FarmSide 与致敬行（`revealedTitleColor` 仅在非糖果回退时生效；糖果渐变见 `revealedGradientTop` / `revealedGradientBottom`，M-2） |
 | | `erasedTitleColor` | (0.80, 0.80, 0.76, 0.35) | 被擦掉的 Sunshine Farm（alpha 为不透明度） |
-| Button Performances | `revealed.farmLife` | Calm 0.62，"Just us and the farm. No rush." | Farm Life 小木牌的悬停反应；`initial.farmLife` 留空（无反应） |
+| V0.2 Menu lines（S6） | `speakHoverLines` / `firstWelcome` / `farewell` / `settingsHint` / `creditsFirst` / `creditsCleared` / `quitFirst` / `quitCleared` | 关 / 空（保留旧句，M01–M03 为候选）/ M04 / M05 / M06 / M07–M08 / M09–M11 / M12–M13 | 新字段，旧 `MenuConfig.asset` 读代码默认值；`endingAWelcome` 默认改为 M14、M15（旧资产保持原三句）|
+| Button Performances | `revealed.farmLife` | Calm 0.62，"[joy]The whole farm is yours! [shy]...Well, ours. [fun]Hehe~"（后备文本，正文在 menu.story） | Farm Life 小木牌的悬停反应；`initial.farmLife` 留空（无反应） |
 | M7 Farm Stand | `standPosition` | (0, 0, 0) | Farm Stand 根节点，弧心＝出生点 |
 | | `counterRadii` / `counterHalfAngle` / `counterThickness` | (0.53, 1.03) / 60° / 0.05 | 弧形台面（原 56° 的配置会被迁移） |
 | | `farmLifeAngle` / `farmLifeSignSize` / `basketRadius` | −51.5° / (0.16, 0.10) / 0.66 m | 番茄篮与 Farm Life 小木牌 |
@@ -380,8 +397,8 @@ M4 的低木栏、边缘花草与石头、远景树剪影已由 M7 生成器删�
 4. Settings：Music、SFX、Ambience、Master、Plain Font、Text Size、Player Height、High Contrast、Back 每一项（按 [Editor 验证](#editor-验证流程回归) 第 4 条）。
 5. Credits：Initial 手动（Sunshine Farm 标题）、Revealed 手动（FarmSide + 致敬）、Ending A 自动（Preview Credits/Ending A Auto），Pause / Resume、Back / Skip 挂牌。
 6. Start 进入农场；Revealed 下 Restart 进入农场；Preview Ending A Return 的三句祝贺与自动 Credits；Ending A 自由游玩时不能穿过小摊，边界处地面下沉、草变高。
-7. `Simulate Unlocked Menu` 后番茄篮上的价签换成 Farm Life 小木牌，四个木箱位置不变；原地伸手能 Poke 到它，射线也能选中；悬停时栗子说 "Just us and the farm. No rush."；按下进入无主线农场。
-8. `Preview Revealed Props`：第一行是淡灰色的 Sunshine Farm 擦痕，第二行是更大的暖黄色 FarmSide，第三行是小号 A Tribute to MiSide，三行不重叠；第二只茶杯、猫旁小花、被圈起来的羊、Farm Life 小木牌出现；切回 Initial 后全部复原。白天和夜晚各看一次 FarmSide 的清晰度。
+7. `Simulate Unlocked Menu` 后番茄篮上的价签换成 Farm Life 小木牌，四个木箱位置不变；原地伸手能 Poke 到它，射线也能选中；悬停时栗子说 "The whole farm is yours! …Well, ours. Hehe~"；按下进入无主线农场。
+8. `Preview Revealed Props`：第一行是淡灰色的 Sunshine Farm 擦痕，第二行是更大的 FarmSide（糖果粉色渐变；回退时为暖黄色），第三行是小号 A Tribute to MiSide，三行不重叠；第二只茶杯、猫旁小花、被圈起来的羊、Farm Life 小木牌出现；切回 Initial 后全部复原。白天和夜晚各看一次 FarmSide 的清晰度。
 9. `Preview Height`：坐姿 1.20 时台面 0.80、招牌底边高于台面 0.30；Settings 中调 Player Height，回到 Home 约 1 秒后小摊跟随。
 10. `Preview Sky` 四个时间：远山与天空交接处无灰带，远处草甸不发灰；夜晚庄园窗灯亮起、萤火虫出现、环境声换成蟋蟀；栗子脸部可辨。`Preview Fog` 在编辑态预览雾色。
 

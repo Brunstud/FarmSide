@@ -10,6 +10,8 @@ namespace FarmSide.Menu
         const int CurrentVersion = 1;
         public int version;
         public bool endingACompleted, endingBCompleted, farmLifeUnlocked, revealedMenuUnlocked;
+        /// <summary>V0.3 P2: Kuri has announced the Farm Life sign once (old files read false; same json, same version).</summary>
+        public bool farmLifeHinted;
         [NonSerialized] bool readOnly;
 
         public static string FilePath => Path.Combine(Application.persistentDataPath, "farm_side_ending_progress.json");
@@ -37,11 +39,24 @@ namespace FarmSide.Menu
             }
         }
 
+        /// <summary>V0.3 P2: remembers that the Farm Life hint was started (saved at once, so a quit mid-line never repeats it).</summary>
+        public void RecordFarmLifeHint()
+        {
+            if (farmLifeHinted) return;
+            farmLifeHinted = true;
+            Save();
+        }
+
         public void RecordCompletion(bool returned)
         {
             if (returned ? endingBCompleted : endingACompleted) return;
             if (returned) endingBCompleted = true;
             else endingACompleted = farmLifeUnlocked = revealedMenuUnlocked = true;
+            Save();
+        }
+
+        void Save()
+        {
             if (readOnly) return;
 
             var temp = FilePath + ".tmp";

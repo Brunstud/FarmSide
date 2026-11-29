@@ -15,9 +15,13 @@ static class StoryPointsSetup
     const string ValidateCommand = "FarmSide/Tools/Validation/Story/Validate Story Points";
     const string ConfigureCommand = "FarmSide/Tools/Build/NPC/Confirm Selected Story Points";
     const string ChaseCommand = "FarmSide/Tools/Build/NPC/Add Chase Story Points (fill missing)";
+    const string AnchorCommand = "FarmSide/Tools/Build/NPC/Add Player Anchors (fill missing)";
+    const string RemoveCommand = "FarmSide/Tools/Build/Story/Remove Unused Story Points";
     const string Navigation = "NPCNavigation";
 
     // Mirrors StoryPoints.md and StoryMasterOutline section 13 (29 points). Change the docs first.
+    // P3: house_back was removed (no reference left; see RemovedPointIds and Docs/D3/StoryPoints_Audit.md).
+    // O2: grave_sora_focus (StoryAnchors: where her eyes go while she speaks about Sora; created at (0,0,0), placed by hand, no NPCPoint).
     // R2-P1 (Playtest_R2 #3): stargaze_return (waypoint on the way home from the stargazing spot, so she does not hug the
     // house corner) was added; created at (0,0,0) like every new point, placed by hand; existing points are never moved.
     // R1 (Playtest #006): sheep_fence (action point: she stops at the fence) and farm_junction (waypoint, passed without
@@ -39,7 +43,6 @@ static class StoryPointsSetup
         (Navigation, "kitchen_stove"),
         (Navigation, "kitchen_counter"),
         (Navigation, "dining_table"),
-        (Navigation, "house_back"),
         (Navigation, "stargazing_kuri"),
         (Navigation, "stargaze_return"),
         (Navigation, "cemetery"),
@@ -50,6 +53,7 @@ static class StoryPointsSetup
         (Navigation, "maze_entrance"),
         (Navigation, "maze_return_gate"),
         ("StoryAnchors", "grave_memory"),
+        ("StoryAnchors", GraveFocusId),
         ("StoryAnchors", "stargazing_player"),
         ("StoryAnchors", "task_board"),
         ("EndingAnchors", "ending_b_kuri_wait"),
@@ -64,10 +68,30 @@ static class StoryPointsSetup
     {
         (Navigation, "guard_maze_exit", "chase guard: outside the maze exit, with room for the player to run"),
         (Navigation, "barn", "chase patrol: the barn (cow shed)"),
+        // P1-06: waypoints (lead ... via) for cemetery -> stargazing, so she walks round the back of the house, not along the wall.
+        (Navigation, "house_rear_right", "waypoint, back-right of the house; passed without stopping (cemetery -> stargazing)"),
+        (Navigation, "house_rear_left", "waypoint, back-left of the house; passed without stopping (cemetery -> stargazing)"),
+    };
+
+    /// <summary>
+    /// S6: VR player anchors (PlayerAnchorController). "Add Player Anchors (fill missing)" creates the missing ones at (0,0,0)
+    /// under StoryPoints/PlayerAnchors; existing ones are never touched. The position is where the player's HEAD goes (eye level):
+    /// lying on the grass looking up (Stargaze), seated opposite her at the table (Lunch), seated beside her on the sofa (Fireside).
+    /// Rotation is not used (the HMD is never turned). Until a point is placed and confirmed the story skips it.
+    /// </summary>
+    internal static readonly (string Group, string Id, string Purpose)[] AnchorPoints =
+    {
+        ("PlayerAnchors", "PlayerAnchor_Stargaze", "head position lying on the grass next to stargazing_kuri (about 0.3 m above the ground)"),
+        ("PlayerAnchors", "PlayerAnchor_Lunch", "head position seated on the chair opposite her at the dining table (Yunfan's seat; placeholder until it exists)"),
+        ("PlayerAnchors", "PlayerAnchor_Fireside", "head position seated beside her on the fireplace sofa (Yunfan's seat; placeholder until it exists)"),
     };
 
     /// <summary>R2-P1: new points whose (0,0,0) position only warns "place it" (no NavMesh check until placed).</summary>
-    internal static readonly string[] Unplaced = { "stargaze_return" };
+    internal static readonly string[] Unplaced = { "stargaze_return", GraveFocusId };
+
+    /// <summary>O2: look target for the Sora lines; Validate warns when it is not within <see cref="GraveFocusMaxDistance"/> m of 'cemetery'.</summary>
+    internal const string GraveFocusId = "grave_sora_focus";
+    internal const float GraveFocusMaxDistance = 6f;
 
     /// <summary>Player spawns merged into WakeSpawn (StoryPoints.md, "相对 M4.8 的变化").</summary>
     internal static readonly string[] MergedSpawnIds =
@@ -90,14 +114,22 @@ static class StoryPointsSetup
 
     internal static IEnumerable<string> DeprecatedIds => DeprecatedPoints.Select(item => item.Id);
 
+    /// <summary>
+    /// P3 cleanup: points taken out of <see cref="Points"/> because nothing references them (audit: Docs/D3/StoryPoints_Audit.md).
+    /// Setup never recreates them. "Remove Unused Story Points" deletes the leftover markers from Shicheng_NPC, but only after a
+    /// fresh text scan still finds no story / table / code / data reference. Never list an ID that is in <see cref="Points"/>.
+    /// </summary>
+    internal static readonly string[] RemovedPointIds = { "house_back" };
+
     /// <summary>How an ID found under StoryPoints is treated.</summary>
     internal enum PointStatus { Listed, Merged, Deprecated, Unknown }
 
     internal static PointStatus Classify(string id)
     {
-        if (Points.Any(point => point.Id == id) || ChasePoints.Any(point => point.Id == id)) return PointStatus.Listed;
+        if (Points.Any(point => point.Id == id) || ChasePoints.Any(point => point.Id == id) ||
+            AnchorPoints.Any(point => point.Id == id)) return PointStatus.Listed;
         if (MergedSpawnIds.Contains(id)) return PointStatus.Merged;
-        if (DeprecatedPoints.Any(item => item.Id == id)) return PointStatus.Deprecated;
+        if (DeprecatedPoints.Any(item => item.Id == id) || RemovedPointIds.Contains(id)) return PointStatus.Deprecated;
         return PointStatus.Unknown;
     }
 
@@ -106,11 +138,19 @@ static class StoryPointsSetup
     [MenuItem(SetupCommand, true)]
     [MenuItem(ValidateCommand, true)]
     [MenuItem(ChaseCommand, true)]
+    [MenuItem(AnchorCommand, true)]
+    [MenuItem(RemoveCommand, true)]
     static bool CanEdit() => !EditorApplication.isPlayingOrWillChangePlaymode;
 
     /// <summary>D3-B: create only the missing chase points (empty markers at the origin). Undo-able; existing objects are never touched.</summary>
     [MenuItem(ChaseCommand, false, 1020)]
-    static void AddChasePoints()
+    static void AddChasePoints() => AddMissingPoints("Chase", ChasePoints);
+
+    /// <summary>S6: create only the missing player anchors (empty markers at the origin). Undo-able; existing objects are never touched.</summary>
+    [MenuItem(AnchorCommand, false, 1021)]
+    static void AddPlayerAnchors() => AddMissingPoints("Anchor", AnchorPoints);
+
+    static void AddMissingPoints(string kind, (string Group, string Id, string Purpose)[] list)
     {
         var previousActive = SceneManager.GetActiveScene();
         int undoGroup = -1;
@@ -119,16 +159,16 @@ static class StoryPointsSetup
             var scene = SceneManager.GetSceneByPath(MenuFarmSpawn.NpcScenePath);
             if (!scene.isLoaded) scene = EditorSceneManager.OpenScene(MenuFarmSpawn.NpcScenePath, OpenSceneMode.Additive);
             var all = AllTransforms(scene);
-            foreach (var (_, id, _) in ChasePoints)
+            foreach (var (_, id, _) in list)
                 if (FindCandidates(all, id).Length > 1) throw new InvalidOperationException($"'{id}' matches more than one scene object; keep one.");
             if (!SceneManager.SetActiveScene(scene)) throw new InvalidOperationException("Could not activate Shicheng_NPC.");
 
             Undo.IncrementCurrentGroup();
             undoGroup = Undo.GetCurrentGroup();
-            Undo.SetCurrentGroupName("Add Chase Story Points");
+            Undo.SetCurrentGroupName($"Add {kind} Story Points");
             var created = new List<string>();
             var story = scene.GetRootGameObjects().Select(root => root.transform).SingleOrDefault(root => root.name == "StoryPoints");
-            foreach (var (group, id, purpose) in ChasePoints)
+            foreach (var (group, id, purpose) in list)
             {
                 if (FindCandidates(all, id).Length == 1) continue;   // already there: left exactly as it is
                 story ??= NewObject("StoryPoints", null);
@@ -146,8 +186,8 @@ static class StoryPointsSetup
             Undo.CollapseUndoOperations(undoGroup);
             undoGroup = -1;
             Debug.Log(created.Count > 0
-                ? $"[Story Points] Added {created.Count} chase point(s) at (0,0,0): {string.Join("; ", created)}. Place them (StoryPoints.md), Confirm Selected Story Points, then save Shicheng_NPC."
-                : "[Story Points] Chase points already exist; nothing changed.");
+                ? $"[Story Points] Added {created.Count} {kind.ToLowerInvariant()} point(s) at (0,0,0): {string.Join("; ", created)}. Place them (StoryPoints.md), Confirm Selected Story Points, then save Shicheng_NPC."
+                : $"[Story Points] {kind} points already exist; nothing changed.");
             Validate(scene);
 
             Transform NewObject(string name, Transform parent)
@@ -161,13 +201,78 @@ static class StoryPointsSetup
         catch (Exception error)
         {
             if (undoGroup >= 0) Undo.RevertAllDownToGroup(undoGroup);
-            Debug.LogWarning($"[Story Points] Add Chase Story Points stopped: {error.Message}");
+            Debug.LogWarning($"[Story Points] Add {kind} Story Points stopped: {error.Message}");
         }
         finally
         {
             if (previousActive.isLoaded && previousActive != SceneManager.GetActiveScene())
                 SceneManager.SetActiveScene(previousActive);
         }
+    }
+
+    /// <summary>
+    /// P3: deletes the scene markers of <see cref="RemovedPointIds"/> (Undo-able, with a confirmation box). A point is skipped when a fresh
+    /// scan still finds a non-comment reference to it, or when the marker has children.
+    /// </summary>
+    [MenuItem(RemoveCommand, false, 1030)]
+    static void RemoveUnused()
+    {
+        var scene = SceneManager.GetSceneByPath(MenuFarmSpawn.NpcScenePath);
+        if (!scene.isLoaded) scene = EditorSceneManager.OpenScene(MenuFarmSpawn.NpcScenePath, OpenSceneMode.Additive);
+        var story = scene.GetRootGameObjects().Select(root => root.transform).SingleOrDefault(root => root.name == "StoryPoints");
+        var doomed = new List<Transform>();
+        foreach (var id in RemovedPointIds)
+        {
+            if (Classify(id) == PointStatus.Listed) { Debug.LogWarning($"[Story Points] '{id}' is in the point lists; not removed."); continue; }
+            var references = FindReferences(id);
+            foreach (var marker in MarkersUnder(story, id))
+            {
+                if (references.Count > 0) Debug.LogWarning($"[Story Points] '{id}' is still referenced ({references[0]}); not removed.", marker);
+                else if (marker.childCount > 0) Debug.LogWarning($"[Story Points] '{id}' has {marker.childCount} child object(s); not removed. Check it by hand.", marker);
+                else doomed.Add(marker);
+            }
+        }
+        if (doomed.Count == 0) { Debug.Log("[Story Points] No unused story point markers to remove."); return; }
+        string list = string.Join("\n", doomed.Select(HierarchyPath));
+        if (!EditorUtility.DisplayDialog("Remove Unused Story Points",
+                $"Delete {doomed.Count} object(s) from Shicheng_NPC?\n\n{list}\n\nCtrl+Z undoes it. Save the scene afterwards.", "Delete", "Cancel")) return;
+        Undo.IncrementCurrentGroup();
+        int group = Undo.GetCurrentGroup();
+        Undo.SetCurrentGroupName("Remove Unused Story Points");
+        foreach (var marker in doomed) Undo.DestroyObjectImmediate(marker.gameObject);
+        Undo.CollapseUndoOperations(group);
+        EditorSceneManager.MarkSceneDirty(scene);
+        Debug.Log($"[Story Points] Removed {doomed.Count} unused point(s): {string.Join(", ", doomed.Select(item => item.name))}. Save Shicheng_NPC.");
+    }
+
+    static string HierarchyPath(Transform item) => item.parent == null ? item.name : HierarchyPath(item.parent) + "/" + item.name;
+
+    static readonly string[] ScanExtensions = { ".story", ".csv", ".asset", ".json", ".cs" };
+
+    /// <summary>
+    /// Non-comment lines under Assets/Shicheng that name this ID as a whole word (story, tables, data assets, runtime / Editor code).
+    /// Tests, docs and StoryPointsSetup itself do not count: they only list or describe the point.
+    /// </summary>
+    static List<string> FindReferences(string id)
+    {
+        var found = new List<string>();
+        var word = new System.Text.RegularExpressions.Regex(@"(?<![A-Za-z0-9_])" + System.Text.RegularExpressions.Regex.Escape(id) + @"(?![A-Za-z0-9_])");
+        string root = System.IO.Path.GetFullPath(System.IO.Path.Combine(Application.dataPath, "Shicheng"));
+        foreach (var file in System.IO.Directory.EnumerateFiles(root, "*", System.IO.SearchOption.AllDirectories))
+        {
+            string normal = file.Replace('\\', '/');
+            if (!ScanExtensions.Contains(System.IO.Path.GetExtension(file)) || normal.Contains("/Tests/") || normal.Contains("/Docs/") ||
+                normal.EndsWith("/StoryPointsSetup.cs") || new System.IO.FileInfo(file).Length > 2_000_000) continue;
+            int number = 0;
+            foreach (var line in System.IO.File.ReadLines(file))
+            {
+                number++;
+                string trimmed = line.TrimStart();
+                if (trimmed.StartsWith("#") || trimmed.StartsWith("//") || !word.IsMatch(line)) continue;
+                found.Add($"{normal.Substring(root.Length + 1)}:{number}");
+            }
+        }
+        return found;
     }
 
     [MenuItem(ConfigureCommand, true)]
@@ -424,6 +529,9 @@ static class StoryPointsSetup
         foreach (var (retiredId, reason) in DeprecatedPoints)
             foreach (var leftover in MarkersUnder(storyRoot, retiredId))
                 Debug.LogWarning($"[Story Points] '{retiredId}' is retired ({reason}). Run Setup Story Points to delete it.", leftover);
+        foreach (var removedId in RemovedPointIds)
+            foreach (var leftover in MarkersUnder(storyRoot, removedId))
+                Debug.LogWarning($"[Story Points] '{removedId}' was removed from the point list (no references). Run {RemoveCommand} to delete it.", leftover);
         if (storyRoot != null)
             foreach (var item in storyRoot.GetComponentsInChildren<Transform>(true))
             {
@@ -461,6 +569,12 @@ static class StoryPointsSetup
                 Debug.LogWarning($"[Story Points] '{id}' is still at (0,0,0): place it (see StoryPoints.md), then Confirm Selected Story Points.", item);
                 continue;
             }
+            if (id == GraveFocusId)
+            {
+                var cemetery = FindCandidates(all, "cemetery").FirstOrDefault();
+                if (cemetery != null && Vector3.Distance(cemetery.position, item.position) > GraveFocusMaxDistance)
+                    Debug.LogWarning($"[Story Points] '{id}' is {Vector3.Distance(cemetery.position, item.position):0.#} m from 'cemetery' (expected within {GraveFocusMaxDistance:0} m): put it on Sora's main grave.", item);
+            }
             if (state == null || state.PointId != id || !state.Configured || !item.gameObject.activeInHierarchy)
             {
                 Debug.LogWarning($"[Story Points] '{id}' is missing its stable ID, inactive, or placement is not confirmed.", item);
@@ -483,12 +597,12 @@ static class StoryPointsSetup
         }
 
         // D3-B: chase points (missing / unplaced / unconfirmed / off the NavMesh are warnings; the chase skips them).
-        foreach (var (group, id, purpose) in ChasePoints)
+        foreach (var (group, id, purpose) in ChasePoints.Concat(AnchorPoints))
         {
             var found = FindCandidates(all, id);
             if (found.Length != 1)
             {
-                Debug.LogWarning($"[Story Points] chase point '{id}' ({purpose}): expected one marker, found {found.Length}. Run {ChaseCommand}.");
+                Debug.LogWarning($"[Story Points] chase / anchor point '{id}' ({purpose}): expected one marker, found {found.Length}. Run {ChaseCommand} or {AnchorCommand}.");
                 continue;
             }
             var item = found[0];
@@ -502,6 +616,7 @@ static class StoryPointsSetup
             var state = item.GetComponent<StoryPointPlacement>();
             if (state == null || state.PointId != id || !state.Configured)
                 Debug.LogWarning($"[Story Points] chase point '{id}' placement is not confirmed (Confirm Selected Story Points).", item);
+            if (group != Navigation) continue;   // S6: player anchors are head positions, not NavMesh points
             if (!hasStart || !NavMesh.SamplePosition(item.position, out var destination, 0.5f, filter) ||
                 !NavMesh.CalculatePath(start.position, destination.position, filter, path) || path.status != NavMeshPathStatus.PathComplete)
                 Debug.LogWarning($"[Story Points] chase point '{id}' has no complete path from the NPC on the loaded farm NavMesh.", item);

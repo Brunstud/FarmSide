@@ -286,6 +286,9 @@ namespace FarmSide.Story
         [Tooltip("Stargazing needs a clear sky. Without a weather system it is always clear.")]
         public string clearSkyKey = "weather.clear";
 
+        [Header("Dialogue pacing (H: typing speed, holds, gaps, pauses, voice tail; speed = global multiplier 0.7-1.5)")]
+        public DialoguePacing dialoguePacing = new DialoguePacing();
+
         [Header("Clock (D3-A, D-02: the one flow speed of the whole game)")]
         [Tooltip("Game minutes per real second whenever the clock flows: free_time blocks, the Day 1 stargazing, 'clock flow' " +
                  "without a speed and the Day 3+ free mode (3 = 24 game hours in 8 real minutes).")]
@@ -306,6 +309,12 @@ namespace FarmSide.Story
 
         [Header("Social (D3-D, D-17..D-19: find / check on the player, stalk, task board)")]
         public SocialSettings social = new SocialSettings();
+
+        [Header("Old-door plea (V03-R: stay near her after the core line -> Affection line -> Anxiety line)")]
+        public OldDoorPleaSettings oldDoorPlea = new OldDoorPleaSettings();
+
+        [Header("Key watch (U-B: she sees the player holding study_key / gate_key in the Day 3+ free mode)")]
+        public KeyWatchSettings keyWatch = new KeyWatchSettings();
 
         /// <summary>Start value of a stat for the first identity (trust: <see cref="TrustStart"/>; control: 0).</summary>
         public float Start(NpcStat s)

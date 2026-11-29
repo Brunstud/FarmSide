@@ -44,7 +44,7 @@
   - 平时：她从 `bedroom_door` 走进来（**不做敲门音效和逻辑**）。R2-P1：Day 1 走到 `bed_side`（特定演出）；**Day 2 起**进门后**找到玩家**（`seek player`：对话距离停下、面向玩家），不再一律走到 `bed_side`。
   - 危险茶死亡后的早晨：玩家睁眼时**她已经站在床边看着你**（黑屏期间 `warp bed_side`，不检查视野）。
 - **晚安**：自由模式（Day 3 起、Farm Life、Sandbox）下，她自己要去睡觉时，如果玩家还没睡，她会先找到玩家（R2-P1：`seek player`，走不到时远远喊一句，不传送）说 "Good night, Sunshine. Don't stay up too late."，然后再去睡。
-- **上床**：正式 D3 允许 22:00 至次日 08:00 自愿睡到下一次 08:30。危险茶挂起/执行、茶追逐及正式追逐中禁普通睡眠。D1–2 仍按下节执行。
+- **上床**：正式 D3 允许 18:00 至次日 05:00 自愿睡到下一次 08:30。危险茶挂起/执行、茶追逐及正式追逐中禁普通睡眠。D1–2 仍按下节执行。
 
 ### 0.4 第 1–2 天的睡前约束
 
@@ -61,11 +61,11 @@
 ---
 
 ## 1. Menu（已实现）
-- 首次进入："Welcome to FarmSide. I've been waiting for you so long." 按下 Start → D1-01。
+- 首次进入：保留旧开场句 "Welcome to FarmSide. I've been waiting for you so long."（作者决定；M01–M03 为候选，默认不播）；V0.2 S6：点 Start 时 M04 + 右手挥手 → 淡黑 → D1-01。Settings 首点 M05（FOV）、Credits M06 / M07+M08、Quit M09–M11 / M12–M13、Ending A 返回 M14 + M15，详见 Systems/Menu.md。
 
 ---
 
-## 2. Day 1：培养真实的情感（08:30 起，Fixed；R1：下午 14:30 → 17:30 自由时间；R2-P1：观星 21:00 起 2 分钟/秒 Flow，以对话说完为准，上限 01:00）
+## 2. Day 1：培养真实的情感（08:30 起，Fixed；R1：下午 14:30 → 17:30 自由时间；D3-A：全游戏统一 3 游戏分钟/秒，观星 21:00 起 Flow，以对话说完为准，硬上限 03:00）
 
 ### D1-01 醒来 `intro_wake` 📍`WakeSpawn` `bedroom_door` `bed_side`
 
@@ -85,14 +85,13 @@
 1. 黑屏结束。她从 `bedroom_door` 走进来，看到玩家醒了：*"Oh! You're awake!"*
 2. 走到 `bed_side`，面向玩家。
 3. 台词方向：
-   - *"Good morning, Sunshine!"*
-   - 玩家对自己是谁一片空白，她安抚：*"Don't remember much? That's alright. I'll call you Sunshine — is that okay?"* 不等回答。
+   - *"Good morning!"*（S5 / V0.2：不起名、不说 "You're safe here"；墓地之前不叫 Sunshine）
    - 她看一眼玩家的手表，0.5 秒后笑着移开目光。
-   - *"I'm Kuri. This is my farm. You're safe here."*
+   - *"I'm Kuri. This is my farm."*
 4. `set d1.wake true`，affection +2。
 
 ### D1-02 开灯（可选）、换工作服（必须） 📍`bed_side`
-- *"It's still dim in here… maybe turn on a light?"*（R1：只建议开灯，**不说灯在哪**；床头灯、门边灯两盏都发 `light_on:bedroom`）
+- *"It's a little dim in here. Feel free to turn on a light."*（R1：只建议开灯，**不说灯在哪**；床头灯、门边灯两盏都发 `light_on:bedroom`）
 - *"And your work clothes are in the wardrobe. Want to change? We've got a fun day ahead!"*
 - **逻辑**：开灯是可选的，换衣服是必须的。
   - 等 `light_on:bedroom` **或** `task_done:get_dressed`，哪个先到都可以：
@@ -107,16 +106,16 @@
 
 1. **扫地**：*"Let's start with the floor! The broom's leaning by the door. I'll take this side."* 等 `task_done:sweep_dust`。
    - **手镜事件**：收到 `item_found:hand_mirror`。
-     - 她🆕跑过来，惊喜地说："My mirror! I've been looking everywhere for it! Thank you, Sunshine!"
+     - 她🆕跑过来，惊喜地说："My mirror! You found it! Oh, thank you!"
      - 接着说："Could you put it on the fireplace for now? We'll find it a proper home later."
-     - 等 `item_placed:hand_mirror@fireplace`，超时就自己说 "I'll do it later." 然后继续。
+     - 不等待；`item_placed:hand_mirror@fireplace` 之后（早放晚放都算）她单独说 "There it is, right on the mantel. Thank you so much!"
      - affection +3。
 2. **擦窗**：*"The windows next? Give them a spray of cleaner first, then wipe them with the sponge."* 等 `task_done:clean_window`（汇总信号：三扇窗都擦完）。她夸具体的事："Look how clear they are!"
 3. **浇室内植物（R1：可选）**：擦完窗她顺口提一句 *"Oh, and the plants look a little thirsty… the watering can's by the window, if you feel like it."*，等 20 秒；浇了（`task_done:water_houseplant`）夸一句 "Look at them perk up! Thank you."，没浇也不催。
    - 小伏笔（浇没浇都说）："I talk to them sometimes. They never talk back… but they never leave either." 说完马上笑。
 - **扫地、擦窗必须**（各一个汇总信号，剧情不逐项检查）。开灯做了的话，本节开头她提一句（可选任务回响）。
 - **完成**：affection +4。她说 "The field's waiting for us!"，**直接衔接下一段**，不处理午饭。
-- **R2-P1 任务列表**（只加剧情，不做 prefab）：说完 "The field's waiting for us!" 后，她顺口提一下自己列了一份日常小事（打扫屋子、浇室内植物、照顾田地、看看小羊），放在门边的板子上："Oh, and I keep a little list of everyday things on the board by the door — tidying up, watering the plants, the field, the sheep." / "If you ever have some free time, you could help with one or two. Only if you feel like it~" `task_board_kuri` 摆好了就走过去停一下再说（`goto … optional`），没摆好就原地说；写 `d1.tasklist_mentioned`，然后接 D1-04 领路。
+- **R2-P1 任务列表**（只加剧情，不做 prefab）：说完 "The field's waiting for us!" 后，她顺口提一下自己列了一份日常小事（打扫屋子、浇室内植物、照顾田地、看看小羊），放在门边的板子上："I keep a little list on the board by the door. Just a few things that help around the farm." / "If you find time to help with one or two, I'd really appreciate it." `task_board_kuri` 摆好了就走过去停一下再说（`goto … optional`），没摆好就原地说；写 `d1.tasklist_mentioned`，然后接 D1-04 领路。
   - 这份清单就是 Day 1–2 自由时间的**可选任务**入口，和 Day 3 起的**任务板是同一个 prefab**。**任务内容、奖励、与自由时间的衔接等 Day 3 设计后补。**
   - D1 下午自由时间的开场加一句 "The list on the board has a few small things, if you get bored."；D2-01 加一句 "There are a few new things on the list today, if you feel like it."
 
@@ -141,7 +140,7 @@ R1（#006）：路线 屋内 → `sheep_fence` → `farm_junction` → `farm_fie
 - **完成**："Look! We did it. They'll be ready by tomorrow." affection +5。
 
 ### 下午自由时间（R1：14:30 → 17:30，Flow，现实 3 分钟） 📍`sheep_fence`
-- 她说主要农活做完了，去照顾小羊，玩家随意逛逛、无聊就来找她。时钟从 13:00 平滑跳到 14:30，然后 1 游戏分钟 / 秒流动。
+- 她说主要农活做完了，去照顾小羊，玩家随意逛逛、无聊就来找她。时钟从 13:00 平滑跳到 14:30，然后以全游戏统一流速 3 游戏分钟 / 秒流动（约 1 现实分钟）。
 - **提前找到她**（她到栅栏后，玩家走开过再回来、2.5 m 内被她看见 1 s，或点击她）："Oh! You came to find me~"，affection +1 → D1-06 平滑跳到 17:30。
 - **一直没来**：17:30 她结束照顾小羊，走去找玩家（不传送），邀请回屋泡茶 → D1-06。期间不催促。
 
@@ -163,45 +162,42 @@ R1（#006）：路线 屋内 → `sheep_fence` → `farm_junction` → `farm_fie
 7. 她起身："There's somewhere I'd like to show you."
 
 ### D1-07 扫墓（19:30）【墓地待补充】 📍`cemetery` `grave_memory`
+- O2（C01）：领路前她先说 "Just a moment. I'd like to get changed before we go."，进 `study_room` 关门换上**观星服**（`outfit stargazing`，玩家看不到），出来走回玩家身边再 `lead cemetery`；之后不再换。
 - 🆕领路到 `cemetery`，她面向 `grave_memory`，🆕跪下【跪姿动画待补充，先站着】，整理花。
 - **这一段的目的**：让玩家对她产生**亲近、一点点同情，更多的是欣赏**。她坚强、有爱、温暖。话说得半真半假。
 - 台词方向，允许长时间沉默：
   - "My family's been on this farm for a long, long time. I'm the only one left to look after it."（坚强）
   - "I like coming here. It makes me feel less alone."（圣经 11.2）
   - 玩家看向 #1–#3 的墓时："…Friends. Good friends." 不再多说。（半真半假）
-  - 对 Sora 的墓："She stayed till the very end. She was the kindest person I ever knew."（温暖，也是重要伏笔）
-  - "But I'm not sad. Not today. Today I have you." / *"I'm really glad you're here, Sunshine."*
+  - 对 Sora 的墓（O2 已接入：`L_d1_graves_family` 之后、`L_d1_graves_alone` 之前，视线转向点位 `grave_sora_focus`；可选的前一句 "She loved these little blue flowers. I still bring her fresh ones."，开关 `use_grave_flowers_line`）："She stayed till the very end. She was the kindest person I ever knew."（温暖，也是重要伏笔）
+  - *"But tonight feels different."* / *"I'm glad you're here… Sunshine."*（第一次叫 Sunshine）→ 心声 "Sunshine… that's me?"
 - affection +10。
 
-### D1-08 看星星（21:00）⭐ 剧情大高峰 📍`house_back` `stargazing_kuri` `stargazing_player`
-1. 🆕领路，从屋后 `house_back` 绕到 `stargazing_kuri`。
+### D1-08 看星星（21:00）⭐ 剧情大高峰 📍`house_rear_right` `house_rear_left` `stargazing_kuri` `stargazing_player`
+1. 🆕领路，从屋后经 `house_rear_right`、`house_rear_left`（途经，不停）绕到 `stargazing_kuri`。（P3：`house_back` 已无引用，从清单移除）
 2. 她躺下（🆕躺姿），拍拍身边的草地："Lie down with me?"
 3. 玩家站在 `stargazing_player` 附近，抬头超过 45° 并保持 3 秒 → 🆕 **BGM 切换** `bgm:stargazing`。
-4. **对话**：问答式，有停顿。
-   - 星星的名字（她给星星取名字）。
-   - "Do you ever feel like you've been somewhere before?"
-   - 哼两句童谣的旋律（第一次出现）。
-   - *"I'm glad you came."*
+4. **对话**（S5：按 First Step 的播放时间 `song.time` 走）：星星的名字 → 星光来自过去 → 今晚抵达这里（1:19 前说完）→ **1:19–1:33 只有音乐** → *"I'm glad we saw it together, Sunshine."*。童谣旋律不再在这里出现（首次出现处待作者定）。
 5. 心声："…I'm getting sleepy." 她说："Let's go home."
-   - **R2-P1 时间流逝**（取代 R1 的 21:00 → 23:00）：玩家抬头、对话开始时时钟以 **2 游戏分钟 / 秒**流动（Day 1 的观星窗口），星空转得更快（Main 的 StarField 按时钟转，15°/小时）。**以她把话说完为准**（最后一句是玩家心声 "…I'm getting sleepy."），说完 `clock fixed`，**不再跳到 23:00**；时钟上限 **01:00**（她最晚入睡的时间），到了就停住，对话照常说完。台词 + 停顿估算约 90 秒 → 结束在 00:00 前后（校验器估算，超过 01:00 给警告）。越过 24:00 不改 `day`（只有睡眠转场加一天）。
+   - **R2-P1 时间流逝**（取代 R1 的 21:00 → 23:00）：玩家抬头、对话开始时时钟以全游戏统一的 **3 游戏分钟 / 秒**流动（D3-A；R2-P1 曾为 2 分钟 / 秒，已退役），星空转得更快（Main 的 StarField 按时钟转，15°/小时）。**以她把话说完为准**（最后一句是玩家心声 "…I'm getting sleepy."），说完 `clock fixed`，**不再跳到 23:00**；时钟硬上限 **03:00**（21:00 → 03:00 = 360 游戏分 ≈ 120 真实秒，容得下 First Step 107.77 s），到了就停住，对话照常说完。S5：台词按 First Step 时间轴，107 s 结束 → 约 02:24（校验器超过 110 秒给警告）。越过 24:00 不改 `day`（只有睡眠转场加一天）。
    - 之后要加（S2，不在本轮）：玩家躺下视角、字幕在头顶、观星时锁移动。
 6. affection +15。
 
 ### D1-09 晚安 📍`stargaze_return` `farmhouse_door` `bed_side`
 - 🆕领路回卧室。R2-P1 路线：`stargazing_kuri` → **`stargaze_return`**（中转点，途经不停；避免沿屋角贴墙走）→ `farmhouse_door`（农舍入口，途经）→ `bed_side`。她站在 `bed_side`："Sleep well, Sunshine. See you in the morning~" 然后离开，回 `study_room`。
-- R2-P1：**不跳时间**，晚安发生在观星结束的时刻（约 00:00，最晚 01:00）；原来的 `clock jump 22` 已删除（落后两小时以上会绕一整天）。
+- R2-P1：**不跳时间**，晚安发生在观星结束的时刻（现稿约 02:24，最晚 03:00）；原来的 `clock jump 22` 已删除（落后两小时以上会绕一整天）；仅当时间在 12:00–23:30 之间才 `clock jump 23.5`，过了午夜不跳。
 - 睡前约束见 0.4。上床后睡眠转场 → D2-01。
 
 ---
 
-## 3. Day 2：共同生活，然后第一次发现真相（Fixed；R1：上午 08:30 → 10:30、下午 15:00 → 18:00 两段自由时间 Flow）
+## 3. Day 2：共同生活，然后第一次发现真相（Fixed；R1：上午 08:30 → 10:30、下午 12:00 → 18:00 两段自由时间 Flow）
 
 ### D2-01 早安 📍`bedroom_door`
 - R1：一开始剧情发出 `day_start:2`（#008，Yunfan 订阅，**由 Yunfan 决定重置哪些环境物品**；剧情自己不重置）。
 - 和平时一样，从门外走进来说早安。R2-P1：进门后**找到玩家**（`seek player`，对话距离停下、面向玩家；玩家在床上 = 停在床边最近的可走处），不再固定走到 `bed_side`。"Clothes!" 然后："Today I'll show you how to look after the sheep! I'll head over first — come find me whenever you like." "There are a few new things on the list today, if you feel like it."（R2-P1）"Meet me at the sheep pen — you remember where it is!"
 - **不领路**：放手让玩家自己行动，这本身就是信任的表现。
 
-### 上午自由时间（R1：08:30 → 10:30，Flow，现实 2 分钟） 📍`sheep_pen`
+### 上午自由时间（R1：08:30 → 10:30，Flow，3 分钟/秒 = 现实约 40 秒） 📍`sheep_pen`
 - 她自己去羊圈喂羊。提前到羊圈找她 → 立即开始照顾小羊（D2-02）；10:30 还没来 → 她走来找玩家，温柔地说小羊很可爱、邀请一起去看。不瞬移玩家，不连续催促。
 
 ### D2-02 小羊（R1：10:30）【养殖区待补充】 📍`sheep_pen`
@@ -211,39 +207,40 @@ R1（#006）：路线 屋内 → `sheep_fence` → `farm_junction` → `farm_fie
   - "Sheep are easy to love. They never wander off."
 - 养殖任务做好之前，这一段只保留台词，然后直接过渡。
 
-### D2-03 收获（R1：11:30） 📍`farm_field`
+### D2-03 收获（R1：11:00） 📍`farm_field`
 - R1：**只依赖一个汇总信号 `task_done:harvest`**（Zijian 的农田）。玩家可能在自由时间里就收完了：已完成 → 跳过教学，夸一句 "You've already brought the harvest in? Look at you, Sunshine!"
 - 未完成：领到田里，"Our first harvest!"（注意用的是 *our*），建议先浇水再试着收，表现出对收成的期待（两样都种了的话说得更具体）。
 - 然后："Let's take them to the kitchen!" 🆕领路到厨房。**不再要求两样都拿在手上**（删除 "We'll need both!"）：玩家可以带自己收的菜，也可以用冰箱里的。
 
-### D2-04 做饭、吃饭（R1：13:00 → 15:00） 📍`kitchen_counter` `dining_table`
+### D2-04 做饭、吃饭（R1：11:30 → 12:00） 📍`kitchen_counter` `dining_table`
 - 她站在 `kitchen_counter`（切菜板旁，和泡茶时的 kitchen_stove 不是同一个位置），一步一步口头指导（R1：减少信号检查，不删真实的烹饪互动）：
   1. 切菜 `chopped:carrot`、`chopped:tomato`（迟迟不切或点击她："There's carrot and tomato in the fridge too~"）
   2. 烹饪：她说下锅、开火、搅拌，**只等 `task_done:cook_soup`**（不再分别等 `pot_added:*`、`stove_on`、`stirred:pot`）
   3. 洗两只盘子 `washed:plate_1`、`washed:plate_2`
   4. 盛菜上桌，**只等 `served:dish`**（不再分别等两盘）
-- 两人在 `dining_table` 坐下吃饭。聊天的台词方向："I haven't cooked for two in a long time." 停一下："…Well. Not in a while."
-- affection +8。午餐结束，时钟跳到 15:00。
+- 两人在 `dining_table` 坐下吃饭。聊天（S5 L01–L08）：菜做好后才具体夸奖 → 尝味 → "I haven't had lunch like this with someone in a long time." → 自嘲着迅速重新微笑 → 道谢
+- affection +8。午餐结束，时钟跳到 12:00。
 
-### 下午自由时间（R1：15:00 → 18:00，Flow，现实 3 分钟） 📍`study_room`
+### 下午自由时间（R1：12:00 → 18:00，Flow，3 分钟/秒 = 现实 2 分钟） 📍`study_room`
 - 她说有点累，想自己休息一会儿，去**书房**坐着休息。玩家独处：整理房屋、浇花、探索农舍，有机会注意到异常。
-- 进书房 → 心声 "She's resting in there. Better not disturb her."；硬闯（还待在里面）→ 她坐在书桌前 "Hm? Did you need something?"，把玩家领到客厅："I'll rest a little longer. Make yourself at home."，自由时间继续（不加 suspicion，detection 略抬）。
-- 在门口找到她 / 点击她 → "Oh — you came to get me? Hehe, I must have dozed off."；18:00 她走出书房找玩家（不传送），温柔邀请到壁炉旁坐坐 → D2-05。
-- 书房心声在 Day 1 全天和 Day 2 晚上之前都有（"Walking into someone else's room doesn't feel right."），只提示不阻挡；D2-06 起关闭。
+- 进书房 → 心声 "She's resting in the study. I'd better let her have some quiet."（16:00 起改为提示可以敲门，`knock:study` = 找到她）；硬闯（还待在里面）→ 她坐在书桌前 "Hm? Did you need something?"，把玩家领到客厅："I'll rest a little longer. Make yourself at home."，自由时间继续（不加 suspicion，detection 略抬）。
+- O2（C03）：她进书房坐下休息、门关好之后立刻换上**睡衣**（`free_time … outfit=sleepwear`，玩家看不到），所以敲门 / 到点 / 提前接触三个出口出来时都已经是睡衣；接触发生在她进书房之前就不换。
+- 在门口找到她 / 点击她 → "Oh! You came to get me? Hehe… I must have lost track of time."；18:00 她走出书房找玩家（不传送），温柔邀请到壁炉旁坐坐 → D2-05。
+- 书房心声在 Day 1 全天和 Day 2 晚上之前都有（"Walking into someone else's room doesn't feel right."），D2-06 起关闭。Q2：Day 1 全天和 Day 2 拿到书房钥匙之前，玩家身体物理进不了书房（门洞盒子 + 传送过滤 + 探身淡出，见 StorySystem 19.5）。
 
 ### D2-05 壁炉长谈（18:00）⭐⭐ 全篇最大的高峰 📍`fireplace`
-1. 她坐在 `fireplace` 旁（🆕坐姿）："Could you light a candle? And the fireplace, too?"
+1. 她坐在 `fireplace` 旁（🆕坐姿）："Could you light the candle? And the fire, too?"
    - 等 `candle_lit:*`、`task_done:light_fire`、`radio_on`。
    - 🆕 BGM 切换为收音机音乐。
 2. **新闻插播**：收音机播出 "…still no word on the missing—"
-   - 她轻声说："Oh, not this one…"，**收音机自己换了台**（剧情发出 `radio:switch`，由收音机订阅）。
+   - 她轻声说："Oh… not this one."，**收音机自己换了台**（剧情发出 `radio:switch`，由收音机订阅）。
    - 她不用走过去，**暗示她能悄悄控制这里的一切**，同时省掉了她走过去换台的动画。
-3. **长谈**：这一段一定要长，总共 6 段，每段之间沉默 5–10 秒，玩家用视线回应就算回应。
-   1. **回顾这两天**，用黑板上的记录挑出真实发生过的事来说：玩家扫出了镜子、种了胡萝卜、泡的茶。
-   2. **她的回忆**：家里的下午茶，第一次看到小羊站起来（圣经 10.2）。
-   3. **孤独**：*"It gets so quiet here in winter."*
-   4. **曾经有人陪过她**："Someone stayed with me once. For a very long time." 暗指 Sora，但不说名字。
-   5. **欣赏玩家**："I don't think I've smiled this much in a long time." 害羞地移开视线（圣经 7.3）。
+3. **长谈**：这一段一定要长，总共 6 段，每段之间短暂沉默（S5：1.5 s + 最多 3 s 视线等待），玩家用视线回应就算回应；没有替玩家表态的心声。
+   1. **此刻与午餐**："This afternoon, I kept thinking about our lunch."
+   2. **两只杯子**：甜茶与蜂蜜 → 摆两只、收回一只 → "Today, I didn't have to."
+   3. **小鹿和两只碗**：只讲故事开头（全文在书房三册书里，非必读）。
+   4. **曾经有人陪过她**："Someone once stayed here with me for a very long time." 暗指 Sora，但不说名字。
+   5. **欣赏玩家**："You make even the little everyday things feel important." 害羞地移开视线（圣经 7.3）。
    6. ⭐ *"If only it could stay like this forever."*
 - **两个目的**：一是让玩家**对她产生强烈的好感**，二是**把她的人设完整地呈现出来**：温柔、孤独、执着，还有对"永远"的渴望。
 - affection **+20**，anxiety 开始明显累积。
@@ -288,7 +285,7 @@ R1（#006）：路线 屋内 → `sheep_fence` → `farm_junction` → `farm_fie
 ## 4. Day 3 起：自由生活（Flow）
 
 ### D3-00 新的一天 📍`bed_side` `task_board` `task_board_kuri`
-- 早安以后，她第一次领路到任务板：*"From today, I'll leave little notes here. If you forget anything, just check the board!"*
+- 早安后不做首次领路到任务板的段落（作者 2026-11-25 砍掉）；委托 / 任务板由 SocialCoordinator 运行，见 Handoff D 段。
 - 时钟开始流动，Routine、Reaction 和完整的状态系统全部启用。
 
 ### D3-01 委托任务和任务板
@@ -305,7 +302,7 @@ R1（#006）：路线 屋内 → `sheep_fence` → `farm_junction` → `farm_fie
 
 ### D3-04 危险茶
 
-Control 满 100，她醒着便结束普通活动，去灶台制茶、持杯找玩家：“You look tired, Sunshine. I made you some tea.” 睡着则等自然醒。递杯后跟随，30 真实秒内点击这杯茶便闭眼，下一次早晨 08:30 她已在床边。超时借口加糖，回厨放杯取刀，去最后目击处；被抓同为 Tea 死亡。[完整分支](Design/Day3_Design.md)
+Control 满 100，她醒着便结束普通活动，去灶台制茶、持杯找玩家：“You look tired, Sunshine. I made you some tea.” 睡着则等自然醒。递杯（左手 ReachOut）后跟随，**10 真实秒**内点击栗子或这杯茶便闭眼（V03-R 批保持 10 s，旧稿「定稿 30 s」作废；计时从邀请台词说完起，TeaFlow 单一持有），下一次早晨 08:30 她已在床边。超时说借口台词（定稿 honey，V03-R 已落地），杯子就地放下，去刀架取刀，再去最后目击处；被抓同为 Tea 死亡。[完整分支](Design/Day3_Design.md)
 
 ### D3-05 正门警报
 
@@ -313,7 +310,7 @@ Control 满 100，她醒着便结束普通活动，去灶台制茶、持杯找�
 
 ## 5. 追逐战 1
 
-栗子在厨房取刀后先去正门。抓到玩家后，身份与墓碑只更新一次；玩家回正门检查点，栗子回厨房稍停取刀再出发。原地掉落物和世界进度都保留。玩家在迷宫中找到旧门钥匙：“This key… the old door in the cellar.”
+栗子在厨房取刀后先去正门。抓到玩家后，身份与墓碑只更新一次；玩家回正门检查点，栗子回厨房稍停取刀再出发。原地掉落物和世界进度都保留。玩家在迷宫中找到旧门钥匙（作者 2026-11-25 砍掉原心声 “This key… the old door in the cellar.”）
 
 ### 5.1 搜寻、守候与巡航
 
@@ -321,12 +318,12 @@ Control 满 100，她醒着便结束普通活动，去灶台制茶、持杯找�
 
 ## 6. 终局入口
 
-旧钥匙成功入锁即停追逐；栗子闪现至地下室指定入口，步行到演出点，收刀、解除追逐表现，哭着说 “Please… it's dangerous out there. Don't go.” 玩家可以留步、背对她、折返拿门旁手电或直接进门。真正进入时原 Finale 接管。
+旧钥匙成功入锁即停追逐；栗子闪现至地下室指定入口，步行到演出点，收刀、解除追逐表现，哭着说 “Please… it's dangerous out there. Don't go.”（全员可听；玩家留步才按 Affection、Anxiety 各追加一句，走开即停；V03-R）玩家可以留步、背对她、折返拿门旁手电或直接进门。真正进入时原 Finale 接管。
 
 ## 7. 终局与结局 📍`Finale_Checkpoint` `ending_return_spawn` `ending_b_kuri_wait`
 - **终局**：见 Finale.md 和 M7。
 - **结局 A**：回到菜单。招牌上的 Sunshine Farm 被擦掉、改写成 FarmSide，台面上变成两只茶杯。她说："You made it, Sunshine! I'm so proud of you." 然后播放 Credits。
-- **结局 B**：回到地下室，她从痛苦慢慢变成欣慰："You came back… Let's live like this, together." 封门，播放 Credits，进入自由生活。affection 锁定。
+- **结局 B**：回到地下室，她从痛苦慢慢变成欣慰："You came back… Let's live like this, together." 封门，播放 Credits，进入自由生活。affection 锁定。现状（会话 E + S2，代码已改、未实机）：传送回地下室的那一刻起《夢灯籠》（前奏垫在欢迎三句和封门音效下面，P1）→ 封门 → 黑幕 → 全屏 Credits → 地窖一幕（缩短）→ 次晨两句后立即 `story:farm_life_begin` → Farm Life；《夢灯籠》整曲跨 Credits 到 Farm Life 不重启。
 
 ---
 
@@ -358,8 +355,8 @@ Control 满 100，她醒着便结束普通活动，去灶台制茶、持杯找�
 
 | 天 | 时间 | 节拍 |
 |---|---|---|
-| D1 | 08:30 → 09:30 → 12:30 → 13:00 → **14:30–17:30 自由（Flow）** → 17:30 → 19:30 → **21:00 起观星（Flow，2 分钟/秒，以对话说完为准，约 00:00，上限 01:00）** → 晚安、睡觉（不跳时间） | 醒来、开灯换衣、清扫（手镜）、领路（走错到栅栏）、田间教学、下午自由时间、泡茶、扫墓、看星星、晚安 |
-| D2 | 08:30 → **08:30–10:30 自由（Flow）** → 10:30 → 11:30 → 13:00–15:00 → **15:00–18:00 自由（Flow）** → 18:00 → 22:00 → 深夜 | 早安、上午自由时间、小羊、收获、做饭吃饭、下午自由时间（她在书房）、壁炉长谈、她离开、调查、她回来 |
+| D1 | 08:30 → 09:30 → 12:30 → 13:00 → **14:30–17:30 自由（Flow）** → 17:30 → 19:30 → **21:00 起观星（Flow，3 分钟/秒，以对话说完为准，现稿约 02:24，上限 03:00）** → 晚安、睡觉（不跳时间） | 醒来、开灯换衣、清扫（手镜）、领路（走错到栅栏）、田间教学、下午自由时间、泡茶、扫墓、看星星、晚安 |
+| D2 | 08:30 → **08:30–10:30 自由（Flow）** → 10:30 → 11:00 → 11:30–12:00 → **12:00–18:00 自由（Flow）** → 18:00 → 22:00 → 深夜 | 早安、上午自由时间、小羊、收获、做饭吃饭、下午自由时间（她在书房）、壁炉长谈、她离开、调查、她回来 |
 | D3+ | 自由流动，08:30 醒 | 任务板、委托、找人和查看、暗中调查、危险茶、正门警报 |
 
 ## 10. 台词表格式和 Fish Audio 导出
@@ -398,7 +395,7 @@ Control 满 100，她醒着便结束普通活动，去灶台制茶、持杯找�
 | **DSL：多选一等待** | D1-02 | `wait_signal A\|B`，命中的是哪一个会写进黑板 `wait.matched` |
 | **DSL：等待条件成立** | 播种两样、拿着两样 | `wait_until <条件> [timeout] [hint]` |
 | **自动记录信号** | 同上 | 收到的信号自动写成黑板键 `seen.<信号>`；`item_pickup` 和 `item_drop` 自动维护 `held.<物品>` |
-| BGM 切换 | 看星星、壁炉、追逐、结局 | 剧情发出 `bgm:<id>`，Main 的 BGM_Player 订阅 |
+| BGM 切换 | 看星星、壁炉、追逐、结局 | Main 的 BGM_Player 上的 `StoryBgmController` 按 cue 订阅 `stargaze:*` / `fireside:*` / `chase:*` / `finale:*` 等信号（V03-B 起另有 farm_work / graves / lunch / investigation / gramophone / reunion 六个 cue，P1 再加 wake_box（起床八音盒）/ ending_a（Ending A 歌曲）两个 cue 和菜单曲 `menuClip`，见 `StoryBgmController.DefaultCues`；clip 由菜单 `FarmSide/Tools/Build/Story/Assign BGM Clips` 按文件名关键词填入）；剧情发出的 `bgm:<id>` 目前没有 cue 订阅；结局 B 歌曲走独占锁（S2）；Q1：观星曲 First Step 也走独占锁（只播一遍、不被 `stargaze:end` 截断、对白 Ducking 照常），稻香从 `farm_work:start` 续播到 `stargaze:start`，见 Systems/Music.md §8 |
 | 台词语气列和 TTS 导出 | 全部台词 | 见第 10 节 |
 | 心声字幕、睡眠转场、手表 | 全程 | 已在待办清单里 |
 
@@ -434,7 +431,7 @@ Control 满 100，她醒着便结束普通活动，去灶台制茶、持杯找�
 | ID | 分组 | 使用者 | 用在哪（总脉络节拍） | 谁在用（代码 / 脚本 / 配置 / 表） | 结论 |
 |---|---|---|---|---|---|
 | `WakeSpawn` | PlayerSpawns | 玩家 | 每天早上醒来（D1-01、每日早安）、死亡重生、Farm Life 开局（合并了原来的 Day1_PlayerSpawn、Day2_WakeSpawn、FarmLife_PlayerSpawn） | 代码：MenuFarmSpawn.WakeSpawnId、MenuSceneFlow（Day 1 / Farm Life 出生）、MenuConfig.day1SpawnPath | 保留 |
-| `Chase1_Checkpoint` | PlayerSpawns | 玩家 | 追逐战 1 被抓后重生（第 5 节） | 暂无（追逐战是 P3） | 保留 |
+| `Chase1_Checkpoint` | PlayerSpawns | 玩家 | 追逐战 1 被抓后重生（第 5 节） | 代码：DeathCoordinator、MainLineCoordinator、NpcDirector、SleepController；脚本：d3_main.story | 保留 |
 | `ending_return_spawn` | PlayerSpawns | 玩家 | 结局 B 回到地下室（第 7 节） | 代码：FinaleConfig、FinaleController | 保留 |
 | `bedroom_door` | NPCNavigation | 栗子 | D1-01 开场她从门外进来；每日早安从这里走进来 | 脚本：day1.story intro_wake（warp）、day2.story d2_wake（warp）、reactions.story react_good_morning（goto） | 保留 |
 | `bed_side` | NPCNavigation | 栗子 | D1-01 早安、D1-09 晚安、D1-02 开灯换衣、死后早晨她已经在床边（R2-P1：Day 2 起的早安改为 `seek player`，不再固定走到这里） | 脚本：day1.story（intro_wake、d1_goodnight）、reactions.story（react_good_morning 死后分支 warp）；代码：MenuFarmSpawn.BedSideId | 保留 |
@@ -448,19 +445,19 @@ Control 满 100，她醒着便结束普通活动，去灶台制茶、持杯找�
 | `kitchen_stove` | NPCNavigation | 栗子 | D1-06 泡茶、D3-04 危险茶；日常 cook | 脚本：day1.story d1_tea；配置：NpcStatsConfig.cookPoint；表：schedule.csv（cook） | 保留 |
 | `kitchen_counter` | NPCNavigation | 栗子 | D2-03 收获后领去厨房、D2-04 做饭教学 | 脚本：day2.story d2_harvest（lead）、d2_lunch | 保留 |
 | `dining_table` | NPCNavigation | 栗子 | D1-06 泡茶（坐）、D2-04 吃饭；日常 eat | 脚本：day1.story d1_tea；配置：NpcStatsConfig.eatPoint；表：schedule.csv（eat） | 保留 |
-| `house_back` | NPCNavigation | 栗子 | D1-08 去看星星路上绕屋后的路线点 | 脚本：day1.story d1_stars | 保留 |
 | `stargazing_kuri` | NPCNavigation | 栗子 | D1-08 看星星时她躺的位置；日常 stargaze | 脚本：day1.story d1_stars；表：schedule.csv（stargaze） | 保留 |
 | `stargaze_return` | NPCNavigation | 栗子 | R2-P1：D1-09 观星后返回农舍的中转点（途经点，经过不停；避免沿屋角贴墙走） | 脚本：day1.story d1_goodnight（lead via） | 保留 |
 | `cemetery` | NPCNavigation | 栗子 | D1-07 扫墓、D2-06 离场的目的地；日常 tend_graves | 脚本：day1.story d1_graves；表：schedule.csv（tend_graves） | 保留 |
 | `study_room` | NPCNavigation | 栗子 | **她的夜间住处**（睡觉、阅读）；R1：D2 下午自由时间她在这里坐着休息；D2-08 回场的终点 | 脚本：day1.story d1_goodnight、day2.story d2_afternoon、reactions.story study_walk_out；配置：NpcStatsConfig.sleepPoint；表：routes.csv（night_return）、schedule.csv（read、sleep） | 保留 |
-| `knife_rack` | NPCNavigation | 栗子 | 危险茶超时取刀、正式警报取刀（工程 D3-05/06） | 暂无（P2 / P3） | 保留 |
+| `knife_rack` | NPCNavigation | 栗子 | 危险茶超时取刀、正式警报首次取刀（工程 D3-05/06） | 脚本：d3_tea.story、d3_main.story | 保留 |
 | `task_board_kuri` | NPCNavigation | 栗子 | R2-P1：D1-03 清扫后她提到任务列表（已摆放才走过去，没摆放就原地说）；自由模式介绍任务板时她站的位置（工程 D3-11） | 脚本：day1.story d1_chores（goto optional） | 保留 |
-| `basement_entrance` | NPCNavigation | 栗子 | 地下室入口；室内巡航与终局门外演出的候选点，待核可达性 | 暂无（P3） | 保留 |
-| `maze_entrance` | NPCNavigation | 栗子 | 正门外的迷宫入口；正门落点候选，迷宫内部不巡航 | 暂无（P3） | 保留 |
-| `maze_return_gate` | NPCNavigation | 栗子 | 迷宫返回门；出口巡航与守候位置由负责人核对 | 暂无（P3） | 保留 |
+| `basement_entrance` | NPCNavigation | 栗子 | 地下室入口；室内巡航与终局门外演出的候选点，待核可达性 | 代码：ChaseLogic（巡航候选）；脚本：d3_main.story | 保留 |
+| `maze_entrance` | NPCNavigation | 栗子 | 正门外的迷宫入口；正门落点候选，迷宫内部不巡航 | 暂无（当前代码 / 脚本均未引用；追逐用 `guard_maze_exit` 与 Estate 区域） | 保留 |
+| `maze_return_gate` | NPCNavigation | 栗子 | 迷宫返回门；出口巡航与守候位置由负责人核对 | 代码：ChaseLogic（巡航候选） | 保留 |
 | `grave_memory` | StoryAnchors | 双方 | D1-07 扫墓时她面向的墓碑（cemetery 的朝向也对着它） | 暂无（墓碑做好后接入） | 保留 |
+| `grave_sora_focus` | StoryAnchors | 栗子 | O2：D1-07 扫墓时她说 Sora 的话前，视线（NPCGaze）转向的 Sora 主墓；没摆放 / 没确认就不转头、直接说 | 脚本：day1.story d1_graves（`look obj:grave_sora_focus`） | 保留 |
 | `stargazing_player` | StoryAnchors | 玩家 | D1-08 看星星时玩家的站位提示 | 暂无（抬头检测不依赖它，只作摆放提示） | 保留 |
-| `task_board` | StoryAnchors | 道具 | 自由模式任务板放置位置与朝向（工程 D3-11） | 暂无（P2） | 保留 |
+| `task_board` | StoryAnchors | 道具 | 自由模式任务板放置位置与朝向（工程 D3-11） | 代码：TaskBoardSetup、TaskBoardView | 保留 |
 | `ending_b_kuri_wait` | EndingAnchors | 栗子 | 终局入口的哭戏、结局 B 重逢（第 6、7 节） | 代码：MenuSceneFlow.Endings | 保留 |
 <!-- POINTS:END -->
 

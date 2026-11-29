@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using FarmSide.Story.Identity;
 
 namespace FarmSide.Story
@@ -29,7 +31,8 @@ namespace FarmSide.Story
     /// </summary>
     public sealed class TeaFlow
     {
-        public const float DefaultOfferSeconds = 30f;
+        /// <summary>V0.2 B07: 10 real seconds (was 30). Batch V03-R: still 10 s; the timer starts once the cup is held out AND her invitation line has been said.</summary>
+        public const float DefaultOfferSeconds = 10f;
 
         public float OfferSeconds = DefaultOfferSeconds;
         public TeaStage Stage { get; private set; } = TeaStage.Idle;
@@ -54,7 +57,10 @@ namespace FarmSide.Story
             return true;
         }
 
-        /// <summary>The cup is held out now: the timer starts. Only the first call counts.</summary>
+        /// <summary>
+        /// The cup is held out and the invitation line is finished (d3_tea.story emits tea:offer after the line): the timer
+        /// starts. Only the first call counts; TeaFlow is the single owner, nothing the player or she does restarts it.
+        /// </summary>
         public bool BeginOffer(double now)
         {
             if (Stage != TeaStage.Brewing) return false;
@@ -71,6 +77,18 @@ namespace FarmSide.Story
         public TeaEvent Poll(double now)
         {
             if (Stage != TeaStage.Offering || !TimeUp(now)) return TeaEvent.None;
+            Stage = TeaStage.Hunting;
+            Settled++;
+            return TeaEvent.Expired;
+        }
+
+        /// <summary>
+        /// V0.2 B07: the debug panel sent tea:expired before the timer ran out: settle exactly like <see cref="Poll"/> at
+        /// the time-out (once; ignored unless Offering, so it never settles after an accept or a second time).
+        /// </summary>
+        public TeaEvent ForceExpire()
+        {
+            if (Stage != TeaStage.Offering) return TeaEvent.None;
             Stage = TeaStage.Hunting;
             Settled++;
             return TeaEvent.Expired;
@@ -148,6 +166,8 @@ namespace FarmSide.Story
         /// <summary>Alarm went off and the old door is not unlocked yet: the Chase 1 loop owns the world.</summary>
         public bool Chase1Loop => AlarmHandled && !Chase1Done;
         public bool RestartPending => restartPending;
+        /// <summary>V0.2 B05: a restart is pending and may still run (not blocked, old door not done).</summary>
+        public bool RestartAllowed => restartPending && !Blocked && !Chase1Done;
 
         /// <summary>Restore did.alarm / did.chase1_done after a load.</summary>
         public void Restore(bool alarmHandled, bool chase1Done)
@@ -219,11 +239,19 @@ namespace FarmSide.Story
         }
     }
 
-    /// <summary>D3-C: the chase shouts (three Anxiety tiers, random interval). Pure rules; ChaseShouts plays them.</summary>
+    /// <summary>
+    /// D3-C: the chase shouts (three Anxiety tiers, random interval). Pure rules; ChaseShouts plays them.
+    /// Batch V03-R: lines that imply she sees the player are only used while she does (R08), and a line is not repeated
+    /// within <see cref="RepeatSeconds"/> as long as another one is available.
+    /// </summary>
     public static class ChaseShoutRules
     {
         public const float MinSeconds = 8f;
         public const float MaxSeconds = 15f;
+        /// <summary>The same line is not said again within this many seconds (unless nothing else is left).</summary>
+        public const float RepeatSeconds = 45f;
+        /// <summary>Lines per tier: L_d3_shout_&lt;tier&gt;_1 .. _4 (missing ones are skipped).</summary>
+        public const int PerTier = 4;
         public const string LinePrefix = "L_d3_shout_";
 
         /// <summary>0 = pleading (&lt; 34), 1 = frantic (34-66), 2 = sobbing (&gt; 66).</summary>
@@ -234,5 +262,98 @@ namespace FarmSide.Story
             state == ChaseState.Chase || state == ChaseState.Lost || state == ChaseState.Search || state == ChaseState.Patrol;
 
         public static string LineId(int tier, int n) => LinePrefix + tier + "_" + n;
+
+        /// <summary>
+        /// Lines that only make sense while she SEES the player ("don't run", "where are you going"): never said in Lost /
+        /// Search / Patrol or when the line of sight is gone. None of the lines names a place (R08).
+        /// </summary>
+        public static bool NeedsSight(int tier, int n) =>
+            (tier == 0 && n == 2) || (tier == 1 && (n == 1 || n == 2)) || (tier == 2 && n == 3);
+
+        /// <summary>She sees the player: the Chase state and a clear line right now.</summary>
+        public static bool Sees(ChaseState state, bool lineOfSight) => state == ChaseState.Chase && lineOfSight;
+
+        /// <summary>
+        /// Picks the line number (1..PerTier) or -1. Never the previous one; without sight only the ones that do not need it;
+        /// first those not said within <see cref="RepeatSeconds"/>, else (nothing fresh left) any other.
+        /// saidAt[n - 1] = when line n was last said (a very old time = never).
+        /// </summary>
+        public static int Pick(int tier, bool sees, int last, double[] saidAt, double now, Func<int, bool> exists, double rand01)
+        {
+            for (int pass = 0; pass < 2; pass++)
+            {
+                var candidates = new List<int>();
+                for (int n = 1; n <= PerTier; n++)
+                {
+                    if (n == last || !exists(n) || (!sees && NeedsSight(tier, n))) continue;
+                    if (pass == 0 && saidAt != null && n - 1 < saidAt.Length && now - saidAt[n - 1] < RepeatSeconds) continue;
+                    candidates.Add(n);
+                }
+                if (candidates.Count > 0) return candidates[(int)(Math.Min(0.999999, Math.Max(0.0, rand01)) * candidates.Count)];
+            }
+            return -1;
+        }
+    }
+
+    /// <summary>
+    /// Batch V03-R: the old-door plea after finale:gate_unlocked. Every player hears the core line (the script says it). If the
+    /// player STAYS near her afterwards she adds one line by Affection (high / other), and if they still stay, one closing
+    /// line by Anxiety (high / low). Nothing locks the player's view or movement; the moment they walk away it stops for
+    /// good. Pure rules; MainLineCoordinator feeds it every frame and speaks the line it returns.
+    /// </summary>
+    public sealed class OldDoorPlea
+    {
+        public const string CoreLine = "L_d3_base_core";
+        public const string AffectionHigh = "L_d3_base_aff_high";
+        public const string AffectionOther = "L_d3_base_aff_other";
+        public const string AnxietyHigh = "L_d3_base_anx_high";
+        public const string AnxietyLow = "L_d3_base_anx_low";
+
+        public enum Stage { Off, WaitFirst, WaitSecond, Done }
+
+        public Stage Current { get; private set; }
+        public float Stayed { get; private set; }
+        public bool Active => Current == Stage.WaitFirst || Current == Stage.WaitSecond;
+
+        /// <summary>The core line is said: start watching.</summary>
+        public void Begin() { Current = Stage.WaitFirst; Stayed = 0f; }
+
+        /// <summary>The scene moved on (Finale, task gone): nothing more is said.</summary>
+        public void Stop() { Current = Stage.Off; Stayed = 0f; }
+
+        /// <summary>
+        /// Every frame while active. near = the player is within the stay distance. speaking = she is talking (the timer waits).
+        /// Returns the line to say now, or null.
+        /// </summary>
+        public string Tick(float dt, bool near, bool speaking, float affection, float anxiety, OldDoorPleaSettings s)
+        {
+            if (!Active) return null;
+            if (!near) { Current = Stage.Done; return null; }   // the player left: it ends here
+            if (speaking) return null;
+            Stayed += Math.Max(0f, dt);
+            if (Current == Stage.WaitFirst && Stayed >= s.firstStaySeconds)
+            {
+                Current = Stage.WaitSecond;
+                Stayed = 0f;
+                return affection >= s.affectionHigh ? AffectionHigh : AffectionOther;
+            }
+            if (Current == Stage.WaitSecond && Stayed >= s.secondStaySeconds)
+            {
+                Current = Stage.Done;
+                return anxiety >= s.anxietyHigh ? AnxietyHigh : AnxietyLow;
+            }
+            return null;
+        }
+    }
+
+    /// <summary>Batch V03-R: numbers of the old-door plea (NpcStatsConfig &gt; settings &gt; oldDoorPlea). Defaults are placeholders until playtests give real value spreads.</summary>
+    [Serializable]
+    public class OldDoorPleaSettings
+    {
+        [UnityEngine.Tooltip("The player counts as staying while they are within this distance of her (m).")] public float stayDistance = 6f;
+        [UnityEngine.Tooltip("Real seconds the player must stay after the core line before the Affection line (s).")] public float firstStaySeconds = 4f;
+        [UnityEngine.Tooltip("Real seconds the player must stay after that line before the Anxiety line (s).")] public float secondStaySeconds = 5f;
+        [UnityEngine.Tooltip("Affection from which the first line is the 'we could go home' one (else the 'stay a little while' one). Default = the social close tier.")] public float affectionHigh = 67f;
+        [UnityEngine.Tooltip("Anxiety from which the closing line is the 'don't know what I'll do' one (else 'I thought we were happy').")] public float anxietyHigh = 50f;
     }
 }
