@@ -17,8 +17,24 @@ namespace Yunfan.EditorTools
         {
             bool resource = name == "sfx_error" || name == "sfx_info";
             string path = (resource ? ResourceFolder : AudioFolder) + "/" + name + ".wav";
-            var clip = AssetDatabase.LoadAssetAtPath<AudioClip>(path);
-            if (clip != null) return clip;
+            // a recorded sound of the same name wins over the generated one
+            foreach (var ext in new[] { ".ogg", ".mp3", ".aif", ".wav" })
+            {
+                string file = (resource ? ResourceFolder : AudioFolder) + "/" + name + ext;
+                var clip = AssetDatabase.LoadAssetAtPath<AudioClip>(file);
+                if (clip == null) continue;
+                var importer = (AudioImporter)AssetImporter.GetAtPath(file);
+                var settings = importer.defaultSampleSettings;
+                if (clip.length > 20f && settings.loadType != AudioClipLoadType.Streaming)
+                {
+                    // long music is not unpacked into memory
+                    settings.loadType = AudioClipLoadType.Streaming;
+                    importer.defaultSampleSettings = settings;
+                    importer.SaveAndReimport();
+                    clip = AssetDatabase.LoadAssetAtPath<AudioClip>(file);
+                }
+                return clip;
+            }
 
             rng = new System.Random(name.GetHashCode());
             float[] data = Synthesise(name);
@@ -29,9 +45,9 @@ namespace Yunfan.EditorTools
             }
             WriteWav(path, data);
             AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
-            clip = AssetDatabase.LoadAssetAtPath<AudioClip>(path);
-            if (clip == null) Debug.LogError("[Sfx] failed to import " + path);
-            return clip;
+            var made = AssetDatabase.LoadAssetAtPath<AudioClip>(path);
+            if (made == null) Debug.LogError("[Sfx] failed to import " + path);
+            return made;
         }
 
         static float[] Synthesise(string name)
