@@ -1274,7 +1274,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Yunfan.FeedbackPlayer
   source: {fileID: 3454868510330616478}
-  clip: {fileID: 8300000, guid: 7d3925200d853c34398375c6aa06d150, type: 3}
+  clip: {fileID: 8300000, guid: 5cb659adcc1be6d41a23205c6f2b27fe, type: 3}
   volume: 0.8
   particles: {fileID: 0}
   burstCount: 10
@@ -1832,7 +1832,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Yunfan.FeedbackPlayer
   source: {fileID: 6237057512463815266}
-  clip: {fileID: 8300000, guid: dd7e03897880cc64fb8078b9fb33bc9d, type: 3}
+  clip: {fileID: 8300000, guid: b2c8522a030419c43b87125eb2b0de12, type: 3}
   volume: 0.8
   particles: {fileID: 0}
   burstCount: 10

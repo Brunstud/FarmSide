@@ -22,7 +22,7 @@ namespace Yunfan.EditorTools
         public static readonly StringBuilder report = new StringBuilder();
         public static string Tag = "[Build]";
         public static int interactableLayer;
-        public static Material matMetal, matMetalDark, psSoft, psAdd;
+        public static Material matMetal, matMetalDark, psSoft, psAdd, psFlame, psSmoke, psStar;
 
         // Call first in every builder: folders, shared materials, hint panel assets.
         public static void Begin(string tag)
@@ -42,6 +42,9 @@ namespace Yunfan.EditorTools
             var tex = SoftParticleTexture();
             psSoft = ParticleMaterial("Particle_Soft", tex, false);
             psAdd = ParticleMaterial("Particle_Additive", tex, true);
+            psFlame = ParticleMaterial("Particle_Flame", ParticleTexture("Particle_Flame"), true);
+            psSmoke = ParticleMaterial("Particle_Smoke", ParticleTexture("Particle_Smoke"), false);
+            psStar = ParticleMaterial("Particle_Star", ParticleTexture("Particle_Star"), true);
 
             // Background of hint panels, loaded by name at runtime.
             string path = PlaceholderSfx.ResourceFolder + "/PanelBackground.mat";
@@ -579,6 +582,10 @@ namespace Yunfan.EditorTools
         public static ParticleSystem Particles(string name, Transform parent, Vector3 localPos, Quaternion localRot, Material mat, bool burst,
             float rate, float life, float speed, float size, Color color, float gravity, float coneAngle, float radius)
         {
+            // drawn sprites for fire, vapour and glints; everything else stays a soft dot
+            if (name.Contains("Flame")) { mat = psFlame; size *= name == "MatchFlame" ? 1f : 1.8f; }
+            else if (name == "Steam" || name == "WhistleJet" || name == "Mist" || name == "Puff") { mat = psSmoke; size *= 1.8f; }
+            else if (name == "Sparkle") { mat = psStar; size *= 1.5f; }
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
             go.transform.localPosition = localPos;
@@ -705,6 +712,22 @@ namespace Yunfan.EditorTools
             m.SetOverrideTag("RenderType", "Transparent");
             m.renderQueue = (int)RenderQueue.Transparent;
             EditorUtility.SetDirty(m);
+        }
+
+        // white-on-black sprite sheets: brightness becomes the alpha
+        static Texture2D ParticleTexture(string name)
+        {
+            string path = "Assets/Yunfan/Textures/" + name + ".png";
+            var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+            if (importer == null) { report.AppendLine(Tag + " WARNING particle texture missing: " + path); return SoftParticleTexture(); }
+            if (importer.alphaSource != TextureImporterAlphaSource.FromGrayScale)
+            {
+                importer.alphaSource = TextureImporterAlphaSource.FromGrayScale;
+                importer.alphaIsTransparency = true;
+                importer.maxTextureSize = 256;
+                importer.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
         }
 
         public static Texture2D SoftParticleTexture()

@@ -54,7 +54,6 @@ namespace Yunfan
             if (groups.TryGetValue(groupId, out var tracker) && tracker != null) tracker.Complete(taskId);
         }
 
-        // a line can stand for work finished elsewhere, e.g. the whole kitchen list on the day list
         void OnGameEvent(string id)
         {
             if (id.StartsWith("day_tick:"))

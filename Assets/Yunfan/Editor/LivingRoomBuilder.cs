@@ -26,20 +26,11 @@ namespace Yunfan.EditorTools
         const float MantelX = -6.83f;       // items stand on the strip in front of the chimney breast
         static readonly Vector3 PlayerStart = new Vector3(-2f, 0f, -3.2f);
 
-        // Eyes on the portrait canvas: metres from its centre (x towards the viewer's left) and eye width.
-        // Listed in pairs, the viewer's left eye of each face first.
-        // Measured on the painting (1101 x 1200 px shown 0.862 x 0.94 m): the mother, then the child.
-        static readonly Vector3[] PortraitEyes =
-        {
-            new Vector3(0.036f, 0.250f, 0.031f), new Vector3(-0.018f, 0.251f, 0.031f),
-            new Vector3(0.236f, 0.092f, 0.028f), new Vector3(0.178f, 0.091f, 0.028f),
-        };
-
         static Transform living;
         static Transform noteTarget;
         static Material matBrick, matStone, matSoot, matIron, matLog, matWood, matWoodDark, matBrass, matPaper, matRed, matWhite,
             matWax, matMatchbox, matStriker, matMatchHead, matStraw, matDust, matFog, matGlass, matCloth, matCan, matBottle,
-            matBulb, matCanvas, matEyeWhite, matPupil, matMirror;
+            matBulb, matCanvas, matMirror;
         static Material[] bookMats;
 
         [MenuItem("Tools/Yunfan/Build Living Room Sandbox")]
@@ -262,7 +253,7 @@ namespace Yunfan.EditorTools
             stick.size = new Vector3(0.014f, 0.014f, 0.115f);
             Grabbable(match, 0.02f);
             GripPose(match, new Vector3(0f, 0f, -0.035f), Vector3.zero);      // held by the tail, head forward
-            var tiny = Particles("Flame", head.transform, Vector3.zero, Quaternion.identity, psAdd, false,
+            var tiny = Particles("MatchFlame", head.transform, Vector3.zero, Quaternion.identity, psAdd, false,
                 25f, 0.25f, 0.12f, 0.03f, new Color(1f, 0.6f, 0.15f, 0.9f), -0.2f, 6f, 0.003f);
             tiny.transform.localScale = Vector3.one / 0.014f;
             var m = match.AddComponent<Match>();
@@ -338,28 +329,7 @@ namespace Yunfan.EditorTools
             p.transform.position = new Vector3(-6.948f, 2.0f, FireZ);
             p.transform.rotation = Quaternion.LookRotation(Vector3.right);
             Prim(PrimitiveType.Cube, "Frame", p.transform, new Vector3(0f, 0f, 0.012f), new Vector3(0.96f, 1.04f, 0.024f), matWoodDark, 0);
-            var canvas = Prim(PrimitiveType.Quad, "Canvas", p.transform, new Vector3(0f, 0f, 0.026f), new Vector3(0.862f, 0.94f, 1f), matCanvas, 0, Quaternion.Euler(0f, 180f, 0f));
-
-            var pupils = new List<Transform>();
-            var brows = new List<Transform>();
-            var tilt = new List<float>();
-            for (int i = 0; i < PortraitEyes.Length; i++)
-            {
-                float w = PortraitEyes[i].z;
-                var eye = Marker(p.transform, "Eye_" + i, new Vector3(PortraitEyes[i].x, PortraitEyes[i].y, 0.028f));
-                Prim(PrimitiveType.Sphere, "White", eye, Vector3.zero, new Vector3(w, w * 0.6f, 0.002f), matEyeWhite, 0);
-                pupils.Add(Prim(PrimitiveType.Sphere, "Pupil", eye, new Vector3(0f, 0f, 0.002f), new Vector3(w * 0.45f, w * 0.45f, 0.002f), matPupil, 0).transform);
-                brows.Add(Prim(PrimitiveType.Cube, "Brow", eye, new Vector3(0f, w * 0.55f, 0.003f), new Vector3(w * 1.3f, w * 0.14f, 0.002f), matPupil, 0).transform);
-                tilt.Add(i % 2 == 0 ? 25f : -25f);  // inner ends come down
-            }
-            var portrait = p.AddComponent<Portrait>();
-            portrait.pupils = pupils.ToArray();
-            portrait.pupilRange = PortraitEyes[0].z * 0.25f;
-            portrait.brows = brows.ToArray();
-            portrait.browTilt = tilt.ToArray();
-            portrait.browDrop = PortraitEyes[0].z * 0.15f;
-            portrait.picture = canvas.GetComponent<Renderer>();
-            portrait.moodEvents = new[] { "task_done:clue_mirror_note", "task_done:clues_all", "task_done:safe_opened" };
+            Prim(PrimitiveType.Quad, "Canvas", p.transform, new Vector3(0f, 0f, 0.026f), new Vector3(0.862f, 0.94f, 1f), matCanvas, 0, Quaternion.Euler(0f, 180f, 0f));
         }
 
         // ------------------------------------------- broom, dust, hand mirror
@@ -843,8 +813,6 @@ namespace Yunfan.EditorTools
             matCloth = Lit("Living_Cloth", new Color(0.45f, 0.65f, 0.85f), 0.05f, 0f);
             matCan = Lit("Living_Can", new Color(0.30f, 0.50f, 0.38f), 0.5f, 0.4f);
             matBottle = Lit("Living_Bottle", new Color(0.35f, 0.60f, 0.90f), 0.6f, 0f);
-            matEyeWhite = Lit("Living_EyeWhite", new Color(0.95f, 0.94f, 0.90f), 0.6f, 0f);
-            matPupil = Lit("Living_Pupil", new Color(0.06f, 0.04f, 0.03f), 0.7f, 0f);
             matDust = Lit("Living_Dust", new Color(0.50f, 0.47f, 0.43f, 0.95f), 0.02f, 0f);
             MakeTransparent(matDust, false);
             matFog = Lit("Living_Fog", new Color(0.88f, 0.90f, 0.92f, 0.85f), 0.1f, 0f);

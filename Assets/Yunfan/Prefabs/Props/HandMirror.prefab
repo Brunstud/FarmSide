@@ -248,7 +248,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Yunfan.FeedbackPlayer
   source: {fileID: 8544127699912079695}
-  clip: {fileID: 8300000, guid: d4be3aea3ec8f454ab63af7e9a1e13c8, type: 3}
+  clip: {fileID: 8300000, guid: 9e24fc41507a98d4c8a53cae274e60e2, type: 3}
   volume: 0.8
   particles: {fileID: 0}
   burstCount: 10
