@@ -10,28 +10,26 @@
 #
 # ID                              | When it plays
 # --------------------------------+-------------------------------------------------------------------------------------------
-# L_menu_welcome_initial          | Menu opens, Initial (never cleared Ending A) - used when M01-M03 below are not switched on
 # L_menu_welcome_revealed         | Menu opens, Revealed - only when MenuConfig.playRevealedWelcome is on (default off)
-# L_menu_m01_hello .. m03_inside  | Initial opening, 3 lines + right-hand wave (candidate: MenuConfig.firstWelcome empty = off, copy them in to use)
+# L_menu_m01_hello .. m03_inside  | Initial opening, 3 lines + right-hand wave (MenuConfig.firstWelcome)
 # L_menu_m04_farewell             | Start / Restart clicked (right-hand wave), then the eyes close
 # L_menu_m05_settings             | first Settings click per Menu entry (FOV tip)
 # L_menu_m06_credits_first        | first Credits click, Ending A not cleared
 # L_menu_m07 / m08_credits_cleared| first Credits click, Revealed
 # L_menu_m09 / m10 / m11_quit     | first touch of Quit, not cleared
 # L_menu_m12 / m13_quit_cleared   | first touch of Quit, Revealed
-# L_menu_m14 / m15_ending_welcome | Ending A arrival in the Menu (right-hand wave), before the credits
+# L_menu_m14_ending_welcome_1     | Ending A arrival in the Menu (right-hand wave), before the credits
 # L_menu_hover_<mode>_<button>    | hovering a button: ONLY the Farm Life plank speaks (hover lines of the others are off: speakHoverLines)
 # L_menu_hover_revealed_farmlife  | the Farm Life plank is hovered (Revealed), once per hover, 8 s cooldown
 # L_menu_farmlife_unlock          | once per save: after the FIRST Ending A credits, back in the Revealed Menu (waits for a gap)
 
 # ---------------------------------------------------------------- welcome
 
-line L_menu_welcome_initial "Welcome to FarmSide. I've been waiting for you so long." tone="warm, soft, a quiet hint of longing, unhurried"   # 欢迎来到 FarmSide。我等你好久了。
 line L_menu_welcome_revealed "Welcome back, Sunshine." tone="warm, fond, quietly pleased"   # 欢迎回来，Sunshine。
 
-# ---------------------------------------------------------------- M01-M03 first opening (candidates, off by default)
+# ---------------------------------------------------------------- M01-M03 first opening
 
-line L_menu_m01_hello "[joy]Oh! Hello there! Welcome to Sunshine Farm!" tone="bright, genuinely pleased, buoyant start, gentle landing on the farm name"   # 噢！你好呀！欢迎来到阳光庄园！（右手挥手，微微前倾）
+line L_menu_m01_hello "[joy]Oh! Hello there! Welcome to FarmSide!" tone="bright, genuinely pleased, buoyant start, warm welcome; genuine smile"   # 噢！你好呀！欢迎来到 FarmSide！（右手挥手，微微前倾）
 line L_menu_m02_goods "[joy]These tomatoes and carrots are fresh from the field. And the milk and wool are from our animals!" tone="proud of ordinary farm work, playful lift on milk and wool, no sales pitch"   # 这些番茄和胡萝卜刚从田里收来。牛奶和羊毛也是我们养的小动物带来的哦！
 line L_menu_m03_inside "[shy]There's so much to do inside. I've been looking forward to sharing it with you." tone="sincere anticipation, softer on the second sentence, inviting never needy"   # 庄园里有好多事情可以做。我一直很期待和你一起体验。
 
@@ -54,10 +52,9 @@ line L_menu_m11_quit_3 "[shy]It's alright. I'll be right here." tone="quiet reco
 line L_menu_m12_quit_cleared_1 "[neutral]Going so soon, Sunshine?" tone="familiar, a small disappointed dip, no accusation"   # 这么快就要走了吗，Sunshine？
 line L_menu_m13_quit_cleared_2 "[shy]Then... I'll see you again." tone="a small sincere promise rather than a threat, slow but not creepy"   # 那……我们下次再见。
 
-# ---------------------------------------------------------------- M14 / M15 Ending A arrival
+# ---------------------------------------------------------------- M14 Ending A arrival
 
-line L_menu_m14_ending_welcome_1 "[joy]You made it, Sunshine! I'm so proud of you." tone="real delighted relief, brighter than the ordinary welcome"   # 你做到了，Sunshine！我真为你骄傲。
-line L_menu_m15_ending_welcome_2 "[shy]Welcome back." tone="soft, intimate, a small warm smile"   # 欢迎回来。
+line L_menu_m14_ending_welcome_1 "[surprised]Oh, Sunshine! You made it back! [joy]It's so good to see you again." tone="delighted recognition, warm genuine relief, affectionate and welcoming, no ominous undertone"   # 噢，Sunshine！你回来啦！能再见到你真好。
 
 # ---------------------------------------------------------------- button hovers (only the Farm Life plank speaks; the rest stay silent by default)
 

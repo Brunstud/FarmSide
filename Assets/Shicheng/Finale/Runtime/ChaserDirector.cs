@@ -22,6 +22,8 @@ namespace FarmSide.Finale
     {
         public FinaleConfig config;
         public Chaser chaserPrefab;
+        [Tooltip("Female porcelain robot prefab built from Plaxer.vrm. Falls back to chaserPrefab until assigned.")]
+        public Chaser chaserFemalePrefab;
         public CopyRegistry registry;
         [Tooltip("Finale_Root: the room space (local X -width/2..width/2, Z 0..length).")]
         public Transform roomRoot;
@@ -64,6 +66,10 @@ namespace FarmSide.Finale
         System.Random rng = new System.Random();
         float nextRespawnAt;
         int roundIndex;
+        bool warnedMissingFemalePrefab;
+
+        public Chaser ResolvePrefab(SunshineSex sex) =>
+            sex == SunshineSex.Female && chaserFemalePrefab != null ? chaserFemalePrefab : chaserPrefab;
 
         void OnEnable()
         {
@@ -108,7 +114,7 @@ namespace FarmSide.Finale
                 Vector3? spot = known ? DeathSpot(death.DeathFeet) : FirstSpot();
                 if (!spot.HasValue) continue;
                 var c = Spawn(spot.Value, slot.Name, LayerSpeed(slot.Layer), Chaser.ChaserState.Dormant,
-                    known ? death.DeathForward : (Vector3?)null, null, newDeathNumber > 0 && slot.FinaleDeathNumber == newDeathNumber, slot.Layer);
+                    known ? death.DeathForward : (Vector3?)null, null, newDeathNumber > 0 && slot.FinaleDeathNumber == newDeathNumber, slot.Layer, slot.Sex);
                 if (c != null && known && slot.FinaleDeathNumber == newDeathNumber)
                     Debug.Log($"[Finale] {c.name} stands {FinalePlayer.Flat(spot.Value, death.DeathFeet):0.0} m from their death spot.", this);
             }
@@ -121,7 +127,7 @@ namespace FarmSide.Finale
             {
                 var a = anchors[i];
                 Spawn(NearestOnMesh(a.position), entry[i].Name, LayerSpeed(entry[i].Layer), Chaser.ChaserState.Dormant, a.forward, a.position,
-                    false, entry[i].Layer);
+                    false, entry[i].Layer, entry[i].Sex);
             }
 
             // The rest at random spots.
@@ -131,7 +137,7 @@ namespace FarmSide.Finale
                 Debug.LogWarning($"[Finale] only {spots.Count} of {rest} spawn spots found after {config.spawnAttempts} attempts (room too crowded / NavMesh not baked?).", this);
             for (int i = 0; i < spots.Count; i++)
                 Spawn(spots[i], entry[onAnchors + i].Name, LayerSpeed(entry[onAnchors + i].Layer), Chaser.ChaserState.Dormant, null, null,
-                    false, entry[onAnchors + i].Layer);
+                    false, entry[onAnchors + i].Layer, entry[onAnchors + i].Sex);
 
             ScheduleRespawn();
             Debug.Log($"[Finale] round {roundIndex}: {Chasers.Count} chaser(s) (A {FinaleRoster.Count(roster, RobotLayer.A)}, " +
@@ -197,20 +203,28 @@ namespace FarmSide.Finale
         /// offMeshPosition = stand there with the agent off (a niche) until it wakes.
         /// </summary>
         Chaser Spawn(Vector3 position, string displayName, float speed, Chaser.ChaserState state,
-            Vector3? forward, Vector3? offMeshPosition, bool landing = false, RobotLayer layer = RobotLayer.C)
+            Vector3? forward, Vector3? offMeshPosition, bool landing = false, RobotLayer layer = RobotLayer.C,
+            SunshineSex sex = SunshineSex.Male)
         {
             if (Chasers.Count >= config.RobotCapacity) return null;
-            if (chaserPrefab == null)
+            var prefab = ResolvePrefab(sex);
+            if (prefab == null)
             {
                 Debug.LogError("[Finale] ChaserDirector has no Chaser prefab (run FarmSide/Tools/Build/Finale/Build Chaser Prefab, then Build Finale Scene).", this);
                 return null;
             }
-            var chaser = Instantiate(chaserPrefab, position, Quaternion.identity, container != null ? container : transform);
+            if (sex == SunshineSex.Female && chaserFemalePrefab == null && !warnedMissingFemalePrefab)
+            {
+                warnedMissingFemalePrefab = true;
+                Debug.LogWarning("[Finale] chaserFemalePrefab (Plaxer.vrm) is not assigned yet; falling back to chaserPrefab until Build Chaser Prefab + Build Finale Scene are run.", this);
+            }
+            var chaser = Instantiate(prefab, position, Quaternion.identity, container != null ? container : transform);
             var agent = chaser.GetComponent<NavMeshAgent>();
             if (agent != null && agent.isActiveAndEnabled) agent.Warp(position);
             Vector3 face = entrancePoint != null ? entrancePoint.position : position + Vector3.back;
             chaser.Init(config, displayName, speed, state, rng, face);
             chaser.Layer = layer;
+            chaser.Sex = sex;
             if (offMeshPosition.HasValue) chaser.PlaceOffMesh(offMeshPosition.Value, forward ?? chaser.transform.forward);
             else if (forward.HasValue) chaser.SetFacing(forward.Value);
             chaser.AttachNameTag();
@@ -430,7 +444,7 @@ namespace FarmSide.Finale
                 Vector3 look = feet - p;
                 look.y = 0f;
                 var c = Spawn(p, slot.Name, LayerSpeed(slot.Layer), Chaser.ChaserState.Chasing,
-                    look.sqrMagnitude > 1e-4f ? look : (Vector3?)null, null, true, slot.Layer);
+                    look.sqrMagnitude > 1e-4f ? look : (Vector3?)null, null, true, slot.Layer, slot.Sex);
                 if (c != null) Debug.Log($"[Finale] spawned {c.name} behind the player ({FinalePlayer.Flat(p, feet):0.0} m).", this);
                 return;
             }

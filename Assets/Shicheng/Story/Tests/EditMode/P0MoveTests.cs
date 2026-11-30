@@ -253,6 +253,8 @@ namespace FarmSide.Story.Tests
         public void LeadNoticesAPlayerWalkingTheWrongWay()
         {
             var r = MakeLead("lead farm_field");
+            // V0.5: wrong-way catch-up only triggers once the player is beyond the wait tolerance (> 6.5 m).
+            r.Actor.PathDistance = 7f;
             r.Actor.PlayerToTarget = 20f;
             TickAt(r.Runner, r.Actor, 1);
             r.Actor.PlayerToTarget = 19f;              // getting closer: fine
@@ -261,7 +263,7 @@ namespace FarmSide.Story.Tests
             TickAt(r.Runner, r.Actor, 3);
             r.Actor.PlayerToTarget = 21f;
             TickAt(r.Runner, r.Actor, 4.5);
-            StringAssert.Contains("advancing", r.Runner.WaitReason, "not yet 3 s");
+            StringAssert.Contains("waiting", r.Runner.WaitReason, "not yet 3 s");
             r.Actor.PlayerToTarget = 22f;
             TickAt(r.Runner, r.Actor, 5.1);
             StringAssert.Contains("running back", r.Runner.WaitReason);
@@ -310,11 +312,11 @@ namespace FarmSide.Story.Tests
                 foreach (var entry in r.Actor.Log.Skip(before))
                     if (entry.StartsWith("say ")) said.Add((t, entry.Substring(4)));
             }
-            // I-A: every chat line is spoken once per task run (no repeats at all), so the pool is used up and she goes quiet
+            // I-A + V0.5: first line plays within ~1 s of lead start, subsequent lines 8-12 s apart, each once per task run
             Assert.GreaterOrEqual(said.Count, 2, string.Join(", ", said));
             Assert.AreEqual(said.Count, said.Select(s => s.Item2).Distinct().Count(), "each line only once: " + string.Join(", ", said));
-            Assert.GreaterOrEqual(said[0].Item1, 8.0);
-            Assert.LessOrEqual(said[0].Item1, 12.5);
+            Assert.GreaterOrEqual(said[0].Item1, 0.5);
+            Assert.LessOrEqual(said[0].Item1, 1.5);
             for (int i = 1; i < said.Count; i++)
             {
                 Assert.AreNotEqual(said[i - 1].Item2, said[i].Item2, "no line twice in a row");

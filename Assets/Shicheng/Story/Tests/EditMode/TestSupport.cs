@@ -6,8 +6,29 @@ namespace FarmSide.Story.Tests
 {
     /// <summary>Scriptable INpcActor: records every call in <see cref="Log"/>; time is advanced by hand.</summary>
     public sealed class FakeActor : INpcActor, IGaitActor, ILeadActor, IInnerVoice, IWarpActor, IPoseActor, IHoldActor, IReceiveActor,
-        IStageActor, IGazeActor, IWaypointActor, ITalkDistanceActor, IPointQuery, IOutfitActor
+        IStageActor, IGazeActor, IWaypointActor, ITalkDistanceActor, IPointQuery, IOutfitActor,
+        ILeadTuningActor, IDoorTraversalActor, ILeadRouteEstimator
     {
+        // V0.5: configurable lead tuning / doorway state / route time estimator for pure-logic tests (0 / -1 / NaN = fall back to LeadStep defaults).
+        public float LeadWait = 0f;
+        public float LeadResume = 0f;
+        public float LeadMinSpace = 0f;
+        public float LeadChatFirst = -1f;
+        public float LeadChatMin = 0f;
+        public float LeadChatMax = 0f;
+        public float LeadChatMinRoute = -1f;
+        public bool InDoorway;
+        public float EstimatedLeadSeconds = float.NaN;
+
+        public float LeadWaitDistance => LeadWait;
+        public float LeadResumeDistance => LeadResume;
+        public float LeadMinPersonalSpace => LeadMinSpace;
+        public float LeadChatFirstDelay => LeadChatFirst;
+        public float LeadChatMinSeconds => LeadChatMin;
+        public float LeadChatMaxSeconds => LeadChatMax;
+        public float LeadChatMinRouteSeconds => LeadChatMinRoute;
+        public bool IsTraversingDoorway => InDoorway;
+        public float EstimateLeadSeconds(IReadOnlyList<string> pointIds, bool run) => EstimatedLeadSeconds;
         // O2: outfits (logged "outfit <key>"); OutfitSwaps = false keeps the request pending (the player can see her).
         public string Outfit { get; set; } = OutfitKeys.Work;
         public bool OutfitPending { get; set; }

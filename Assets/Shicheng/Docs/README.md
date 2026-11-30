@@ -35,6 +35,8 @@
 | [Systems/Menu.md](Systems/Menu.md) | 主菜单 M1–M7、生命周期、统一点位 | 现行 |
 | [Systems/EndingProgress.md](Systems/EndingProgress.md) | 结局进度、菜单解锁、Farm Life | 现行 |
 
+[栗子门口通行优化与实测](D3/NPCDoorTraversalOptimization.md)
+
 ## Guides/ 指南
 
 | 路径 | 用途 | 状态 |
@@ -48,7 +50,7 @@
 |---|---|---|
 | [Handoff/Handoff_README.md](Handoff/Handoff_README.md) | 队友交接总览与信号总表（F2b） | 现行 |
 | [Handoff/Handoff_Yunfan.md](Handoff/Handoff_Yunfan.md) | 给 Yunfan 的 R3 清单（草稿，待扩充，未发出）；R2 清单已归档到 `_Archive/Handoff_R2/` | 草稿（R3） |
-| [Handoff/Handoff_Zijian.md](Handoff/Handoff_Zijian.md) | 给 Zijian 的 R2 清单（木头 / 石头信号、羊命名） | 现行（R2） |
+| [Handoff/Handoff_Zijian.md](Handoff/Handoff_Zijian.md) | 给 Zijian 的 R3 门口导航清单，R2 回传在归档 | 草稿（R3） |
 | [Handoff/Handoff_Return_Template.md](Handoff/Handoff_Return_Template.md) | 队友回传模板 | 现行 |
 | [_Archive/Handoff_R1/](_Archive/Handoff_R1/) | R1 对接清单与队友回传（已完成） | 归档 |
 

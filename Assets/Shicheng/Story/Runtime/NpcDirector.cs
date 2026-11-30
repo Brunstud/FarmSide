@@ -276,7 +276,8 @@ namespace FarmSide.Story.Runtime
 
             c.ParseErrors = StoryValidator.CountErrors(c.Library.Issues) + StoryValidator.CountErrors(tableIssues);
 
-            ICollection<string> points = managedFarmSession || NPCPoint.All.Count > 0 ? NPCPoint.All.Keys : null;
+            var knownPoints = StoryPointPlacement.KnownPointIds();
+            ICollection<string> points = knownPoints ?? (managedFarmSession ? (ICollection<string>)Array.Empty<string>() : null);
             c.Issues = StoryValidator.Validate(c.Library, points, p => StoryAudioPaths.LoadResource(p) != null, externalKeys);
             c.Issues.AddRange(tableIssues);
             c.Routine.Validate(managedFarmSession ? null : points, c.Issues, Settings.sleepPoint);
@@ -746,7 +747,8 @@ namespace FarmSide.Story.Runtime
         {
             if (Core == null) return false;
             var t = actor.transform;
-            var data = StorySave.Capture(Core, Board, State, Rewards, Clock, true, t.position, t.eulerAngles.y, SunshineRegistry.Instance);
+            var data = StorySave.Capture(Core, Board, State, Rewards, Clock, true, t.position, t.eulerAngles.y, SunshineRegistry.Instance,
+                Social != null ? Social.Fixed : null, Social != null ? Social.Board : null);
             bool ok = StorySaveFile.Write(StorySave.ToJson(data));
             if (ok && reason == "manual") ownsSave = true;
             LastSaveInfo = ok
@@ -787,7 +789,8 @@ namespace FarmSide.Story.Runtime
                 {
                     SunshineRegistry.Restore(snap);
                     return SunshineRegistry.Instance;
-                });
+                }, Social != null ? Social.Fixed : null, Social != null ? Social.Board : null);
+                Social?.RefreshViewNow();
                 Daily.Reset();
                 heldTracker.Clear();   // P1-a patch: held.* is not saved; items still in hand are announced again next frame
                 if (data.hasNpc) actor.WarpTo(data.npcPosition, data.npcYaw, WarpReason.SaveLoad);

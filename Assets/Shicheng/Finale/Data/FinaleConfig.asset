@@ -627,7 +627,7 @@ MonoBehaviour:
   scrapeClip: {fileID: 0}
   writeClip: {fileID: 0}
   tagClickClip: {fileID: 0}
-  finaleAudio: {fileID: 0}
+  finaleAudio: {fileID: 11400000, guid: 7dc30826909744847a089398f569810b, type: 2}
   characterNames:
   - Alex
   - Sam

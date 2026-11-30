@@ -248,15 +248,18 @@ namespace FarmSide.Story.Runtime
                 a.ClipVolume = resolvedVolume;
                 return;
             }
-            if (resolvedDefault != null && (src.clip != resolvedDefault || !src.isPlaying))
+            wasNight = IsNightNow();
+            UpdateDailyKind();   // V1.0: a night start already begins with the night song's kind
+            var startClip = Daily(out float startVolume);
+            if (startClip == null) { startClip = resolvedDefault; startVolume = resolvedVolume; }
+            if (startClip != null && (src.clip != startClip || !src.isPlaying))
             {
-                src.clip = resolvedDefault;
+                src.clip = startClip;
                 src.Play();
             }
             a.Level = a.Target = 1f;
-            a.ClipVolume = resolvedVolume;
+            a.ClipVolume = startVolume;
             Apply(a);
-            UpdateDailyKind();   // V1.0: a night start already begins with the night song's kind
         }
 
         void OnEnable()
@@ -302,6 +305,14 @@ namespace FarmSide.Story.Runtime
             else if (signal == StudyGramophoneTrigger.SignalStop) gramophoneOn = false;
             bool changed = false;
             string why = $"signal '{signal}'";
+            // B: night <-> day jumps (sleep / awake / day tick / day start) settle immediately so the night track never leaks into morning
+            if (Day1Music.IsDropSignal(signal) || signal.StartsWith(DayService.SignalPrefix, StringComparison.Ordinal) || signal.StartsWith("day_start:", StringComparison.Ordinal))
+            {
+                wasNight = IsNightNow();
+                UpdateDailyKind();
+                if (!IsNightNow() && nightClip != null && active != null && active.Source != null && active.Source.clip == nightClip)
+                    changed = true;
+            }
             // Q1: sleeping / a new day drops the sustained farm-work song and an unfinished stargazing song (nothing is carried into Day 2)
             if (Day1Music.IsDropSignal(signal)) changed |= DropDay1Music();
             // Q1: stargaze:start hands the sustained farm-work song over (it fades out with its own fadeOut / the crossfade time)
@@ -647,7 +658,9 @@ namespace FarmSide.Story.Runtime
             var wish = DailyMusic.Choose(IsNightNow(), houseKnown, inside);
             int day = CurrentDay();   // R2-A: a sticky day keeps its outdoor song indoors until the night song / the next day
             wish = outdoorLatch.Apply(wish, day, OutdoorDayTable.DayListed(stickyOutdoorDays, day));
-            dailySettle.Step((int)wish, Time.unscaledTime, Mathf.Max(0f, ambientSettleSeconds));
+            var currentKind = dailySettle.HasValue ? (DailyKind)dailySettle.Value : DailyKind.Indoor;
+            float settle = DailyMusic.SettleDelay(currentKind, wish, Mathf.Max(0f, ambientSettleSeconds));
+            dailySettle.Step((int)wish, Time.unscaledTime, settle);
         }
 
         void EnsureDirector()
@@ -876,6 +889,12 @@ namespace FarmSide.Story.Runtime
                     var want = Daily(out _);
                     if (active.Source.clip != want && !(want == null && active.Target <= 0f)) { ambientSwitch = true; SwitchTo(null, night ? "daily music: night" : "daily music: place / clock"); }
                 }
+            }
+            // B: explicitly ensure the night track is overridden whenever a story cue owns output or daytime has begun
+            if (!arbiter.Locked && nightClip != null && active != null && active.Source != null && active.Source.clip == nightClip)
+            {
+                if (current != null) SwitchTo(current, "override night track");
+                else if (!IsNightNow()) { UpdateDailyKind(); SwitchTo(null, "daytime overrides night"); }
             }
             // a clip that does not loop has ended: the cue is over
             if (current != null && !current.loop && active != null && active.Source != null)

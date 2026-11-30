@@ -17,10 +17,17 @@ namespace FarmSide.Story.Runtime
     [DisallowMultipleComponent]
     [RequireComponent(typeof(NPCMotor))]
     public partial class NpcActor : MonoBehaviour, INpcActor, IGaitActor, ILeadActor, IInnerVoice, IWarpActor, IWaypointActor,
-        ITalkDistanceActor, IPointQuery, IViaGoalActor, IDebugBodyActor, ILeadTuningActor
+        ITalkDistanceActor, IPointQuery, IViaGoalActor, IDebugBodyActor, ILeadTuningActor, IDoorTraversalActor, ILeadRouteEstimator
     {
-        /// <summary>Patch J: global lead wait distance (NPCMotor.tuning.leadWaitDistance); 0 = field not initialised in an old instance.</summary>
+        /// <summary>Patch J + V0.5: global lead tuning from NPCMotor.tuning; 0 = field not initialised in an old instance.</summary>
         public float LeadWaitDistance => motor != null ? motor.tuning.leadWaitDistance : 0f;
+        public float LeadResumeDistance => motor != null ? motor.tuning.leadResumeDistance : 0f;
+        public float LeadMinPersonalSpace => motor != null ? motor.tuning.leadMinPersonalSpace : 0f;
+        public float LeadChatFirstDelay => motor != null ? motor.tuning.leadChatFirstDelay : -1f;
+        public float LeadChatMinSeconds => motor != null ? motor.tuning.leadChatMinSeconds : 0f;
+        public float LeadChatMaxSeconds => motor != null ? motor.tuning.leadChatMaxSeconds : 0f;
+        public float LeadChatMinRouteSeconds => motor != null ? motor.tuning.leadChatMinRouteSeconds : -1f;
+        public bool IsTraversingDoorway => motor != null && motor.IsTraversingDoorway;
 
         [Header("Wiring (auto-filled from this GameObject when empty)")]
         public NPCMotor motor;
@@ -117,8 +124,8 @@ namespace FarmSide.Story.Runtime
         Vector3 frontalSpot;
         const float FrontalStop = 0.15f;
         MoveStatus status = MoveStatus.Idle;
-        float nextRepath, lastProgress, reachedAt = -1f;
-        Vector3 lastPos;
+        float nextRepath, reachedAt = -1f;
+
 
         int lastHandle, speakingHandle;
         float fallbackSpeechEnd = -1f;
@@ -219,8 +226,6 @@ namespace FarmSide.Story.Runtime
             issued = false;
             status = MoveStatus.Moving;
             reachedAt = -1f;
-            lastProgress = Time.time;
-            lastPos = transform.position;
             nextRepath = 0f;
             Issue();
         }
@@ -233,11 +238,11 @@ namespace FarmSide.Story.Runtime
             goalVia = NextGoalIsVia;
             NextGoalIsVia = false;
             goalPoint = pointId;
-            if (!NPCPoint.All.ContainsKey(pointId ?? ""))
+            if (StoryPointPlacement.ResolvePoint(pointId) == null)
             {
                 Debug.LogWarning($"[Story] {name}: NPCPoint '{pointId}' not found.", this);
                 ReleaseFollow("story movement");
-                goal = GoalKind.None;
+                StopMoving();
                 status = MoveStatus.Unreachable;
                 return;
             }
@@ -260,9 +265,11 @@ namespace FarmSide.Story.Runtime
         /// </summary>
         public void GoToMovingPosition(Vector3 position, float stopDistance)
         {
+            bool continuing = goal == GoalKind.Position && goalMoving && issued;
             goalPosition = position;
             goalStop = Mathf.Max(0f, stopDistance);
             goalMoving = true;
+            if (continuing) { Issue(); return; }
             ForceStand();   // N2: the chase never waits for a get-up clip
             SetGoal(GoalKind.Position);
         }
@@ -306,7 +313,7 @@ namespace FarmSide.Story.Runtime
             issued = true;
             if (!ok)
             {
-                if (postEndingControl)
+                if (postEndingControl && !motor.NavigationFailed)
                 {
                     StopMoving();
                     status = MoveStatus.Arrived;
@@ -321,10 +328,11 @@ namespace FarmSide.Story.Runtime
             if (!motor.IsReady) { status = MoveStatus.Moving; return; }
             if (!issued) { Issue(); if (!issued) return; }
 
+            if (motor.NavigationFailed) { status = MoveStatus.Unreachable; return; }
             if (goal == GoalKind.Player && Time.time >= nextRepath)
             {
                 // Player already close enough: done without walking (frontal approach: once in front of the player).
-                if (PlayerDistance <= goalStop + 0.05f && !motor.IsMoving && (!frontalIssued || NearFrontalSpot())) { Arrive(); return; }
+                if (!motor.TraversalPending && PlayerDistance <= goalStop + 0.05f && !motor.IsMoving && (!frontalIssued || NearFrontalSpot())) { Arrive(); return; }
                 Issue();
             }
 
@@ -332,15 +340,8 @@ namespace FarmSide.Story.Runtime
             if (agent == null || !agent.isActiveAndEnabled) return;
             if (agent.pathPending) return;
 
-            // Progress / stuck detection.
-            Vector3 moved = transform.position - lastPos;
-            moved.y = 0f;
-            if (moved.sqrMagnitude > 0.05f * 0.05f || motor.IsMoving || motor.HoldingAtDoor)   // waiting at a door is not stuck
-            {
-                lastProgress = Time.time;
-                lastPos = transform.position;
-            }
-
+            if (!agent.isOnNavMesh || (agent.hasPath && agent.pathStatus != NavMeshPathStatus.PathComplete))
+            { status = MoveStatus.Unreachable; return; }
             bool close = IsClose(agent);
             if (close && !motor.IsMoving)
             {
@@ -353,9 +354,7 @@ namespace FarmSide.Story.Runtime
                 return;
             }
 
-            bool partial = agent.hasPath && agent.pathStatus != NavMeshPathStatus.PathComplete;
-            bool stuck = !motor.IsMoving && Time.time - lastProgress > stuckSeconds;
-            status = partial || stuck || agent.pathStatus == NavMeshPathStatus.PathInvalid ? MoveStatus.Unreachable : MoveStatus.Moving;
+            status = motor.NavigationFailed ? MoveStatus.Unreachable : MoveStatus.Moving;
         }
 
         void Arrive()
@@ -394,13 +393,16 @@ namespace FarmSide.Story.Runtime
 
         bool IsClose(NavMeshAgent agent)
         {
-            if (motor != null && motor.DoorApproachActive) return false;   // P3: on the way to door_in, not at the goal yet
+            if (motor != null && (motor.TraversalPending || motor.NavigationFailed)) return false;   // P3: on the way to door_in, not at the goal yet
             if (goal == GoalKind.Player && frontalIssued)
             {
                 // Frontal approach: arrived when standing on the spot in front of the player.
                 float frontalLimit = FrontalStop + Mathf.Max(arriveTolerance, motor.brakeDistance + motor.RestartMargin + 0.05f);
                 return agent.hasPath ? PathRemaining(agent) <= frontalLimit : NearFrontalSpot();
             }
+            var floorPoint = goal == GoalKind.Point ? StoryPointPlacement.ResolvePoint(goalPoint) : null;
+            if (floorPoint != null && Mathf.Abs(floorPoint.position.y - transform.position.y) > 0.5f) return false;
+            if (goal == GoalKind.Position && Mathf.Abs(goalPosition.y - transform.position.y) > 0.5f) return false;
             // M1-lite patch: she braked for this point, stands still and the motor will not restart (arrival latch).
             if ((goal == GoalKind.Point || goal == GoalKind.Position) && motor.ArrivalLatched) return true;
             float stop = goal == GoalKind.Point ? 0.1f : goalStop;
@@ -413,8 +415,9 @@ namespace FarmSide.Story.Runtime
             switch (goal)
             {
                 case GoalKind.Point:
-                    if (!NPCPoint.All.TryGetValue(goalPoint, out var p)) return false;
-                    target = p.transform.position;
+                    var p = StoryPointPlacement.ResolvePoint(goalPoint);
+                    if (p == null) return false;
+                    target = p.position;
                     break;
                 case GoalKind.Position: target = goalPosition; break;
                 case GoalKind.Player: return PlayerDistance <= limit;
@@ -427,8 +430,9 @@ namespace FarmSide.Story.Runtime
 
         bool FacingPoint()
         {
-            if (!NPCPoint.All.TryGetValue(goalPoint, out var p)) return true;
-            Vector3 f = p.transform.forward;
+            var p = StoryPointPlacement.ResolvePoint(goalPoint);
+            if (p == null) return true;
+            Vector3 f = p.forward;
             f.y = 0f;
             if (f.sqrMagnitude < 1e-4f) return true;
             // M1-lite #009: the motor turns her to the final facing itself (capped speed, snap after 0.8 s standing).
@@ -453,6 +457,12 @@ namespace FarmSide.Story.Runtime
             if (target == "player") return PlayerHead;
             if (target == "none" || string.IsNullOrEmpty(target)) return null;
             if (NPCPoint.All.TryGetValue(target, out var p)) return p.transform;
+            if (StoryPointPlacement.All.ContainsKey(target))
+            {
+                var placed = StoryPointPlacement.ResolvePoint(target, requireConfiguredPlacement: true);
+                if (placed == null) StoryLog.Info($"[Story] {name}: {verb} '{target}': unplaced or unconfirmed, skipped.");
+                return placed;
+            }
             if (target.StartsWith(Steps.TargetNames.ObjectPrefix, StringComparison.Ordinal))   // S5: a scene object by name; not there = quietly nothing
             {
                 var go = GameObject.Find(target.Substring(Steps.TargetNames.ObjectPrefix.Length));
@@ -752,8 +762,9 @@ namespace FarmSide.Story.Runtime
         /// StoryPointPlacement) its placement is confirmed.</summary>
         public bool IsPointPlaced(string pointId)
         {
-            if (!NPCPoint.All.TryGetValue(pointId ?? "", out var point) || point == null || !point.isActiveAndEnabled) return false;
-            if (point.transform.position.sqrMagnitude < 1e-4f) return false;
+            var point = StoryPointPlacement.ResolvePoint(pointId);
+            if (point == null) return false;
+            if (point.position.sqrMagnitude < 1e-4f) return false;
             var placement = point.GetComponent<StoryPointPlacement>();
             return placement == null || placement.Configured;
         }
@@ -764,8 +775,8 @@ namespace FarmSide.Story.Runtime
             const float chest = 1.0f;   // aim at the torso, not the feet
             // P1-b: while offstage she is invisible, so only the target point matters.
             if (!offstage && InPlayerView(transform.position + Vector3.up * chest)) return false;
-            if (NPCPoint.All.TryGetValue(pointId ?? "", out var point) && point != null &&
-                InPlayerView(point.transform.position + Vector3.up * chest)) return false;
+            var point = StoryPointPlacement.ResolvePoint(pointId);
+            if (point != null && InPlayerView(point.position + Vector3.up * chest)) return false;
             return true;
         }
 
@@ -774,12 +785,13 @@ namespace FarmSide.Story.Runtime
         /// <summary>N1: same, with the reason NpcTeleport checks against the whitelist (the story steps pass it via WarpContext).</summary>
         public bool WarpToPoint(string pointId, bool facePlayer, WarpReason reason)
         {
-            if (!NPCPoint.All.TryGetValue(pointId ?? "", out var point) || point == null)
+            var point = StoryPointPlacement.ResolvePoint(pointId);
+            if (point == null)
             {
                 Debug.LogWarning($"[Story] {name}: NPCPoint '{pointId}' not found, warp skipped.", this);
                 return false;
             }
-            if (!WarpTo(point.transform.position, point.transform.eulerAngles.y, reason)) return false;
+            if (!WarpTo(point.position, point.eulerAngles.y, reason)) return false;
             ReleaseFollow("warp");
             if (facePlayer) Face("player");
             else Face("none");   // the point's forward is already applied; do not keep turning toward an old target
@@ -796,17 +808,42 @@ namespace FarmSide.Story.Runtime
         /// <summary>R1 ("lead ... via"): horizontal distance from her to an NPCPoint; +Infinity when the point is unknown.</summary>
         public float DistanceToPoint(string pointId)
         {
-            if (string.IsNullOrEmpty(pointId) || !NPCPoint.All.TryGetValue(pointId, out var point) || point == null)
+            var point = StoryPointPlacement.ResolvePoint(pointId);
+            if (point == null)
                 return float.PositiveInfinity;
-            Vector3 d = point.transform.position - transform.position;
-            d.y = 0f;
-            return d.magnitude;
+            if (motor && goal == GoalKind.Point && goalPoint == pointId && (motor.TraversalPending || motor.NavigationFailed))
+                return float.PositiveInfinity;
+            return Vector3.Distance(point.position, transform.position);
+        }
+
+        /// <summary>V0.5: estimate travel seconds across one or more chained lead waypoints (returns +Infinity when unknown).</summary>
+        public float EstimateLeadSeconds(IReadOnlyList<string> pointIds, bool run)
+        {
+            if (pointIds == null || pointIds.Count == 0) return float.PositiveInfinity;
+            float total = 0f;
+            Vector3 from = transform.position;
+            bool any = false;
+            for (int i = 0; i < pointIds.Count; i++)
+            {
+                var p = StoryPointPlacement.ResolvePoint(pointIds[i]);
+                if (p == null) continue;
+                any = true;
+                Vector3 to = p.position;
+                Vector3 delta = to - from;
+                delta.y = 0f;
+                total += delta.magnitude;
+                from = to;
+            }
+            if (!any) return float.PositiveInfinity;
+            float speed = motor != null ? (run ? motor.runAgentSpeed * motor.runSpeed : motor.walkSpeed) : 1.2f;
+            return total / Mathf.Max(0.2f, speed);
         }
 
         /// <summary>Walking distance from the player's feet to an NPCPoint (refreshed every 0.25 s); +Infinity when unknown.</summary>
         public float PlayerPathDistanceTo(string pointId)
         {
-            if (string.IsNullOrEmpty(pointId) || !FindPlayer() || !NPCPoint.All.TryGetValue(pointId, out var point) || point == null)
+            var point = FindPlayer() ? StoryPointPlacement.ResolvePoint(pointId) : null;
+            if (point == null)
                 return float.PositiveInfinity;
             if (pointId == leadPoint && Time.time - leadDistanceAt < 0.25f) return leadDistance;
             leadPoint = pointId;
@@ -820,7 +857,7 @@ namespace FarmSide.Story.Runtime
                 areaMask = agent != null ? agent.areaMask : NavMesh.AllAreas,
             };
             if (!NavMesh.SamplePosition(PlayerFeet(), out var from, 2f, filter) ||
-                !NavMesh.SamplePosition(point.transform.position, out var to, 2f, filter)) return leadDistance;
+                !NavMesh.SamplePosition(point.position, out var to, 2f, filter)) return leadDistance;
             if (leadPath == null) leadPath = new NavMeshPath();
             if (!NavMesh.CalculatePath(from.position, to.position, filter, leadPath) || leadPath.status != NavMeshPathStatus.PathComplete)
                 return leadDistance;

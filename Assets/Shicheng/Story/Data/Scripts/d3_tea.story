@@ -22,7 +22,7 @@
 
 var d3.tea_expired false
 
-line L_d3_tea_offer "[joy]You look tired, Sunshine. I made you some tea." tone="sweet, soft"   # 你看起来累了，Sunshine。我给你泡了杯茶。
+line L_d3_tea_offer "[joy]Sunshine! I made you some tea. Would you like some?" tone="warm, genuinely caring, softly inviting, a familiar cheerful smile; no sinister undertone"   # Sunshine！我给你泡了杯茶。要不要喝一点呀？
 line L_d3_tea_sugar "[fun]Oh! I forgot the honey. Just a moment, Sunshine~" tone="quick natural realization, smiling reassurance; after the line she goes silent and serious"   # 噢！我忘记加蜂蜜了。等我一下，Sunshine~（V03 S01；只是借口，不加蜂蜜交互；id 沿用 sugar）
 
 task d3_tea_run priority=story cooldown=2 when d3.manual

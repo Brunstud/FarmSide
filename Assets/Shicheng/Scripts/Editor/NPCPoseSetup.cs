@@ -110,6 +110,8 @@ public static class NPCPoseSetup
         AnimatorState State(string n) => sm.states.Select(s => s.state).FirstOrDefault(s => s.name == n);
         var idle = State("Idle");
         if (idle == null) return "Poses: no Idle state (run Build Locomotion Animator first).";
+        var startWalk = State("StartWalk");
+        ResolveGetOffTiming(out float getOffExitTime, out float getOffBlend);
 
         int added = 0, missing = 0;
         float y = 260f;
@@ -189,11 +191,42 @@ public static class NPCPoseSetup
             state.motion = clip;
             state.speed = speed;
             state.writeDefaultValues = idle.writeDefaultValues;
+            foreach (var t in sm.anyStateTransitions.Where(t => t.destinationState == state).ToArray()) sm.RemoveAnyStateTransition(t);
             foreach (var t in state.transitions.ToArray()) state.RemoveTransition(t);
-            NPCSetup.Link(state, idle, 0.2f, null, true);
-            report.Add($"{stateName} = {Path.GetFileName(path)}{(speed < 0f ? " (backwards)" : "")}");
+
+            if (stateName == "SitToStand")
+            {
+                if (startWalk != null) NPCSetup.Link(state, startWalk, getOffBlend, getOffExitTime, true);
+                NPCSetup.Link(state, idle, getOffBlend, getOffExitTime, null);
+                NPCSetup.Link(state, idle, getOffBlend, null, true);
+                report.Add($"{stateName} = {Path.GetFileName(path)} (exit {getOffExitTime:0.##}, blend {getOffBlend:0.##} s)");
+            }
+            else if (stateName == "StandToSit")
+            {
+                NPCSetup.Link(state, idle, 0.2f, null, true);
+                var sitState = State("Sit");
+                if (sitState != null) NPCSetup.Link(state, sitState, 0.25f, 0.92f, null);
+                report.Add($"{stateName} = {Path.GetFileName(path)}");
+            }
+            else
+            {
+                NPCSetup.Link(state, idle, getOffBlend, null, true);
+                report.Add($"{stateName} = {Path.GetFileName(path)}{(speed < 0f ? " (backwards)" : "")}");
+            }
         }
         return $"Poses: {string.Join("; ", report)}" + (added > 0 ? $" ({added} new state(s))" : "") + (missing > 0 ? $"; {missing} clip(s) missing" : "") + ".";
+    }
+
+    static void ResolveGetOffTiming(out float exitTime, out float blend)
+    {
+        var seat = UnityEngine.Object.FindAnyObjectByType<NpcSeatController>();
+        if (seat == null)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Shicheng/Prefabs/NPC.prefab");
+            if (prefab != null) seat = prefab.GetComponentInChildren<NpcSeatController>(true);
+        }
+        exitTime = FarmSide.Story.SeatTiming.ClampGetOffExitTime(seat != null ? seat.getOffExitTime : FarmSide.Story.SeatTiming.DefaultGetOffExitTime);
+        blend = FarmSide.Story.SeatTiming.ClampGetOffBlend(seat != null ? seat.getOffBlend : FarmSide.Story.SeatTiming.DefaultGetOffBlend);
     }
 
     static bool AddTrigger(AnimatorController controller, string name)

@@ -64,7 +64,8 @@ public class NPCFollowPlayer : MonoBehaviour
         if (Time.time < nextRepath) return;
         nextRepath = Time.time + repathInterval;
 
-        if (!motor.GoTo(FeetPosition(), motor.tuning.followDistance))
+        float stopDist = Mathf.Max(motor.tuning.followDistance, motor.tuning.leadMinPersonalSpace);
+        if (!motor.GoTo(FeetPosition(), stopDist))
             return;   // player not above any NavMesh within 2.5 m (e.g. on a roof); keep the previous goal
 
         var agent = motor.Agent;

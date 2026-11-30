@@ -3,12 +3,12 @@
 # Scene: Day 3 · 追逐路线
 # 按情绪递进的追逐呼喊和追逐场景台词。
 L_d3_shout_0_1|[pleading, controlled] Sunshine, come back. Please.
-L_d3_shout_0_2|[soft, pleading, trying to stay calm] I only want to talk. Please, don't run.
-L_d3_shout_0_3|[gentle, worried, controlled] You'll get hurt out there. Come back to me.
+L_d3_shout_0_2|[breathless, worried, pleading sincerely, trying to stay composed; not angry yet] Sunshine, please! Let's just go home and talk about this.
+L_d3_shout_0_3|[genuinely worried, softly pleading, trying to stay calm; sincere concern without recognizing her own threatening behavior] Sunshine… I don't want you to get hurt. Please, come back to me.
 L_d3_shout_1_1|[frantic, shouting] Where are you going?! SUNSHINE!
 L_d3_shout_1_2|[frantic, voice breaking] Stop! Why do you keep running from me?!
-L_d3_shout_1_3|[desperate, shouting] Don't leave me! Don't you dare!
+L_d3_shout_1_3|[frantic, frightened, a commanding edge appearing beneath genuine distress] Sunshine, wait! You can't just leave like this!
 L_d3_shout_2_1|[sobbing, voice breaking] Please… please don't go… I can't lose you…
 L_d3_shout_2_2|[sobbing, screaming, hoarse] Sunshine! SUNSHINE! Why won't you listen to me?!
-L_d3_shout_2_3|[sobbing, hysterical] I'll do anything! Just stop, stop running!
+L_d3_shout_2_3|[deeply hurt, overwhelmed, anger breaking through grief, voice strained but emotionally sincere] I did everything for us! Why isn't that enough?!
 L_d3_shout_1_4|[frantic, calling out, voice cracking] Sunshine?! Answer me!

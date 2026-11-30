@@ -58,6 +58,10 @@
 | `stargazing_player` | 已序列化，configured=1 | 看星星时玩家的站位提示 | `stargazing_kuri` 旁 1–2 m，视野开阔 |
 | `task_board` | 已序列化，configured=1 | 任务板放置的位置和朝向 | 室内墙边，蓝轴是板面朝外的方向，中心高度约 1.4 m |
 | `grave_sora_focus` | O2 新增，待摆放（Setup Story Points 补缺，初始 (0,0,0)） | D1-07 她说 Sora 的话前视线转向的点（`look obj:grave_sora_focus`） | Sora 主墓的墓碑中心附近（高度约 0.8 m），离 `cemetery` ≤ 6 m；不需要 NavMesh，也不挂 NPCPoint。没摆放 / 没 Confirm 时她不转头、直接说台词；Validate 只警告 |
+| `sky` | V0.5 新增，待摆放（Setup Story Points 补缺，初始 (0,0,0)） | D1-08 观星时栗子的仰望视线点（`look sky`） | 观星点 `stargazing_kuri` 正上方夜空方向（如高度约 10–15 m），不需要 NavMesh |
+| `radio` | V0.5 新增，待摆放（Setup Story Points 补缺，初始 (0,0,0)） | D2-05 壁炉长谈时收音机方向视线点（`look radio`） | 客厅收音机所在位置，不需要 NavMesh |
+| `bookshelf` | V0.5 新增，待摆放（Setup Story Points 补缺，初始 (0,0,0)） | D2-05 壁炉长谈讲小鹿故事时的书架方向视线点（`look bookshelf`） | 客厅/壁炉旁的书架方向位置，不需要 NavMesh |
+| `fireplace_focus` | V0.5 新增，待摆放（Setup Story Points 补缺，初始 (0,0,0)） | D1-04 手镜感谢与 D2-05 壁炉长谈时的炉火视线点（`look fireplace_focus`） | 壁炉火焰/炉膛中心位置，不需要 NavMesh（区别于导航/坐姿点 `fireplace`） |
 
 ## PlayerAnchors（S6，VR 定点；不在总脉络的 29 点里；三个均已序列化，configured=1；座位位置是否合适待头显核对）
 
@@ -169,6 +173,10 @@
 | `grave_sora_focus` | StoryAnchors | 栗子 | O2：D1-07 扫墓时她说 Sora 的话前，视线（NPCGaze）转向的 Sora 主墓；没摆放 / 没确认就不转头、直接说 | 脚本：day1.story d1_graves（`look obj:grave_sora_focus`） | 保留 |
 | `stargazing_player` | StoryAnchors | 玩家 | D1-08 看星星时玩家的站位提示 | 暂无（抬头检测不依赖它，只作摆放提示） | 保留 |
 | `task_board` | StoryAnchors | 道具 | 自由模式任务板放置位置与朝向（工程 D3-11） | 代码：TaskBoardSetup、TaskBoardView | 保留 |
+| `sky` | StoryAnchors | 栗子 | D1-08 观星时栗子的仰望视线点；没摆放 / 没确认时跳过 | 脚本：day1.story d1_stars（`look sky`） | 保留 |
+| `radio` | StoryAnchors | 栗子 | D2-05 壁炉长谈时收音机方向视线点；没摆放 / 没确认时跳过 | 脚本：day2.story d2_fireside（`look radio`） | 保留 |
+| `bookshelf` | StoryAnchors | 栗子 | D2-05 壁炉长谈讲小鹿故事时的书架方向视线点；没摆放 / 没确认时跳过 | 脚本：day2.story d2_fireside（`look bookshelf`） | 保留 |
+| `fireplace_focus` | StoryAnchors | 栗子 | D1-04 手镜感谢与 D2-05 壁炉长谈时的炉火视线点；没摆放 / 没确认时跳过 | 脚本：day1.story d1_mirror_thanks、day2.story d2_fireside（`look fireplace_focus`） | 保留 |
 | `ending_b_kuri_wait` | EndingAnchors | 栗子 | 终局入口的哭戏、结局 B 重逢（第 6、7 节） | 代码：MenuSceneFlow.Endings | 保留 |
 <!-- POINTS:END -->
 

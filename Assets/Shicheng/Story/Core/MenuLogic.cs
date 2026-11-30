@@ -26,5 +26,17 @@ namespace FarmSide.Story
         /// </summary>
         public static bool IsGap(bool performing, bool speaking, bool pageIsHome, bool pendingClick, bool transitioning) =>
             !performing && !speaking && pageIsHome && !pendingClick && !transitioning;
+
+        /// <summary>
+        /// V0.5: which welcome line ids play when the Menu opens (Initial = M01-M03, Ending A return = M14 only,
+        /// Revealed = optional L_menu_welcome_revealed only when playRevealedWelcome is true and not returning from Ending A).
+        /// </summary>
+        public static string[] WelcomeLineIds(bool endingReturn, bool isInitial, bool playRevealedWelcome)
+        {
+            if (endingReturn) return new[] { "L_menu_m14_ending_welcome_1" };
+            if (isInitial) return new[] { "L_menu_m01_hello", "L_menu_m02_goods", "L_menu_m03_inside" };
+            if (playRevealedWelcome) return new[] { "L_menu_welcome_revealed" };
+            return System.Array.Empty<string>();
+        }
     }
 }

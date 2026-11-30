@@ -40,6 +40,11 @@ public sealed class NpcSeatController : MonoBehaviour
     public Vector2 lieDownWindow = new Vector2(0.60f, 0.20f);
     [Tooltip("After this clip time Standing Up only stands around: lie down starts / get up ends here.")]
     [Range(0.65f, 1f)] public float standingUpEnd = 0.85f;
+    [Header("Getting off (SitToStand)")]
+    [Tooltip("Normalized time (0..1) where getting off transitions to Idle/Walk, skipping the trailing bend (~0.60-0.70).")]
+    [Range(0.4f, 0.95f)] public float getOffExitTime = SeatTiming.DefaultGetOffExitTime;
+    [Tooltip("Crossfade duration (s) out of getting off into Idle/Walk (0.15-0.25 s).")]
+    [Range(0.05f, 0.5f)] public float getOffBlend = SeatTiming.DefaultGetOffBlend;
     [Tooltip("Lying: blend from the clip's first frame (she sits on the ground there) into the Laying Idle loop. Off = hold that frame.")]
     public bool restInLayingIdle = true;
     [Min(0f)] public float lieBlendSeconds = 1.2f;
@@ -144,6 +149,7 @@ public sealed class NpcSeatController : MonoBehaviour
         var from = seat;
         SetGaze(false, false);
         Quaternion rot = from.SeatRotation;
+        float blend = SeatTiming.ClampGetOffBlend(getOffBlend);
         if (loop == lieLoop)
         {
             yield return Play(run, lieUpState, restInLayingIdle ? 1f : 0.2f, 0f, standingUpEnd, lieUpWindow, true, stand, rot, null);
@@ -151,7 +157,9 @@ public sealed class NpcSeatController : MonoBehaviour
         else
         {
             bool chairOut = false;
-            yield return Play(run, sitUpState, 0.25f, 0f, 0.97f, sitUpWindow, true, stand, rot, n =>
+            float exitN = SeatTiming.ClampGetOffExitTime(getOffExitTime);
+            Vector2 win = SeatTiming.ClampWindowBeforeExit(sitUpWindow, exitN);
+            yield return Play(run, sitUpState, 0.25f, 0f, exitN, win, true, stand, rot, n =>
             {
                 if (chairOut || !chairPulled || chair == null || n < chairOutAt) return;
                 chairOut = true;
@@ -159,7 +167,7 @@ public sealed class NpcSeatController : MonoBehaviour
             });
         }
         if (run != flow.Run) yield break;
-        FadeTo(idleState, 0.25f);
+        if (!IsLeavingToLocomotion(motor.animator)) FadeTo(idleState, blend);
 
         // Onto the NavMesh (the standing spot may be carved by the pulled chair).
         if (Sample(stand, 1.5f, out var floor) && Vector3.Distance(floor, transform.position) > 0.02f)
@@ -416,9 +424,16 @@ public sealed class NpcSeatController : MonoBehaviour
         foreach (var p in anim.parameters)
             if (p.type == AnimatorControllerParameterType.Trigger) anim.ResetTrigger(p.nameHash);
         int hash = Hash(anim, state);
-        float length = anim.GetCurrentAnimatorStateInfo(0).length;
-        if (!(length > 0.01f) || float.IsInfinity(length)) length = 1f;
-        anim.CrossFade(hash, fade / length, 0, startN);
+        if (Mathf.Approximately(startN, 0f))
+        {
+            anim.CrossFadeInFixedTime(hash, fade, 0, 0f);
+        }
+        else
+        {
+            float length = anim.GetCurrentAnimatorStateInfo(0).length;
+            if (!(length > 0.1f) || float.IsInfinity(length)) length = 1f;
+            anim.CrossFade(hash, fade / length, 0, startN);
+        }
         applyRoot = true;
         motor.PoseMotion = ApplyPoseMotion;
 
@@ -437,15 +452,20 @@ public sealed class NpcSeatController : MonoBehaviour
                 matched = false;
             }
             if (anim == null) break;
+            bool inTransition = anim.IsInTransition(0);
+            int curHash = anim.GetCurrentAnimatorStateInfo(0).fullPathHash;
+            int nextHash = inTransition ? anim.GetNextAnimatorStateInfo(0).fullPathHash : 0;
             if (!TryInfo(anim, hash, out var info))
             {
+                if (SeatTiming.ReachedOrTransitioningOut(entered, inTransition, curHash, nextHash, hash, 0f, endN, forward))
+                    break;
                 if (Time.time - began > 1.5f) { Trace($"{state}: FAIL the state never became current (another clip took the layer)"); break; }
                 continue;
             }
             if (!entered) { entered = true; Trace($"{state}: state switch ok after {Time.time - began:0.00} s"); }
             float n = info.normalizedTime;
             progress?.Invoke(n);
-            if (matchTarget && !matched && last <= 0f && !anim.IsInTransition(0) && n < window.y - 0.05f)
+            if (matchTarget && !matched && last <= 0f && !inTransition && n < window.y - 0.05f)
             {
                 anim.MatchTarget(pos, rot, AvatarTarget.Root, new MatchTargetWeightMask(Vector3.one, 1f), Mathf.Max(window.x, n + 0.01f), window.y);
                 matched = true;
@@ -465,7 +485,7 @@ public sealed class NpcSeatController : MonoBehaviour
                 if (w >= 1f) applyRoot = false;   // arrived: the rest of the clip must not move her off it
                 last = w;
             }
-            if (forward ? n >= endN : n <= endN) break;
+            if (SeatTiming.ReachedOrTransitioningOut(entered, inTransition, curHash, nextHash, hash, n, endN, forward)) break;
         }
         if (anim != null && anim.isMatchingTarget) anim.InterruptMatchTarget(false);
         motor.PoseMotion = null;
@@ -501,9 +521,28 @@ public sealed class NpcSeatController : MonoBehaviour
         return CanPlay(state) && !anim.IsInTransition(0) && anim.GetCurrentAnimatorStateInfo(0).fullPathHash == Hash(anim, state);
     }
 
+    bool IsLeavingToLocomotion(Animator anim)
+    {
+        if (anim == null || anim.runtimeAnimatorController == null) return false;
+        int idle = Hash(anim, idleState);
+        int walk = Hash(anim, "StartWalk");
+        if (anim.IsInTransition(0))
+        {
+            int next = anim.GetNextAnimatorStateInfo(0).fullPathHash;
+            return next == idle || next == walk;
+        }
+        int cur = anim.GetCurrentAnimatorStateInfo(0).fullPathHash;
+        return cur == idle || cur == walk;
+    }
+
     void FadeTo(string state, float seconds)
     {
-        if (CanPlay(state)) motor.animator.CrossFadeInFixedTime(Hash(motor.animator, state), seconds, 0);
+        if (!CanPlay(state)) return;
+        var anim = motor.animator;
+        int hash = Hash(anim, state);
+        if (!anim.IsInTransition(0) && anim.GetCurrentAnimatorStateInfo(0).fullPathHash == hash) return;
+        if (anim.IsInTransition(0) && anim.GetNextAnimatorStateInfo(0).fullPathHash == hash) return;
+        anim.CrossFadeInFixedTime(hash, seconds, 0);
     }
 
     bool HipsError(out float error)

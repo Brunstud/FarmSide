@@ -15,11 +15,11 @@ L_d1_plants_good|[pleased, warm] Look at them perk up! Thank you.
 L_d1_till_nudge|[encouraging, light] The hoe's by the seed table. Just a few swings is plenty!
 L_d1_fert_nudge|[helpful, light] The fertilizer's on the other side of the seed table~
 L_d1_fert_untilled|[playful, gentle correction] Till it first~
-L_d1_sow_nudge|[sweet, hopeful] Carrots and tomatoes, both on the seed table. I'd love to have both!
+L_d1_sow_nudge|[sweet, hopeful] Carrots and tomatoes, both on the seed table. Which one would you like to try first?
 L_d1_water_nudge|[playful, conspiratorial] Just toss some water onto the soil — that counts!
 L_d1_till|[inviting, warm] The hoe's right next to the seed table. Want to try tilling? It makes the soil nice and soft.
 L_d1_till_good|[pleased] Look at that, nice and soft!
-L_d1_sow|[excited, fond] Seeds are on the seed table — carrots and tomatoes. Let's plant both! I love both.
+L_d1_sow|[bright, inviting, genuinely curious, cheerful affection on both] We've got carrots and tomatoes here. Which one would you like to try first? I love them both!
 L_d1_fert|[light, cheerful] The fertilizer's on the other side. A little goes a long way!
 L_d1_water|[playful, matter-of-fact] The watering can's by the seed table too. Just toss it onto the soil — that counts!
 L_d1_tea_nudge_kettle|[patient, gentle] The kettle's sitting on the stove~

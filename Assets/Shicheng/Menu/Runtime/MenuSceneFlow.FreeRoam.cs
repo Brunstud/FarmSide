@@ -25,8 +25,27 @@ namespace FarmSide.Menu
 
         void ApplyMenuProgress(MenuController menu)
         {
-            menu.SetProgress(revealedThisSession || Progress.revealedMenuUnlocked || simulateUnlock, FarmLifeAvailable);
+            menu.SetProgress(ProgressReset.TitleModeFor(Progress, revealedThisSession, simulateUnlock) == MenuTitleMode.Revealed, FarmLifeAvailable);
             ApplyMenuMusic(menu.Config);
+        }
+
+        /// <summary>Settings "Reset Progress": only at the Menu, never mid-ending, mid-load or in a farm run.</summary>
+        internal bool CanResetProgress => !busy && Mode == FarmRunMode.Menu && (Ending == EndingStage.None || Ending == EndingStage.FreeRoam);
+
+        /// <summary>Clears the saved files and every in-memory unlock, then refreshes the Menu (title, Start, Farm Life plank, song).</summary>
+        internal ProgressReset.Receipt ResetProgress(MenuController menu)
+        {
+            var receipt = ProgressReset.ClearFiles();
+            if (director != null) director.DeleteSave();   // in-memory story state of a still-loaded farm, if any
+            progress = EndingProgress.Fresh();
+            revealedThisSession = false;
+            endingAArrival = false;
+            simulateUnlock = false;
+            CompletedEnding = null;
+            menu.ClearFarmLifeHint();
+            ApplyMenuProgress(menu);   // SetProgress(false, false) + MakenCat
+            Debug.Log($"[Menu] Progress reset. Ending files gone={receipt.endingFilesGone}, story file gone={receipt.storyFileGone}. {receipt.teamSave}", this);
+            return receipt;
         }
 
         /// <summary>P2: arriving for the Ending A song (before revealedThisSession is set): the Menu already plays the Revealed song.</summary>

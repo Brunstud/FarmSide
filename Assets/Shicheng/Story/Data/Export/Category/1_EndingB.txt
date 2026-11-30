@@ -11,4 +11,4 @@ L_endb_house_1|[naturally bright, familiar, not overly romantic] Good morning, S
 L_endb_house_2|[quietly happy, subtle stress on every day] It's nice knowing we'll have mornings like this every day.
 L_endb_gate|[soft concern, restrained clinging] Going somewhere, Sunshine? I was hoping we'd spend a little time together.
 L_endb_cellar_door|[quiet, settled, faintly wistful, not threatening] Nobody goes down there anymore, Sunshine.
-L_endb_forever|[soft and slow, a smile with quiet pressure underneath, the word lingers] Forever.
+L_endb_forever|[genuinely happy, soft and affectionate, almost whispered; a tender sense of certainty, no sinister emphasis] Forever.

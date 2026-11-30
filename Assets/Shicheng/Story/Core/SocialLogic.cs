@@ -24,6 +24,10 @@ namespace FarmSide.Story
         [Header("Check on the player")]
         [Tooltip("She walks to within this path distance of the player to look at what they do (m).")] public float checkDistance = 5f;
         [Tooltip("Chance of a light remark when nothing is wrong (else she leaves silently).")] public float checkRemarkChance = 0.6f;
+        [Tooltip("V0.5 #17: from this Control a violation gets a reminder (heavier) instead of a request. Control runs 0-100.")] public float remindControl = 40f;
+        [Tooltip("V0.5 #17: from this Control a REPEATED violation gets L_d3_check_rem_2_high (below: L_d3_check_rem_2).")] public float remindHighControl = 60f;
+        [Tooltip("V0.5 #17: the violation counts as repeated from this many suspicious checks in a row (1 = the first reminder).")] public int repeatedViolationChecks = 2;
+        [Tooltip("V0.5 #19: she holds her caught expression this long (s) before the greeting of L_d3_cover_3.")] public float coverHoldSeconds = 0.5f;
 
         [Header("Stalk (D-17: Control 60-79 / 80-99)")]
         [Tooltip("Chance that a find becomes a stalk at Control 60-79.")] public float stalkChance60 = 0.30f;
@@ -94,6 +98,42 @@ namespace FarmSide.Story
         public bool CheckDue => CheckLeft <= 0.0;
         public void ForceFindDue() => FindLeft = 0.0;
         public void ForceCheckDue() => CheckLeft = 0.0;
+    }
+
+    /// <summary>
+    /// V0.5 #16 / #17: which line of the check-in (pure logic). Request (Control below remindControl) is routed by context: a
+    /// forbidden zone -> the zone pool, a suspicious item -> the item pool, unknown / both -> the zone pool. A reminder (Control >=
+    /// remindControl) uses rem_1 / rem_2 / rem_3; L_d3_check_rem_2_high replaces rem_2 from remindHighControl on a repeated violation.
+    /// </summary>
+    public static class CheckLines
+    {
+        public const string RequestZone = "L_d3_check_req_1_zone";
+        public const string RequestItem = "L_d3_check_req_1_item";
+        public const string RemindHigh = "L_d3_check_rem_2_high";
+        static readonly string[] RequestZonePool = { RequestZone, "L_d3_check_req_2" };
+        static readonly string[] RequestItemPool = { RequestItem, "L_d3_check_req_3" };
+        static readonly string[] ReminderPool = { "L_d3_check_rem_1", "L_d3_check_rem_2", "L_d3_check_rem_3" };
+
+        /// <summary>The item pool only when she sees a suspicious item and the player is NOT in a forbidden zone; anything else = the zone line.</summary>
+        public static bool IsItemContext(bool inForbiddenZone, bool holdingSuspiciousItem) => holdingSuspiciousItem && !inForbiddenZone;
+
+        public static bool IsReminder(SocialSettings s, float control) => control >= s.remindControl;
+
+        public static bool UseHigh(SocialSettings s, float control, int violationStreak) =>
+            control >= s.remindHighControl && violationStreak >= Math.Max(1, s.repeatedViolationChecks);
+
+        /// <summary>The pool to draw from (the caller keeps the no-repeat memory under <paramref name="memoryKey"/>).</summary>
+        public static string[] Pool(SocialSettings s, float control, bool inForbiddenZone, bool holdingSuspiciousItem, int violationStreak, out string memoryKey)
+        {
+            if (!IsReminder(s, control))
+            {
+                bool item = IsItemContext(inForbiddenZone, holdingSuspiciousItem);
+                memoryKey = item ? "check_req_item" : "check_req_zone";
+                return item ? RequestItemPool : RequestZonePool;
+            }
+            memoryKey = "check_rem";
+            return UseHigh(s, control, violationStreak) ? new[] { RemindHigh } : ReminderPool;
+        }
     }
 
     /// <summary>Which line comes next: random, never the one just played.</summary>
@@ -325,6 +365,36 @@ namespace FarmSide.Story
         {
             entries.Clear();
             usedToday.Clear();
+        }
+
+        public IReadOnlyCollection<CommissionKind> UsedTodayKinds => usedToday;
+
+        public void Restore(IEnumerable<(CommissionKind Kind, bool Done, double PostedAt, double DoneAt)> savedEntries,
+            IEnumerable<CommissionKind> savedUsedToday)
+        {
+            entries.Clear();
+            usedToday.Clear();
+            if (savedEntries != null)
+            {
+                foreach (var item in savedEntries)
+                {
+                    int idx = (int)item.Kind;
+                    if (idx < 0 || idx >= CommissionCatalog.All.Length) continue;
+                    entries.Add(new CommissionEntry
+                    {
+                        Kind = item.Kind,
+                        Done = item.Done,
+                        PostedAt = item.PostedAt,
+                        DoneAt = item.DoneAt,
+                    });
+                }
+            }
+            if (savedUsedToday != null)
+                foreach (var k in savedUsedToday)
+                {
+                    int idx = (int)k;
+                    if (idx >= 0 && idx < CommissionCatalog.All.Length) usedToday.Add(k);
+                }
         }
     }
 

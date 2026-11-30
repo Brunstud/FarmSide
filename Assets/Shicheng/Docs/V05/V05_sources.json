@@ -1,0 +1,58 @@
+[
+{
+"logical": "menu.story",
+"file": "menu.story",
+"size": 8809,
+"sha256": "674c4dab09e8bc195be0e455f91b3a66925fccd9768f72914e8ccdb1a4c2dc05",
+"description": "Menu台词声明与触发配置说明"
+},
+{
+"logical": "day1.story",
+"file": "day1(3).story",
+"size": 41305,
+"sha256": "3c0c2f17b69a1c6781d7fc71b94fdd02c001eb116ceeffbc4580282766352226",
+"description": "Day1剧情及First Step同步"
+},
+{
+"logical": "day2.story",
+"file": "day2(3).story",
+"size": 45112,
+"sha256": "831fbd2acdc020979673631ab1eb38f8e3aaf2c9b2759f180032385a5cae514f",
+"description": "Day2剧情、旧壁炉任务"
+},
+{
+"logical": "kuri_social.story",
+"file": "kuri_social.story",
+"size": 14728,
+"sha256": "a75ab4c57028616ad811044fcf3b86e7a36b217a21292768cabb2a39fa8b42b8",
+"description": "Day3及Farm Life社交/委托"
+},
+{
+"logical": "d3_tea.story",
+"file": "d3_tea(2).story",
+"size": 3814,
+"sha256": "0139bb448ff3221ff710c45672ca6d5bbdf9454478b14411ac27420c4dd3425b",
+"description": "危险茶流程"
+},
+{
+"logical": "d3_main.story",
+"file": "d3_main(2).story",
+"size": 8168,
+"sha256": "0c5f306b7daac157c23853492700c5304b8368c15622b409d3d54ec20be937cc",
+"description": "逃亡旧门/Chase喊话"
+},
+{
+"logical": "ending_b.story",
+"file": "ending_b(1).story",
+"size": 4498,
+"sha256": "8478c33a703113df94e70c04412c0edeba41851496b58e243182f576fe9de073",
+"description": "Ending B欢迎/次晨/特殊反应"
+},
+{
+"logical": "reactions.story",
+"file": "reactions.story",
+"size": 15095,
+"sha256": "2af4b365345d977d3dba60e1022f752bf7a5b59e366b5d75278103463c959f00",
+"description": "npc:click/忙碌及任务反应"
+}
+]

@@ -5619,7 +5619,7 @@ MonoBehaviour:
     m_Bits: 1
   m_VolumeTrigger: {fileID: 0}
   m_VolumeFrameworkUpdateModeOption: 2
-  m_RenderPostProcessing: 0
+  m_RenderPostProcessing: 1
   m_Antialiasing: 0
   m_AntialiasingQuality: 2
   m_StopNaN: 0
@@ -6179,6 +6179,8 @@ MonoBehaviour:
   outdoorClip: {fileID: 8300000, guid: 6582264f121a84748b3fd93bddfe9241, type: 3}
   outdoorVolume: 0.25
   outdoorUsesAlt: 0
+  outdoorByDay: []
+  stickyOutdoorDays: 2
   houseZoneId: farmhouse
   extraIndoorZoneIds: bedroom|study|basement
   ambientSettleSeconds: 0.8
@@ -6421,6 +6423,9 @@ MonoBehaviour:
     restoreDefaultOnEnd: 1
     holdSeconds: 0
   resetSignals: 
+  farmWorkResumeAfterOverride: 1
+  afterSongFadeInSeconds: 2
+  songDropFadeSeconds: 1.5
   crossfadeSeconds: 1.5
   musicVolumeMultiplier: 1
   duckDb: 5
@@ -6428,6 +6433,7 @@ MonoBehaviour:
   duckReleaseSeconds: 0.5
   duckHoldSeconds: 0.4
   duckFadeSeconds: 0.35
+  externalFadeSeconds: 1
 --- !u!1 &1966501951
 GameObject:
   m_ObjectHideFlags: 0

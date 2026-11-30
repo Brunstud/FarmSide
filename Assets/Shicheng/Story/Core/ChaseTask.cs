@@ -339,7 +339,12 @@ namespace FarmSide.Story
                 LastSeenPos = World.PlayerPosition;
                 HasLastSeen = true;
                 nextSight = now + Mathf.Max(0.05f, s.sightUpdateInterval);
-                SetLeg(Leg.Moving, null, LastSeenPos, s.approachStop, "player");
+                if (leg == Leg.Moving)
+                {
+                    legPosition = TargetPosition = LastSeenPos;
+                    IssueLeg();
+                }
+                else SetLeg(Leg.Moving, null, LastSeenPos, s.approachStop, "player");
             }
             if (!legIssued) IssueLeg();
 
@@ -350,6 +355,12 @@ namespace FarmSide.Story
                 Enter(ChaseState.Caught);
                 return;
             }
+            if (Actor.MoveStatus == MoveStatus.Unreachable)
+            {
+                if (double.IsNaN(unreachableSince)) unreachableSince = now;
+                if (now - unreachableSince >= 2.0) { Actor.StopMoving(); Enter(ChaseState.Lost); return; }
+            }
+            else unreachableSince = double.NaN;
             if (!SeesPlayer && lostTimer.IsLost(now)) Enter(ChaseState.Lost);
         }
 

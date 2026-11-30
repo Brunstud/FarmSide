@@ -115,6 +115,8 @@ namespace FarmSide.Story
         /// is its own lead step with the same chat prefix). Cleared by <see cref="Start"/>.
         /// </summary>
         public readonly HashSet<string> LeadChatPlayed = new HashSet<string>(StringComparer.Ordinal);
+        /// <summary>V0.5: next allowed walk-chatter time across chained via lead legs in the same task run. Cleared by <see cref="Start"/>.</summary>
+        public double LeadChatNextAt = double.NegativeInfinity;
 
         /// <summary>K-B: teach steps already passed by an earlier step's merged praise (see TeachStep). Cleared by <see cref="Start"/>.</summary>
         public readonly HashSet<Step> TeachSkip = new HashSet<Step>();
@@ -159,6 +161,7 @@ namespace FarmSide.Story
             pendingSignals.Clear();
             ClearBuffer();
             LeadChatPlayed.Clear();
+            LeadChatNextAt = double.NegativeInfinity;
             TeachSkip.Clear();
             TeachIntroDone.Clear();
             stack.Add(new Frame { Task = task, Index = 0 });

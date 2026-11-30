@@ -348,5 +348,61 @@ namespace FarmSide.Story.Tests
             Assert.IsTrue(voiced.Any(l => l.Text.Contains("Could you not...? For me?")));
             Assert.IsTrue(voiced.Any(l => l.Id == "L_d3_hm" && l.Tone == "curious, wary"));
         }
+
+        [Test]
+        public void OvernightMixedCompletedAndUnfinishedTasksAcrossTwoDays_SurviveRefreshAndSaveRestore()
+        {
+            // Day 1 fixed board: complete water, partial progress on wood (2/5), untouched stone (0/3).
+            var fixedBoard = new FixedTaskBoard();
+            fixedBoard.Reset(1);
+            var completed = new System.Collections.Generic.List<BoardTaskEntry>();
+            fixedBoard.OnSignal("collected:wood", completed);
+            fixedBoard.OnSignal("collected:wood", completed);
+            fixedBoard.OnSignal("task_done:water_houseplant", completed);
+            Assert.AreEqual(1, completed.Count);
+            Assert.AreEqual("water", completed[0].Def.Id);
+
+            // Day 3+ commission board: post 3, finish 2, leave 1 open.
+            var commBoard = NewBoard();
+            commBoard.Post(CommissionKind.Water, 10);
+            commBoard.Post(CommissionKind.Sweep, 12);
+            commBoard.Post(CommissionKind.Tea, 14);
+            commBoard.OnSignal("watered:plot_1", 20);
+            commBoard.OnSignal("gift:tea_cup", 22);
+
+            // Save & restore via StorySave.
+            var lib = new StoryLibrary();
+            var board = new Blackboard();
+            var state = new NpcStateModel(new NpcStatsSettings());
+            var dir = new Director(lib, board, new FakeActor());
+            var save = StorySave.Capture(dir, board, state, null, null, fixedBoard: fixedBoard, commissionBoard: commBoard);
+            string json = StorySave.ToJson(save);
+
+            var fixed2 = new FixedTaskBoard();
+            var comm2 = NewBoard();
+            StorySave.Apply(StorySave.FromJson(json), new Director(lib, new Blackboard(), new FakeActor()), new Blackboard(),
+                new NpcStateModel(new NpcStatsSettings()), null, null, fixedBoard: fixed2, commissionBoard: comm2);
+
+            Assert.AreEqual(1, fixed2.Day);
+            Assert.AreEqual(3, fixed2.Entries.Count);
+            Assert.AreEqual(2, fixed2.Entries.First(e => e.Def.Id == "wood").Count);
+            Assert.IsFalse(fixed2.Entries.First(e => e.Def.Id == "wood").Done);
+            Assert.IsTrue(fixed2.Entries.First(e => e.Def.Id == "water").Done);
+            Assert.AreEqual(3, comm2.Entries.Count);
+            Assert.AreEqual(1, comm2.ActiveCount);
+
+            // Overnight refresh to Day 2 on fixed board: done "water" is removed, unfinished "wood (2/5)" & "stone (0/3)" stay, Day 2 tasks added.
+            int removedFixed = fixed2.RefreshDay(2);
+            Assert.AreEqual(1, removedFixed);
+            CollectionAssert.AreEquivalent(new[] { "wood", "stone", "milk", "sweep" }, fixed2.Entries.Select(e => e.Def.Id).ToArray());
+            Assert.AreEqual(2, fixed2.Entries.First(e => e.Def.Id == "wood").Count, "partial progress kept overnight");
+
+            // Overnight refresh on commission board (Day 3 -> Day 4): done Water & Tea removed, unfinished Sweep kept.
+            int removedComm = comm2.ClearDone();
+            Assert.AreEqual(2, removedComm);
+            Assert.AreEqual(1, comm2.Entries.Count);
+            Assert.AreEqual(CommissionKind.Sweep, comm2.Entries[0].Kind);
+            Assert.IsFalse(comm2.Entries[0].Done);
+        }
     }
 }

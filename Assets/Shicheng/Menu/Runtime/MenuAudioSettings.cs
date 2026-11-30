@@ -32,6 +32,9 @@ namespace FarmSide.Menu
         Slider master, fov;
         TMP_Text masterValue, preview;
         bool initialized;
+        readonly ProgressReset.Prompt resetPrompt = new();
+        Image resetPlank;
+        TMP_Text resetLabel;
 
         public void Configure(AudioMixer source, Canvas panel, FeedbackPlayer click)
         {
@@ -98,20 +101,36 @@ namespace FarmSide.Menu
             preview.alignment = TextAlignmentOptions.Center;
             preview.font = board.handFont;
 
-            var back = Image(area, "Back", new Vector2(x, footerY), new Vector2(column, 54f), PlankColor, true);
+            // The right footer column is shared: Reset Progress (wide, left) and Back (narrow, right).
+            float backWidth = column * 0.34f;
+            float resetWidth = column - backWidth - 12f;
+            float left = x - column * 0.5f;
+            var back = Image(area, "Back", new Vector2(left + column - backWidth * 0.5f, footerY), new Vector2(backWidth, 54f), PlankColor, true);
             var backButton = back.gameObject.AddComponent<Button>();
             Style(backButton, back);
             backButton.onClick.AddListener(menu.CloseSettings);
             Label(back.rectTransform, "Back", Vector2.zero, back.rectTransform.sizeDelta, 35f).alignment =
                 TextAlignmentOptions.Center;
 
-            board.panels = new Graphic[] { background, back };
+            resetPlank = Image(area, "Reset Progress", new Vector2(left + resetWidth * 0.5f, footerY), new Vector2(resetWidth, 54f), PlankColor, true);
+            var resetButton = resetPlank.gameObject.AddComponent<Button>();
+            Style(resetButton, resetPlank);
+            resetButton.onClick.AddListener(OnResetClicked);
+            resetLabel = Label(resetPlank.rectTransform, ProgressReset.IdleLabel, Vector2.zero, resetPlank.rectTransform.sizeDelta, 30f);
+            resetLabel.alignment = TextAlignmentOptions.Center;
+            resetLabel.enableAutoSizing = true;
+            resetLabel.fontSizeMin = 16f;
+            resetLabel.fontSizeMax = 30f;
+            resetPlank.gameObject.SetActive(false);
+
+            board.panels = new Graphic[] { background, back, resetPlank };
             board.labels = labels.ToArray();
             board.accents = accents.ToArray();
         }
 
         void OnEnable()
         {
+            resetPrompt.Cancel();   // a half-confirmed reset never survives leaving the page
             canvas.worldCamera = Camera.main;
             if (initialized) Refresh();
         }
@@ -127,6 +146,25 @@ namespace FarmSide.Menu
         }
 
         void OnDisable() => ComfortSettings.Save();
+
+        void Update()
+        {
+            if (resetPlank == null) return;
+            bool available = menu.CanResetProgress;
+            if (resetPlank.gameObject.activeSelf != available) resetPlank.gameObject.SetActive(available);
+            if (!available) { resetPrompt.Cancel(); return; }
+            resetPrompt.Tick(Time.unscaledTime);
+            if (resetLabel.text != resetPrompt.Label) resetLabel.text = resetPrompt.Label;
+        }
+
+        void OnResetClicked()
+        {
+            if (!menu.CanResetProgress) return;
+            bool run = resetPrompt.Tap(Time.unscaledTime);
+            if (feedback != null) feedback.Play();   // the same wooden knock as every other Settings control
+            if (run && !menu.TryResetProgress(out _)) resetPrompt.Cancel();
+            resetLabel.text = resetPrompt.Label;
+        }
 
         void Refresh()
         {

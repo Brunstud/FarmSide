@@ -186,4 +186,38 @@ namespace FarmSide.Story
             return Vector3.Distance(point, a + ab * t);
         }
     }
+
+    /// <summary>
+    /// A: getting off (SitToStand) exits early around 60-70% with a 0.15-0.25 s crossfade so the trailing bent-over posture
+    /// never plays and code wait + Animator exit time stay in lockstep.
+    /// </summary>
+    public static class SeatTiming
+    {
+        public const float DefaultGetOffExitTime = 0.65f;
+        public const float DefaultGetOffBlend = 0.2f;
+
+        public static float ClampGetOffExitTime(float exitTime) => Mathf.Clamp(exitTime, 0.4f, 0.95f);
+        public static float ClampGetOffBlend(float blendSeconds) => Mathf.Clamp(blendSeconds, 0.05f, 0.5f);
+
+        /// <summary>Clamp a MatchTarget window so it finishes before <paramref name="exitTime"/>.</summary>
+        public static Vector2 ClampWindowBeforeExit(Vector2 window, float exitTime)
+        {
+            float end = Mathf.Clamp(exitTime, 0.2f, 0.99f);
+            float y = Mathf.Min(window.y, Mathf.Max(0.15f, end - 0.05f));
+            float x = Mathf.Min(window.x, Mathf.Max(0.05f, y - 0.05f));
+            return new Vector2(x, y);
+        }
+
+        /// <summary>True when the clip reached <paramref name="endN"/> or the Animator already began transitioning out after entering.</summary>
+        public static bool ReachedOrTransitioningOut(bool entered, bool inTransition, int currentHash, int nextHash, int targetHash,
+            float normalizedTime, float endN, bool forward)
+        {
+            if (entered)
+            {
+                if (!inTransition && currentHash != targetHash) return true;
+                if (inTransition && currentHash == targetHash && nextHash != targetHash) return true;
+            }
+            return forward ? normalizedTime >= endN : normalizedTime <= endN;
+        }
+    }
 }

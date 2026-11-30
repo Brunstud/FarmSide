@@ -164,7 +164,7 @@ namespace FarmSide.Menu
             StopAllCoroutines();
             DisposeWork();
             eyesClosed = false;
-            if (fader != null) fader.FadeIn(0f).MoveNext();
+            if (fader != null && fader.Alpha > 0.001f && FinalePlayer.Camera != null) fader.FadeIn(0f).MoveNext();
             Complete(false);
         }
     }

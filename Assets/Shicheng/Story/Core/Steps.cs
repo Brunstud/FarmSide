@@ -39,7 +39,7 @@ namespace FarmSide.Story.Steps
     /// </summary>
     static class StepGait
     {
-        sealed class Saved
+        public sealed class Saved
         {
             public NpcGait Gait;
             public float Speed;
@@ -47,29 +47,42 @@ namespace FarmSide.Story.Steps
 
         static bool warned;
 
-        public static void Begin(StepContext c, bool run, string location)
+        public static Saved Save(INpcActor actor, bool run, string location)
         {
-            if (!run) return;
-            if (!(c.Actor is IGaitActor body))
+            if (!run) return null;
+            if (!(actor is IGaitActor body))
             {
                 if (!warned) StoryLog.Warn($"[Story] {location} 'run': this NPC body cannot run (no IGaitActor); walking.");
                 warned = true;
-                return;
+                return null;
             }
-            c.State = new Saved { Gait = body.Gait, Speed = body.GaitSpeed };
+            var saved = new Saved { Gait = body.Gait, Speed = body.GaitSpeed };
             body.SetGait(NpcGait.Run, body.GaitSpeed);
+            return saved;
+        }
+
+        public static void Restore(INpcActor actor, Saved saved)
+        {
+            if (saved == null || !(actor is IGaitActor body)) return;
+            body.SetGait(saved.Gait, saved.Speed);
+        }
+
+        public static void Begin(StepContext c, bool run, string location)
+        {
+            var saved = Save(c.Actor, run, location);
+            if (saved != null) c.State = saved;
         }
 
         public static void End(StepContext c)
         {
-            if (!(c.State is Saved saved) || !(c.Actor is IGaitActor body)) return;
+            if (!(c.State is Saved saved)) return;
             c.State = null;
-            body.SetGait(saved.Gait, saved.Speed);
+            Restore(c.Actor, saved);
         }
     }
 
     /// <summary>goto &lt;pointId&gt; [run] [on_see=&lt;taskId&gt;]</summary>
-    public sealed class GotoStep : Step
+    public sealed class GotoStep : Step, IWalkStep
     {
         public string PointId;
         /// <summary>P0: run to the point (gait restored afterwards).</summary>
@@ -86,6 +99,24 @@ namespace FarmSide.Story.Steps
         /// so a script can skip the performance that belongs to that place (e.g. feeding the sheep) instead of doing it where she stands.</summary>
         public const string FailedKey = "goto.failed";
 
+        sealed class GotoRun
+        {
+            public StepGait.Saved Gait;
+            public bool LeadMode;
+            public bool LeadWaiting;
+        }
+
+        public bool IsWalkingNow(StepContext c) => c?.State is GotoRun;
+        public string WalkFollowLine => null;
+
+        public void OnWalkClick(StepContext c)
+        {
+            if (c?.State is GotoRun r) r.LeadMode = true;
+        }
+
+        public static bool IsLeadMode(StepContext c) => c?.State is GotoRun r && r.LeadMode;
+        public static bool IsLeadWaiting(StepContext c) => c?.State is GotoRun r && r.LeadWaiting;
+
         public override StepStatus Enter(StepContext c)
         {
             c.Board.SetSystem(FailedKey, StoryValue.From(false));
@@ -94,7 +125,8 @@ namespace FarmSide.Story.Steps
                 StoryLog.Info($"[Story] {Location} goto {PointId} optional: the point is not placed yet; she stays where she is.");
                 return StepStatus.Done;
             }
-            StepGait.Begin(c, Run, Location);
+            var run = new GotoRun { Gait = StepGait.Save(c.Actor, Run, Location) };
+            c.State = run;
             if (SightWatch.Fire(c, this, OnSee)) return StepStatus.Done;
             c.Actor.GoToPoint(PointId);
             return Tick(c);
@@ -103,6 +135,15 @@ namespace FarmSide.Story.Steps
         public override StepStatus Tick(StepContext c)
         {
             if (SightWatch.Fire(c, this, OnSee)) return StepStatus.Done;
+            if (c.State is GotoRun run && run.LeadMode)
+            {
+                if (WalkAsLead.TickWait(c, ref run.LeadWaiting, () => c.Actor.GoToPoint(PointId)))
+                {
+                    c.TimerStart = -1;
+                    c.WaitReason = $"walking to {PointId} (waiting for player)";
+                    return StepStatus.Running;
+                }
+            }
             var st = MoveWait.Tick(c, this, (Run ? "running to " : "walking to ") + PointId + (OnSee != null ? " (watching for the player)" : ""));
             if (st == StepStatus.Done && c.Actor.MoveStatus != MoveStatus.Arrived) c.Board.SetSystem(FailedKey, StoryValue.From(true));
             return st;
@@ -111,7 +152,12 @@ namespace FarmSide.Story.Steps
         public override void Exit(StepContext c, bool interrupted)
         {
             if (interrupted) c.Actor.StopMoving();
-            StepGait.End(c);
+            if (c.State is GotoRun run)
+            {
+                if (run.LeadWaiting) c.Actor.Face(TargetNames.None);
+                StepGait.Restore(c.Actor, run.Gait);
+                c.State = null;
+            }
         }
 
         public override void CollectRefs(StoryRefs refs)
@@ -122,8 +168,11 @@ namespace FarmSide.Story.Steps
     }
 
     /// <summary>approach player [distance] [run] [on_see=&lt;taskId&gt;]</summary>
-    public sealed class ApproachStep : Step
+    public sealed class ApproachStep : Step, IWalkStep
     {
+        public bool IsWalkingNow(StepContext c) => true;
+        public void OnWalkClick(StepContext c) { }
+        public string WalkFollowLine => null;
         public string Target = "player";
         /// <summary>Stop distance; negative = the NPC's current talk distance (NpcStatsConfig.talkDistance; P2 will shrink it by control tier).</summary>
         public float Distance = -1f;
@@ -373,6 +422,9 @@ namespace FarmSide.Story.Steps
         /// <summary>B2: after the last nudge keep waiting instead of continuing (receive ... must).</summary>
         protected virtual bool KeepWaitingAfterNudges => false;
 
+        /// <summary>V0.5 Part 2: the wait answers a click on Kuri with its nudge line (teach / wait_signal / wait_until). Not wait_gaze / wait_player / receive.</summary>
+        protected virtual bool AnswersClicks => false;
+
         public override StepStatus Enter(StepContext c)
         {
             c.TimerStart = c.Now;
@@ -393,6 +445,18 @@ namespace FarmSide.Story.Steps
                 }
                 c.Handle = 0;
                 c.TimerStart = c.Now;
+            }
+
+            // V0.5 Part 2: a click on Kuri while this wait runs = its nudge line now (the hint of the current task). Not a timed nudge.
+            if (AnswersClicks && !string.IsNullOrEmpty(ElseLine))
+            {
+                string hint = PickElseLine(c);
+                ClickHints.MarkReady(hint);
+                if (ClickHints.TryTake())
+                {
+                    StoryLog.Info($"[Story] {Location} clicked: hint {hint}");
+                    if (c.Actor.Say(hint, out int hintHandle)) { c.Handle = hintHandle; return StepStatus.Running; }
+                }
             }
 
             if (Timeout > 0 && c.Now - c.TimerStart >= Timeout)
@@ -455,6 +519,7 @@ namespace FarmSide.Story.Steps
         public bool Must;
 
         protected override bool KeepWaitingAfterNudges => Must;
+        protected override bool AnswersClicks => true;
 
         protected override bool Satisfied(StepContext c) => c.Actor.PlayerDistance <= Distance;
 
@@ -488,6 +553,8 @@ namespace FarmSide.Story.Steps
         public string WaitPattern => Pattern;
 
         public override bool WantsSignals => true;
+
+        protected override bool AnswersClicks => true;
 
         protected override bool Satisfied(StepContext c) => c.Flag;
 
@@ -530,7 +597,10 @@ namespace FarmSide.Story.Steps
     {
         public Condition Condition;
 
+        protected override bool AnswersClicks => true;
+
         protected override bool Satisfied(StepContext c) => Condition == null || Condition.Evaluate(c.Board);
+
 
         protected override string Describe(StepContext c) => "wait until " + Condition;
 

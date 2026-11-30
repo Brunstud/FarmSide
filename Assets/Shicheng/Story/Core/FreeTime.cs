@@ -129,8 +129,11 @@ namespace FarmSide.Story.Steps
     /// Never teleports the player, never warps her. Walk gait for the step (restored afterwards).
     /// TODO jog: use the Jog gait once R1-A #010 adds it (never Run here).
     /// </summary>
-    public sealed class SeekStep : Step
+    public sealed class SeekStep : Step, IWalkStep
     {
+        public bool IsWalkingNow(StepContext c) => c?.State is SeekRun run && run.Current == SeekRun.Phase.Seeking;
+        public void OnWalkClick(StepContext c) { }
+        public string WalkFollowLine => CallLine;
         /// <summary>Stop distance when neither dist= nor the body's talk distance is known.</summary>
         public const float DefaultDistance = 2.5f;
         /// <summary>Close enough even when the body has not reported the arrival yet.</summary>
@@ -345,8 +348,16 @@ namespace FarmSide.Story.Steps
     /// O2 outfit=: once she has ARRIVED at her spot she asks for that outfit (non-blocking; NpcOutfit waits for the shut study door and
     /// keeps the old outfit after its time-out). Asked again after every resume. A contact before she arrives never changes clothes.
     /// </summary>
-    public sealed class FreeTimeStep : Step, ISignalWait
+    public sealed class FreeTimeStep : Step, ISignalWait, IWalkStep
     {
+        public bool IsWalkingNow(StepContext c) => c?.State is Run r && (r.Phase == Phase.Going || r.Phase == Phase.Seeking);
+        public string WalkFollowLine => null;
+        public void OnWalkClick(StepContext c)
+        {
+            if (c?.State is Run r && r.Phase == Phase.Going) r.LeadMode = true;
+        }
+        public static bool IsLeadMode(StepContext c) => c?.State is Run r && r.LeadMode;
+        public static bool IsLeadWaiting(StepContext c) => c?.State is Run r && r.LeadWaiting;
         public const float DefaultContact = 2.5f, DefaultSeen = 1f, DefaultBlend = 3f;
         /// <summary>Contact arms after the player was this much farther than contact= at least once.</summary>
         public const float ArmMargin = 1.5f;
@@ -385,6 +396,9 @@ namespace FarmSide.Story.Steps
             public double UnreachableSince = -1;
             /// <summary>Q4: still walking to <see cref="Via"/>.</summary>
             public bool InVia;
+            /// <summary>V0.5: clicked mid-walk -> behave as lead (wait if player lags behind, never stop on click).</summary>
+            public bool LeadMode;
+            public bool LeadWaiting;
             /// <summary>R2-P1: the time-out exit's search (talk distance, call-out, wait in place).</summary>
             public SeekRun Seek;
         }
@@ -491,6 +505,20 @@ namespace FarmSide.Story.Steps
 
             if (r.Phase == Phase.Going)
             {
+                if (r.LeadMode && WalkAsLead.TickWait(c, ref r.LeadWaiting, () =>
+                {
+                    if (r.InVia)
+                    {
+                        if (c.Actor is IViaGoalActor viaBody) viaBody.NextGoalIsVia = true;
+                        c.Actor.GoToPoint(Via);
+                    }
+                    else c.Actor.GoToPoint(At);
+                }))
+                {
+                    r.UnreachableSince = -1;
+                    c.WaitReason = $"free time {Id}: {r.Window.DescribeLeft()}; walking to {At} (waiting for player)";
+                    return StepStatus.Running;
+                }
                 var status = c.Actor.MoveStatus;
                 if (r.InVia)
                 {
@@ -590,7 +618,12 @@ namespace FarmSide.Story.Steps
         {
             var r = R(c);
             if (r == null || r.Phase == Phase.Seeking) return;
-            if (SignalPattern.Match(FreeTime.ClickSignal, signal)) r.Clicked = true;
+            // V0.5: while walking to her spot (Phase.Going), clicking her does not stop her (promoted to lead instead).
+            // Once she arrives (Phase.Doing), normal click-to-find contact resumes.
+            if (SignalPattern.Match(FreeTime.ClickSignal, signal))
+            {
+                if (r.Phase == Phase.Doing) r.Clicked = true;
+            }
             else if (ContactOn != null && SignalPattern.Match(ContactOn, signal) && LateEnough(c, r)) r.Clicked = true;
         }
 

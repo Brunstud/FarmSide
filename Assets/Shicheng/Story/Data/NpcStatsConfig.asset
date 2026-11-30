@@ -132,8 +132,6 @@ MonoBehaviour:
       sightUpdateInterval: 0.2
       loseSightSeconds: 6
       catchDistance: 1
-      catchHoldSeconds: 0.4
-      caughtDelay: 1.2
       catchHoldSeconds: 0.15
       caughtDelay: 0.6
       catchMaxHeight: 1.2
@@ -185,6 +183,10 @@ MonoBehaviour:
       findGiveUpSeconds: 60
       checkDistance: 5
       checkRemarkChance: 0.6
+      remindControl: 40
+      remindHighControl: 60
+      repeatedViolationChecks: 2
+      coverHoldSeconds: 0.5
       stalkChance60: 0.3
       stalkChance80: 0.6
       stalkMinDistance: 3
@@ -203,5 +205,32 @@ MonoBehaviour:
       trustSlowSeconds: 600
       controlReduction: 0
       boardClearHour: 8
+    oldDoorPlea:
+      stayDistance: 6
+      firstStaySeconds: 4
+      secondStaySeconds: 5
+      affectionHigh: 67
+      anxietyHigh: 50
+    keyWatch:
+      enabled: 1
+      keyItems:
+      - study_key
+      - gate_key
+      allowSettled: 1
+      noticeSeconds: 0.8
+      cooldownSeconds: 20
+      approachGiveUpSeconds: 45
+      demandFromControl: 40
+      pursueFromControl: 70
+      askDistance: 2.2
+      demandDistance: 1.5
+      pursueDistance: 1.1
+      tightenPerLevel: 0.15
+      minDistance: 0.9
+      slack: 0.7
+      jogBeyond: 3
+      escalateSeconds: 20
+      maxLevel: 3
+      suspicionPerLevel: 5
   alarmClip: {fileID: 8300000, guid: 37bf2452f6ae7b2409cb72cf76cc1e8c, type: 3}
   alarmVolume: 0.35

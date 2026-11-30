@@ -212,7 +212,24 @@ public class NPCMotor : MonoBehaviour
     public const float GoalSettleSeconds = 1f, DestinationJitter = 0.05f;
     float clipTurnTime;
     readonly NpcDoorGate doorGate = new NpcDoorGate();
+    readonly NpcDoorOpener recoveryDoorOpener = new NpcDoorOpener();
     float restartMarginOverride = -1f;
+
+    // Debug stuck watchdog + configurable auto-recovery (no teleport).
+    float watchdogLowSpeedTime, watchdogNextLogAt;
+    float stuckRecoveryTimer;
+    int stuckRecoveryStage;
+    Vector3 stuckRecoveryAnchor;
+
+    void ResetStuckWatchdog()
+    {
+        watchdogLowSpeedTime = 0f;
+        watchdogNextLogAt = 0f;
+        stuckRecoveryTimer = 0f;
+        stuckRecoveryStage = 0;
+        stuckRecoveryAnchor = transform.position;
+        recoveryDoorOpener.ReleaseAll();
+    }
 
     // N1: the active motors; NpcTeleport.Warp without a motor moves the first one.
     static readonly System.Collections.Generic.List<NPCMotor> instances = new System.Collections.Generic.List<NPCMotor>();
@@ -230,7 +247,9 @@ public class NPCMotor : MonoBehaviour
     void OnDisable()
     {
         instances.Remove(this);
-        doorGate.Reset();   // N1: give back any raised door range
+        doorGate.Reset();
+        recoveryDoorOpener.ReleaseAll();
+        hasRequestedGoal = traversingLink = false;
     }
     int speedHash, isMovingHash, walkSpeedHash, turnHash;
     bool hasSpeedParam, hasIsMovingParam, hasWalkSpeedParam, hasTurnParam;
@@ -242,6 +261,8 @@ public class NPCMotor : MonoBehaviour
 
     /// <summary>True while walking across a NavMeshLink / OffMeshLink.</summary>
     public bool IsOnLink => traversingLink;
+    public bool RecoveryAttempted => retried;
+    public string BlockedReason => reportedWait;
 
     [Header("NavMesh links")]
     [Tooltip("Minimum speed on a link as a fraction of the walk clip speed (keeps her moving if root motion is tiny).")]
@@ -329,15 +350,18 @@ public class NPCMotor : MonoBehaviour
 
     void Awake()
     {
+        planned = new NavMeshPath();
         Agent = GetComponent<NavMeshAgent>();
         Agent.enabled = false;   // enabled once a NavMesh is found (scenes load additively)
         Agent.speed = walkSpeed;
         Agent.acceleration = acceleration;
         Agent.autoBraking = true;
         Agent.updateRotation = false;            // this script turns the body
-        Agent.updatePosition = !useRootMotion;   // root motion moves the body
+        Agent.updatePosition = false;   // root motion moves the body
         // With root motion the agent's own link traversal would teleport the body; we walk links ourselves.
-        Agent.autoTraverseOffMeshLink = !useRootMotion;
+        Agent.autoTraverseOffMeshLink = false;
+        Agent.autoRepath = false; // All submitted paths pass the same aperture policy.
+        bodyCollider = GetComponent<CapsuleCollider>();
 
         if (animator == null) animator = GetComponentInChildren<Animator>();
         BindAnimator();
@@ -445,9 +469,10 @@ public class NPCMotor : MonoBehaviour
     /// </summary>
     public bool GoToMoving(Vector3 worldPos, float stopDistance)
     {
-        bool ok = GoTo(worldPos, stopDistance, false);
+        bool continuing = forceMovingGoal && hasRequestedGoal;
         forceMovingGoal = true;
-        return ok;
+        goalLabel = "chase";
+        return GoToCore(worldPos, stopDistance, false, false, continuing);
     }
 
     /// <summary>
@@ -473,34 +498,199 @@ public class NPCMotor : MonoBehaviour
         return GoToCore(worldPos, stopDistance, behaviourPoint, false);
     }
 
-    bool GoToCore(Vector3 worldPos, float stopDistance, bool behaviourPoint, bool via)
+    NavMeshPath planned;
+    Vector3[] routeCorners = new Vector3[48];
+    readonly NpcBodyClearance clearance = new NpcBodyClearance();
+    readonly Vector3[] stepCorners = new Vector3[1];
+    Vector3 destination, progressAnchor, alternative;
+    bool hasAlternative, retried, linkEntered;
+    float stopAtGoal, progressAt, attempted, completed;
+    string blockedReason, reportedWait;
+    public bool NavigationFailed { get; private set; }
+    public float TransitRadius => Agent.radius + tuning.doorSkin;
+    public bool TraversalPending => doorGate.Pending || hasAlternative || IsOnLink;
+
+    /// <summary>V0.5: true while engaging/crossing a door, on a door link, or physically inside any doorway volume.</summary>
+    public bool IsTraversingDoorway
     {
-        if (!IsReady || !Agent.isActiveAndEnabled) return false;
-        if (!NavMesh.SamplePosition(worldPos, out var hit, 2.5f, NavMesh.AllAreas)) return false;
-        // P3: the same goal issued again must not cancel a running door_in detour; a different goal forgets the door approach.
-        bool sameGoal = hasRequestedGoal && HorizontalDistance(requestedGoal, worldPos) < 0.3f;
-        if (sameGoal && doorGate.ApproachActive) { Agent.stoppingDistance = stopDistance; return true; }
-        if (!sameGoal) doorGate.ResetApproach();
-        if (resumedFromPerformance)
+        get
         {
-            var path = new NavMeshPath();
-            if (!Agent.CalculatePath(hit.position, path) || path.status != NavMeshPathStatus.PathComplete)
-                return false;
-            Agent.updatePosition = !useRootMotion;
+            if (doorGate.ApproachActive || traversingLink) return true;
+            float radius = Agent != null ? TransitRadius : 0.35f;
+            Vector3 pos = transform.position;
+            for (int i = 0; i < DoorTraversalPortal.All.Count; i++)
+            {
+                var p = DoorTraversalPortal.All[i];
+                if (p != null && p.ContainsBody(pos, radius)) return true;
+            }
+            return false;
         }
-        // Repeating GoTo for the same goal (re-issue, follow re-path) must not restart the arrival turn.
-        bool same = hasRequestedGoal && arrivalArmed == behaviourPoint && viaGoal == via && !finalTurn.Done &&
-                    HorizontalDistance(requestedGoal, worldPos) < 0.3f;
+    }
+
+    /// <summary>V0.5: true when the player stands inside the doorway volume (she waits outside instead of pushing).</summary>
+    internal bool IsPlayerBlockingPortal(DoorTraversalPortal portal, int side)
+    {
+        if (portal == null || ChaseMovingGoal || !TryGetPlayerPoint(out var p)) return false;
+        float floorY = playerBody != null ? playerBody.transform.position.y : p.y - 1.5f;
+        Vector3 feet = new Vector3(p.x, floorY, p.z);
+        if (!portal.ContainsBody(feet, TransitRadius + 0.25f)) return false;
+        float myDepth = portal.Depth(transform.position) * side;
+        float playerDepth = portal.Depth(feet) * side;
+        return playerDepth <= myDepth + 0.35f;
+    }
+
+    public bool UsesDoorRequests(NPCDoorSensor sensor)
+    {
+        foreach (var p in DoorTraversalPortal.All) if (p.Sensor == sensor) return true;
+        return false;
+    }
+    FarmSide.Story.Runtime.NpcDirector diagnosticDirector;
+    string TaskLabel()
+    {
+        if (!diagnosticDirector) diagnosticDirector = FindFirstObjectByType<FarmSide.Story.Runtime.NpcDirector>();
+        var core = diagnosticDirector ? diagnosticDirector.Core : null;
+        return $"{core?.ActiveLayer}/{core?.ActiveRunner?.Task?.Id}";
+    }
+    internal string DoorDiagnostics => $"task={TaskLabel()} goal={goalLabel}/{requestedGoal:F2} pos={transform.position:F2} next={Agent.nextPosition:F2} " +
+        $"path={Agent.pathStatus} hasPath={Agent.hasPath} pending={Agent.pathPending} remaining={Agent.remainingDistance:F2} mesh={Agent.isOnNavMesh} link={Agent.isOnOffMeshLink} " +
+        $"speed={CurrentSpeed:F2} attempted={attempted:F3} actual={completed:F3} blocker={clearance.Blocker} saturated={clearance.Saturated} " +
+        $"wait={Time.time-progressAt:F2}s retry={retried}";
+
+    bool GoToCore(Vector3 worldPos, float stopDistance, bool behaviourPoint, bool via, bool continuing = false)
+    {
+        if (!AgentUsable) return false;
+        continuing |= hasRequestedGoal && !behaviourPoint && !via && !arrivalArmed && !viaGoal && !NavigationFailed;
+        bool same = hasRequestedGoal && Vector3.Distance(requestedGoal, worldPos) < DestinationJitter &&
+                    arrivalArmed == behaviourPoint && viaGoal == via;
+        if (NavigationFailed && (same || continuing)) return false;
+        if (!same && !continuing)
+        {
+            retried = NavigationFailed = false;
+            progressAnchor = transform.position;
+            progressAt = Time.time;
+            ResetStuckWatchdog();
+            BeginGoal(behaviourPoint, via);
+            goalSettleUntil = behaviourPoint || via ? Time.time + GoalSettleSeconds : 0f;
+        }
         requestedGoal = worldPos;
         hasRequestedGoal = true;
-        if (!same)
-        {
-            BeginGoal(behaviourPoint, via);
-            goalSettleUntil = behaviourPoint || via ? Time.time + GoalSettleSeconds : 0f;   // never for moving goals (follow / seek)
-        }
-        Agent.stoppingDistance = stopDistance;
+        stopAtGoal = stopDistance;
+        if (same && (Agent.hasPath || Agent.isOnOffMeshLink || doorGate.ApproachActive || AtFinalPoint)) return true;
+        var filter = new NavMeshQueryFilter { agentTypeID = Agent.agentTypeID, areaMask = Agent.areaMask };
+        if (!NavMesh.SamplePosition(worldPos, out var hit, 0.55f, filter) || Mathf.Abs(hit.position.y-worldPos.y) > 0.45f)
+        { FailNavigation("destination sample"); return false; }
+        destination = hit.position;
         Agent.isStopped = false;
-        return Agent.SetDestination(hit.position);
+        if (Agent.isOnOffMeshLink) return true; // Replan from the reached endpoint. ResetPath would complete the link.
+        if (doorGate.ApproachActive && (continuing || same))
+        {
+            if (doorGate.Portal.ContainsBody(transform.position, TransitRadius)) return true;
+            if (Calculate(transform.position,destination,out int n,out _) &&
+                doorGate.Portal.Crosses(transform.position,routeCorners,n,out _,out _)) return true;
+        }
+        doorGate.Reset();
+        return ResumeDestination();
+    }
+
+    bool Calculate(Vector3 from, Vector3 to, out int count, out string reason)
+    {
+        count = 0;
+        var filter = new NavMeshQueryFilter { agentTypeID = Agent.agentTypeID, areaMask = Agent.areaMask };
+        bool found = from == transform.position
+            ? Agent.CalculatePath(to, planned)
+            : NavMesh.CalculatePath(from, to, filter, planned);
+        if (!found || planned.status != NavMeshPathStatus.PathComplete)
+        { reason = planned.status.ToString(); return false; }
+        count = planned.GetCornersNonAlloc(routeCorners);
+        if (count == routeCorners.Length) { routeCorners = planned.corners; count = routeCorners.Length; }
+        reason = NpcRoutePolicy.Denied(from, routeCorners, count);
+        return reason == null;
+    }
+
+    internal bool InternalLeg(Vector3 target, out Vector3 endpoint, DoorTraversalPortal stayOnSide = null)
+    {
+        endpoint = default;
+        var filter = new NavMeshQueryFilter { agentTypeID = Agent.agentTypeID, areaMask = Agent.areaMask };
+        if (!NavMesh.SamplePosition(target, out var hit, 0.19f, filter) ||
+            !Calculate(transform.position, hit.position, out int n, out _)) return false;
+        if (stayOnSide && stayOnSide.Crosses(transform.position, routeCorners, n, out _, out _)) return false;
+        Agent.stoppingDistance = 0.025f;
+        endpoint = hit.position;
+        return Agent.SetPath(planned);
+    }
+
+    internal bool ResumeDestination()
+    {
+        hasAlternative = false;
+        if (!Calculate(transform.position, destination, out int count, out string why))
+        {
+            if (why != "SecretDoor" || !ViaStudy(out count)) { FailNavigation(why); return false; }
+        }
+        Agent.stoppingDistance = hasAlternative ? 0.025f : stopAtGoal;
+        if (!Agent.SetPath(planned)) { FailNavigation("SetPath"); return false; }
+        doorGate.Inspect(this, routeCorners, count);
+        return true;
+    }
+
+    bool ViaStudy(out int count)
+    {
+        count = 0;
+        foreach (var p in DoorTraversalPortal.All)
+        {
+            if (p.name != "StudyDoor") continue;
+            int side = p.Depth(destination) > 0 ? 1 : -1;
+            // A staging corner in the main opening may also be derived from its measured aperture.
+            // Only use it when sampled on the intended side and BOTH complete legs prove this route.
+            for (int attempt=0;attempt<4;attempt++)
+            {
+                int sign=attempt%2==0 ? side : -side;
+                var marker=sign>0 ? p.sideA : p.sideB;
+                Vector3 proposal=attempt<2 && p.confirmed && marker ? marker.position :
+                    p.Centerline(sign*(attempt<2 ? 0.42f : 0.82f));
+                if (!NavMesh.SamplePosition(proposal,out var hit,0.18f,Agent.areaMask) ||
+                    Mathf.Abs(hit.position.y-proposal.y)>0.18f || p.Depth(hit.position)*sign<=0) continue;
+                alternative=hit.position;
+                if (!Calculate(alternative,destination,out int second,out _)) continue;
+                bool secondCrosses=p.Crosses(alternative,routeCorners,second,out _,out _);
+                if (!Calculate(transform.position,alternative,out count,out _)) continue;
+                if (!secondCrosses && !p.Crosses(transform.position,routeCorners,count,out _,out _)) continue;
+                hasAlternative=true;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    internal void FailNavigation(string reason)
+    {
+        if (tuning.logDoorTraversal) Debug.LogWarning($"[Door] Unreachable {reason} {DoorDiagnostics}", this);
+        StopMotion();
+        NavigationFailed = true;
+    }
+
+    void StopMotion()
+    {
+        AnimMoving = false;
+        hardStop = true;
+        smoothedRootSpeed = 0f;
+        doorGate.Reset();
+        hasAlternative = false;
+        if (!AgentUsable) return;
+        Agent.isStopped = true;
+        if (!Agent.isOnOffMeshLink) Agent.ResetPath();
+    }
+
+    internal bool ClearStep(Vector3 from, Vector3 to, Collider ignore = null)
+    {
+        bool ok = clearance.Clear(bodyCollider, from, to, tuning.doorSkin, ignore);
+        if (!ok) blockedReason = clearance.Blocker is CharacterController ? "玩家堵路" : "实体阻挡";
+        return ok;
+    }
+
+    public void ResetTraversalForWarp()
+    {
+        Stop();
+        traversingLink = linkEntered = false;
     }
 
     /// <summary>
@@ -558,11 +748,12 @@ public class NPCMotor : MonoBehaviour
         arrivalArmed = viaGoal = false;
         ResetArrival();
         doorGate.Reset();
+        ResetStuckWatchdog();
         IsBlockedByPlayer = false;
         blockedTime = 0f;
-        if (!AgentUsable) return;   // e.g. called from OnDisable while the scene is unloading
-        Agent.isStopped = true;
-        Agent.ResetPath();
+        NavigationFailed = false;
+        StopMotion();
+        hardStop = false;
     }
 
     /// <summary>Keep facing this transform whenever the NPC is standing still. Pass null to clear.</summary>
@@ -632,94 +823,233 @@ public class NPCMotor : MonoBehaviour
         CurrentSpeed = Mathf.Lerp(CurrentSpeed, moved.magnitude / dt, 1f - Mathf.Exp(-10f * dt));
         lastPosition = transform.position;
 
+        // updatePosition=false leaves the simulation free to run even when an Animator is culled or paused.
+        if (useRootMotion && Agent.isOnNavMesh && !Agent.isOnOffMeshLink) Agent.nextPosition = transform.position;
         TrackGoal(dt);
 
-        if (useRootMotion && UpdateLink())
+        if (!Agent.isOnNavMesh || !hasRequestedGoal || NavigationFailed)
         {
-            // On a link: keep the walk cycle going and face along the link; the relay moves the body.
-            AnimMoving = true;
-            turningInPlace = false;
-            Vector3 dir = linkEnd - transform.position;
-            dir.y = 0f;
-            if (dir.sqrMagnitude > 0.0001f)
-                transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(dir), turnSpeed * turnScale * dt);
+            if (hasRequestedGoal && !AtFinalPoint && !ArrivalLatched)
+                UpdateStuckWatchdog(dt, false);
+            AnimMoving = false;
+            if (Agent.isOnNavMesh) UpdateRotation(dt);
             UpdateAnimator();
             return;
         }
-
-        TrackArrivalLog();
-        UpdatePlayerObstacle();
-        // C: chase mode — pause in front of a door that is not open yet (NPCDoorSensor waits 0.8 s before opening).
-        WaitingAtDoor = hasRequestedGoal && NPCDoorSensor.ChaseMode && NPCDoorSensor.ShouldWait(transform.position, SteerDirection(), out _);
-        if (WaitingAtDoor)
+        bool onLink = UpdateLink();
+        if (!onLink) UpdatePlayerObstacle();
+        float gait = CurrentGait == Gait.Run ? runAgentSpeed * runSpeed : CurrentGait == Gait.Jog ? jogAgentSpeed * jogSpeed : walkSpeed;
+        doorGate.Tick(Agent.hasPath ? PathRemaining() : 0f, Mathf.Max(CurrentSpeed, gait), onLink);
+        if (NavigationFailed) { UpdateStuckWatchdog(dt, onLink); UpdateAnimator(); return; }
+        if (onLink)
+        {
+            Vector3 dir = linkEnd - transform.position;
+            dir.y = 0;
+            if (dir.sqrMagnitude > 0.0001f)
+                transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(dir), turnSpeed * dt);
+            Vector3 probe = Vector3.MoveTowards(transform.position, linkEnd, 0.12f);
+            IsBlockedByPlayer = BlockedByPlayer(transform.position, probe);
+            AnimMoving = !doorGate.Holding && !IsBlockedByPlayer && ClearStep(transform.position, probe);
+            if (AnimMoving && !useRootMotion) TraverseLink(dir.normalized * Agent.speed * dt);
+        }
+        else if (doorGate.Holding)
         {
             AnimMoving = false;
-            UpdateRotation(dt);
-            UpdateAnimator();
-            return;
+            Vector3 steer = SteerDirection();
+            if (steer.sqrMagnitude > 0.0001f)
+                transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(steer), turnSpeed * dt);
+            Agent.nextPosition = transform.position;
         }
-        // M1-lite #003: normal mode - stand in front of a closed door until it is open.
-        if (UpdateDoorGate())
+        else
         {
-            UpdateAnimator();
-            return;
+            TrackArrivalLog();
+            UpdateMoveState(dt);
+            UpdateRotation(dt);
+            if (!useRootMotion)
+            {
+                var next = Agent.nextPosition;
+                if (next != transform.position && StepAllowed(transform.position, next))
+                {
+                    transform.position = next;
+                    doorGate.Moved(next);
+                }
+                else Agent.nextPosition = transform.position;
+            }
         }
-        UpdateMoveState(dt);
-        UpdateRotation(dt);
+        if (hasAlternative && !doorGate.Pending && Vector3.Distance(transform.position, alternative) < 0.32f)
+            ResumeDestination();
+        CheckProgress(onLink);
+        UpdateStuckWatchdog(dt, onLink);
         UpdateAnimator();
     }
 
-    /// <summary>C: true while she pauses at a door in chase mode (NPCDoorSensor.ShouldWait).</summary>
-    public bool WaitingAtDoor { get; private set; }
-
-    /// <summary>M1-lite #003: true while she stands in front of a closed door (normal mode) until it is open.</summary>
-    public bool HoldingAtDoor => doorGate.Holding;
-
-    /// <summary>M1-lite #009: the arrival turn at a behaviour point is finished (or there is none).</summary>
-    public bool FinalFacingSettled => !arrivalArmed || finalTurn.Done;
-
-    /// <summary>M1-lite #009: horizontal distance (m) left to the goal beyond its stopping distance; 0 without a goal.</summary>
-    public float FinalPositionError =>
-        hasRequestedGoal ? Mathf.Max(0f, HorizontalDistance(transform.position, requestedGoal) - Agent.stoppingDistance) : 0f;
-
-    /// <summary>M1-lite #009: standing at the point within tuning.positionTolerance and facing within tuning.angleTolerance.</summary>
-    public bool AtFinalPoint => FinalFacingSettled && (FinalPositionError <= tuning.positionTolerance || ArrivalLatched);
-
-    /// <summary>P3: she is walking to the door waypoint (door_in) before her real goal.</summary>
-    public bool DoorApproachActive => doorGate.ApproachActive;
-
-    // P3: route the way out through the waypoint of the door (door_in), or re-plan once when she is stuck at the door's side.
-    void UpdateDoorApproach()
+    void CheckProgress(bool onLink)
     {
-        var action = doorGate.UpdateApproach(Agent, transform.position, AnimMoving && !IsBlockedByPlayer && !doorGate.Holding,
-                                             tuning, Time.time, out var target);
-        if (action == NpcDoorGate.ApproachAction.None) return;
-        if (!NavMesh.SamplePosition(target, out var hit, 1.5f, Agent.areaMask) || !Agent.SetDestination(hit.position))
+        string reason = doorGate.WaitReason ?? (IsBlockedByPlayer ? "玩家堵路" : blockedReason);
+        if (reason == null && turningInPlace) reason = "转身";
+        if (reason != reportedWait)
         {
-            Debug.LogWarning($"[NpcDoorGate] door waypoint {target:F1} is not on the NavMesh; old behaviour kept.");
-            if (action == NpcDoorGate.ApproachAction.Detour) doorGate.CancelApproach();
+            if (reason != null) doorGate.Log(reason);
+            reportedWait = reason;
+        }
+        blockedReason = null;
+        bool trying = TraversalPending || AnimMoving || reason != null ||
+            (!ArrivalLatched && FinalPositionError > brakeDistance + RestartMargin);
+        if (!trying || Vector3.Distance(progressAnchor, transform.position) >= tuning.progressDistance)
+        {
+            progressAnchor = transform.position;
+            progressAt = Time.time;
             return;
         }
-        if (arrivalArmed || viaGoal) goalSettleUntil = Time.time + GoalSettleSeconds;   // the destination jump is not a moving goal
+        float timeout = doorGate.Holding || IsBlockedByPlayer || turningInPlace ? tuning.doorWaitTimeout : tuning.noProgressSeconds;
+        if (Time.time - progressAt < timeout) return;
+        // Let the 6 s staged auto-recovery run (resample NavMesh -> force-open nearest door) before giving up permanently.
+        if (retried)
+        {
+            if (stuckRecoveryStage < 3) return;
+            FailNavigation(reason ?? (onLink ? "Link blocked" : "no displacement"));
+            return;
+        }
+        retried = true;
+        progressAt = Time.time;
+        doorGate.Log("Recovering");
+        if (onLink) return; // Remain on the link; the same clearance probe is retried until timeout.
+        if (doorGate.ApproachActive && doorGate.Retry()) return;
+        doorGate.Reset();
+        ResumeDestination();
     }
 
-    bool UpdateDoorGate()
+    void UpdateStuckWatchdog(float dt, bool onLink)
     {
-        if (!hasRequestedGoal) { doorGate.Reset(); return false; }
-        if (Agent.pathPending) return doorGate.Holding;   // re-planning: keep waiting
-        if (!Agent.hasPath) { doorGate.Reset(); return false; }
-        UpdateDoorApproach();
-        if (Agent.pathPending) return doorGate.Holding;
-        bool standing = !AnimMoving && CurrentSpeed < FinalTurn.StandingSpeed;
-        float gait = CurrentGait == Gait.Run ? runAgentSpeed * runSpeed : CurrentGait == Gait.Jog ? jogAgentSpeed * jogSpeed : 0f;
-        float doorSpeed = Mathf.Max(Mathf.Max(CurrentSpeed, walkClipSpeed), gait);
-        if (!doorGate.Evaluate(Agent, transform.position, RemainingToStop(), standing, brakeDistance, RestartMargin, tuning, Time.time, doorSpeed))
-            return false;
-        AnimMoving = false;   // the stop clip carries her to the hold distance
-        turningInPlace = false;
-        currentTurn = 0;
-        return true;
+        if (!hasRequestedGoal || PoseLocked || AtFinalPoint || ArrivalLatched)
+        {
+            watchdogLowSpeedTime = 0f;
+            stuckRecoveryTimer = 0f;
+            return;
+        }
+
+        // Release recovery door lease once she actually makes progress clear of doorways.
+        if (Vector3.Distance(stuckRecoveryAnchor, transform.position) >= tuning.progressDistance)
+        {
+            stuckRecoveryAnchor = transform.position;
+            stuckRecoveryTimer = 0f;
+            if (stuckRecoveryStage > 0)
+            {
+                stuckRecoveryStage = 0;
+                if (!IsTraversingDoorway) recoveryDoorOpener.ReleaseAll();
+            }
+        }
+        else if (CurrentSpeed < 0.1f)
+        {
+            stuckRecoveryTimer += dt;
+        }
+
+        if (CurrentSpeed < 0.1f)
+        {
+            watchdogLowSpeedTime += dt;
+            if (tuning.logStuckWatchdog && watchdogLowSpeedTime >= tuning.stuckWatchdogSeconds && Time.time >= watchdogNextLogAt)
+            {
+                watchdogNextLogAt = Time.time + Mathf.Max(tuning.stuckRecoverySeconds, tuning.stuckWatchdogSeconds);
+                Debug.LogWarning(BuildWatchdogReport("Stalled", onLink), this);
+            }
+        }
+        else
+        {
+            watchdogLowSpeedTime = 0f;
+            watchdogNextLogAt = 0f;
+        }
+
+        float recoveryDelay = Mathf.Max(1f, tuning.stuckRecoverySeconds);
+        if (stuckRecoveryStage >= 3 || stuckRecoveryTimer < recoveryDelay) return;
+
+        TryAutoRecoverStuck(onLink);
     }
+
+    void TryAutoRecoverStuck(bool onLink)
+    {
+        stuckRecoveryTimer = 0f;
+        if (stuckRecoveryStage == 0)
+        {
+            stuckRecoveryStage = 1;
+            if (tuning.logStuckWatchdog || tuning.logDoorTraversal)
+                Debug.LogWarning(BuildWatchdogReport("AutoRecover-Stage1(ResampleAndRepath)", onLink), this);
+            if (onLink || !AgentUsable) return;
+            var filter = new NavMeshQueryFilter { agentTypeID = Agent.agentTypeID, areaMask = Agent.areaMask };
+            if (NavMesh.SamplePosition(requestedGoal, out var hit, 0.55f, filter) ||
+                NavMesh.SamplePosition(requestedGoal, out hit, 2.5f, filter))
+                destination = hit.position;
+            NavigationFailed = false;
+            Agent.isStopped = false;
+            doorGate.Reset();
+            if (ResumeDestination()) return;
+            // Stage 1 could not find a path: fall straight into Stage 2.
+        }
+
+        if (stuckRecoveryStage == 1)
+        {
+            stuckRecoveryStage = 2;
+            var door = FindNearestDoor(4f, out _);
+            if (door != null) recoveryDoorOpener.Request(door, transform);
+            if (tuning.logStuckWatchdog || tuning.logDoorTraversal)
+                Debug.LogWarning(BuildWatchdogReport($"AutoRecover-Stage2(ForceOpenDoor={(door ? door.name : "none")})", onLink), this);
+            if (onLink || !AgentUsable) return;
+            NavigationFailed = false;
+            Agent.isStopped = false;
+            doorGate.Reset();
+            ResumeDestination();
+            return;
+        }
+
+        stuckRecoveryStage = 3;
+        Debug.LogWarning(BuildWatchdogReport("AutoRecover-Exhausted(NoTeleport)", onLink), this);
+    }
+
+    NPCDoorSensor FindNearestDoor(float maxDistance, out float bestDist)
+    {
+        NPCDoorSensor best = null;
+        bestDist = float.PositiveInfinity;
+        Vector3 pos = transform.position;
+        var all = NPCDoorSensor.All;
+        for (int i = 0; i < all.Count; i++)
+        {
+            var s = all[i];
+            if (s == null || !s.isActiveAndEnabled) continue;
+            float d = Vector3.Distance(pos, s.Center);
+            if (d < bestDist && d <= maxDistance) { bestDist = d; best = s; }
+        }
+        return best;
+    }
+
+    string BuildWatchdogReport(string tag, bool onLink)
+    {
+        if (!diagnosticDirector) diagnosticDirector = FindFirstObjectByType<FarmSide.Story.Runtime.NpcDirector>();
+        var core = diagnosticDirector ? diagnosticDirector.Core : null;
+        var runner = core?.ActiveRunner;
+        var step = runner?.CurrentStep;
+        string stepInfo = step != null ? $"{step.GetType().Name}({step.Source})" : "none";
+        string waitSignal = step is FarmSide.Story.Steps.ISignalWait sw ? sw.WaitPattern : "none";
+        string waitReason = runner?.WaitReason ?? "none";
+
+        var nearest = FindNearestDoor(float.PositiveInfinity, out float doorDist);
+        string doorInfo = nearest != null
+            ? $"{nearest.name}@{doorDist:F2}m state={nearest.State} angle={nearest.ActualAngle:F1} stable={nearest.StableForPassage} grabbed={nearest.IsGrabbed} allowNpc={nearest.allowNpcOpening} reqs={nearest.RequestCount} gate={doorGate.Portal?.name ?? "none"}/{doorGate.WaitReason ?? "none"}"
+            : "none";
+
+        float rem = Agent != null && Agent.isOnNavMesh && Agent.hasPath ? PathRemaining() : -1f;
+        return $"[StuckWatchdog] {tag} stall={watchdogLowSpeedTime:F1}s speed={CurrentSpeed:F2} pos={transform.position:F2} " +
+               $"goal={goalLabel}/{requestedGoal:F2} path={(Agent ? Agent.pathStatus.ToString() : "null")}(has={Agent?.hasPath},pending={Agent?.pathPending},rem={rem:F2}) " +
+               $"isOnNavMesh={Agent?.isOnNavMesh} onLink={onLink} navFailed={NavigationFailed} " +
+               $"nearestDoor=[{doorInfo}] task={core?.ActiveLayer}/{runner?.Task?.Id} step={stepInfo} wait_signal={waitSignal} waitReason={waitReason}";
+    }
+
+    public bool WaitingAtDoor => doorGate.Holding;
+    public bool HoldingAtDoor => doorGate.Holding;
+    public bool FinalFacingSettled => !arrivalArmed || finalTurn.Done;
+    public float FinalPositionError => hasRequestedGoal ?
+        Mathf.Max(0f, Vector3.Distance(transform.position, requestedGoal) - stopAtGoal) : 0f;
+    public bool AtFinalPoint => !TraversalPending && !NavigationFailed && FinalFacingSettled &&
+        (FinalPositionError <= tuning.positionTolerance || ArrivalLatched);
+    public bool DoorApproachActive => doorGate.ApproachActive;
 
     // ---------------------------------------------------------------- personal space
 
@@ -753,18 +1083,34 @@ public class NPCMotor : MonoBehaviour
         ? Mathf.Min(personalSpace, PlayerNavObstacle.Radius + Agent.radius - 0.03f)
         : personalSpace;
 
-    /// <summary>Drop a move that would bring her inside the player's personal space.</summary>
+    /// <summary>Drop a move that would bring her inside the player's personal space (or push a player standing in a doorway).</summary>
     bool BlockedByPlayer(Vector3 from, Vector3 to)
     {
+        if (!TryGetPlayerPoint(out var p) || Mathf.Abs(to.y + 0.85f - p.y) > 1.65f) return false;
         float next = HorizontalDistanceToPlayer(to);
-        return next < EffectivePersonalSpace && next < HorizontalDistanceToPlayer(from);
+        float prev = HorizontalDistanceToPlayer(from);
+        if (next >= prev) return false;
+        if (next < EffectivePersonalSpace) return true;
+        if (!ChaseMovingGoal)
+        {
+            float floorY = playerBody != null ? playerBody.transform.position.y : p.y - 1.5f;
+            Vector3 feet = new Vector3(p.x, floorY, p.z);
+            float pad = TransitRadius + 0.25f;
+            for (int i = 0; i < DoorTraversalPortal.All.Count; i++)
+            {
+                var portal = DoorTraversalPortal.All[i];
+                if (portal != null && portal.ContainsBody(feet, pad) && next < Mathf.Max(personalSpace, tuning.leadMinPersonalSpace))
+                    return true;
+            }
+        }
+        return false;
     }
 
     // Her collider always stays on (the player cannot walk through her). If the two capsules overlap anyway
     // (VR lean / teleport into her), she steps aside along the NavMesh until they just touch.
     void ResolveOverlapWithPlayer()
     {
-        if (traversingLink || !Agent.isOnNavMesh) return;
+        if (traversingLink || !Agent.isOnNavMesh || Agent.isOnOffMeshLink) return;
         if (!TryGetPlayerPoint(out var p)) return;
         if (bodyCollider == null) bodyCollider = GetComponent<CapsuleCollider>();
         float npcRadius = bodyCollider != null ? bodyCollider.radius : Agent.radius;
@@ -774,23 +1120,20 @@ public class NPCMotor : MonoBehaviour
         Vector3 away = transform.position - p;
         away.y = 0f;
         float d = away.magnitude;
-        if (d >= contact - 0.01f) return;
+        if (d >= contact - 0.01f || Mathf.Abs(p.y - transform.position.y - 0.85f) > 1.65f) return;
 
         Vector3 dir = d > 0.0001f ? away / d : -transform.forward;
         Vector3 target = transform.position + dir * (contact + pushOutMargin - d);
-        if (useRootMotion)
+        if (!doorGate.AllowsStep(transform.position, target) || !ClearStep(transform.position, target, playerBody)) return;
         {
             Vector3 before = transform.position;
             Agent.nextPosition = target;            // clamped onto the NavMesh (never into a wall)
             Vector3 after = Agent.nextPosition;
             // N1: a clamp that throws her far from where she asked to go would be a jump across a wall: keep her where she is.
-            if (HorizontalDistance(after, before) > (target - before).magnitude + MaxClampJump) { Agent.nextPosition = before; after = before; }
+            if (!doorGate.AllowsStep(before, after) || !ClearStep(before, after, playerBody) || Vector3.Distance(after, before) > (target - before).magnitude + MaxClampJump) { Agent.nextPosition = before; after = before; }
             transform.position = after;
         }
-        else
-        {
-            Agent.Move(target - transform.position);
-        }
+
     }
 
     /// <summary>Start / keep / end link traversal. Returns true while on a link.</summary>
@@ -799,7 +1142,10 @@ public class NPCMotor : MonoBehaviour
         if (!traversingLink)
         {
             if (!Agent.isOnOffMeshLink) return false;
-            linkEnd = Agent.currentOffMeshLinkData.endPos;
+            var data = Agent.currentOffMeshLinkData;
+            linkEnd = data.endPos;
+            doorGate.BindLink(this, data);
+            linkEntered = false;
             traversingLink = true;
             return true;
         }
@@ -821,17 +1167,36 @@ public class NPCMotor : MonoBehaviour
         Vector3 to = linkEnd - transform.position;
         // Player standing on / near the link end: wait on the link instead of walking into them.
         Vector3 next = to.magnitude <= step ? linkEnd : transform.position + to.normalized * step;
-        if (BlockedByPlayer(transform.position, next)) return;
+        if (!AnimMoving || !StepAllowed(transform.position, next) || BlockedByPlayer(transform.position, next)) return;
+        if (!linkEntered) { linkEntered = true; doorGate.Log("EnteredLink"); }
+        doorGate.Moved(next);
 
         if (to.magnitude <= step)
         {
-            transform.position = linkEnd;
             Agent.CompleteOffMeshLink();
-            Agent.nextPosition = linkEnd;
+            // Preserve the native landing polygon. The authored endpoint can sit below its surface.
+            var landing = Agent.nextPosition;
+            if (Vector3.Distance(landing, next) <= 0.19f && ClearStep(next, landing))
+                transform.position = landing;
+            else
+            {
+                transform.position = next;
+                Agent.nextPosition = next;
+            }
             traversingLink = false;
+            if (doorGate.ApproachActive && doorGate.Portal.confirmed)
+            {
+                var p = doorGate.Portal;
+                // Tick resumes the original destination once the body has already cleared the doorway.
+                if (!p.ContainsBody(transform.position, TransitRadius)) return;
+                var exit = p.Depth(linkEnd) >= 0 ? p.sideA : p.sideB;
+                if (!InternalLeg(exit.position, out _)) FailNavigation("link exit path");
+            }
+            else ResumeDestination();
             return;
         }
-        transform.position += to.normalized * step;
+        transform.position = next;
+        Agent.nextPosition = next;
     }
 
     // Smoothed velocity of the destination: tells "chasing a walking player" apart from "going to a fixed spot".
@@ -891,10 +1256,10 @@ public class NPCMotor : MonoBehaviour
         bool repath = PlayerNavObstacle.Version != obstacleVersion ||
                       (IsBlockedByPlayer && Time.time >= nextBlockedRepath);
         obstacleVersion = PlayerNavObstacle.Version;
-        if (repath && hasRequestedGoal && AgentUsable && Agent.hasPath && !Agent.pathPending && !traversingLink)
+        if (repath && hasRequestedGoal && AgentUsable && Agent.hasPath && !Agent.pathPending && !traversingLink && !doorGate.ApproachActive)
         {
             nextBlockedRepath = Time.time + 0.5f;
-            Agent.SetDestination(Agent.destination);
+            ResumeDestination();
         }
     }
 
@@ -929,7 +1294,7 @@ public class NPCMotor : MonoBehaviour
         float remaining = RemainingToStop();
         // A via point (waypoint) is passed, not stopped at: treat it like a moving goal (no early brake).
         // A static behaviour point is never a moving goal (its destination may jitter); follow / seek keep the speed test.
-        bool detour = doorGate.ApproachActive;   // P3: walking to door_in first: treated like a via point (no braking, no arrival)
+        bool detour = TraversalPending;   // P3: walking to door_in first: treated like a via point (no braking, no arrival)
         bool staticPoint = arrivalArmed && !viaGoal && !detour;
         // B06: the chase target is always a moving goal (no early brake -> no Walk Stop before the stab)
         bool goalMoving = !staticPoint && (GoalSpeed > movingGoalSpeed || viaGoal || detour || chaseTarget);
@@ -946,7 +1311,7 @@ public class NPCMotor : MonoBehaviour
         }
         else
         {
-            walkNext = NpcMoveMath.NextWalking(AnimMoving, remaining, brakeDistance, RestartMargin, goalMoving, overrunGuard);
+            walkNext = detour || NpcMoveMath.NextWalking(AnimMoving, remaining, brakeDistance, RestartMargin, goalMoving, overrunGuard);
             ArrivalLatched = false;
             // B06: at the chase target, run on for chaseOverrunGrace inside the overrun zone (personal space still stops
             // the body) so the capture can cut Run / Jog straight into the stab; then stop dead (no stop-clip slide).
@@ -1085,7 +1450,7 @@ public class NPCMotor : MonoBehaviour
     /// </summary>
     bool TryArrivalTurn(float dt)
     {
-        if (!arrivalArmed || finalTurn.Done || !hasRequestedGoal || turningInPlace || IsBlockedByPlayer || doorGate.ApproachActive) return false;
+        if (!arrivalArmed || finalTurn.Done || !hasRequestedGoal || turningInPlace || IsBlockedByPlayer || TraversalPending) return false;
         // The stop clip starts at brakeDistance, and she never walks again inside brakeDistance + restartMargin: that whole band counts.
         float radius = Mathf.Max(tuning.brakeRadius, brakeDistance + restartMargin + 0.3f);
         float left = Agent.hasPath ? RemainingToStop() : FinalPositionError;
@@ -1204,6 +1569,9 @@ public class NPCMotor : MonoBehaviour
         if (!IsReady || !useRootMotion || !Agent.isActiveAndEnabled) return;
         if (PoseLocked) { PoseMotion?.Invoke(deltaPosition, deltaRotation); return; }   // B2: loops must not slide the body; N2: sit-down clips may
 
+        attempted = deltaPosition.magnitude;
+        completed = 0f;
+        if (!Agent.isOnNavMesh || NavigationFailed || doorGate.Holding || (Agent.isOnOffMeshLink && (!traversingLink || !hasRequestedGoal))) return;
         if (!traversingLink)
         {
             float yaw = Mathf.DeltaAngle(0f, deltaRotation.eulerAngles.y);
@@ -1223,14 +1591,22 @@ public class NPCMotor : MonoBehaviour
             deltaPosition = dir * (smoothedRootSpeed * dt);
         }
 
-        if (traversingLink) { TraverseLink(deltaPosition); return; }
+        if (traversingLink)
+        {
+            Vector3 before = transform.position;
+            TraverseLink(deltaPosition);
+            completed = Vector3.Distance(before, transform.position);
+            return;
+        }
         if (BlockedByPlayer(transform.position, transform.position + deltaPosition)) deltaPosition = Vector3.zero;
 
         Vector3 previous = transform.position;
+        if (deltaPosition.sqrMagnitude < 1e-10f || !StepAllowed(previous, previous + deltaPosition))
+        { Agent.nextPosition = previous; return; }
         Agent.nextPosition = previous + deltaPosition;   // the agent clamps it onto the NavMesh
         Vector3 next = Agent.nextPosition;
         // N1: the clamp must not throw her across a wall into the next room (a "flash"): refuse a result that is far from the step.
-        if (HorizontalDistance(next, previous) > deltaPosition.magnitude + MaxClampJump)
+        if (Vector3.Distance(next, previous) > deltaPosition.magnitude + MaxClampJump)
         {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             Debug.LogWarning($"[NpcTeleport] {name}: NavMesh clamp would move her {HorizontalDistance(next, previous):0.00} m for a {deltaPosition.magnitude:0.00} m step at {previous:F1}; refused.", this);
@@ -1238,9 +1614,36 @@ public class NPCMotor : MonoBehaviour
             Agent.nextPosition = previous;
             next = previous;
         }
-        transform.position = next;
+        if ((next - (previous + deltaPosition)).sqrMagnitude > 0.000025f && !StepAllowed(previous, next))
+            next = previous;
+        Agent.nextPosition = transform.position = next;
+        completed = Vector3.Distance(previous, next);
+        doorGate.Moved(next);
     }
 
+    bool StepAllowed(Vector3 from, Vector3 to)
+    {
+        stepCorners[0] = to;
+        return doorGate.AllowsStep(from, to) && NpcRoutePolicy.Denied(from, stepCorners, 1) == null && ClearStep(from, to);
+    }
+
+#if UNITY_EDITOR
+    void OnDrawGizmosSelected()
+    {
+        if (!Application.isPlaying || !AgentUsable) return;
+        if (Agent.hasPath)
+        {
+            var corners = Agent.path.corners;
+            Gizmos.color = Color.cyan;
+            for (int i=1;i<corners.Length;i++) Gizmos.DrawLine(corners[i-1],corners[i]);
+        }
+        if (clearance.Blocker)
+        {
+            Gizmos.color=Color.red;
+            Gizmos.DrawWireCube(clearance.Blocker.bounds.center,clearance.Blocker.bounds.size);
+        }
+    }
+#endif
     /// <summary>N1: largest extra distance (m) the NavMesh clamp may add to a step before it counts as a jump.</summary>
     const float MaxClampJump = 0.4f;
 }

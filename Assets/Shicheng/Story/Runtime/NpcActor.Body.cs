@@ -188,6 +188,13 @@ namespace FarmSide.Story.Runtime
             seats.Interrupt();
         }
 
+        bool HasState(string state)
+        {
+            var anim = motor != null ? motor.animator : null;
+            return anim != null && anim.runtimeAnimatorController != null && anim.isActiveAndEnabled &&
+                   anim.HasState(0, Animator.StringToHash(anim.GetLayerName(0) + "." + state));
+        }
+
         IEnumerator SitOrLie(NpcPose target, string pointId)
         {
             goal = GoalKind.None;
@@ -200,27 +207,60 @@ namespace FarmSide.Story.Runtime
             Quaternion fromRot = transform.rotation;
             Vector3 toPos = fromPos;
             Quaternion toRot = fromRot;
-            if (!string.IsNullOrEmpty(pointId) && NPCPoint.All.TryGetValue(pointId, out var point) && point != null)
+            var p = StoryPointPlacement.ResolvePoint(pointId);
+            if (p != null)
             {
-                var p = point.transform;
                 float yaw = p.eulerAngles.y + (target == NpcPose.Sit ? sitYawOffset : lieYawOffset);
                 toRot = Quaternion.Euler(0f, yaw, 0f);
                 toPos = p.position + toRot * (target == NpcPose.Sit ? sitOffset : lieOffset);
             }
-            for (float t = 0f; t < poseAlignSeconds; t += Time.deltaTime)
+
+            // A: start the sit/lie animation as position alignment begins (never snap/teleport first and play after).
+            var anim = motor.animator;
+            bool useSitClip = target == NpcPose.Sit && HasState("StandToSit") && HasState("Sit");
+            if (anim != null)
             {
-                float k = Mathf.SmoothStep(0f, 1f, t / poseAlignSeconds);
+                anim.ResetTrigger(StandHash);
+                if (useSitClip) anim.CrossFadeInFixedTime(Animator.StringToHash(anim.GetLayerName(0) + ".StandToSit"), 0.2f, 0, 0f);
+                else anim.SetTrigger(target == NpcPose.Sit ? SitHash : LieHash);
+            }
+            pose = target;
+            posePoint = pointId;
+            StoryLog.Info($"[Story] {name}: {(target == NpcPose.Sit ? "sits" : "lies")} down{(pointId != null ? " at '" + pointId + "'" : "")}.");
+
+            float alignDur = Mathf.Max(0.01f, poseAlignSeconds);
+            for (float t = 0f; t < alignDur; t += Time.deltaTime)
+            {
+                float k = Mathf.SmoothStep(0f, 1f, t / alignDur);
                 transform.SetPositionAndRotation(Vector3.Lerp(fromPos, toPos, k), Quaternion.Slerp(fromRot, toRot, k));
                 yield return null;
             }
             transform.SetPositionAndRotation(toPos, toRot);
 
-            motor.animator.ResetTrigger(StandHash);
-            motor.animator.SetTrigger(target == NpcPose.Sit ? SitHash : LieHash);
-            pose = target;
-            posePoint = pointId;
-            StoryLog.Info($"[Story] {name}: {(target == NpcPose.Sit ? "sits" : "lies")} down{(pointId != null ? " at '" + pointId + "'" : "")}.");
-            yield return new WaitForSeconds(poseEnterSeconds);
+            if (useSitClip && anim != null)
+            {
+                int downHash = Animator.StringToHash(anim.GetLayerName(0) + ".StandToSit");
+                float began = Time.time;
+                bool entered = false;
+                while (Time.time - began < 4f)
+                {
+                    bool inTrans = anim.IsInTransition(0);
+                    int cur = anim.GetCurrentAnimatorStateInfo(0).fullPathHash;
+                    int next = inTrans ? anim.GetNextAnimatorStateInfo(0).fullPathHash : 0;
+                    float n = inTrans && next == downHash ? anim.GetNextAnimatorStateInfo(0).normalizedTime
+                            : cur == downHash ? anim.GetCurrentAnimatorStateInfo(0).normalizedTime : 0f;
+                    if (cur == downHash || next == downHash) entered = true;
+                    if (SeatTiming.ReachedOrTransitioningOut(entered, inTrans, cur, next, downHash, n, 0.92f, true)) break;
+                    yield return null;
+                }
+                if (anim.GetCurrentAnimatorStateInfo(0).fullPathHash == downHash && !anim.IsInTransition(0))
+                    anim.CrossFadeInFixedTime(Animator.StringToHash(anim.GetLayerName(0) + ".Sit"), 0.25f, 0);
+            }
+            else
+            {
+                float rest = Mathf.Max(0f, poseEnterSeconds - poseAlignSeconds);
+                if (rest > 0f) yield return new WaitForSeconds(rest);
+            }
         }
 
         IEnumerator StandUp()
@@ -234,22 +274,58 @@ namespace FarmSide.Story.Runtime
                 yield break;
             }
             var anim = motor.animator;
-            if (anim != null)
+            if (anim != null && pose == NpcPose.Sit && HasState("SitToStand"))
             {
                 anim.ResetTrigger(SitHash);
                 anim.ResetTrigger(LieHash);
-                if (HasTrigger(StandHash)) anim.SetTrigger(StandHash);
+                var seatCtrl = seats != null ? seats : GetComponent<NpcSeatController>();
+                float exitN = SeatTiming.ClampGetOffExitTime(seatCtrl != null ? seatCtrl.getOffExitTime : SeatTiming.DefaultGetOffExitTime);
+                float blend = SeatTiming.ClampGetOffBlend(seatCtrl != null ? seatCtrl.getOffBlend : SeatTiming.DefaultGetOffBlend);
+                string layer = anim.GetLayerName(0);
+                int upHash = Animator.StringToHash(layer + ".SitToStand");
+                int idleHash = Animator.StringToHash(layer + ".Idle");
+                int walkHash = Animator.StringToHash(layer + ".StartWalk");
+                anim.CrossFadeInFixedTime(upHash, 0.25f, 0, 0f);
+                Vector3 from = transform.position, to = standPosition;
+                float began = Time.time;
+                bool entered = false;
+                while (Time.time - began < 4f)
+                {
+                    bool inTrans = anim.IsInTransition(0);
+                    int cur = anim.GetCurrentAnimatorStateInfo(0).fullPathHash;
+                    int next = inTrans ? anim.GetNextAnimatorStateInfo(0).fullPathHash : 0;
+                    float n = inTrans && next == upHash ? anim.GetNextAnimatorStateInfo(0).normalizedTime
+                            : cur == upHash ? anim.GetCurrentAnimatorStateInfo(0).normalizedTime : 0f;
+                    if (cur == upHash || next == upHash) entered = true;
+                    float k = Mathf.Clamp01(n / Mathf.Max(0.1f, exitN));
+                    transform.position = Vector3.Lerp(from, to, Mathf.SmoothStep(0f, 1f, k));
+                    if (SeatTiming.ReachedOrTransitioningOut(entered, inTrans, cur, next, upHash, n, exitN, true)) break;
+                    yield return null;
+                }
+                transform.position = to;
+                bool leaving = anim.IsInTransition(0) && (anim.GetNextAnimatorStateInfo(0).fullPathHash == idleHash || anim.GetNextAnimatorStateInfo(0).fullPathHash == walkHash);
+                if (!leaving && anim.GetCurrentAnimatorStateInfo(0).fullPathHash != idleHash)
+                    anim.CrossFadeInFixedTime(idleHash, blend, 0);
             }
-            yield return new WaitForSeconds(poseExitSeconds);
-            Vector3 from = transform.position;
-            Vector3 to = standPosition;
-            const float slide = 0.35f;
-            for (float t = 0f; t < slide; t += Time.deltaTime)
+            else
             {
-                transform.position = Vector3.Lerp(from, to, Mathf.SmoothStep(0f, 1f, t / slide));
-                yield return null;
+                if (anim != null)
+                {
+                    anim.ResetTrigger(SitHash);
+                    anim.ResetTrigger(LieHash);
+                    if (HasTrigger(StandHash)) anim.SetTrigger(StandHash);
+                }
+                yield return new WaitForSeconds(poseExitSeconds);
+                Vector3 from = transform.position;
+                Vector3 to = standPosition;
+                const float slide = 0.35f;
+                for (float t = 0f; t < slide; t += Time.deltaTime)
+                {
+                    transform.position = Vector3.Lerp(from, to, Mathf.SmoothStep(0f, 1f, t / slide));
+                    yield return null;
+                }
+                transform.position = to;
             }
-            transform.position = to;
             motor.SetPoseLock(false);
             pose = NpcPose.Stand;
             posePoint = null;
@@ -314,8 +390,8 @@ namespace FarmSide.Story.Runtime
                 if ((seat.seatPoint.position - transform.position).sqrMagnitude <= 2.5f * 2.5f) SetPose(wanted, point);
                 return;
             }
-            if (point != null && NPCPoint.All.TryGetValue(point, out var p) && p != null &&
-                (p.transform.position - transform.position).sqrMagnitude <= 1f)
+            var p = StoryPointPlacement.ResolvePoint(point);
+            if (p != null && (p.position - transform.position).sqrMagnitude <= 1f)
                 SetPose(wanted, point);
         }
 

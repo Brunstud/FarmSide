@@ -13,9 +13,9 @@ L_d1_talk_stars_night|[contained excitement, a small secret to share] There's a 
 L_d1_talk_stars_step|[gentle, caring, an easy reminder, unhurried] Mind the roots here. The path's a bit uneven in the dark.
 L_d1_talk_stars_breeze|[relaxed, quietly content, enjoying the night air] Feel that breeze? It always smells like hay out here at night.
 L_d1_talk_stars_memory|[fond, soft, a faint smile, wistful but light] I fell asleep out here once. My family carried me home.
-L_d1_talk_stars_hope|[hopeful anticipation, soft excitement] I hope the sky's clear tonight. It's the best part of the farm.
+L_d1_talk_stars_hope|[soft, fond, quietly excited, sharing a personal favorite place] I come out here whenever I want a little peace and quiet. I think you'll like it, too.
 L_d1_talk_stars_thanks|[sincere, warm, a little shy] Thank you for listening to me back there, Sunshine.
-L_d1_stars_terrible|[very small embarrassed giggle, quickly moving on] Hehe. I know. They're terrible names.
+L_d1_stars_terrible|[playful at first, then fond and slightly nostalgic; smiling naturally, as if remembering a happy childhood habit] Hehe. I named them when I was little. I guess the names just stuck.
 L_d1_stars_light|[a quiet discovery she wants to share, gently curious, not teacherly] Did you know their light has been traveling for a long, long time?
 L_d1_stars_years|[slow enough to convey scale, a small pause before hundreds, low falling cadence] Some of it took years to reach us. Some of it… hundreds.
 L_d1_stars_past|[wonder, not melancholy; let past land softly] So when we look up, we're seeing little pieces of the past.

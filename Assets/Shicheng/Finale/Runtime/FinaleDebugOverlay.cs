@@ -129,10 +129,14 @@ namespace FarmSide.Finale
             sb.Append('\n');
             if (r != null)
             {
-                sb.Append("You are: <b>").Append(r.CurrentName).Append("</b>  (copy #").Append(r.CopyNumber).Append(")  Finale deaths ").Append(r.Deaths).Append('\n');
-                // Finale.md M7.3 roster: layer and name of every robot.
+                sb.Append("You are: <b>").Append(r.CurrentName).Append("</b> (")
+                  .Append(r.CurrentSex == FarmSide.Story.Identity.SunshineSex.Female ? "F" : "M")
+                  .Append(", copy #").Append(r.CopyNumber).Append(")  Finale deaths ").Append(r.Deaths).Append('\n');
+                // Finale.md M7.3 + V0.5 S3 roster: layer, name and sex of every robot.
                 sb.Append("Robots:");
-                foreach (var slot in r.Roster) sb.Append(' ').Append(slot.Layer).Append(':').Append(slot.Name);
+                foreach (var slot in r.Roster)
+                    sb.Append(' ').Append(slot.Layer).Append(':').Append(slot.Name)
+                      .Append('(').Append(slot.Sex == FarmSide.Story.Identity.SunshineSex.Female ? 'F' : 'M').Append(')');
                 sb.Append('\n');
                 sb.Append(controller.config.debugUVNotesLabel).Append(": ").Append(r.UVNotesRead).Append(" / ").Append(controller.uvNotes.Length)
                     .Append("   ").Append(controller.config.debugLastWordsLabel).Append(": ").Append(controller.nameWall != null ? controller.nameWall.LastWordsWritten : 0)

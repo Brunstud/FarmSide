@@ -458,6 +458,10 @@ Control 满 100，她醒着便结束普通活动，去灶台制茶、持杯找�
 | `grave_sora_focus` | StoryAnchors | 栗子 | O2：D1-07 扫墓时她说 Sora 的话前，视线（NPCGaze）转向的 Sora 主墓；没摆放 / 没确认就不转头、直接说 | 脚本：day1.story d1_graves（`look obj:grave_sora_focus`） | 保留 |
 | `stargazing_player` | StoryAnchors | 玩家 | D1-08 看星星时玩家的站位提示 | 暂无（抬头检测不依赖它，只作摆放提示） | 保留 |
 | `task_board` | StoryAnchors | 道具 | 自由模式任务板放置位置与朝向（工程 D3-11） | 代码：TaskBoardSetup、TaskBoardView | 保留 |
+| `sky` | StoryAnchors | 栗子 | D1-08 观星时栗子的仰望视线点；没摆放 / 没确认时跳过 | 脚本：day1.story d1_stars（`look sky`） | 保留 |
+| `radio` | StoryAnchors | 栗子 | D2-05 壁炉长谈时收音机方向视线点；没摆放 / 没确认时跳过 | 脚本：day2.story d2_fireside（`look radio`） | 保留 |
+| `bookshelf` | StoryAnchors | 栗子 | D2-05 壁炉长谈讲小鹿故事时的书架方向视线点；没摆放 / 没确认时跳过 | 脚本：day2.story d2_fireside（`look bookshelf`） | 保留 |
+| `fireplace_focus` | StoryAnchors | 栗子 | D1-04 手镜感谢与 D2-05 壁炉长谈时的炉火视线点；没摆放 / 没确认时跳过 | 脚本：day1.story d1_mirror_thanks、day2.story d2_fireside（`look fireplace_focus`） | 保留 |
 | `ending_b_kuri_wait` | EndingAnchors | 栗子 | 终局入口的哭戏、结局 B 重逢（第 6、7 节） | 代码：MenuSceneFlow.Endings | 保留 |
 <!-- POINTS:END -->
 
