@@ -1,7 +1,5 @@
-// Text that hides itself. Works as a TextMeshPro material (samples the font's SDF atlas).
-// Viewer mode: only visible when looked at from one direction.
-// Blacklight mode: only visible where the blacklight prop is pointing, and only while it
-// points at the page from the readable direction (e.g. straight down onto it).
+// Text that shows only from one direction, or only where the blacklight points.
+// Used as a TextMeshPro material.
 Shader "Yunfan/HiddenInk"
 {
     Properties
@@ -60,7 +58,7 @@ Shader "Yunfan/HiddenInk"
                 float _FaceAngle;
             CBUFFER_END
 
-            // set every frame by the blacklight prop; w of the position is 1 while it is switched on
+            // set by the blacklight prop; position.w is 1 while it is on
             float4 _InkLampPos;
             float4 _InkLampDir;
 
@@ -87,17 +85,17 @@ Shader "Yunfan/HiddenInk"
                 float fade = 1.0;
                 if (_Blacklight > 0.5)
                 {
-                    // angle between where the lamp points and the way from the lamp to this pixel
+                    // lamp direction against lamp-to-pixel
                     float3 toPixel = i.positionWS - _InkLampPos.xyz;
                     float dist = max(length(toPixel), 0.0001);
                     cosAngle = dot(toPixel / dist, normalize(_InkLampDir.xyz));
                     fade = _InkLampPos.w * step(dist, _Range);
-                    // and the lamp has to shine against the readable direction, not from the side
+                    // the lamp must face the page, not graze it
                     fade *= step(cos(radians(_FaceAngle)), dot(-normalize(_InkLampDir.xyz), normalize(_ViewDir.xyz)));
                 }
                 else
                 {
-                    // angle between the readable direction and the way from this pixel to the eye
+                    // readable direction against pixel-to-eye
                     float3 toEye = normalize(GetCameraPositionWS() - i.positionWS);
                     cosAngle = dot(toEye, normalize(_ViewDir.xyz));
                 }

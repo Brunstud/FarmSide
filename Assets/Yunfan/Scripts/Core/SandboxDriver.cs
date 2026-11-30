@@ -18,7 +18,7 @@ namespace Yunfan
     {
         public PressButton nextDay, nextTime, gramophone, radio;
         public TMP_Text status;
-        public string[] alsoLoad = new string[0];   // teammates' scenes to load next to the house
+        public string[] alsoLoad = new string[0];
 
         bool playing;
 
@@ -54,7 +54,7 @@ namespace Yunfan
             {
                 guard.SendMessage("Configure", FindFirstObjectByType<XROrigin>());
                 FitGuard();
-                guard.enabled = false;   // off and on: it takes the current pose as its starting point
+                guard.enabled = false;
                 guard.enabled = true;
             }
             HideSimulators();

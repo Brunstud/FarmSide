@@ -5,15 +5,14 @@ using UnityEngine.XR.Interaction.Toolkit.Interactables;
 
 namespace Yunfan
 {
-    // Handle that turns around one axis while held (tap lever, stove knob).
-    // Lever follows where the hand is around the axis, Twist follows the wrist roll.
+    // Handle that turns around one axis while held. Lever follows the hand, Twist the wrist roll.
     [RequireComponent(typeof(XRSimpleInteractable))]
     public class TurnHandle : MonoBehaviour
     {
         public enum Mode { Lever, Twist }
 
         public Mode mode;
-        public Vector3 axis = Vector3.up;   // local
+        public Vector3 axis = Vector3.up;
         public float minAngle = 0f;
         public float maxAngle = 90f;
         [Range(0f, 1f)] public float onThreshold = 0.3f;

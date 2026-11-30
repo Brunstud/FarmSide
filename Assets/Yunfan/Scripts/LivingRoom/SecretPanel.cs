@@ -2,8 +2,7 @@ using UnityEngine;
 
 namespace Yunfan
 {
-    // Panel that slides away when the right book is tipped out. Until the clue has been
-    // read the book does nothing.
+    // Slides away when the book is tipped out, once the clue has been read.
     public class SecretPanel : MonoBehaviour
     {
         public TurnHandle book;

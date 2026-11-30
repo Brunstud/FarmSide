@@ -4,15 +4,14 @@ using UnityEngine.XR.Interaction.Toolkit.Interactables;
 
 namespace Yunfan
 {
-    // A book held in the hand: pulling the trigger turns the page. Reaching the last page
-    // can raise an event. After the last page it starts again from the first.
+    // The trigger turns the page. The last page can raise an event.
     [RequireComponent(typeof(XRGrabInteractable))]
     public class Book : MonoBehaviour
     {
         [TextArea] public string[] pages;
-        public Color[] inks;            // optional, one per page
-        public Color[] papers;          // optional, one per page
-        public GameObject[] extras;     // optional, shown only on their page
+        public Color[] inks;
+        public Color[] papers;
+        public GameObject[] extras;
         public TMP_Text text;
         public TMP_Text footer;
         public Renderer paper;

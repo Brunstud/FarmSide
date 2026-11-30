@@ -3,20 +3,19 @@ using UnityEngine;
 
 namespace Yunfan
 {
-    // Dirt that fades as it is worked on (plates, dust piles, the foggy window).
-    // The task is reported when everything with the same task id is clean.
+    // Dirt that fades as it is worked on. Reports when everything with the same task id is clean.
     public class Cleanable : MonoBehaviour
     {
         public ToolTarget scrubZone;
         public Renderer dirt;
         public string taskGroup;
         public string taskId;
-        public GameObject reveal;       // hidden under the dirt, shows up when it's gone
+        public GameObject reveal;
         public string revealMessage;
         public string wetMessage;
-        public string doneSignal;       // this one is clean
+        public string doneSignal;
         public string revealSignal;
-        public bool daily;              // dirty again every new day
+        public bool daily;
 
         static readonly List<Cleanable> left = new List<Cleanable>();
 

@@ -2,25 +2,24 @@ using UnityEngine;
 
 namespace Yunfan
 {
-    // Fireplace logs and candle wicks: a burning Match that touches the trigger lights them.
-    // With burnDownAfter set, the fire sinks to embers after a while and has to be lit again.
+    // Logs and wicks: a burning Match that touches the trigger lights them.
     public class Flammable : MonoBehaviour
     {
         public FeedbackPlayer flame;
         public FeedbackPlayer embers;
         public FeedbackPlayer igniteFeedback;
-        public float burnDownAfter;     // seconds, 0 = keeps burning
+        public float burnDownAfter;
         public string burnDownHint;
         public string taskGroup;
         public string taskId;
-        public string litSignal;        // raised the first time it's lit
+        public string litSignal;
 
         public bool IsLit { get; private set; }
 
         float litAt;
         bool signalled;
 
-        public bool daily;              // out again every new day (candles)
+        public bool daily;
 
         void OnEnable() { if (daily) TaskTracker.NewDay += PutOut; }
         void OnDisable() { TaskTracker.NewDay -= PutOut; }

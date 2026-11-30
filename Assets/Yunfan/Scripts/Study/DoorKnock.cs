@@ -4,11 +4,10 @@ using UnityEngine.XR.Interaction.Toolkit.Interactors;
 
 namespace Yunfan
 {
-    // A hand that hits the door leaf fast enough is a knock. The sound always plays;
-    // the event is only raised between two hours of the game clock.
+    // A fast hand on the door leaf is a knock. The event is only raised between two game hours.
     public class DoorKnock : MonoBehaviour
     {
-        public Vector3 centre;          // leaf box, local
+        public Vector3 centre;
         public Vector3 size;
         public float minSpeed = 0.6f;
         public string signal = "knock:study";

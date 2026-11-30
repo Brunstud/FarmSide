@@ -3,8 +3,7 @@ using UnityEngine;
 
 namespace Yunfan
 {
-    // What the house does when the safe is opened: the music turns tense, the lights
-    // flicker, and the bookcase door comes loose by itself.
+    // When the safe opens: music turns tense, lights flicker, the bookcase door comes loose.
     public class Reveal : MonoBehaviour
     {
         public string onEvent = "task_done:safe_opened";

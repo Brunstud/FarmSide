@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Yunfan
 {
-    // Wall switch: each press toggles the lamp. Can report a task the first time it's switched on.
+    // Wall switch: each press toggles the lamp.
     [RequireComponent(typeof(PressButton))]
     public class LightSwitch : MonoBehaviour
     {
@@ -11,7 +11,7 @@ namespace Yunfan
         public bool startOn;
         public string taskGroup;
         public string taskId;
-        public string onSignal;     // raised every time it's switched on
+        public string onSignal;
 
         bool on;
         static readonly System.Collections.Generic.List<LightSwitch> all = new System.Collections.Generic.List<LightSwitch>();
@@ -19,7 +19,6 @@ namespace Yunfan
         void OnEnable() { all.Add(this); }
         void OnDisable() { all.Remove(this); }
 
-        // every switched lamp in the house goes dark (power cut, bedtime)
         public static void TurnOffAll()
         {
             foreach (var s in all) s.Set(false);

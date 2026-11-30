@@ -7,7 +7,7 @@ namespace Yunfan
     public class Gramophone : MonoBehaviour
     {
         public Transform[] doors;
-        public Vector3 roomCentre;      // local to the parent (the house)
+        public Vector3 roomCentre;
         public Vector3 roomSize;
         public Transform record;
         public float muffledCutoff = 900f;

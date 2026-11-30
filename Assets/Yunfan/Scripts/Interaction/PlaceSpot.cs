@@ -3,8 +3,7 @@ using UnityEngine.XR.Interaction.Toolkit.Interactables;
 
 namespace Yunfan
 {
-    // Trigger zone that waits for one object to be put down in it (soup bowl on the table,
-    // hand mirror on the mantel). A daily one sends the object home every new day.
+    // Waits for one object to be put down inside the trigger.
     public class PlaceSpot : MonoBehaviour
     {
         public Rigidbody item;

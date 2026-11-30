@@ -36,7 +36,6 @@ namespace Yunfan
         void OnEnable() { All.Add(this); }
         void OnDisable() { All.Remove(this); }
 
-        // called by the tap while the kettle is under it
         public void AddWater(float seconds)
         {
             if (water >= 1f) return;
@@ -48,7 +47,6 @@ namespace Yunfan
             HintPanel.Toast("The kettle is full.", transform.position, false);
         }
 
-        // called by a lit burner while the kettle stands on it
         public void AddHeat(float seconds)
         {
             if (water < 1f)

@@ -2,8 +2,7 @@ using UnityEngine;
 
 namespace Yunfan
 {
-    // Sound + particles + a little scale bump for an interaction.
-    // One-shot: call Play(). Continuous (water, flame, whistle): tick isLoop and call SetLoop().
+    // Sound, particles and a scale bump. Play() for one-shots, SetLoop() for continuous ones.
     public class FeedbackPlayer : MonoBehaviour
     {
         public AudioSource source;

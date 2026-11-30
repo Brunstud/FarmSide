@@ -2,8 +2,6 @@ using UnityEngine;
 
 namespace Yunfan
 {
-    // Two poke buttons: power and next station. It comes on at the station with the distress signal;
-    // the story can move it on with radio:switch.
     public class Radio : MonoBehaviour
     {
         public PressButton power;

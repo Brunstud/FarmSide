@@ -10,7 +10,7 @@ namespace Yunfan
         public float wiltAfter = 45f;
         public float wiltSeconds = 30f;
         public float waterSeconds = 2.5f;
-        public FeedbackPlayer dropLeaves;   // loop, runs while wilted
+        public FeedbackPlayer dropLeaves;
         public FeedbackPlayer doneFeedback;
         public string taskGroup;
         public string taskId;
@@ -32,7 +32,6 @@ namespace Yunfan
         void OnEnable() { TaskTracker.NewDay += DryOut; }
         void OnDisable() { TaskTracker.NewDay -= DryOut; }
 
-        // needs watering again every new day
         void DryOut()
         {
             watered = false;
@@ -58,7 +57,6 @@ namespace Yunfan
             wilt = Mathf.MoveTowards(wilt, target, Time.deltaTime * rate);
             dropLeaves.SetLoop(wilt > 0.5f && !watered);
 
-            // sags and turns brown
             leaves.localScale = Vector3.Scale(baseScale, new Vector3(1f + 0.08f * wilt, 1f - 0.3f * wilt, 1f + 0.08f * wilt));
             var block = new MaterialPropertyBlock();
             foreach (var r in parts)

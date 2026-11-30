@@ -4,8 +4,7 @@ using UnityEngine.XR.Interaction.Toolkit.Interactables;
 
 namespace Yunfan
 {
-    // Trigger zone that has to be worked on with one kind of tool.
-    // Hit counts strikes (chopping), Rub adds up tool movement inside the zone (scrubbing, stirring).
+    // Trigger zone worked on with one kind of tool. Hit counts strikes, Rub adds up movement.
     public class ToolTarget : MonoBehaviour
     {
         public enum Mode { Hit, Rub }
@@ -18,7 +17,7 @@ namespace Yunfan
 
         public string wrongToolHint;
         public string emptyHandHint;
-        public XRBaseInteractable touchInteractable;    // grabbing this with no tool shows emptyHandHint
+        public XRBaseInteractable touchInteractable;
         public bool locked;
         public string lockedHint;
         public string tutorialKey;
@@ -38,7 +37,6 @@ namespace Yunfan
                 touchInteractable.selectEntered.AddListener(_ => { if (progress < 1f) HintPanel.Toast(emptyHandHint, transform.position); });
         }
 
-        // returns the tool only if it's allowed to work on this zone right now
         Tool Check(Collider other, bool hint)
         {
             var tool = other.GetComponentInParent<Tool>();

@@ -15,7 +15,7 @@ namespace Yunfan
         public FeedbackPlayer splashFeedback;
         public FeedbackPlayer saltFeedback;
         public FeedbackPlayer steam;
-        public GameObject bowl;         // served soup, appears beside the stove when it's cooked
+        public GameObject bowl;
         public string taskGroup;
         public string taskId;
 
@@ -58,7 +58,7 @@ namespace Yunfan
         void OnSalt(PourSource source, float seconds)
         {
             if (salt >= 1f || source.contentId != "salt") return;
-            salt += seconds;    // one second of pouring is enough
+            salt += seconds;
             if (salt < 1f) return;
             saltFeedback.Play();
             HintPanel.Toast("That is enough salt.", transform.position, false);

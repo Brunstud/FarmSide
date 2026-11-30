@@ -3,10 +3,10 @@ using UnityEngine;
 
 namespace Yunfan
 {
-    // Safe keypad. The right code frees the safe door and raises the event the reveal listens for.
+    // Safe keypad. The right code frees the door.
     public class Keypad : MonoBehaviour
     {
-        public PressButton[] digits;    // index = the digit
+        public PressButton[] digits;
         public PressButton clear;
         public string code = "4172";
         public TMP_Text display;
