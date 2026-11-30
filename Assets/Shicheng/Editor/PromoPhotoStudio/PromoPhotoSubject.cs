@@ -14,18 +14,46 @@ namespace FarmSide.EditorTools
 {
     internal sealed class PromoPhotoSubject : IDisposable
     {
+        readonly struct BlendShapeTarget
+        {
+            internal SkinnedMeshRenderer Renderer { get; }
+            internal int Index { get; }
+            internal float BaselineWeight { get; }
+
+            internal BlendShapeTarget(SkinnedMeshRenderer renderer, int index, float baselineWeight)
+            {
+                Renderer = renderer;
+                Index = index;
+                BaselineWeight = baselineWeight;
+            }
+        }
+
         readonly Dictionary<Material, Material> materials = new Dictionary<Material, Material>();
+        readonly Dictionary<ExpressionKey, float> vrmWeights = new Dictionary<ExpressionKey, float>(ExpressionKey.Comparer);
+        readonly Dictionary<string, List<BlendShapeTarget>> unboundBlendShapes =
+            new Dictionary<string, List<BlendShapeTarget>>(StringComparer.Ordinal);
+        readonly Dictionary<string, float> overlayWeights = new Dictionary<string, float>(StringComparer.Ordinal);
+        readonly HashSet<string> touchedOverlays = new HashSet<string>(StringComparer.Ordinal);
+        readonly Dictionary<ExpressionKey, string[]> eyeAffectingBlendShapes =
+            new Dictionary<ExpressionKey, string[]>(ExpressionKey.Comparer);
+
         GameObject holder;
         Vrm10Instance model;
         Vrm10Runtime expressionRuntime;
         PlayableGraph graph;
         AnimationClipPlayable playable;
         AnimationClip clip;
-        ExpressionKey? expression;
+        PromoExpressionMix currentMix;
 
         internal Animator Animator { get; private set; }
         internal Renderer[] ReplacedRenderers { get; }
         internal IReadOnlyList<ExpressionKey> ExpressionKeys { get; }
+        internal IReadOnlyList<ExpressionChannelOption> EmotionOptions { get; }
+        internal IReadOnlyList<ExpressionChannelOption> MouthOptions { get; }
+        internal IReadOnlyList<ExpressionChannelOption> LeftEyeOptions { get; }
+        internal IReadOnlyList<ExpressionChannelOption> RightEyeOptions { get; }
+        internal bool HasMouthOnlySmile => MouthOptions.Any(o => o.Kind == ExpressionChannelKind.BlendShapeOverlay);
+        internal PromoExpressionMix CurrentMix => currentMix;
         internal Transform Placement => holder.transform;
 
         internal static Vrm10Instance FindModel(GameObject target)
@@ -82,12 +110,89 @@ namespace FarmSide.EditorTools
                 Animator.enabled = true;
                 foreach (var renderer in clone.GetComponentsInChildren<SkinnedMeshRenderer>(true))
                     renderer.updateWhenOffscreen = true;
+                IndexBlendShapes();
+                EmotionOptions = PromoExpressionMixer.BuildEmotionOptions(ExpressionKeys);
+                MouthOptions = PromoExpressionMixer.BuildMouthOptions(ExpressionKeys, unboundBlendShapes.Keys.ToHashSet());
+                LeftEyeOptions = PromoExpressionMixer.BuildLeftEyeOptions(ExpressionKeys, unboundBlendShapes.Keys.ToHashSet());
+                RightEyeOptions = PromoExpressionMixer.BuildRightEyeOptions(ExpressionKeys, unboundBlendShapes.Keys.ToHashSet());
                 holder.SetActive(true);
             }
             catch
             {
                 Dispose();
                 throw;
+            }
+        }
+
+        void IndexBlendShapes()
+        {
+            var boundTargets = new HashSet<(SkinnedMeshRenderer, int)>();
+            var blinkTargets = new HashSet<(SkinnedMeshRenderer, int)>();
+            if (model.Vrm != null)
+            {
+                foreach (var item in model.Vrm.Expression.Clips)
+                {
+                    if (item.Clip == null)
+                        continue;
+                    var key = model.Vrm.Expression.CreateKey(item.Clip);
+                    foreach (var binding in item.Clip.MorphTargetBindings)
+                    {
+                        var targetTransform = model.transform.Find(binding.RelativePath);
+                        var renderer = targetTransform != null ? targetTransform.GetComponent<SkinnedMeshRenderer>() : null;
+                        if (renderer == null || renderer.sharedMesh == null ||
+                            binding.Index < 0 || binding.Index >= renderer.sharedMesh.blendShapeCount)
+                            continue;
+                        boundTargets.Add((renderer, binding.Index));
+                        if (key.IsBlink)
+                            blinkTargets.Add((renderer, binding.Index));
+                    }
+                }
+
+                foreach (var item in model.Vrm.Expression.Clips)
+                {
+                    if (item.Clip == null)
+                        continue;
+                    var key = model.Vrm.Expression.CreateKey(item.Clip);
+                    if (!PromoExpressionMixer.IsEmotionKey(key))
+                        continue;
+                    var affecting = new List<string>();
+                    foreach (var binding in item.Clip.MorphTargetBindings)
+                    {
+                        var targetTransform = model.transform.Find(binding.RelativePath);
+                        var renderer = targetTransform != null ? targetTransform.GetComponent<SkinnedMeshRenderer>() : null;
+                        if (renderer == null || renderer.sharedMesh == null ||
+                            binding.Index < 0 || binding.Index >= renderer.sharedMesh.blendShapeCount)
+                            continue;
+                        string shapeName = renderer.sharedMesh.GetBlendShapeName(binding.Index);
+                        bool touchesEyes = blinkTargets.Contains((renderer, binding.Index)) ||
+                                           shapeName.StartsWith("Fcl_ALL_", StringComparison.OrdinalIgnoreCase) ||
+                                           shapeName.IndexOf("EYE", StringComparison.OrdinalIgnoreCase) >= 0;
+                        if (touchesEyes && !affecting.Contains(shapeName))
+                            affecting.Add(shapeName);
+                    }
+                    if (affecting.Count > 0)
+                        eyeAffectingBlendShapes[key] = affecting.ToArray();
+                }
+            }
+
+            foreach (var renderer in model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                var mesh = renderer.sharedMesh;
+                if (mesh == null)
+                    continue;
+                int count = mesh.blendShapeCount;
+                for (int i = 0; i < count; i++)
+                {
+                    if (boundTargets.Contains((renderer, i)))
+                        continue;
+                    string shapeName = mesh.GetBlendShapeName(i);
+                    if (!unboundBlendShapes.TryGetValue(shapeName, out var list))
+                    {
+                        list = new List<BlendShapeTarget>();
+                        unboundBlendShapes.Add(shapeName, list);
+                    }
+                    list.Add(new BlendShapeTarget(renderer, i, renderer.GetBlendShapeWeight(i)));
+                }
             }
         }
 
@@ -128,23 +233,189 @@ namespace FarmSide.EditorTools
                 time -= Math.Min(clip.length * 0.5, Math.Max(0.00001, clip.length * 0.0000002));
             playable.SetTime(time);
             graph.Evaluate(0f);
-            expressionRuntime?.Process();
+            ApplyExpressions();
         }
 
         internal void SetExpression(ExpressionKey? key)
         {
             if (key.HasValue && !ExpressionKeys.Contains(key.Value))
                 throw new ArgumentException("This model does not contain the selected VRM expression.");
-            if (expressionRuntime == null && !key.HasValue)
+            if (!key.HasValue)
+            {
+                SetExpressionMix(PromoExpressionMix.Empty);
                 return;
-            expressionRuntime ??= CreateExpressionRuntime();
+            }
+            vrmWeights.Clear();
+            overlayWeights.Clear();
+            vrmWeights[key.Value] = 1f;
+            currentMix = PromoExpressionMixer.CreateSingleExpressionMix(key.Value, LeftEyeOptions, RightEyeOptions);
+            ApplyExpressions();
+        }
 
-            if (expression.HasValue)
-                expressionRuntime.Expression.SetWeight(expression.Value, 0f);
-            expression = key;
-            if (expression.HasValue)
-                expressionRuntime.Expression.SetWeight(expression.Value, 1f);
-            expressionRuntime.Process();
+        internal void SetExpressionWeights(IEnumerable<KeyValuePair<ExpressionKey, float>> weights)
+        {
+            vrmWeights.Clear();
+            overlayWeights.Clear();
+            currentMix = PromoExpressionMix.Empty;
+            if (weights != null)
+            {
+                foreach (var pair in weights)
+                {
+                    if (!ExpressionKeys.Contains(pair.Key))
+                        throw new ArgumentException($"This model does not contain VRM expression '{pair.Key.Name}'.");
+                    float clamped = Mathf.Clamp01(pair.Value);
+                    if (clamped > 0f)
+                        vrmWeights[pair.Key] = clamped;
+                }
+            }
+            ApplyExpressions();
+        }
+
+        internal void SetExpressionMix(PromoExpressionMix mix)
+        {
+            mix = mix.Clamped();
+            currentMix = mix;
+            vrmWeights.Clear();
+            overlayWeights.Clear();
+
+            AccumulateOption(EmotionOptions, mix.emotionId, mix.emotionWeight);
+            AccumulateOption(MouthOptions, mix.mouthId, mix.mouthWeight);
+            AccumulateOption(LeftEyeOptions, mix.leftEyeId, mix.leftEyeWeight);
+            AccumulateOption(RightEyeOptions, mix.rightEyeId, mix.rightEyeWeight);
+
+            ApplyExpressions();
+        }
+
+        internal string GetMixDiagnostic()
+        {
+            var messages = new List<string>();
+            bool hasEyeWeight = currentMix.leftEyeWeight > 0f || currentMix.rightEyeWeight > 0f;
+            bool hasMouthVrmWeight = currentMix.mouthWeight > 0f &&
+                                     !string.IsNullOrEmpty(currentMix.mouthId) &&
+                                     currentMix.mouthId.StartsWith(PromoExpressionMixer.VrmPrefix, StringComparison.Ordinal);
+
+            if (expressionRuntime != null)
+            {
+                float blinkOverride = expressionRuntime.Expression.BlinkOverrideRate;
+                if (hasEyeWeight && blinkOverride > 0.001f)
+                    messages.Add($"Active VRM expression overrides Blink by {blinkOverride:P0} (UniVRM overrideBlink rule).");
+
+                float mouthOverride = expressionRuntime.Expression.MouthOverrideRate;
+                if (hasMouthVrmWeight && mouthOverride > 0.001f)
+                    messages.Add($"Active VRM expression overrides Mouth by {mouthOverride:P0} (UniVRM overrideMouth rule).");
+            }
+
+            if (hasEyeWeight && currentMix.emotionWeight > 0f &&
+                TryFindOption(EmotionOptions, currentMix.emotionId, out var emotionOption) &&
+                emotionOption.Kind == ExpressionChannelKind.VrmExpression &&
+                eyeAffectingBlendShapes.TryGetValue(emotionOption.Key, out var shapes))
+            {
+                string joined = string.Join(", ", shapes);
+                string advice = HasMouthOnlySmile
+                    ? "For a clean single-eye wink + smile, set Emotion to None and pick a Mouth-Only Smile in Mouth (or click Wink + Smile)."
+                    : "This model has no separate mouth-only smile BlendShape; full-face Emotion will also deform the eyes.";
+                messages.Add($"Emotion '{emotionOption.Label}' binds full-face BlendShape ({joined}), which also moves both eyes. {advice}");
+            }
+
+            return messages.Count == 0 ? null : string.Join("\n", messages);
+        }
+
+        internal float GetActualVrmWeight(ExpressionKey key)
+        {
+            if (expressionRuntime == null)
+                return 0f;
+            return expressionRuntime.Expression.ActualWeights.TryGetValue(key, out float weight) ? weight : 0f;
+        }
+
+        internal float GetBlendShapeWeight(string blendShapeName)
+        {
+            if (unboundBlendShapes.TryGetValue(blendShapeName, out var targets) && targets.Count > 0 && targets[0].Renderer != null)
+                return targets[0].Renderer.GetBlendShapeWeight(targets[0].Index);
+            foreach (var renderer in model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                var mesh = renderer.sharedMesh;
+                if (mesh == null)
+                    continue;
+                int index = mesh.GetBlendShapeIndex(blendShapeName);
+                if (index >= 0)
+                    return renderer.GetBlendShapeWeight(index);
+            }
+            return -1f;
+        }
+
+        void AccumulateOption(IReadOnlyList<ExpressionChannelOption> options, string optionId, float weight)
+        {
+            if (weight <= 0f || string.IsNullOrEmpty(optionId))
+                return;
+            if (!TryFindOption(options, optionId, out var option))
+                return;
+
+            if (option.Kind == ExpressionChannelKind.VrmExpression)
+            {
+                vrmWeights.TryGetValue(option.Key, out float existing);
+                vrmWeights[option.Key] = Mathf.Clamp01(Mathf.Max(existing, weight));
+            }
+            else if (option.Kind == ExpressionChannelKind.BlendShapeOverlay && !string.IsNullOrEmpty(option.BlendShapeName))
+            {
+                overlayWeights.TryGetValue(option.BlendShapeName, out float existing);
+                overlayWeights[option.BlendShapeName] = Mathf.Clamp01(Mathf.Max(existing, weight));
+            }
+        }
+
+        static bool TryFindOption(
+            IReadOnlyList<ExpressionChannelOption> options, string optionId, out ExpressionChannelOption found)
+        {
+            for (int i = 0; i < options.Count; i++)
+            {
+                if (string.Equals(options[i].Id, optionId, StringComparison.Ordinal))
+                {
+                    found = options[i];
+                    return true;
+                }
+            }
+            found = default;
+            return false;
+        }
+
+        void ApplyExpressions()
+        {
+            if (vrmWeights.Count > 0 || expressionRuntime != null)
+            {
+                expressionRuntime ??= CreateExpressionRuntime();
+                foreach (var key in ExpressionKeys)
+                {
+                    vrmWeights.TryGetValue(key, out float weight);
+                    expressionRuntime.Expression.SetWeight(key, weight);
+                }
+                expressionRuntime.Process();
+            }
+
+            // Reset previously touched unbound BlendShape overlays back to their baseline weight,
+            // then apply active overlays on the preview clone only.
+            foreach (var shapeName in touchedOverlays)
+            {
+                if (!overlayWeights.ContainsKey(shapeName) && unboundBlendShapes.TryGetValue(shapeName, out var targets))
+                {
+                    foreach (var target in targets)
+                    {
+                        if (target.Renderer != null)
+                            target.Renderer.SetBlendShapeWeight(target.Index, target.BaselineWeight);
+                    }
+                }
+            }
+            touchedOverlays.Clear();
+
+            foreach (var pair in overlayWeights)
+            {
+                if (!unboundBlendShapes.TryGetValue(pair.Key, out var targets))
+                    continue;
+                touchedOverlays.Add(pair.Key);
+                foreach (var target in targets)
+                {
+                    if (target.Renderer != null)
+                        target.Renderer.SetBlendShapeWeight(target.Index, Mathf.Clamp(target.BaselineWeight + pair.Value * 100f, 0f, 100f));
+                }
+            }
         }
 
         Vrm10Runtime CreateExpressionRuntime()

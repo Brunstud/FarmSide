@@ -12,8 +12,13 @@
 
 1. 在 **Browse Farm Humanoid Clips** 中选择 `Idle`、`Waving` 等动作。若栗子的控制器中有 `Idle`，选中她时会先预览该动作。也可以把 Project 中 FBX 展开后，将动画子资源拖到 **Humanoid Clip**。
 2. 拖动 **Normalized Time**。0 是开头，0.5 是中段，1 是末尾。滑块旁显示实际秒数。用 **Play Preview** 浏览动作，用 **Freeze Pose** 停在当前姿势。**Reset Pose** 让副本回到场景角色的原姿势，保留当前表情和拍摄位置。
-3. 在 **Expression** 中选想要的表情。栗子的农场模型包含 **Neutral、Happy、Sad、Angry、Surprised、Relaxed**，也有 **Aa、Ih、Ou、Ee、Oh** 口型和 **Blink、Blink Left、Blink Right**。**Model Default** 或 **Restore Default Expression** 将摄影表情权重清零。换用其他服装模型时，选项会按该模型的实际表情键更新。
-4. 需要挪动角色时，用 **Preview NPC Position / Rotation**。**Reset NPC Placement** 回到原模型在场景中的位置。姿势、表情和位置都在工作室的 **Camera Preview** 中查看。
+3. 在 **Expression** 中可快速单选表情。栗子的农场模型包含 **Neutral、Happy、Sad、Angry、Surprised、Relaxed**，也有 **Aa、Ih、Ou、Ee、Oh** 口型和 **Blink、Blink Left、Blink Right**。**Model Default** 或 **Restore Default Expression** 将摄影表情权重清零。换用其他服装模型时，选项会按该模型的实际表情键更新。
+4. 在 **Facial Expression Mixer** 中可以独立混合 **Emotion / Mouth / Left Eye / Right Eye**（每项 0–1 权重滑块），并实时刷新 **Camera Preview**（导出的 4K PNG 和 itch.io JPG 与预览完全一致）：
+   - **Wink + Smile**：一键设为左眼眨眼（`Blink Left = 1.0`）、右眼睁开（`Blink Right = 0`）、嘴部纯微笑（`Smile (Mouth Only · Joy) = 0.85`）、Emotion 清零，避免全脸 `Happy`（`Fcl_ALL_Joy`）把右眼也眯起来。
+   - **Left Eye / Right Eye**：除标准 VRM `Blink Left / Right` 外，在栗子模型上也可切换为单眼弯月笑眼 `Smile Wink Left (Joy_L)` / `Smile Wink Right (Joy_R)`。
+   - **Reset All**：清空全部通道权重并恢复模型默认表情。
+   - **Expression Presets**：输入名称后点 **Save Preset** 保存当前表情混合配置（仅保存在本地编辑器 `EditorPrefs`，不改动任何项目资产），并可随时 **Load** 或 **Delete**。
+5. 需要挪动角色时，用 **Preview NPC Position / Rotation**。**Reset NPC Placement** 回到原模型在场景中的位置。姿势、表情和位置都在工作室的 **Camera Preview** 中查看。
 
 ## 摆放相机
 

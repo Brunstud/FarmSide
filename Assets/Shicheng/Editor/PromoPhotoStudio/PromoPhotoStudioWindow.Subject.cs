@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using UniVRM10;
 using UnityEditor;
@@ -15,6 +16,10 @@ namespace FarmSide.EditorTools
         PromoPhotoSubject subject;
         AnimationClip clip;
         ExpressionKey? selectedExpression;
+        PromoExpressionMix expressionMix;
+        List<PromoExpressionPreset> savedPresets;
+        string presetName = "Kuri Wink Cover";
+        int selectedPresetIndex;
         float normalizedTime;
         bool playing;
         double lastSampleTime;
@@ -127,14 +132,188 @@ namespace FarmSide.EditorTools
                 EditorGUILayout.HelpBox("The selected model has no supported VRM expression keys.", MessageType.Info);
                 return;
             }
-            var labels = new[] { "Model Default" }.Concat(keys.Select(key => key.Preset == ExpressionPreset.custom
-                ? key.Name : ObjectNames.NicifyVariableName(key.Name))).ToArray();
+            var labels = new[] { "Model Default" }.Concat(keys.Select(PromoExpressionMixer.FormatKeyLabel)).ToArray();
             int current = selectedExpression.HasValue ? Array.IndexOf(keys.ToArray(), selectedExpression.Value) + 1 : 0;
             int choice = EditorGUILayout.Popup("Expression", current, labels);
             if (choice != current)
                 Run(() => ChangeExpression(choice == 0 ? null : keys[choice - 1]));
             if (GUILayout.Button("Restore Default Expression"))
-                Run(() => ChangeExpression(null));
+                Run(ResetAllExpressions);
+
+            DrawExpressionMixer();
+        }
+
+        void DrawExpressionMixer()
+        {
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("Facial Expression Mixer", EditorStyles.boldLabel);
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                if (GUILayout.Button("Wink + Smile"))
+                    Run(() => ApplyExpressionMix(PromoExpressionMixer.CreateWinkSmilePreset(
+                        subject.EmotionOptions, subject.MouthOptions, subject.LeftEyeOptions, subject.RightEyeOptions)));
+                if (GUILayout.Button("Reset All"))
+                    Run(ResetAllExpressions);
+            }
+
+            var nextMix = expressionMix;
+            bool changed = false;
+
+            changed |= DrawChannelControl("Emotion", subject.EmotionOptions, ref nextMix.emotionId, ref nextMix.emotionWeight, 1f);
+            changed |= DrawChannelControl("Mouth", subject.MouthOptions, ref nextMix.mouthId, ref nextMix.mouthWeight, 0.85f);
+            changed |= DrawEyeControl("Left Eye", subject.LeftEyeOptions, ref nextMix.leftEyeId, ref nextMix.leftEyeWeight);
+            changed |= DrawEyeControl("Right Eye", subject.RightEyeOptions, ref nextMix.rightEyeId, ref nextMix.rightEyeWeight);
+
+            if (changed)
+                Run(() => ApplyExpressionMix(nextMix));
+
+            string diagnostic = subject.GetMixDiagnostic();
+            if (!string.IsNullOrEmpty(diagnostic))
+                EditorGUILayout.HelpBox(diagnostic, MessageType.Warning);
+
+            DrawExpressionPresets();
+        }
+
+        static bool DrawChannelControl(
+            string channelLabel,
+            IReadOnlyList<ExpressionChannelOption> options,
+            ref string selectedId,
+            ref float weight,
+            float defaultWeightOnSelect)
+        {
+            if (options.Count <= 1)
+                return false;
+
+            int currentIndex = 0;
+            var labels = new string[options.Count];
+            for (int i = 0; i < options.Count; i++)
+            {
+                labels[i] = i == 0 && options[i].Kind == ExpressionChannelKind.None ? "None" : options[i].Label;
+                if (!string.IsNullOrEmpty(selectedId) &&
+                    string.Equals(options[i].Id, selectedId, StringComparison.Ordinal))
+                    currentIndex = i;
+            }
+
+            bool changed = false;
+            int nextIndex = EditorGUILayout.Popup(channelLabel, currentIndex, labels);
+            if (nextIndex != currentIndex)
+            {
+                selectedId = options[nextIndex].Id ?? string.Empty;
+                weight = nextIndex == 0 ? 0f : (weight <= 0f ? defaultWeightOnSelect : weight);
+                changed = true;
+            }
+
+            using (new EditorGUI.DisabledScope(nextIndex == 0))
+            {
+                float nextWeight = EditorGUILayout.Slider($"  {channelLabel} Weight", nextIndex == 0 ? 0f : weight, 0f, 1f);
+                if (!Mathf.Approximately(nextWeight, weight))
+                {
+                    weight = nextWeight;
+                    changed = true;
+                }
+            }
+            return changed;
+        }
+
+        static bool DrawEyeControl(
+            string channelLabel,
+            IReadOnlyList<ExpressionChannelOption> options,
+            ref string selectedId,
+            ref float weight)
+        {
+            if (options.Count == 0)
+            {
+                using (new EditorGUI.DisabledScope(true))
+                    EditorGUILayout.Slider(channelLabel, 0f, 0f, 1f);
+                return false;
+            }
+
+            int currentIndex = 0;
+            var labels = new string[options.Count];
+            for (int i = 0; i < options.Count; i++)
+            {
+                labels[i] = options[i].Label;
+                if (!string.IsNullOrEmpty(selectedId) &&
+                    string.Equals(options[i].Id, selectedId, StringComparison.Ordinal))
+                    currentIndex = i;
+            }
+
+            bool changed = false;
+            if (string.IsNullOrEmpty(selectedId) || !string.Equals(selectedId, options[currentIndex].Id, StringComparison.Ordinal))
+                selectedId = options[currentIndex].Id;
+
+            if (options.Count > 1)
+            {
+                int nextIndex = EditorGUILayout.Popup(channelLabel, currentIndex, labels);
+                if (nextIndex != currentIndex)
+                {
+                    selectedId = options[nextIndex].Id;
+                    changed = true;
+                }
+                float nextWeight = EditorGUILayout.Slider($"  {channelLabel} Weight", weight, 0f, 1f);
+                if (!Mathf.Approximately(nextWeight, weight))
+                {
+                    weight = nextWeight;
+                    changed = true;
+                }
+            }
+            else
+            {
+                float nextWeight = EditorGUILayout.Slider($"{channelLabel} ({options[0].Label})", weight, 0f, 1f);
+                if (!Mathf.Approximately(nextWeight, weight))
+                {
+                    weight = nextWeight;
+                    changed = true;
+                }
+            }
+            return changed;
+        }
+
+        void DrawExpressionPresets()
+        {
+            savedPresets ??= PromoExpressionMixer.LoadPresets();
+            EditorGUILayout.Space(4);
+            EditorGUILayout.LabelField("Expression Presets", EditorStyles.miniBoldLabel);
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                presetName = EditorGUILayout.TextField(presetName);
+                if (GUILayout.Button("Save Preset", GUILayout.Width(90)))
+                {
+                    Run(() =>
+                    {
+                        PromoExpressionMixer.SavePreset(presetName, expressionMix);
+                        savedPresets = PromoExpressionMixer.LoadPresets();
+                        selectedPresetIndex = Math.Max(0, savedPresets.FindIndex(p =>
+                            string.Equals(p.name, presetName.Trim(), StringComparison.OrdinalIgnoreCase)));
+                    });
+                }
+            }
+
+            if (savedPresets.Count == 0)
+                return;
+
+            selectedPresetIndex = Mathf.Clamp(selectedPresetIndex, 0, savedPresets.Count - 1);
+            var names = savedPresets.Select(p => p.name).ToArray();
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                selectedPresetIndex = EditorGUILayout.Popup(selectedPresetIndex, names);
+                if (GUILayout.Button("Load", GUILayout.Width(54)))
+                {
+                    var preset = savedPresets[selectedPresetIndex];
+                    presetName = preset.name;
+                    Run(() => ApplyExpressionMix(preset.mix));
+                }
+                if (GUILayout.Button("Delete", GUILayout.Width(54)))
+                {
+                    var preset = savedPresets[selectedPresetIndex];
+                    Run(() =>
+                    {
+                        PromoExpressionMixer.DeletePreset(preset.name);
+                        savedPresets = PromoExpressionMixer.LoadPresets();
+                        selectedPresetIndex = Mathf.Clamp(selectedPresetIndex, 0, Math.Max(0, savedPresets.Count - 1));
+                    });
+                }
+            }
         }
 
         void SetTarget(GameObject next)
@@ -159,7 +338,7 @@ namespace FarmSide.EditorTools
             var idle = controller == null ? null : controller.animationClips.FirstOrDefault(animation =>
                 animation != null && animation.name == "Idle" && animation.humanMotion);
             capture.InvalidateRender();
-            BuildSubject(candidate, idle, null, candidate.transform.position, candidate.transform.rotation);
+            BuildSubject(candidate, idle, null, PromoExpressionMix.Empty, candidate.transform.position, candidate.transform.rotation);
             target = next;
             source = candidate;
         }
@@ -168,17 +347,20 @@ namespace FarmSide.EditorTools
         {
             if (next != null)
                 PromoPhotoSubject.ValidateClip(next);
-            BuildSubject(source, next, selectedExpression, subject.Placement.position, subject.Placement.rotation);
+            BuildSubject(source, next, selectedExpression, expressionMix, subject.Placement.position, subject.Placement.rotation);
         }
 
         void BuildSubject(Vrm10Instance model, AnimationClip nextClip, ExpressionKey? expression,
-            Vector3 position, Quaternion rotation, float sampleTime = 0f)
+            PromoExpressionMix mix, Vector3 position, Quaternion rotation, float sampleTime = 0f)
         {
             var next = new PromoPhotoSubject(capture.Stage, model);
             try
             {
                 next.Placement.SetPositionAndRotation(position, rotation);
-                next.SetExpression(expression);
+                if (expression.HasValue)
+                    next.SetExpression(expression);
+                else if (!mix.IsEmpty)
+                    next.SetExpressionMix(mix);
                 if (nextClip != null)
                 {
                     next.SetClip(nextClip);
@@ -194,6 +376,7 @@ namespace FarmSide.EditorTools
             subject = next;
             clip = nextClip;
             selectedExpression = expression;
+            expressionMix = next.CurrentMix;
             normalizedTime = sampleTime;
             playing = false;
             RequestPreview();
@@ -228,15 +411,40 @@ namespace FarmSide.EditorTools
         {
             if (!next.HasValue)
             {
-                if (selectedExpression.HasValue)
-                    BuildSubject(source, clip, null, subject.Placement.position, subject.Placement.rotation, normalizedTime);
+                ResetAllExpressions();
                 return;
             }
             subject.SetExpression(next);
             selectedExpression = next;
+            expressionMix = subject.CurrentMix;
             if (clip != null)
                 subject.Sample(normalizedTime);
             RequestPreview();
+        }
+
+        void ApplyExpressionMix(PromoExpressionMix next)
+        {
+            subject.SetExpressionMix(next);
+            selectedExpression = null;
+            expressionMix = subject.CurrentMix;
+            if (clip != null)
+                subject.Sample(normalizedTime);
+            RequestPreview();
+        }
+
+        void ResetAllExpressions()
+        {
+            if (subject == null)
+                return;
+            if (selectedExpression.HasValue || !expressionMix.IsEmpty)
+            {
+                subject.SetExpressionMix(PromoExpressionMix.Empty);
+                selectedExpression = null;
+                expressionMix = PromoExpressionMix.Empty;
+                if (clip != null)
+                    subject.Sample(normalizedTime);
+                RequestPreview();
+            }
         }
 
         void Sample(float time)
@@ -283,6 +491,7 @@ namespace FarmSide.EditorTools
                 source = null;
                 clip = null;
                 selectedExpression = null;
+                expressionMix = PromoExpressionMix.Empty;
                 normalizedTime = 0f;
                 playing = false;
             }
