@@ -8,7 +8,7 @@ namespace Yunfan
     [RequireComponent(typeof(XRSimpleInteractable))]
     public class PressButton : MonoBehaviour
     {
-        public Transform cap;       // moves along its local -Y
+        public Transform cap;
         public float pressDepth = 0.008f;
         public FeedbackPlayer feedback;
 
@@ -34,7 +34,6 @@ namespace Yunfan
 
         void Update()
         {
-            // cap dips and comes back over 0.3 s
             float t = Mathf.Clamp01((Time.time - lastPress) / 0.3f);
             cap.localPosition = capRest - Vector3.up * (pressDepth * Mathf.Sin(t * Mathf.PI));
         }

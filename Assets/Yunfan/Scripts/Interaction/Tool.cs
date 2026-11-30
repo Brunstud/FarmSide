@@ -7,7 +7,7 @@ namespace Yunfan
     public class Tool : MonoBehaviour
     {
         public string toolId;
-        public Transform tip;   // working end
+        public Transform tip;
 
         public bool IsHeld => grab.isSelected;
         public float Speed { get; private set; }

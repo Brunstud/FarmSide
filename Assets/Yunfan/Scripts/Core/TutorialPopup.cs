@@ -4,9 +4,8 @@ using UnityEngine.XR.Interaction.Toolkit.Interactables;
 
 namespace Yunfan
 {
-    // Shows an instruction next to an object until the player has done the thing once.
-    // Popups with the same key go away together. Only one shows at a time: the one nearest
-    // the middle of the view, so a crowded counter doesn't fill up with text.
+    // Instruction beside an object until the player has done it once.
+    // Only the one nearest the middle of the view shows.
     public class TutorialPopup : MonoBehaviour
     {
         public string key;
@@ -35,7 +34,6 @@ namespace Yunfan
             if (!string.IsNullOrEmpty(key)) done.Add(key);
         }
 
-        // for scripts that sit on the same object as the popup (or below it)
         public static void CompleteFor(Component c)
         {
             var popup = c.GetComponentInParent<TutorialPopup>();

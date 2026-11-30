@@ -7,7 +7,7 @@ namespace Yunfan
     [RequireComponent(typeof(XRGrabInteractable))]
     public class SprayBottle : MonoBehaviour
     {
-        public Transform nozzle;    // sprays along its forward
+        public Transform nozzle;
         public float range = 0.9f;
         public FeedbackPlayer spray;
 

@@ -3,8 +3,7 @@ using UnityEngine.XR.Interaction.Toolkit.Interactables;
 
 namespace Yunfan
 {
-    // The first grab reports a task (pick up the list, put on the work clothes).
-    // With consume ticked the object is used up and disappears; daily brings it back every new day.
+    // The first grab reports a task. consume hides the object, daily brings it back.
     [RequireComponent(typeof(XRGrabInteractable))]
     public class GrabReport : MonoBehaviour
     {
@@ -26,7 +25,6 @@ namespace Yunfan
             grab.selectEntered.AddListener(_ => Grabbed());
             homePos = transform.localPosition;
             homeRot = transform.localRotation;
-            // not in OnEnable: it has to hear this while it's hidden
             if (daily) TaskTracker.NewDay += Restore;
         }
 
@@ -58,7 +56,6 @@ namespace Yunfan
 
         void Update()
         {
-            // let go of it first, outside the select callback
             if (!pendingConsume) return;
             pendingConsume = false;
             if (grab.isSelected) grab.interactionManager.CancelInteractableSelection((IXRSelectInteractable)grab);

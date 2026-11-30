@@ -10,7 +10,7 @@ namespace Yunfan
         public float radius = 0.08f;
 
         public static readonly List<PourReceiver> All = new List<PourReceiver>();
-        public event Action<PourSource, float> Received;    // source, seconds poured
+        public event Action<PourSource, float> Received;
 
         void OnEnable() { All.Add(this); }
         void OnDisable() { All.Remove(this); }
