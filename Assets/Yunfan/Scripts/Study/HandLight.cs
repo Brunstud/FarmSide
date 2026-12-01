@@ -3,12 +3,11 @@ using UnityEngine.XR.Interaction.Toolkit.Interactables;
 
 namespace Yunfan
 {
-    // Torch or blacklight: pull the trigger while holding it to switch it.
-    // The blacklight also tells the HiddenInk shader where it is and where it points.
+    // Torch or blacklight. The blacklight feeds its pose to the HiddenInk shader.
     [RequireComponent(typeof(XRGrabInteractable))]
     public class HandLight : MonoBehaviour
     {
-        public Light beam;          // shines along its forward
+        public Light beam;
         public Renderer lens;
         public Color glow = Color.white;
         public bool ultraviolet;

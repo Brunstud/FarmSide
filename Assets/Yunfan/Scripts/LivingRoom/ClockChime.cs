@@ -3,12 +3,11 @@ using UnityEngine;
 
 namespace Yunfan
 {
-    // Grandfather clock. The pendulum always swings, the hands follow the game clock,
-    // and it strikes when day turns to night or back.
+    // Hands follow the game clock. Strikes when day turns to night or back.
     public class ClockChime : MonoBehaviour
     {
         public Transform pendulum;
-        public Transform hourHand, minuteHand;  // turn around their local Z, 12 o'clock is up
+        public Transform hourHand, minuteHand;
         public float swing = 7f;
         public int strikes = 3;
         public FeedbackPlayer chime;

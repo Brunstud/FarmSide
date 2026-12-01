@@ -3,16 +3,15 @@ using UnityEngine.XR.Interaction.Toolkit.Interactables;
 
 namespace Yunfan
 {
-    // The glass shows a small camera placed where the player's eye would be behind the mirror.
-    // Only renders while held. Seeing the reversed note in it for a moment counts as reading it.
-    // With magnifier ticked it is a reading glass instead: the camera looks through the glass with a narrow view.
+    // Mirror: a camera at the eye's reflection renders into the glass while held.
+    // Magnifier: the camera looks through the glass with a narrow view instead.
     [RequireComponent(typeof(XRGrabInteractable))]
     public class HandMirror : MonoBehaviour
     {
-        public Renderer glass;          // faces this object's +Z
+        public Renderer glass;
         public float glassHeight = 0.16f;
         public bool magnifier;
-        public Renderer glassBack;      // magnifier: the other face of the lens
+        public Renderer glassBack;
         public float lensFov = 8f;
         public Transform note;
         public float noteRange = 1.2f;
@@ -82,7 +81,7 @@ namespace Yunfan
             Vector3 p = view.WorldToViewportPoint(note.position);
             bool inView = p.z > 0f && p.x > 0.1f && p.x < 0.9f && p.y > 0.1f && p.y < 0.9f
                           && (note.position - centre).magnitude < noteRange
-                          && Vector3.Dot(note.forward, centre - note.position) < 0f;     // looking at the written side
+                          && Vector3.Dot(note.forward, centre - note.position) < 0f;
             readTime = inView ? readTime + Time.deltaTime : 0f;
             if (readTime < 1.2f) return;
             found = true;

@@ -9,15 +9,14 @@ namespace Yunfan
     [Serializable]
     public class TaskEntry
     {
-        public string id;       // raises task_done:<id>
+        public string id;
         public string label;
-        public bool optional;   // not needed for the all-done event
-        public string signal;   // extra event raised with task_done
+        public bool optional;
+        public string signal;
         [NonSerialized] public bool done;
     }
 
-    // One group of tasks (e.g. the day 1 kitchen chores) and the note that lists them.
-    // Anything can call TaskTracker.Report(group, id) when a task is finished.
+    // One group of tasks and the note that lists them. Report(group, id) marks one done.
     public class TaskTracker : MonoBehaviour
     {
         public string groupId;
@@ -27,13 +26,13 @@ namespace Yunfan
         public string allDoneMessage;
         public TMP_Text board;
         public FeedbackPlayer tick;
-        public bool hideUndone;     // clue board: entries not found yet show as ???
-        public Renderer paper;      // goes black in high contrast
+        public bool hideUndone;
+        public Renderer paper;
 
         static readonly Dictionary<string, TaskTracker> groups = new Dictionary<string, TaskTracker>();
         Color ink;
 
-        // story day, from the day_tick:<n> event; NewDay fires once per new day
+        // from day_tick:<n>
         public static int Day { get; private set; } = 1;
         public static event Action NewDay;
         static int awakeFrame = -1;
@@ -54,7 +53,6 @@ namespace Yunfan
             if (groups.TryGetValue(groupId, out var tracker) && tracker != null) tracker.Complete(taskId);
         }
 
-        // a line can stand for work finished elsewhere, e.g. the whole kitchen list on the day list
         void OnGameEvent(string id)
         {
             if (id.StartsWith("day_tick:"))
@@ -68,7 +66,6 @@ namespace Yunfan
             if (task != null && !task.done) MarkDone(task, false);
         }
 
-        // lets a daily chore be done (and reported) again
         public static void ResetTask(string taskId)
         {
             foreach (var tracker in groups.Values)

@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Yunfan
 {
-    // Sits at the burner. Knob opens the gas, igniter lights it, a kettle on top heats up.
+    // Knob opens the gas, igniter lights it, a kettle on top heats up.
     public class StoveBurner : MonoBehaviour
     {
         public TurnHandle knob;

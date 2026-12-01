@@ -7,17 +7,16 @@ using UnityEngine.UI;
 
 namespace Yunfan
 {
-    // Accessibility board on the bedroom wall: volumes, plain font, text size, player height, high contrast.
-    // The values are static, so they survive the board being unloaded and apply to things loaded later.
+    // Accessibility board. The values are static so they outlive the board.
     public class SettingsBoard : MonoBehaviour
     {
         public AudioMixer mixer;
         public Slider music, sfx, ambience, textSize, height;
         public Toggle plainFont, highContrast;
         public TMP_FontAsset handFont, simpleFont;
-        public Graphic[] panels;    // go black in high contrast
-        public Graphic[] accents;   // go yellow
-        public Graphic[] labels;    // go white
+        public Graphic[] panels;
+        public Graphic[] accents;
+        public Graphic[] labels;
         public FeedbackPlayer click;
 
         static readonly float[] volumes = { 1f, 1f, 1f };
@@ -26,7 +25,6 @@ namespace Yunfan
         static float heightOffset;
         static Transform offsetNode;
         static float baseY, lastY;
-        // font size each text was built with
         static readonly Dictionary<TMP_Text, float> baseSizes = new Dictionary<TMP_Text, float>();
 
         Color[] panelColors, accentColors, labelColors;
@@ -123,7 +121,6 @@ namespace Yunfan
             click.Play();
         }
 
-        // Moves the rig's camera offset node; the rig itself is not changed.
         void ApplyHeight()
         {
             if (offsetNode == null)

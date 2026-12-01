@@ -2,8 +2,7 @@ using UnityEngine;
 
 namespace Yunfan
 {
-    // Food for the soup pot. A whole vegetable has a cut zone and hidden pieces;
-    // after enough knife hits the pieces take its place.
+    // A whole vegetable is replaced by its pieces after enough knife hits.
     public class Ingredient : MonoBehaviour
     {
         public string ingredientId;

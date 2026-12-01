@@ -5636,7 +5636,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Yunfan.FeedbackPlayer
   source: {fileID: 5670733044180818835}
-  clip: {fileID: 8300000, guid: 6abefc82a10361e4ba3b434403e952c8, type: 3}
+  clip: {fileID: 8300000, guid: 0aaa8affd005ac444933d74f6d3dce6e, type: 3}
   volume: 0.45
   particles: {fileID: 1114882577505152604}
   burstCount: 10
@@ -6443,8 +6443,8 @@ ParticleSystem:
     startSize:
       serializedVersion: 2
       minMaxState: 3
-      scalar: 0.045
-      minScalar: 0.027000003
+      scalar: 0.081
+      minScalar: 0.048600003
       maxCurve:
         serializedVersion: 2
         m_Curve:
@@ -10938,7 +10938,7 @@ ParticleSystemRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: d0f2d6a3b293b174abc4c4e194079eeb, type: 2}
+  - {fileID: 2100000, guid: ac2996b07c0aab2429d9d8fd1e6d14d8, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -11038,7 +11038,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Yunfan.FeedbackPlayer
   source: {fileID: 3136899488377561766}
-  clip: {fileID: 8300000, guid: d4be3aea3ec8f454ab63af7e9a1e13c8, type: 3}
+  clip: {fileID: 8300000, guid: 9e24fc41507a98d4c8a53cae274e60e2, type: 3}
   volume: 0.8
   particles: {fileID: 0}
   burstCount: 10

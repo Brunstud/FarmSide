@@ -10,7 +10,7 @@ namespace Yunfan
     [RequireComponent(typeof(XRSimpleInteractable))]
     public class MatchBox : MonoBehaviour
     {
-        public GameObject matchTemplate;    // inactive child
+        public GameObject matchTemplate;
         public FeedbackPlayer feedback;
 
         XRSimpleInteractable box;

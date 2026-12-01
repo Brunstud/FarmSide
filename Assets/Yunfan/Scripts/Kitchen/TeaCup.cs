@@ -34,8 +34,7 @@ namespace Yunfan
             doneFeedback.Play();
             TaskTracker.Report(taskGroup, taskId);
         }
-
-        // also for the story: show the cup full, or empty it so it can be filled again
+    
         public void SetFull(bool full)
         {
             fill = full ? 1f : 0f;

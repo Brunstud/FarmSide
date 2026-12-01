@@ -3,8 +3,7 @@ using UnityEngine.XR.Interaction.Toolkit.Interactables;
 
 namespace Yunfan
 {
-    // Where the farm's front gate key waits in the cellar. The real key belongs to the outdoor scene:
-    // once that scene is loaded it is moved here. Until then (or in a test scene) a stand-in lies here.
+    // The outdoor scene's gate key is moved here once loaded. Until then a stand-in lies here.
     public class GateKeySpot : MonoBehaviour
     {
         public XRGrabInteractable standIn;

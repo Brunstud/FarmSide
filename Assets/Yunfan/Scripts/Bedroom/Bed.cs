@@ -3,8 +3,7 @@ using UnityEngine.XR.Interaction.Toolkit.Interactables;
 
 namespace Yunfan
 {
-    // Grip the pillow: every time it raises player_in_bed:<day>, the story decides whether you sleep.
-    // The old day 1 event is still raised once, at night after the indoor chores.
+    // Gripping the pillow raises player_in_bed:<day>; the story decides whether you sleep.
     [RequireComponent(typeof(XRSimpleInteractable))]
     public class Bed : MonoBehaviour
     {

@@ -3,10 +3,10 @@ using UnityEngine;
 
 namespace Yunfan
 {
-    // World-space text bubble that faces the player. Used by tutorials and by Toast().
+    // Text bubble that faces the player.
     public class HintPanel : MonoBehaviour
     {
-        // for the settings board
+        // set by the settings board
         public static bool HighContrast;
         public static float TextScale = 1f;
         public static TMP_FontAsset Font;
@@ -48,7 +48,7 @@ namespace Yunfan
                 toast.audioSource = toast.gameObject.AddComponent<AudioSource>();
                 toast.audioSource.spatialBlend = 1f;
             }
-            // pull it a bit towards the player so furniture doesn't cover it
+            // lift it and pull it towards the player so furniture doesn't cover it
             position += Vector3.up * 0.18f;
             if (Camera.main != null) position = Vector3.MoveTowards(position, Camera.main.transform.position, 0.12f);
             toast.audioSource.outputAudioMixerGroup = SfxGroup;
