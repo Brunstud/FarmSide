@@ -15,12 +15,16 @@ namespace FarmSide.EditorTools
         Vrm10Instance source;
         PromoPhotoSubject subject;
         AnimationClip clip;
+        AnimationClip upperBodyClip;
         ExpressionKey? selectedExpression;
         PromoExpressionMix expressionMix;
         List<PromoExpressionPreset> savedPresets;
         string presetName = "Kuri Wink Cover";
         int selectedPresetIndex;
         float normalizedTime;
+        float upperBodyTime;
+        float upperBodyWeight = 1f;
+        bool upperBodyIncludeTorso = true;
         bool playing;
         double lastSampleTime;
 
@@ -73,7 +77,7 @@ namespace FarmSide.EditorTools
             if (next != clip)
                 Run(() => ChangeClip(next));
             if (GUILayout.Button("Browse Farm Humanoid Clips"))
-                ShowClips();
+                ShowClips(clip, ChangeClip);
 
             using (new EditorGUI.DisabledScope(clip == null))
             {
@@ -108,6 +112,40 @@ namespace FarmSide.EditorTools
                     if (GUILayout.Button("Reset Pose"))
                         Run(() => ChangeClip(null));
                 }
+            }
+
+            EditorGUILayout.Space(6);
+            EditorGUILayout.LabelField("Upper Body Override", EditorStyles.miniBoldLabel);
+            var nextUpper = (AnimationClip)EditorGUILayout.ObjectField(
+                "Upper Body Clip", upperBodyClip, typeof(AnimationClip), false);
+            if (nextUpper != upperBodyClip)
+                Run(() => ChangeUpperBodyClip(nextUpper));
+            if (GUILayout.Button("Browse Upper Body Clips"))
+                ShowClips(upperBodyClip, ChangeUpperBodyClip);
+
+            using (new EditorGUI.DisabledScope(upperBodyClip == null))
+            {
+                EditorGUI.BeginChangeCheck();
+                float nextUpperTime = EditorGUILayout.Slider("Upper Body Time", upperBodyTime, 0f, 1f);
+                if (EditorGUI.EndChangeCheck())
+                    Run(() =>
+                    {
+                        playing = false;
+                        SampleUpperBody(nextUpperTime);
+                    });
+                if (upperBodyClip != null)
+                    EditorGUILayout.LabelField(
+                        $"{upperBodyTime * upperBodyClip.length:0.000} / {upperBodyClip.length:0.000} s",
+                        EditorStyles.miniLabel);
+
+                EditorGUI.BeginChangeCheck();
+                float nextWeight = EditorGUILayout.Slider("Upper Body Weight", upperBodyWeight, 0f, 1f);
+                bool nextTorso = EditorGUILayout.Toggle("Include Torso (Spine/Chest)", upperBodyIncludeTorso);
+                if (EditorGUI.EndChangeCheck())
+                    Run(() => ChangeUpperBodySettings(nextWeight, nextTorso));
+
+                if (GUILayout.Button("Clear Upper Body"))
+                    Run(() => ChangeUpperBodyClip(null));
             }
 
             EditorGUI.BeginChangeCheck();
@@ -338,7 +376,8 @@ namespace FarmSide.EditorTools
             var idle = controller == null ? null : controller.animationClips.FirstOrDefault(animation =>
                 animation != null && animation.name == "Idle" && animation.humanMotion);
             capture.InvalidateRender();
-            BuildSubject(candidate, idle, null, PromoExpressionMix.Empty, candidate.transform.position, candidate.transform.rotation);
+            BuildSubject(candidate, idle, null, null, PromoExpressionMix.Empty,
+                candidate.transform.position, candidate.transform.rotation);
             target = next;
             source = candidate;
         }
@@ -347,11 +386,35 @@ namespace FarmSide.EditorTools
         {
             if (next != null)
                 PromoPhotoSubject.ValidateClip(next);
-            BuildSubject(source, next, selectedExpression, expressionMix, subject.Placement.position, subject.Placement.rotation);
+            BuildSubject(source, next, upperBodyClip, selectedExpression, expressionMix,
+                subject.Placement.position, subject.Placement.rotation, 0f, upperBodyTime, upperBodyWeight,
+                upperBodyIncludeTorso);
         }
 
-        void BuildSubject(Vrm10Instance model, AnimationClip nextClip, ExpressionKey? expression,
-            PromoExpressionMix mix, Vector3 position, Quaternion rotation, float sampleTime = 0f)
+        void ChangeUpperBodyClip(AnimationClip next)
+        {
+            if (next != null)
+                PromoPhotoSubject.ValidateClip(next);
+            if (next == null)
+                upperBodyTime = 0f;
+            subject.SetUpperBodyClip(next, upperBodyWeight, upperBodyIncludeTorso);
+            upperBodyClip = next;
+            subject.Sample(normalizedTime, upperBodyTime);
+            RequestPreview();
+        }
+
+        void ChangeUpperBodySettings(float weight, bool includeTorso)
+        {
+            upperBodyWeight = Mathf.Clamp01(weight);
+            upperBodyIncludeTorso = includeTorso;
+            subject.SetUpperBodySettings(upperBodyWeight, upperBodyIncludeTorso);
+            RequestPreview();
+        }
+
+        void BuildSubject(Vrm10Instance model, AnimationClip nextClip, AnimationClip nextUpperBodyClip,
+            ExpressionKey? expression, PromoExpressionMix mix, Vector3 position, Quaternion rotation,
+            float sampleTime = 0f, float nextUpperBodyTime = 0f, float nextUpperBodyWeight = 1f,
+            bool nextIncludeTorso = true)
         {
             var next = new PromoPhotoSubject(capture.Stage, model);
             try
@@ -362,10 +425,11 @@ namespace FarmSide.EditorTools
                 else if (!mix.IsEmpty)
                     next.SetExpressionMix(mix);
                 if (nextClip != null)
-                {
                     next.SetClip(nextClip);
-                    next.Sample(sampleTime);
-                }
+                if (nextUpperBodyClip != null)
+                    next.SetUpperBodyClip(nextUpperBodyClip, nextUpperBodyWeight, nextIncludeTorso);
+                if (nextClip != null || nextUpperBodyClip != null)
+                    next.Sample(sampleTime, nextUpperBodyTime);
             }
             catch
             {
@@ -375,14 +439,18 @@ namespace FarmSide.EditorTools
             subject?.Dispose();
             subject = next;
             clip = nextClip;
+            upperBodyClip = nextUpperBodyClip;
             selectedExpression = expression;
             expressionMix = next.CurrentMix;
             normalizedTime = sampleTime;
+            upperBodyTime = nextUpperBodyTime;
+            upperBodyWeight = Mathf.Clamp01(nextUpperBodyWeight);
+            upperBodyIncludeTorso = nextIncludeTorso;
             playing = false;
             RequestPreview();
         }
 
-        void ShowClips()
+        void ShowClips(AnimationClip currentClip, Action<AnimationClip> onSelect)
         {
             var animator = PromoPhotoSubject.FindAnimator(source);
             var controller = animator != null ? animator.runtimeAnimatorController : null;
@@ -399,8 +467,8 @@ namespace FarmSide.EditorTools
                          .Distinct().OrderBy(x => x.name))
             {
                 string group = controllerClips.Contains(animation) ? "NPC Controller" : "Farm Animation Assets";
-                menu.AddItem(new GUIContent($"{group}/{animation.name}"), animation == clip,
-                    () => Run(() => ChangeClip(animation)));
+                menu.AddItem(new GUIContent($"{group}/{animation.name}"), animation == currentClip,
+                    () => Run(() => onSelect(animation)));
             }
             if (menu.GetItemCount() == 0)
                 menu.AddDisabledItem(new GUIContent("No Humanoid clips found"));
@@ -417,8 +485,8 @@ namespace FarmSide.EditorTools
             subject.SetExpression(next);
             selectedExpression = next;
             expressionMix = subject.CurrentMix;
-            if (clip != null)
-                subject.Sample(normalizedTime);
+            if (clip != null || upperBodyClip != null)
+                subject.Sample(normalizedTime, upperBodyTime);
             RequestPreview();
         }
 
@@ -427,8 +495,8 @@ namespace FarmSide.EditorTools
             subject.SetExpressionMix(next);
             selectedExpression = null;
             expressionMix = subject.CurrentMix;
-            if (clip != null)
-                subject.Sample(normalizedTime);
+            if (clip != null || upperBodyClip != null)
+                subject.Sample(normalizedTime, upperBodyTime);
             RequestPreview();
         }
 
@@ -441,16 +509,23 @@ namespace FarmSide.EditorTools
                 subject.SetExpressionMix(PromoExpressionMix.Empty);
                 selectedExpression = null;
                 expressionMix = PromoExpressionMix.Empty;
-                if (clip != null)
-                    subject.Sample(normalizedTime);
+                if (clip != null || upperBodyClip != null)
+                    subject.Sample(normalizedTime, upperBodyTime);
                 RequestPreview();
             }
         }
 
         void Sample(float time)
         {
-            subject.Sample(time);
+            subject.Sample(time, upperBodyTime);
             normalizedTime = time;
+            RequestPreview();
+        }
+
+        void SampleUpperBody(float time)
+        {
+            subject.Sample(normalizedTime, time);
+            upperBodyTime = time;
             RequestPreview();
         }
 
@@ -490,9 +565,13 @@ namespace FarmSide.EditorTools
                 target = null;
                 source = null;
                 clip = null;
+                upperBodyClip = null;
                 selectedExpression = null;
                 expressionMix = PromoExpressionMix.Empty;
                 normalizedTime = 0f;
+                upperBodyTime = 0f;
+                upperBodyWeight = 1f;
+                upperBodyIncludeTorso = true;
                 playing = false;
             }
         }

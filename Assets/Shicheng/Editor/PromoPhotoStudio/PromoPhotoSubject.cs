@@ -41,8 +41,16 @@ namespace FarmSide.EditorTools
         Vrm10Instance model;
         Vrm10Runtime expressionRuntime;
         PlayableGraph graph;
+        AnimationLayerMixerPlayable layerMixer;
         AnimationClipPlayable playable;
         AnimationClip clip;
+        AnimationClipPlayable upperBodyPlayable;
+        AnimationClip upperBodyClip;
+        AvatarMask upperBodyMask;
+        float upperBodyWeight = 1f;
+        bool upperBodyIncludeTorso = true;
+        float lastBaseTime;
+        float lastUpperBodyTime;
         PromoExpressionMix currentMix;
 
         internal Animator Animator { get; private set; }
@@ -211,29 +219,136 @@ namespace FarmSide.EditorTools
 
         internal void SetClip(AnimationClip animation)
         {
-            ValidateClip(animation);
-            if (graph.IsValid())
-                graph.Destroy();
-            graph = PlayableGraph.Create("Promo Photo Studio Pose");
-            graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
-            playable = AnimationClipPlayable.Create(graph, animation);
-            playable.SetApplyFootIK(false);
-            playable.SetApplyPlayableIK(false);
-            playable.SetSpeed(0);
-            var output = AnimationPlayableOutput.Create(graph, "Preview Avatar", Animator);
-            output.SetSourcePlayable(playable);
-            graph.Play();
+            if (animation != null)
+                ValidateClip(animation);
             clip = animation;
+            RebuildGraph();
         }
 
-        internal void Sample(float normalizedTime)
+        internal void SetUpperBodyClip(AnimationClip animation, float weight = 1f, bool includeTorso = true)
         {
-            double time = Mathf.Clamp01(normalizedTime) * (double)clip.length;
-            if (clip.isLooping && time == clip.length)
-                time -= Math.Min(clip.length * 0.5, Math.Max(0.00001, clip.length * 0.0000002));
-            playable.SetTime(time);
-            graph.Evaluate(0f);
+            if (animation != null)
+                ValidateClip(animation);
+            upperBodyClip = animation;
+            upperBodyWeight = Mathf.Clamp01(weight);
+            upperBodyIncludeTorso = includeTorso;
+            RebuildGraph();
+        }
+
+        internal void SetUpperBodySettings(float weight, bool includeTorso)
+        {
+            upperBodyWeight = Mathf.Clamp01(weight);
+            upperBodyIncludeTorso = includeTorso;
+            if (upperBodyMask != null)
+                ConfigureUpperBodyMask(upperBodyMask, upperBodyIncludeTorso);
+            if (layerMixer.IsValid() && upperBodyPlayable.IsValid())
+            {
+                if (upperBodyMask != null)
+                    layerMixer.SetLayerMaskFromAvatarMask(1, upperBodyMask);
+                layerMixer.SetInputWeight(1, upperBodyWeight);
+            }
+            Sample(lastBaseTime, lastUpperBodyTime);
+        }
+
+        internal void Sample(float normalizedTime) => Sample(normalizedTime, lastUpperBodyTime);
+
+        internal void Sample(float baseNormalizedTime, float upperBodyNormalizedTime)
+        {
+            lastBaseTime = Mathf.Clamp01(baseNormalizedTime);
+            lastUpperBodyTime = Mathf.Clamp01(upperBodyNormalizedTime);
+            if (graph.IsValid())
+            {
+                if (clip != null && playable.IsValid())
+                    playable.SetTime(ComputeLoopSafeTime(clip, lastBaseTime));
+                if (upperBodyClip != null && upperBodyPlayable.IsValid())
+                    upperBodyPlayable.SetTime(ComputeLoopSafeTime(upperBodyClip, lastUpperBodyTime));
+                graph.Evaluate(0f);
+            }
             ApplyExpressions();
+        }
+
+        void RebuildGraph()
+        {
+            if (graph.IsValid())
+                graph.Destroy();
+            layerMixer = default;
+            playable = default;
+            upperBodyPlayable = default;
+
+            if (clip == null && upperBodyClip == null)
+            {
+                ApplyExpressions();
+                return;
+            }
+
+            graph = PlayableGraph.Create("Promo Photo Studio Pose");
+            graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
+            layerMixer = AnimationLayerMixerPlayable.Create(graph, 2);
+
+            if (clip != null)
+            {
+                playable = CreatePosePlayable(graph, clip);
+                graph.Connect(playable, 0, layerMixer, 0);
+                layerMixer.SetInputWeight(0, 1f);
+            }
+            else
+            {
+                layerMixer.SetInputWeight(0, 0f);
+            }
+
+            if (upperBodyClip != null)
+            {
+                if (upperBodyMask == null)
+                    upperBodyMask = new AvatarMask { hideFlags = HideFlags.HideAndDontSave };
+                ConfigureUpperBodyMask(upperBodyMask, upperBodyIncludeTorso);
+                upperBodyPlayable = CreatePosePlayable(graph, upperBodyClip);
+                graph.Connect(upperBodyPlayable, 0, layerMixer, 1);
+                layerMixer.SetLayerMaskFromAvatarMask(1, upperBodyMask);
+                layerMixer.SetLayerAdditive(1, false);
+                layerMixer.SetInputWeight(1, upperBodyWeight);
+            }
+            else
+            {
+                layerMixer.SetInputWeight(1, 0f);
+            }
+
+            var output = AnimationPlayableOutput.Create(graph, "Preview Avatar", Animator);
+            output.SetSourcePlayable(layerMixer);
+            graph.Play();
+        }
+
+        static AnimationClipPlayable CreatePosePlayable(PlayableGraph targetGraph, AnimationClip animation)
+        {
+            var clipPlayable = AnimationClipPlayable.Create(targetGraph, animation);
+            clipPlayable.SetApplyFootIK(false);
+            clipPlayable.SetApplyPlayableIK(false);
+            clipPlayable.SetSpeed(0);
+            return clipPlayable;
+        }
+
+        static double ComputeLoopSafeTime(AnimationClip animation, float normalizedTime)
+        {
+            double time = Mathf.Clamp01(normalizedTime) * (double)animation.length;
+            if (animation.isLooping && time == animation.length)
+                time -= Math.Min(animation.length * 0.5, Math.Max(0.00001, animation.length * 0.0000002));
+            return time;
+        }
+
+        static void ConfigureUpperBodyMask(AvatarMask mask, bool includeTorso)
+        {
+            mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.Root, false);
+            mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.Body, includeTorso);
+            mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.Head, true);
+            mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.LeftLeg, false);
+            mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.RightLeg, false);
+            mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.LeftArm, true);
+            mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.RightArm, true);
+            mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.LeftFingers, true);
+            mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.RightFingers, true);
+            mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.LeftFootIK, false);
+            mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.RightFootIK, false);
+            mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.LeftHandIK, true);
+            mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.RightHandIK, true);
         }
 
         internal void SetExpression(ExpressionKey? key)
@@ -465,6 +580,9 @@ namespace FarmSide.EditorTools
                 if (holder != null)
                     Object.DestroyImmediate(holder);
                 holder = null;
+                if (upperBodyMask != null)
+                    Object.DestroyImmediate(upperBodyMask);
+                upperBodyMask = null;
                 foreach (var material in materials.Values)
                     Object.DestroyImmediate(material);
                 materials.Clear();

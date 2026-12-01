@@ -380,6 +380,72 @@ namespace FarmSide.EditorTools
             }
         }
 
+        [Test]
+        public void UpperBodyOverrideCombinesLowerBodyAndUpperBodyClipsOnActualKuri()
+        {
+            const string scenePath = "Assets/Shicheng/Scenes/Shicheng_NPC.unity";
+            const string prefabPath = "Assets/Shicheng/Prefabs/NPC.prefab";
+            var scene = SceneManager.GetSceneByPath(scenePath);
+            bool openedHere = !scene.isLoaded;
+            if (openedHere)
+                scene = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Additive);
+            try
+            {
+                bool sceneWasDirty = scene.isDirty;
+                var npc = scene.GetRootGameObjects().First(root =>
+                    PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(root) == prefabPath);
+                var source = PromoPhotoSubject.FindModel(npc);
+                var sitting = LoadHumanoidClip("Assets/Shicheng/Animations/X Bot@Sitting Idle.fbx");
+                var waving = LoadHumanoidClip("Assets/Shicheng/Animations/X Bot@Waving.fbx");
+
+                using (var studio = new PromoPhotoCapture())
+                {
+                    studio.CreateCamera();
+                    using var subject = new PromoPhotoSubject(studio.Stage, source);
+                    var leg = subject.Animator.GetBoneTransform(HumanBodyBones.LeftUpperLeg);
+                    var rightArm = subject.Animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
+
+                    subject.SetClip(sitting);
+                    subject.Sample(0.25f, 0f);
+                    var sittingLeg = leg.localRotation;
+                    var sittingRightArm = rightArm.localRotation;
+
+                    subject.SetUpperBodyClip(waving, 1f, true);
+                    subject.Sample(0.25f, 0.5f);
+                    Assert.That(Quaternion.Angle(sittingLeg, leg.localRotation), Is.LessThan(0.5f),
+                        "Lower body leg should keep the Sitting Idle pose.");
+                    Assert.That(Quaternion.Angle(sittingRightArm, rightArm.localRotation), Is.GreaterThan(10f),
+                        "Upper body arm should adopt the Waving pose.");
+
+                    subject.SetUpperBodySettings(0f, true);
+                    Assert.That(Quaternion.Angle(sittingRightArm, rightArm.localRotation), Is.LessThan(0.5f),
+                        "Zero upper body weight should return to the base pose.");
+
+                    var winkSmile = PromoExpressionMixer.CreateWinkSmilePreset(
+                        subject.EmotionOptions, subject.MouthOptions, subject.LeftEyeOptions, subject.RightEyeOptions);
+                    subject.SetExpressionMix(winkSmile);
+                    subject.SetUpperBodySettings(1f, true);
+                    Assert.That(Quaternion.Angle(sittingLeg, leg.localRotation), Is.LessThan(0.5f));
+                    Assert.That(Quaternion.Angle(sittingRightArm, rightArm.localRotation), Is.GreaterThan(10f));
+                    Assert.That(subject.GetBlendShapeWeight("Fcl_EYE_Close_L"), Is.EqualTo(100f).Within(0.5f));
+                    Assert.That(subject.GetBlendShapeWeight("Fcl_MTH_Joy"), Is.EqualTo(85f).Within(0.5f));
+                }
+
+                Assert.That(scene.isDirty, Is.EqualTo(sceneWasDirty));
+            }
+            finally
+            {
+                if (openedHere)
+                    EditorSceneManager.CloseScene(scene, true);
+            }
+        }
+
+        static AnimationClip LoadHumanoidClip(string assetPath) =>
+            AssetDatabase.LoadAllAssetRepresentationsAtPath(assetPath)
+                .Append(AssetDatabase.LoadMainAssetAtPath(assetPath))
+                .OfType<AnimationClip>()
+                .First(c => c != null && c.humanMotion && !c.legacy && c.length > 0);
+
         static Renderer Cube(Scene scene, Material material, Vector3 position, Vector3 scale)
         {
             var cube = EditorUtility.CreateGameObjectWithHideFlags(
