@@ -2607,6 +2607,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Flashlight
       objectReference: {fileID: 0}
+    - target: {fileID: 6670569770548131240, guid: b1bc56d8a67e3224dabeb05b2bf82d6a, type: 3}
+      propertyPath: m_CollisionDetection
+      value: 2
+      objectReference: {fileID: 0}
     - target: {fileID: 8273285524182160699, guid: b1bc56d8a67e3224dabeb05b2bf82d6a, type: 3}
       propertyPath: m_LocalPosition.x
       value: 4.686938
@@ -3457,6 +3461,10 @@ PrefabInstance:
       propertyPath: m_text
       value: Don't stand still near the table. It never sleeps.
       objectReference: {fileID: 0}
+    - target: {fileID: 2068789779143887547, guid: 2cb47265d45294c47bb3307c4366455b, type: 3}
+      propertyPath: m_TextStyleHashCode
+      value: -1183493901
+      objectReference: {fileID: 0}
     - target: {fileID: 3206345969761680533, guid: 2cb47265d45294c47bb3307c4366455b, type: 3}
       propertyPath: m_Name
       value: UVNote_4
@@ -3804,6 +3812,10 @@ PrefabInstance:
     - target: {fileID: 2068789779143887547, guid: 2cb47265d45294c47bb3307c4366455b, type: 3}
       propertyPath: m_text
       value: It's cold out there. That's what she said.
+      objectReference: {fileID: 0}
+    - target: {fileID: 2068789779143887547, guid: 2cb47265d45294c47bb3307c4366455b, type: 3}
+      propertyPath: m_TextStyleHashCode
+      value: -1183493901
       objectReference: {fileID: 0}
     - target: {fileID: 3206345969761680533, guid: 2cb47265d45294c47bb3307c4366455b, type: 3}
       propertyPath: m_Name
@@ -4992,6 +5004,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 986104918}
     m_Modifications:
+    - target: {fileID: 2068789779143887547, guid: 2cb47265d45294c47bb3307c4366455b, type: 3}
+      propertyPath: m_TextStyleHashCode
+      value: -1183493901
+      objectReference: {fileID: 0}
     - target: {fileID: 3206345969761680533, guid: 2cb47265d45294c47bb3307c4366455b, type: 3}
       propertyPath: m_Name
       value: UVNote_0
@@ -6416,6 +6432,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1158184688}
   - component: {fileID: 1158184689}
+  - component: {fileID: 1158184690}
   m_Layer: 0
   m_Name: Light
   m_TagString: Untagged
@@ -6503,6 +6520,35 @@ Light:
   m_LightUnit: 1
   m_LuxAtDistance: 1
   m_EnableSpotReflector: 1
+--- !u!114 &1158184690
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1158184687}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 474bcb49853aa07438625e644c072ee6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalLightData
+  m_UsePipelineSettings: 1
+  m_AdditionalLightsShadowResolutionTier: 2
+  m_CustomShadowLayers: 0
+  m_LightCookieSize: {x: 1, y: 1}
+  m_LightCookieOffset: {x: 0, y: 0}
+  m_SoftShadowQuality: 0
+  m_RenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_ShadowRenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_Version: 4
+  m_LightLayerMask: 1
+  m_ShadowLayerMask: 1
+  m_RenderingLayers: 1
+  m_ShadowRenderingLayers: 1
 --- !u!1001 &1162747137
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -8440,6 +8486,10 @@ PrefabInstance:
       propertyPath: m_text
       value: The ribbon won't come off. I tried.
       objectReference: {fileID: 0}
+    - target: {fileID: 2068789779143887547, guid: 2cb47265d45294c47bb3307c4366455b, type: 3}
+      propertyPath: m_TextStyleHashCode
+      value: -1183493901
+      objectReference: {fileID: 0}
     - target: {fileID: 3206345969761680533, guid: 2cb47265d45294c47bb3307c4366455b, type: 3}
       propertyPath: m_Name
       value: UVNote_2
@@ -8531,6 +8581,10 @@ PrefabInstance:
     - target: {fileID: 2068789779143887547, guid: 2cb47265d45294c47bb3307c4366455b, type: 3}
       propertyPath: m_text
       value: We all thought we were the first.
+      objectReference: {fileID: 0}
+    - target: {fileID: 2068789779143887547, guid: 2cb47265d45294c47bb3307c4366455b, type: 3}
+      propertyPath: m_TextStyleHashCode
+      value: -1183493901
       objectReference: {fileID: 0}
     - target: {fileID: 3206345969761680533, guid: 2cb47265d45294c47bb3307c4366455b, type: 3}
       propertyPath: m_Name
@@ -10679,7 +10733,7 @@ MonoBehaviour:
   m_spriteAsset: {fileID: 0}
   m_tintAllSprites: 0
   m_StyleSheet: {fileID: 0}
-  m_TextStyleHashCode: 0
+  m_TextStyleHashCode: -1183493901
   m_overrideHtmlColors: 0
   m_faceColor:
     serializedVersion: 2
@@ -11345,6 +11399,10 @@ PrefabInstance:
       propertyPath: m_text
       value: I counted the scratches. I stopped counting.
       objectReference: {fileID: 0}
+    - target: {fileID: 2068789779143887547, guid: 2cb47265d45294c47bb3307c4366455b, type: 3}
+      propertyPath: m_TextStyleHashCode
+      value: -1183493901
+      objectReference: {fileID: 0}
     - target: {fileID: 3206345969761680533, guid: 2cb47265d45294c47bb3307c4366455b, type: 3}
       propertyPath: m_Name
       value: UVNote_1
@@ -11659,6 +11717,10 @@ PrefabInstance:
     - target: {fileID: 780004433751848509, guid: 71e5b9240c7bd0d4e933e8349ef68c07, type: 3}
       propertyPath: m_Name
       value: OldDoorKey
+      objectReference: {fileID: 0}
+    - target: {fileID: 6695910274510340245, guid: 71e5b9240c7bd0d4e933e8349ef68c07, type: 3}
+      propertyPath: m_CollisionDetection
+      value: 2
       objectReference: {fileID: 0}
     - target: {fileID: 8125626346339787512, guid: 71e5b9240c7bd0d4e933e8349ef68c07, type: 3}
       propertyPath: m_LocalScale.x
