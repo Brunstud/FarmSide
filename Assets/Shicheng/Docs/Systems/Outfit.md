@@ -42,6 +42,10 @@ VRM 文件不搬家（Menu / NPC 工具按路径找 NPC_Farm）；Resources 里�
 
 NPCMotor.animator + RootMotionRelay（`RebindAnimator`）· NPCGaze 的 IK 与眼睛（`Rebind`）· NpcActor 左右手挂点（左手仍是左手，原局部偏移，手里的东西跟着走）· 坐 / 躺状态、离场隐藏的 Renderer · Expression / Blink / LipSync（`AvatarLoader.AvatarChanged`）· NpcEyeGlow（发现 Animator 变了会自己重找）。不动：根对象、NavMeshAgent、点击 Collider、Voice、字幕锚点（都跟根对象走）。
 
+## stargazing 的头发材质（白雾）
+
+NPC_Stargaze 的头饰（`HAIR_05/07/08`，带自发光）有大量零切线顶点（UniGLTF 导入时 `RecalculateTangents` 留下的，HAIR_08 约 460 个，外加 24 个零面积三角形）。MToon10 在 `_NORMALMAP` 开启时会 normalize 切线，部分 GPU/驱动上得到 NaN，Bloom 把它放大成白雾。VRM 文件不改，`Swap` 在 `vrm.Runtime` 建好之后给 stargazing 模型加 `Scripts/NPC/VrmNormalMapStripper`，把这三个材质的 `_NORMALMAP` 关掉、`_BumpMap` 清空（只动运行时的材质副本）。相机的 `Stop NaNs`（Main.unity 里的 `UniversalAdditionalCameraData`）作为兜底也打开了。其他三套服装的头发没有这个问题，不加。
+
 ## 剧情接线（O2）
 
 - C01：`day1.story` `d1_graves` 开头 `say L_d1_change` → `goto study_room` → `outfit stargazing`（`goto.failed` 时跳过）→ `approach player` → `lead cemetery`。
