@@ -96,6 +96,10 @@ public static class LatchPointerPlayValidation
                     Aim(.75f,false);next=Time.timeAsDouble+1.5;break;
                 case 8:Require(gate.Motion.IsFullyOpen,"Door must animate open");Head(gate.transform.TransformPoint(new Vector3(0,1.7f,3)));next=Time.timeAsDouble+2;break;
                 case 9:
+                    Require(gate.IsOpen && gate.Motion.IsFullyOpen,"Side gate must stay open three metres inside");
+                    rig.MoveCameraToWorldLocation(gate.transform.TransformPoint(new Vector3(0,1.7f,9)));
+                    guard.ResetCollisionPose();next=Time.timeAsDouble+2;break;
+                case 10:
                     Require(!gate.IsOpen&&latch.Offset<.01f,"Side door must close and relatch after entry");
                     Require(!latch.IsSelectableBy((IXRSelectInteractor)hand),"Farm-side camera must still be rejected even with controller outside");
                     Debug.Log("LATCH_POINTER_PLAYMODE_OK: saved NearFarInteractor, actual simulated Grip input, full-bar ray target, rotation-only partial/gradual full drag near reach limit, release reset, animated opening, return relatch and farm-side rejection.");

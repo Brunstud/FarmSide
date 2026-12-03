@@ -66,6 +66,26 @@ public static class OutdoorNavMeshSetup
             EditorUtility.SetDirty(modifier);
         }
         ConfigureGroundOnlyNavigation(root.transform);
+        var reservation = root.transform.Find("Yunfan House Reservation");
+        // Stop at the porch's navigable edge. The narrow outer lip receives
+        // the existing NPC DoorLink; the indoor surface owns the deck beyond it.
+        SetExclusion(reservation, new Vector3(0, 0, 75.4f), new Vector3(3.4f, 2, 1.2f));
+        foreach (string name in new[] { "Day control", "Outdoor item return" })
+        {
+            var sign = root.GetComponentsInChildren<Transform>().Single(t => t.name == name);
+            var bounds = new Bounds(Vector3.zero, Vector3.zero);
+            foreach (var collider in sign.GetComponentsInChildren<BoxCollider>(true))
+            {
+                for (int i = 0; i < 8; i++)
+                {
+                    var corner = Vector3.Scale(collider.size * .5f,
+                        new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+                    bounds.Encapsulate(sign.InverseTransformPoint(collider.transform.TransformPoint(collider.center + corner)));
+                }
+            }
+            SetExclusion(sign, new Vector3(bounds.center.x, 0, bounds.center.z),
+                new Vector3(bounds.size.x + 1.5f, 2, bounds.size.z + 1.5f));
+        }
 
         if (!AssetDatabase.IsValidFolder(DataFolder)) AssetDatabase.CreateFolder("Assets/Zijian", "Navigation");
         var existing = AssetDatabase.LoadAssetAtPath<NavMeshData>(DataPath);
@@ -90,6 +110,21 @@ public static class OutdoorNavMeshSetup
         Debug.Log("OUTDOOR_NAVMESH_BAKED: Humanoid, Current Object Hierarchy, Physics Colliders; "
             + (interactableLayer >= 0 ? "Interactable physics layer excluded. " : "No Interactable physics layer; using per-object exclusions. ")
             + "Data: " + DataPath);
+    }
+
+    static void SetExclusion(Transform owner, Vector3 center, Vector3 size)
+    {
+        var volume = owner.GetComponent<NavMeshModifierVolume>() ?? Undo.AddComponent<NavMeshModifierVolume>(owner.gameObject);
+        volume.center = center;
+        volume.size = size;
+        volume.area = NavMesh.GetAreaFromName("Not Walkable");
+        EditorUtility.SetDirty(volume);
+    }
+
+    public static void BakeOutdoorScene()
+    {
+        EditorSceneManager.OpenScene(ScenePath);
+        Bake();
     }
 
     static void ConfigureGroundOnlyNavigation(Transform root)

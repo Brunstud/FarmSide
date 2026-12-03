@@ -26,7 +26,23 @@ public static class StoryHandoffNavigation
                 throw new InvalidOperationException("Incomplete route " + name);
             Debug.Log("HANDOFF_PATH " + name);
         }
-        var door=Local(0,75);
+        // Sample the outdoor surface alone before adding the indoor porch.
+        void RequireClear(Vector3 point)
+        {
+            if(NavMesh.SamplePosition(point,out _, .12f,NavMesh.AllAreas))
+                throw new InvalidOperationException("Unexpected outdoor navigation at "+point);
+        }
+        foreach(float x in new[]{-1.4f,0,1.4f})
+            foreach(float z in new[]{75.05f,75.3f,75.7f})RequireClear(Local(x,z));
+        var signs=farm.GetComponentsInChildren<Unity.AI.Navigation.NavMeshModifierVolume>()
+            .Where(v=>v.name=="Day control" || v.name=="Outdoor item return").ToArray();
+        if(signs.Length!=2)throw new InvalidOperationException("Missing sign clearance volumes");
+        foreach(var volume in signs)
+        {
+            foreach(float side in new[]{-1f,1f})
+                RequireClear(volume.transform.TransformPoint(volume.center + Vector3.forward*(side*(volume.size.z*.5f-.2f))));
+        }
+        var door=Local(0,73.7f);
         var entrance=farm.Find("Exterior Maze/Maze Start").position;
         var exit=farm.Find("Exterior Maze/Maze Exit").position;
         var hill=farm.Find("Stargazing hill").TransformPoint(Vector3.up*1.05f);
@@ -61,6 +77,23 @@ public static class StoryHandoffNavigation
             throw new InvalidOperationException("Pedestal approach cannot go directly to exit");
         if(!Physics.Linecast(reach+Vector3.up*1.05f,anchor.position-Vector3.up*.02f,out var hit)
             ||hit.transform.name!="Tabletop")throw new InvalidOperationException("Pedestal top inaccessible");
+        // Reopen the saved surfaces and the gated link in SceneBootstrap order.
+        EditorSceneManager.OpenScene("Assets/Yunfan/Scenes/Yunfan_Indoor.unity");
+        EditorSceneManager.OpenScene("Assets/Zijian/Scenes/Zijian_Outdoor.unity",OpenSceneMode.Additive);
+        EditorSceneManager.OpenScene("Assets/Shicheng/Scenes/Shicheng_NPC.unity",OpenSceneMode.Additive);
+        Path("farm to house",door,new Vector3(0,0,-4));
+        Path("house to farm",new Vector3(0,0,-4),door);
+        var doorway=UnityEngine.Object.FindObjectsByType<Unity.AI.Navigation.NavMeshLink>(FindObjectsSortMode.None)
+            .Single(link=>link.name=="DoorLink");
+        doorway.activated=false;
+        try
+        {
+            var closedPath=new NavMeshPath();
+            NavMesh.CalculatePath(Snap(door),Snap(new Vector3(0,0,-4)),NavMesh.AllAreas,closedPath);
+            if(closedPath.status==NavMeshPathStatus.PathComplete)throw new InvalidOperationException("Route bypasses NPC doorway link");
+            Debug.Log("PORCH_GATED_PATH_OK");
+        }
+        finally { doorway.activated=true; }
         Debug.Log("HANDOFF_NAV_PASS: six locations, six excluded beds, twelve maze cells, clear front doorway, key approach and direct exit.");
     }
 }

@@ -16,8 +16,8 @@ public static class MinecartPlayValidation
 {
     const string Key="FarmSide.Minecart.Test";
     static int step;static double next,deadline,rideStart;static FarmMinecartRide cart;static XROrigin rig;static FarmSimulatorCollision guard;
-    static XRDirectInteractor hand;static XRSimulatedHMD hmd;static XRInteractionSimulator simulator;static float simulatorSpeed;static Quaternion viewRotation;
-    static LocomotionProvider[] providers;static bool[] states;static FarmGateLock side;static OutsideWoodenLatch latch;
+    static XRDirectInteractor hand;static XRInteractionSimulator simulator;static float simulatorSpeed;static Quaternion viewRotation;
+    static LocomotionProvider[] providers;static bool[] states;static FarmGateLock side;
     static Transform farm;static float maxRiderOffset;
     static XRDeviceSimulator classic;static float[] classicSpeeds;static Vector3 classicRotation;static bool heldWalkingInput;
     static Keyboard testKeyboard;static Mouse testMouse;
@@ -67,11 +67,6 @@ public static class MinecartPlayValidation
         if(InputState.currentUpdateType==InputUpdateType.Dynamic&&heldWalkingInput&&classic!=null)
             receivedWalkingInput|=classic.keyboardZTranslateAction.action.ReadValue<float>()>.5f&&classic.manipulateHeadAction.action.IsPressed();
     }
-    static void Pose(Vector3 world)
-    {
-        var local=rig.Camera.transform.parent.InverseTransformPoint(world);var state=new XRSimulatedHMDState();state.Reset();state.isTracked=true;state.trackingState=3;
-        state.devicePosition=state.centerEyePosition=state.leftEyePosition=state.rightEyePosition=local;InputSystem.QueueStateEvent(hmd,state);
-    }
     static void Tick()
     {
         try
@@ -92,8 +87,8 @@ public static class MinecartPlayValidation
                     if(simulator!=null){simulator.enabled=false;simulatorSpeed=simulator.bodyTranslateMultiplier;}
                     if(classic!=null){classicSpeeds=ClassicSpeeds();classicRotation=ClassicRotation();classic.enabled=true;}
                     heldWalkingInput=false;
-                    hmd=InputSystem.devices.OfType<XRSimulatedHMD>().First();providers=rig.GetComponentsInChildren<LocomotionProvider>(true);states=providers.Select(p=>p.enabled).ToArray();
-                    side=UnityEngine.Object.FindObjectsByType<FarmGateLock>(FindObjectsSortMode.None).Single(g=>g.Rule==FarmGateLock.GateRule.OutsideLatch);latch=side.GetComponentInChildren<OutsideWoodenLatch>();
+                    providers=rig.GetComponentsInChildren<LocomotionProvider>(true);states=providers.Select(p=>p.enabled).ToArray();
+                    side=UnityEngine.Object.FindObjectsByType<FarmGateLock>(FindObjectsSortMode.None).Single(g=>g.Rule==FarmGateLock.GateRule.OutsideLatch);
                     var handObject=new GameObject("Temporary Minecart Test Hand");handObject.transform.SetParent(rig.transform);var collider=handObject.AddComponent<SphereCollider>();collider.radius=.1f;collider.isTrigger=true;
                     hand=handObject.AddComponent<XRDirectInteractor>();hand.interactionManager=UnityEngine.Object.FindFirstObjectByType<XRInteractionManager>();
                     Require(!cart.IsSelectableBy((IXRSelectInteractor)hand),"Must not board remotely from farm");
@@ -125,21 +120,26 @@ public static class MinecartPlayValidation
                     }
                     Require(!cart.IsRiding&&Time.timeAsDouble-rideStart<35,"Ride must finish promptly");
                     var eye=rig.Camera.transform.position;var localEye=farm.InverseTransformPoint(eye);Require(Mathf.Abs(localEye.x-30.5f)<.25f&&Mathf.Abs(localEye.z-72)<.25f&&Supported(eye),"Player must dismount on solid ground outside the relocated side door");
-                    Require(!side.IsOpen&&!cart.IsSelectableBy((IXRSelectInteractor)hand),"Ride must not unlock side door or offer reverse journey");
+                    Require(!side.IsOpen&&cart.IsSelectableBy((IXRSelectInteractor)hand),"Cart must offer a return trip while the side door stays locked");
                     for(int i=0;i<providers.Length;i++)Require(providers[i].enabled==states[i],"Locomotion state was not restored");
                     if(simulator!=null)Require(Mathf.Approximately(simulator.bodyTranslateMultiplier,simulatorSpeed),"Original simulator speed must return");
                     if(classic!=null){Require(ClassicSpeeds().SequenceEqual(classicSpeeds)&&ClassicRotation()==classicRotation,"Original classic simulator controls must return");classic.enabled=false;}
                     Require(cart.GetComponentsInChildren<Collider>().All(c=>c.enabled),"Parked cart must regain collision");
                     Debug.Log($"MINECART_RIDE_DURATION: {Time.timeAsDouble-rideStart:F1}s over {cart.RouteLength:F1}m; max rider offset={maxRiderOffset:F3}m; farm={farm.position}, rotation={farm.eulerAngles}; dismount={eye}.");
-                    Pose(World(29.2f,localEye.y,72));next=Time.timeAsDouble+2;break;
+                    hand.transform.position=cart.transform.position+Vector3.up*.9f;
+                    hand.StartManualInteraction((IXRSelectInteractable)cart);
+                    break;
                 case 4:
-                    var landed=farm.InverseTransformPoint(rig.Camera.transform.position);Require(landed.x<29.5f&&landed.y>1.5f&&Supported(rig.Camera.transform.position),"Walking and grounded standing must work after dismount");Require(!side.IsOpen,"Side remains latched on approach");
-                    hand.transform.position=latch.SlidingBar.position+side.transform.right*.1f-side.transform.forward*.22f;
-                    Require(latch.IsSelectableBy((IXRSelectInteractor)hand),"Outside latch must remain accessible after ride");hand.StartManualInteraction((IXRSelectInteractable)latch);hand.transform.position-=side.transform.right*.65f;next=Time.timeAsDouble+1.5;break;
-                case 5:Require(side.Motion.IsFullyOpen,"Latch must open door after cart ride");Pose(World(25,farm.InverseTransformPoint(rig.Camera.transform.position).y,72));next=Time.timeAsDouble+2;break;
-                case 6:
-                    Require(farm.InverseTransformPoint(rig.Camera.transform.position).x<26&&!side.IsOpen,"Player must enter farm and side door must relatch");
-                    Debug.Log("MINECART_PLAYMODE_OK: XRI boarding, full tracked-player ride with collision, no forced view rotation, original controls restored, outside dismount, latch entry and relock.");
+                    Require(cart.IsRiding,"Selecting the parked cart must start the return ride");
+                    break;
+                case 5:
+                    if(cart.IsRiding)return;
+                    var homeEye=rig.Camera.transform.position;
+                    var home=farm.InverseTransformPoint(homeEye);
+                    Require(!cart.HasArrived && Mathf.Abs(home.x-15)<.25f && Mathf.Abs(home.z-18)<.25f && Supported(homeEye),"Return ride must dismount beside the maze");
+                    Require(cart.IsSelectableBy((IXRSelectInteractor)hand),"Cart must be reusable after the round trip");
+                    for(int i=0;i<providers.Length;i++)Require(providers[i].enabled==states[i],"Return ride must restore locomotion");
+                    Debug.Log("MINECART_ROUND_TRIP_OK: XR selection at both stops, supported dismounts and repeat boarding.");
                     EditorApplication.update-=Tick;EditorApplication.ExitPlaymode();return;
             }
             step++;
