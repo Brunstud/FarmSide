@@ -10,6 +10,8 @@ public sealed class FarmGateLock : MonoBehaviour
     [SerializeField] Rigidbody requiredKey;
     [SerializeField] FarmGateMotion motion;
     readonly HashSet<Collider> trackedPlayers=new HashSet<Collider>();
+    [SerializeField, Min(4f)] float sideCloseDistance = 8f;
+    readonly List<Collider> sideGatePlayers = new List<Collider>();
     public bool IsOpen { get; private set; }
     public bool HasExited { get; private set; }
     public GateRule Rule=>rule;
@@ -37,6 +39,7 @@ public sealed class FarmGateLock : MonoBehaviour
     public bool TryReleaseLatch(Vector3 playerEyePosition)
     {
         if(rule!=GateRule.OutsideLatch || trackedPlayers.Count==0 || transform.InverseTransformPoint(playerEyePosition).z>=-.15f)return false;
+        sideGatePlayers.AddRange(trackedPlayers);
         SetOpen(true);return true;
     }
     void OnTriggerEnter(Collider other)
@@ -46,7 +49,11 @@ public sealed class FarmGateLock : MonoBehaviour
         if(rule==GateRule.FrontKey && side>0)trackedPlayers.Add(other);
         if(rule==GateRule.OutsideOnly && side<0)
         { trackedPlayers.Add(other);SetOpen(true); }
-        if(rule==GateRule.OutsideLatch && side<0)trackedPlayers.Add(other);
+        if(rule==GateRule.OutsideLatch)
+        {
+            if(side<0)trackedPlayers.Add(other);
+            if(IsOpen && !sideGatePlayers.Contains(other))sideGatePlayers.Add(other);
+        }
     }
     void OnTriggerExit(Collider other)
     {
@@ -54,9 +61,25 @@ public sealed class FarmGateLock : MonoBehaviour
         float side=transform.InverseTransformPoint(other.bounds.center).z;
         if(rule==GateRule.FrontKey && IsOpen && side<0)
         { HasExited=true;trackedPlayers.Clear(); }
-        else if((rule==GateRule.OutsideOnly || rule==GateRule.OutsideLatch) && trackedPlayers.Count==0)SetOpen(false);
+        else if(rule==GateRule.OutsideOnly && trackedPlayers.Count==0)SetOpen(false);
+    }
+    void FixedUpdate()
+    {
+        if(rule!=GateRule.OutsideLatch || !IsOpen)return;
+        for(int i=sideGatePlayers.Count-1;i>=0;i--)
+        {
+            var player=sideGatePlayers[i];
+            if(player!=null && player.enabled && player.gameObject.activeInHierarchy)
+            {
+                var offset=player.bounds.center-transform.position;
+                offset.y=0;
+                if(offset.sqrMagnitude<sideCloseDistance*sideCloseDistance)continue;
+            }
+            sideGatePlayers.RemoveAt(i);
+        }
+        if(sideGatePlayers.Count==0)SetOpen(false);
     }
     void SetOpen(bool open)
     { IsOpen=open;if(motion!=null)motion.SetOpen(open);else barrier.SetActive(!open); }
-    void OnDisable() { trackedPlayers.Clear(); }
+    void OnDisable() { trackedPlayers.Clear(); sideGatePlayers.Clear(); }
 }

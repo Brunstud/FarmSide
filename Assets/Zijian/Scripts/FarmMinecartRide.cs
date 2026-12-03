@@ -52,7 +52,7 @@ public sealed class FarmMinecartRide : XRSimpleInteractable
     Transform routeSpace;
     FarmSimulatorCollision collisionGuard;
     IXRSelectInteractor pending;
-    bool consumed;
+    bool returning;
     public bool IsRiding {get;private set;}
     public bool HasArrived {get;private set;}
     public float RouteLength=>distances==null?0:distances[distances.Length-1];
@@ -70,7 +70,7 @@ public sealed class FarmMinecartRide : XRSimpleInteractable
     }
     public override bool IsSelectableBy(IXRSelectInteractor interactor)
     {
-        if(!base.IsSelectableBy(interactor)||IsRiding||HasArrived||consumed)return false;
+        if(!base.IsSelectableBy(interactor)||IsRiding)return false;
         var origin=interactor.transform.GetComponentInParent<XROrigin>();
         if(origin==null||origin.Camera==null)return false;
         var delta=origin.Camera.transform.position-transform.position;delta.y=0;
@@ -93,15 +93,17 @@ public sealed class FarmMinecartRide : XRSimpleInteractable
         if(!IsRiding||rider==null)return;
         int segment=Segment(distance);float fraction=Mathf.InverseLerp(distances[segment],distances[segment+1],distance);
         float target=Mathf.Lerp(routeSpeeds[segment],routeSpeeds[segment+1],fraction);
-        target=Mathf.Min(target,Mathf.Sqrt(2*acceleration*Mathf.Max(0,RouteLength-distance)));
+        float remaining=returning?distance:RouteLength-distance;
+        target=Mathf.Min(target,Mathf.Sqrt(2*acceleration*remaining));
         speed=Mathf.MoveTowards(speed,Mathf.Max(.35f,target),acceleration*Time.deltaTime);
-        float travel=Mathf.Min(speed*Time.deltaTime,RouteLength-distance);distance+=travel;
+        float travel=Mathf.Min(speed*Time.deltaTime,remaining)*(returning?-1:1);
+        distance+=travel;
         var previous=transform.position;transform.position=Point(distance);
         int nextSegment=Segment(distance);float turn=Mathf.InverseLerp(distances[nextSegment],distances[nextSegment+1],distance);
         transform.rotation=Quaternion.LookRotation(Vector3.Slerp(Tangent(nextSegment),Tangent(nextSegment+1),turn),Vector3.up);
         rider.Origin.transform.position+=transform.position-previous;
         foreach(var wheel in wheels)if(wheel!=null)wheel.Rotate(Vector3.up,travel/.19f*Mathf.Rad2Deg,UnityEngine.Space.Self);
-        if(distance>=RouteLength-.001f)FinishRide();
+        if(Mathf.Abs(travel)>=remaining)FinishRide();
     }
     void BeginRide(XROrigin origin)
     {
@@ -119,7 +121,7 @@ public sealed class FarmMinecartRide : XRSimpleInteractable
         foreach(var c in cartColliders)if(c!=null)c.enabled=false;
         // Board above the cart deck, rather than placing the standing capsule partly inside the track floor.
         groundEyeHeight=Mathf.Max(1.7f,rider.Camera.transform.position.y-transform.position.y);
-        MoveEye(transform.position,groundEyeHeight+.4f);IsRiding=true;consumed=true;distance=0;speed=0;
+        MoveEye(transform.position,groundEyeHeight+.4f);returning=HasArrived;IsRiding=true;speed=0;
     }
     void MoveEye(Vector3 point,float eyeHeight)
     {
@@ -129,10 +131,11 @@ public sealed class FarmMinecartRide : XRSimpleInteractable
     }
     void FinishRide()
     {
-        // End outside the locked side door, with room to approach its wooden latch on foot.
-        var end=WorldRoutePoint(route.Length-1);
-        MoveEye(end+(end-WorldRoutePoint(route.Length-2)).normalized*2,groundEyeHeight);
-        IsRiding=false;HasArrived=true;RestoreControls();
+        int end=returning?0:route.Length-1;
+        int adjacent=returning?1:end-1;
+        distance=distances[end];
+        MoveEye(WorldRoutePoint(end)+(WorldRoutePoint(end)-WorldRoutePoint(adjacent)).normalized*2,groundEyeHeight);
+        IsRiding=false;HasArrived=!returning;RestoreControls();
     }
     void RestoreControls()
     {
