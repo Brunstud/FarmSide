@@ -206,6 +206,17 @@ namespace Yunfan.EditorTools
             NpcPoint(points, "door_in", new Vector3(0f, 0f, -5f), 0f);
             NpcPoint(points, "kitchen_stove", new Vector3(3.56f, 0f, -1.45f), 0f);
 
+            // The NPC must not use the secret door between study and kitchen: no NavMesh in that doorway.
+            var block = new GameObject("NavBlock_SecretDoor");
+            block.transform.SetParent(house.transform, false);
+            block.transform.position = new Vector3(6.7f, 1.2f, 0f);
+            var volume = block.AddComponent<NavMeshModifierVolume>();
+            volume.size = new Vector3(1.6f, 2.6f, 0.5f);
+            volume.center = Vector3.zero;
+            volume.area = 1;    // built-in "Not Walkable"
+            Debug.Log("[NavMesh] secret door block: area=" + volume.area + " (by name " + NavMesh.GetAreaFromName("Not Walkable") + ") enabled=" + volume.isActiveAndEnabled
+                      + " size=" + volume.size + " volumes under house=" + house.GetComponentsInChildren<NavMeshModifierVolume>().Length);
+
             string nav = BakeNavMesh(house);
             PrefabUtility.SaveAsPrefabAssetAndConnect(house, HousePrefab, InteractionMode.AutomatedAction);
 
@@ -302,7 +313,7 @@ namespace Yunfan.EditorTools
                 NavMesh.CalculatePath(k.position, s2.position, NavMesh.AllAreas, path);
                 float length = 0f;
                 for (int i = 1; i < path.corners.Length; i++) length += Vector3.Distance(path.corners[i - 1], path.corners[i]);
-                sb.AppendLine("[NavMesh] kitchen -> study through the secret door: " + path.status + " length=" + length.ToString("F2") + " m (straight is 1.5)");
+                sb.AppendLine("[NavMesh] kitchen -> study, secret door closed to her: " + path.status + " length=" + length.ToString("F2") + " m (through the door it would be 1.5)");
             }
             sb.AppendLine("[NavMesh] door obstacles=" + obstacles.Length);
             return sb.ToString();
