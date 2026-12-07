@@ -1,7 +1,10 @@
 using System;
 using System.Linq;
+using FarmSide.Story;
+using FarmSide.Story.Runtime;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.TestTools;
 
 namespace FarmSide.Menu.Tests
 {
@@ -200,6 +203,36 @@ namespace FarmSide.Menu.Tests
             var credits = ScriptableObject.CreateInstance<CreditsConfig>();
             try { Assert.AreEqual("Sunshine Farm", credits.initialTitle); }
             finally { UnityEngine.Object.DestroyImmediate(credits); }
+        }
+
+        [Test]
+        public void FarmLifeKeepsRoutineEnabledWhileSandboxDisablesItInDebug()
+        {
+            var go = new GameObject("TestDirector");
+            try
+            {
+                var director = go.AddComponent<NpcDirector>();
+                LogAssert.Expect(LogType.Log, "[FarmLife] routine ON, clock flowing");
+                director.ConfigureFarmSession(true, debugLiteRoutine: false);
+                Assert.IsTrue(director.routineEnabled);
+                Assert.AreEqual(IdleClockMode.Flow, director.idleMode);
+                Assert.IsFalse(director.autoSave);
+                Assert.IsFalse(director.controlClock);
+
+                director.ConfigureFarmSession(true, debugLiteRoutine: true);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                Assert.IsFalse(director.routineEnabled);
+#else
+                Assert.IsTrue(director.routineEnabled);
+#endif
+                Assert.AreEqual(IdleClockMode.Flow, director.idleMode);
+                Assert.IsFalse(director.autoSave);
+                Assert.IsFalse(director.controlClock);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
         }
     }
 }

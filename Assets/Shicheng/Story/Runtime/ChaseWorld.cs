@@ -11,7 +11,7 @@ namespace FarmSide.Story.Runtime
     /// Begin / End switch NPCDoorSensor.ChaseMode, SleepBlocked (previous value restored), the slower chase turns and
     /// the chase playback rates (story run / jog rates restored).
     /// </summary>
-    public sealed class ChaseWorld : IChaseWorld, IChaseCatchWorld
+    public sealed class ChaseWorld : IChaseWorld, IChaseCatchWorld, IChasePlayerMotion
     {
         readonly NpcDirector director;
         readonly HashSet<string> warned = new HashSet<string>();
@@ -44,6 +44,8 @@ namespace FarmSide.Story.Runtime
         public float MeasuredSpeed { get; private set; }
         /// <summary>Filtered horizontal speed of the player's head (m/s): calibrate playerRefSpeed with it.</summary>
         public float PlayerSpeed { get; private set; }
+        /// <summary>Filtered horizontal velocity of the player's head (m/s): the chase prediction direction.</summary>
+        public Vector3 PlayerVelocity { get; private set; }
         /// <summary>Playback rate sent to the motor for Jog / Run (1 = clip speed).</summary>
         public float Rate => lastRate;
         public float JogClipEstimate => jogTuner?.ClipSpeed ?? Settings.jogClipSpeed;
@@ -65,8 +67,13 @@ namespace FarmSide.Story.Runtime
             if (head != null)
             {
                 Vector3 p = head.position;
-                float raw = hasLastPlayer ? Flat(p - lastPlayerPos).magnitude / dt : 0f;
-                if (raw < 20f) PlayerSpeed = Mathf.Lerp(PlayerSpeed, raw, k);   // ignore teleports
+                Vector3 rawV = hasLastPlayer ? Flat(p - lastPlayerPos) / dt : Vector3.zero;
+                float raw = rawV.magnitude;
+                if (raw < 20f)   // ignore teleports
+                {
+                    PlayerSpeed = Mathf.Lerp(PlayerSpeed, raw, k);
+                    PlayerVelocity = Vector3.Lerp(PlayerVelocity, rawV, k);
+                }
                 lastPlayerPos = p;
                 hasLastPlayer = true;
             }
@@ -169,6 +176,15 @@ namespace FarmSide.Story.Runtime
         {
             if (warned.Add(key)) Debug.LogWarning(message, director);
             return false;
+        }
+
+        public bool TryReachablePosition(Vector3 position, out Vector3 onMesh)
+        {
+            onMesh = position;
+            if (!AgentReady(out var agent)) return false;
+            if (!NavMesh.SamplePosition(position, out var hit, 1.0f, NavMesh.AllAreas) || !Reachable(agent, hit.position)) return false;
+            onMesh = hit.position;
+            return true;
         }
 
         public void GoToMoving(Vector3 position, float stopDistance) => Actor?.GoToMovingPosition(position, stopDistance);

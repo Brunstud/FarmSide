@@ -309,5 +309,72 @@ namespace FarmSide.Story.Tests
             step.CollectRefs(refs);
             Assert.IsEmpty(refs.Points, "'marked' is not a StoryPoint");
         }
+
+        [Test]
+        public void TeaCupCandidateFiltersGrabbedAndFarCups()
+        {
+            Assert.IsFalse(TeaCupCandidateLogic.IsEligible(true, 1.0f));
+            Assert.IsFalse(TeaCupCandidateLogic.IsEligible(false, 4.1f));
+            Assert.IsFalse(TeaCupCandidateLogic.IsEligible(false, float.PositiveInfinity));
+            Assert.IsFalse(TeaCupCandidateLogic.IsEligible(false, float.NaN));
+            Assert.IsTrue(TeaCupCandidateLogic.IsEligible(false, 4.0f));
+
+            Assert.AreEqual(-1, TeaCupCandidateLogic.PickBest(new[]
+            {
+                new TeaCupCandidateLogic.Candidate(0, true, 0.5f),
+                new TeaCupCandidateLogic.Candidate(1, false, 4.5f),
+                new TeaCupCandidateLogic.Candidate(2, false, float.PositiveInfinity),
+            }));
+
+            Assert.AreEqual(2, TeaCupCandidateLogic.PickBest(new[]
+            {
+                new TeaCupCandidateLogic.Candidate(0, true, 0.4f),
+                new TeaCupCandidateLogic.Candidate(1, false, 3.6f),
+                new TeaCupCandidateLogic.Candidate(2, false, 1.8f),
+                new TeaCupCandidateLogic.Candidate(3, false, 5.2f),
+            }));
+        }
+
+        [Test]
+        public void SeekWithMaxTimeoutAndSilentContinuesWithoutCallLine()
+        {
+            foreach (var status in new[] { MoveStatus.Moving, MoveStatus.Unreachable })
+            {
+                var lib = Load("task t once\n  seek player max=6 silent=true\n  set done true\nend\n");
+                var actor = new FakeActor { StatusAfterMoveCommand = status, PlayerDistance = 12f, Talk = 2f };
+                var board = new Blackboard();
+                var runner = StartTask(lib, "t", actor, board);
+                TickAt(runner, actor, 0.0);
+                TickAt(runner, actor, 5.9);
+                Assert.IsFalse(board.GetBool("done"));
+                Assert.AreEqual(0, actor.Count("say L_seek_call"));
+                TickAt(runner, actor, 6.0);
+                Assert.IsTrue(board.GetBool("done"));
+                Assert.AreEqual(0, actor.Count("say L_seek_call"));
+                CollectionAssert.Contains(actor.Log, "stop");
+                CollectionAssert.Contains(actor.Log, "face player");
+            }
+
+            var shipped = LoadShipped();
+            var seek = shipped.Find("d3_tea_run").Steps.OfType<SeekStep>().Single();
+            Assert.AreEqual(6f, seek.MaxSeconds);
+            Assert.IsTrue(seek.Silent);
+        }
+
+        [Test]
+        public void TeaMoveWatchdogAdvancesMoveStepsWhenStalled()
+        {
+            var go = new GotoStep { PointId = "kitchen_stove" };
+            var seek = new SeekStep();
+            var follow = new FollowStep { On = true };
+            var wait = new WaitSignalStep { Pattern = "tea:accepted" };
+
+            Assert.AreEqual(TeaWatchdogAction.None, TeaMoveWatchdog.Evaluate(go, false, 5.9f));
+            Assert.AreEqual(TeaWatchdogAction.AdvanceStep, TeaMoveWatchdog.Evaluate(go, false, 6.0f));
+            Assert.AreEqual(TeaWatchdogAction.AdvanceStep, TeaMoveWatchdog.Evaluate(seek, false, 6.1f));
+            Assert.AreEqual(TeaWatchdogAction.AdvanceStep, TeaMoveWatchdog.Evaluate(follow, true, 6.0f));
+            Assert.AreEqual(TeaWatchdogAction.None, TeaMoveWatchdog.Evaluate(wait, false, 6.5f));
+            Assert.AreEqual(TeaWatchdogAction.StopFollow, TeaMoveWatchdog.Evaluate(wait, true, 6.0f));
+        }
     }
 }

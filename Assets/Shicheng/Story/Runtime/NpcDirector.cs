@@ -185,20 +185,28 @@ namespace FarmSide.Story.Runtime
             if (Core != null) Core.FreeSession = free;
         }
 
-        internal void ConfigureFarmSession(bool sandbox)
+        internal void ConfigureFarmSession(bool freeMode, bool debugLiteRoutine = true)
         {
             managedFarmSession = true;
-            SetFreeSession(sandbox);   // StoryGameplay = false; SandboxGameplay / Farm Life / free roam = true
+            SetFreeSession(freeMode);   // StoryGameplay = false; SandboxGameplay / Farm Life / free roam = true
             autoRunStory = false;
-            controlClock = !sandbox;
-            idleMode = sandbox ? IdleClockMode.Flow : IdleClockMode.Fixed;
-            if (sandbox)
+            controlClock = !freeMode;
+            idleMode = freeMode ? IdleClockMode.Flow : IdleClockMode.Fixed;
+            if (freeMode)
             {
                 startClockFlow = false;
                 autoSave = false;
+                if (debugLiteRoutine)
+                {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-                routineEnabled = false;   // Debug-lite: a sandbox starts without the daily routine (panel toggle "Routine")
+                    routineEnabled = false;   // Debug-lite: a sandbox starts without the daily routine (panel toggle "Routine")
 #endif
+                }
+                else
+                {
+                    routineEnabled = true;
+                    Debug.Log("[FarmLife] routine ON, clock flowing", this);
+                }
             }
         }
 
@@ -1015,7 +1023,7 @@ namespace FarmSide.Story.Runtime
         {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             var o = debugStart;
-            if (o == null || !o.enabled) return;
+            if (o == null || !o.enabled || managedFarmSession) return;
             routineEnabled = false;   // Debug-lite: a debug session starts without the daily routine (panel toggle "Routine")
             var summary = new List<string>();
 

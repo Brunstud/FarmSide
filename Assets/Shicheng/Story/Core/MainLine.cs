@@ -356,4 +356,63 @@ namespace FarmSide.Story
         [UnityEngine.Tooltip("Affection from which the first line is the 'we could go home' one (else the 'stay a little while' one). Default = the social close tier.")] public float affectionHigh = 67f;
         [UnityEngine.Tooltip("Anxiety from which the closing line is the 'don't know what I'll do' one (else 'I thought we were happy').")] public float anxietyHigh = 50f;
     }
+
+    /// <summary>Pure filtering and selection for scene tea_cup candidates (no suction when grabbed or too far).</summary>
+    public static class TeaCupCandidateLogic
+    {
+        public const float MaxNavDistance = 4f;
+
+        public readonly struct Candidate
+        {
+            public readonly int Index;
+            public readonly bool GrabbedByPlayer;
+            public readonly float NavDistance;
+
+            public Candidate(int index, bool grabbedByPlayer, float navDistance)
+            {
+                Index = index;
+                GrabbedByPlayer = grabbedByPlayer;
+                NavDistance = navDistance;
+            }
+        }
+
+        public static bool IsEligible(bool grabbedByPlayer, float navDistance, float maxDistance = MaxNavDistance) =>
+            !grabbedByPlayer && !float.IsNaN(navDistance) && !float.IsInfinity(navDistance) &&
+            navDistance >= 0f && navDistance <= maxDistance;
+
+        public static int PickBest(IReadOnlyList<Candidate> candidates, float maxDistance = MaxNavDistance)
+        {
+            int best = -1;
+            float bestDist = float.PositiveInfinity;
+            if (candidates == null) return -1;
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                var c = candidates[i];
+                if (!IsEligible(c.GrabbedByPlayer, c.NavDistance, maxDistance)) continue;
+                if (c.NavDistance < bestDist)
+                {
+                    bestDist = c.NavDistance;
+                    best = c.Index;
+                }
+            }
+            return best;
+        }
+    }
+
+    public enum TeaWatchdogAction { None, AdvanceStep, StopFollow }
+
+    /// <summary>Stall evaluation for d3_tea_run while speed stays below 0.1 m/s on a movement step.</summary>
+    public static class TeaMoveWatchdog
+    {
+        public const float DefaultStallSeconds = 6f;
+
+        public static TeaWatchdogAction Evaluate(Step currentStep, bool isFollowing, float stallSeconds, float threshold = DefaultStallSeconds)
+        {
+            if (stallSeconds < threshold) return TeaWatchdogAction.None;
+            if (currentStep is Steps.GotoStep || currentStep is Steps.SeekStep || currentStep is Steps.FollowStep)
+                return TeaWatchdogAction.AdvanceStep;
+            if (isFollowing) return TeaWatchdogAction.StopFollow;
+            return TeaWatchdogAction.None;
+        }
+    }
 }

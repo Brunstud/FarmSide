@@ -173,11 +173,33 @@ namespace FarmSide.Story.Runtime
                 CleanupProps();
             }
             if (tea.Stage == TeaStage.Offering) KeepHoldingOut();
+            WatchTeaMove();
             TickPlea();
             MirrorKnife();
             if (Logic.RestartPending && !director.Core.Chase.IsActive) TickRestart();
             WatchChase1();
             UpdateSleepBlock();
+        }
+
+        void WatchTeaMove()
+        {
+            if (!StoryRuns(TeaTask) || Actor == null || Actor.motor == null) return;
+            var motor = Actor.motor;
+            var step = director.Core.Story.CurrentStep;
+            var action = TeaMoveWatchdog.Evaluate(step, Actor.IsFollowing, motor.LowSpeedStallSeconds);
+            if (action == TeaWatchdogAction.None) return;
+            Debug.LogWarning(motor.DescribeStuckState("D3TeaWatchdog"), this);
+            motor.ClearLowSpeedStall();
+            if (action == TeaWatchdogAction.AdvanceStep)
+            {
+                Actor.StopMoving();
+                director.Core.Story.SkipStep();
+            }
+            else if (action == TeaWatchdogAction.StopFollow)
+            {
+                Actor.SetFollow(false);
+                Actor.StopMoving();
+            }
         }
 
         /// <summary>
@@ -387,6 +409,7 @@ namespace FarmSide.Story.Runtime
         {
             var point = Actor != null ? Actor.HoldPoint(NpcHands.Dominant) : null;
             if (point == null) { Debug.LogWarning("[D3] no hand hold point: the cup cannot be held out (clicking her / the panel's Accept Tea still work).", this); return null; }
+            Debug.Log("[D3] cup source=fallback", this);
             Debug.LogWarning("[D3] she holds no tea_cup (no scene object named like TeaCup?); using a runtime placeholder cup.", this);
             fallbackCup = DangerousTeaCup.CreatePlaceholder();
             fallbackCup.transform.SetParent(point, false);

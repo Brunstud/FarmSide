@@ -488,7 +488,7 @@ namespace FarmSide.Story
                 case "seek":
                 {
                     // R1: seek player [distance]; R2-P1: [dist=<m>] [call=<lineId>] [timeout=<s>] (no distance = talk distance); S-D: [wait=<s>]
-                    const string usage = "seek player [dist=<m>] [call=<lineId>] [timeout=<s>] [wait=<s>]";
+                    const string usage = "seek player [dist=<m>] [call=<lineId>] [timeout=<s>] [wait=<s>] [max=<s>] [silent=true|false]";
                     if (!Args(1, 2, usage)) return null;
                     if (args[0].Text != TargetNames.Player) { error($"seek only supports 'player' (got '{args[0].Text}') — usage: {usage}"); return null; }
                     var seek = new SeekStep();
@@ -499,7 +499,9 @@ namespace FarmSide.Story
                         else if (kv.Key == "call" && LineTable.IsValidId(kv.Value)) seek.CallLine = kv.Value;
                         else if (kv.Key == "timeout" && TryFloat(kv.Value, out float t) && t >= 1f) seek.Timeout = t;
                         else if (kv.Key == "wait" && TryFloat(kv.Value, out float w) && w >= 0f) seek.WaitLimit = w;
-                        else { error($"bad option '{kv.Key}={kv.Value}' — usage: {usage} (dist >= 0.3, timeout >= 1, wait >= 0)"); return null; }
+                        else if (kv.Key == "max" && TryFloat(kv.Value, out float max) && max >= 0f) seek.MaxSeconds = max;
+                        else if (kv.Key == "silent" && (kv.Value == "true" || kv.Value == "false")) seek.Silent = kv.Value == "true";
+                        else { error($"bad option '{kv.Key}={kv.Value}' — usage: {usage} (dist >= 0.3, timeout >= 1, wait >= 0, max >= 0)"); return null; }
                     }
                     return seek;
                 }

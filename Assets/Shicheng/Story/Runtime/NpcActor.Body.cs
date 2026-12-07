@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using FarmSide.Finale;
 using UnityEngine;
+using UnityEngine.AI;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
 using UnityEngine.XR.Interaction.Toolkit.Interactors;
 
@@ -438,21 +439,102 @@ namespace FarmSide.Story.Runtime
             if (string.IsNullOrEmpty(prop)) return false;
             var catalog = ItemCatalog.Active;
             var entry = catalog.Find(prop);
+            bool isTeaCup = prop == DangerousTeaCup.ItemId || (entry != null && entry.id == DangerousTeaCup.ItemId);
             GameObject go = null;
             bool spawned = false;
-            if (entry != null && entry.prefab != null) { go = Instantiate(entry.prefab); spawned = true; }
-            if (go == null && entry != null) go = NearestSceneItem(catalog, prop);
+            if (entry != null && entry.prefab != null)
+            {
+                go = Instantiate(entry.prefab);
+                spawned = true;
+                if (isTeaCup) Debug.Log("[D3] cup source=prefab", this);
+            }
+            if (go == null && entry != null)
+            {
+                if (isTeaCup)
+                {
+                    go = FindTeaCupCandidate(catalog, out float cupDist);
+                    if (go != null) Debug.Log($"[D3] cup source=scene(dist={cupDist:0.00}m)", this);
+                }
+                else
+                {
+                    go = NearestSceneItem(catalog, prop);
+                }
+            }
             if (go == null)
             {
                 var prefab = Resources.Load<GameObject>(prop);
-                if (prefab != null) { go = Instantiate(prefab); spawned = true; }
+                if (prefab != null)
+                {
+                    go = Instantiate(prefab);
+                    spawned = true;
+                    if (isTeaCup) Debug.Log("[D3] cup source=prefab", this);
+                }
             }
-            if (go == null) go = GameObject.Find(prop);
+            if (go == null && !isTeaCup) go = GameObject.Find(prop);
             if (go == null) return false;
             Attach(go, entry != null ? entry.id : prop, hand, spawned, entry);
             // G: the danger tea uses the scene's one TeaCup (Yunfan's Kitchen.prefab): show it full while she holds it
             if (entry != null && entry.id == DangerousTeaCup.ItemId) TeammateBridge.SetCupFull(go, true);
             return true;
+        }
+
+        GameObject FindTeaCupCandidate(ItemCatalog catalog, out float bestDistance)
+        {
+            bestDistance = float.PositiveInfinity;
+            var bodies = FindObjectsByType<Rigidbody>(FindObjectsSortMode.None);
+            if (bodies == null || bodies.Length == 0) return null;
+            var stove = StoryPointPlacement.ResolvePoint("kitchen_stove");
+            var path = new NavMeshPath();
+            var candidates = new List<TeaCupCandidateLogic.Candidate>(bodies.Length);
+            for (int i = 0; i < bodies.Length; i++)
+            {
+                var body = bodies[i];
+                if (body == null || !body.gameObject.activeInHierarchy || body.transform.IsChildOf(transform) ||
+                    !catalog.Is(body.gameObject, DangerousTeaCup.ItemId)) continue;
+                bool grabbed = IsGrabbedByPlayer(body.gameObject);
+                float dist = grabbed ? float.PositiveInfinity : MinTeaCupNavDistance(body.position, stove, path);
+                candidates.Add(new TeaCupCandidateLogic.Candidate(i, grabbed, dist));
+            }
+            int best = TeaCupCandidateLogic.PickBest(candidates);
+            if (best < 0) return null;
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                if (candidates[i].Index == best) { bestDistance = candidates[i].NavDistance; break; }
+            }
+            return bodies[best].gameObject;
+        }
+
+        static bool IsGrabbedByPlayer(GameObject go)
+        {
+            foreach (var interactable in go.GetComponentsInChildren<XRBaseInteractable>(true))
+                if (interactable != null && interactable.isSelected) return true;
+            foreach (var interactable in go.GetComponentsInParent<XRBaseInteractable>(true))
+                if (interactable != null && interactable.isSelected) return true;
+            return false;
+        }
+
+        float MinTeaCupNavDistance(Vector3 cupPosition, Transform stove, NavMeshPath path)
+        {
+            float best = NavMeshPathDistance(transform.position, cupPosition, path);
+            if (stove != null)
+            {
+                float fromStove = NavMeshPathDistance(stove.position, cupPosition, path);
+                if (fromStove < best) best = fromStove;
+            }
+            return best;
+        }
+
+        static float NavMeshPathDistance(Vector3 from, Vector3 to, NavMeshPath path)
+        {
+            if (!NavMesh.SamplePosition(from, out var startHit, 2.5f, NavMesh.AllAreas)) return float.PositiveInfinity;
+            if (!NavMesh.SamplePosition(to, out var endHit, 2.5f, NavMesh.AllAreas)) return float.PositiveInfinity;
+            if (!NavMesh.CalculatePath(startHit.position, endHit.position, NavMesh.AllAreas, path) ||
+                path.status != NavMeshPathStatus.PathComplete) return float.PositiveInfinity;
+            var corners = path.corners;
+            if (corners == null || corners.Length == 0) return Vector3.Distance(startHit.position, endHit.position);
+            float length = 0f;
+            for (int i = 1; i < corners.Length; i++) length += Vector3.Distance(corners[i - 1], corners[i]);
+            return length;
         }
 
         GameObject NearestSceneItem(ItemCatalog catalog, string id)

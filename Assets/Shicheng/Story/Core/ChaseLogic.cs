@@ -77,6 +77,10 @@ namespace FarmSide.Story
         public float chaseTurnSpeedScale = 0.7f;
         [Tooltip("While chasing she keeps jogging / running until this close to her goal (normal run: 1.6 m).")]
         public float chaseFastToWalkDistance = 0.6f;
+
+        [Header("Dynamic pacing (rubber band, bursts, mercy, prediction)")]
+        [Tooltip("Replaces the fixed tier speed while pacing.enabled. Difficulty preset Demo / Normal / Hard.")]
+        public ChasePacingSettings pacing = new ChasePacingSettings();
     }
 
     /// <summary>D3-B: "lost after N continuous seconds unseen". Pure.</summary>

@@ -377,6 +377,7 @@ namespace FarmSide.Menu
             try
             {
                 bool sandbox = loadingMode != FarmRunMode.StoryGameplay;
+                bool debugLite = loadingMode == FarmRunMode.SandboxGameplay;
                 foreach (var root in scene.GetRootGameObjects())
                 {
                     if (loadingMode == FarmRunMode.FarmLife)
@@ -384,7 +385,7 @@ namespace FarmSide.Menu
                     foreach (var runner in root.GetComponentsInChildren<StoryRunner>(true)) runner.enabled = false;
                     foreach (var candidate in root.GetComponentsInChildren<NpcDirector>(true))
                     {
-                        candidate.ConfigureFarmSession(sandbox);
+                        candidate.ConfigureFarmSession(sandbox, debugLite);
                         if (director == null) director = candidate;
                         else if (director != candidate)
                             farmLoadError ??= new InvalidOperationException("Shicheng_NPC must contain only one NpcDirector.");
@@ -396,7 +397,7 @@ namespace FarmSide.Menu
                     var motor = FindInScene<NPCMotor>(scene);
                     if (motor == null) throw new InvalidOperationException("Shicheng_NPC must contain its farm NPC.");
                     director = FarmNpcContent.Bind(motor, !sandbox);
-                    director.ConfigureFarmSession(sandbox);
+                    director.ConfigureFarmSession(sandbox, debugLite);
                 }
             }
             catch (Exception error)
