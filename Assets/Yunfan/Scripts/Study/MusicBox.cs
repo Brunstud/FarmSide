@@ -10,6 +10,7 @@ namespace Yunfan
         public Transform lid;
         public float lidAngle = 70f;
         public AudioSource music;
+        public float playSeconds = 10f;     // the tune stops this long after the button
         public GameObject key;
         public float keyDelay = 3f;
         public string keyMessage;
@@ -17,7 +18,7 @@ namespace Yunfan
         public string requiredEvent = "task_done:clue_diary";
         public string lockedHint = "The lid won't lift. Whoever shut it kept a diary - find it first.";
 
-        float t = -1f;
+        float t = -1f, stopAt = -1f, volume;
         bool popped, unlocked;
 
         void OnEnable() { GameEvents.OnEvent += OnGameEvent; }
@@ -30,6 +31,7 @@ namespace Yunfan
 
         void Awake()
         {
+            volume = music.volume;
             button.Pressed += () =>
             {
                 if (!unlocked && requiredEvent != "")
@@ -37,13 +39,24 @@ namespace Yunfan
                     HintPanel.Toast(lockedHint, transform.position);
                     return;
                 }
-                if (!music.isPlaying) music.Play();
+                if (!music.isPlaying)
+                {
+                    music.volume = volume;
+                    music.Play();
+                }
+                stopAt = Time.time + playSeconds;
                 if (t < 0f) t = 0f;
             };
         }
 
         void Update()
         {
+            if (stopAt >= 0f && music.isPlaying)
+            {
+                // fades over the last half second
+                music.volume = volume * Mathf.Clamp01((stopAt - Time.time) / 0.5f);
+                if (Time.time >= stopAt) music.Stop();
+            }
             if (t < 0f || popped) return;
             t += Time.deltaTime;
             lid.localRotation = Quaternion.Euler(lidAngle *Mathf.SmoothStep(0f, 1f, t), 0f, 0f);
