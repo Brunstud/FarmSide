@@ -68,6 +68,7 @@ namespace FarmSide.Finale
                     if (!managed && kb[cfg.debugReturnKey].wasPressedThisFrame) controller.ForceReturn();
                     if (kb[cfg.debugChaserKey].wasPressedThisFrame && d != null) d.CycleChaserMode();
                     if (kb[cfg.debugInvincibleKey].wasPressedThisFrame && d != null) d.ToggleInvincibility();
+                    if (kb[cfg.debugSurgeKey].wasPressedThisFrame && d != null) d.TriggerSurge();
                 }
             }
 #endif
@@ -108,7 +109,12 @@ namespace FarmSide.Finale
             if (debugStatus.Length > 0) sb.Append("<color=#fc6><b>").Append(debugStatus).Append("</b></color>\n");
             if (visible)
             {
-                sb.Append("<b>FINALE</b>  <color=#aaa>").Append(controller.config.debugControls).Append("</color>\n");
+                string controls = controller.config.debugControls;
+                if (!controls.Contains("death cam", System.StringComparison.OrdinalIgnoreCase))
+                    controls += " · (Ctrl+1 = Death Cam)";
+                if (!controls.Contains("surge", System.StringComparison.OrdinalIgnoreCase))
+                    controls += " · Ctrl+G surge";
+                sb.Append("<b>FINALE</b>  <color=#aaa>").Append(controls).Append("</color>\n");
                 AppendDetails(d, r);
             }
 
@@ -157,14 +163,47 @@ namespace FarmSide.Finale
             }
             if (d != null)
             {
-                d.CountStates(out int dormant, out int frozen, out int chasing, out int waiting, out int caught, out int stunned);
+                if (controller.config != null)
+                {
+                    var eff = controller.config.EffectivePacing();
+                    float shownCreep = eff.CreepMaxMultiplier;
+                    int shownSlots = eff.MaxChasing;
+                    if (d.SurgeTriggered)
+                        ChaserPacingMath.ApplySurge(shownCreep, shownSlots, controller.config.surgeCreepScale, controller.config.surgeExtraChasing, out shownCreep, out shownSlots);
+                    sb.Append("Difficulty: <b>").Append(controller.config.difficulty).Append("</b> <color=#aaa>(creep x")
+                      .Append(shownCreep.ToString("0.0#")).Append(", slots ").Append(shownSlots)
+                      .Append(", respawn ").Append(eff.RespawnIntervalMin.ToString("0")).Append('-')
+                      .Append(eff.RespawnIntervalMax.ToString("0")).Append(" s)</color>\n");
+                }
+                string tutLabel = d.TutorialChaser != null
+                    ? (d.TutorialChaser.characterName + (d.TutorialChaser.IsTutorial ? " (armed)" : " (done)"))
+                    : "none";
+                sb.Append("Tutorial: ").Append(tutLabel)
+                  .Append("   Surge: ").Append(d.SurgeTriggered ? "<color=#f88><b>ACTIVE</b></color>" : "ready").Append('\n');
+                d.CountStates(out int dormant, out int frozen, out int chasing, out int reaching, out int waiting, out int caught, out int stunned);
                 sb.Append("Chasers: ").Append(d.Chasers.Count)
                   .Append("  dormant ").Append(dormant).Append(" · frozen ").Append(frozen)
-                  .Append(" · ").Append(controller.config.debugStunnedLabel).Append(' ').Append(stunned).Append(" · chasing ").Append(chasing).Append(" · waiting ").Append(waiting).Append(" · caught ").Append(caught);
+                  .Append(" · ").Append(controller.config.debugStunnedLabel).Append(' ').Append(stunned)
+                  .Append(" · chasing ").Append(chasing).Append(" · reaching ").Append(reaching)
+                  .Append(" · waiting ").Append(waiting).Append(" · caught ").Append(caught);
                 if (d.DebugFreezeAll) sb.Append("  <color=#fc6>(freeze all)</color>");
                 sb.Append('\n');
                 float next = d.RespawnCountdown;
-                sb.Append("Next spawn behind: ").Append(float.IsNaN(next) ? "-" : next.ToString("0.0") + " s").Append('\n');
+                sb.Append("Next spawn behind: ").Append(float.IsNaN(next) ? "-" : next.ToString("0.0") + " s");
+                if (d.IsRespawnPaused(out string pauseReason))
+                    sb.Append("  <color=#fc6>[PAUSED: ").Append(pauseReason).Append("]</color>");
+                sb.Append('\n');
+                for (int i = 0; i < d.Chasers.Count; i++)
+                {
+                    var c = d.Chasers[i];
+                    if (c == null || c.State == Chaser.ChaserState.Dormant) continue;
+                    string slotLabel = c.OccupiesChaseSlot ? (c.HasFullSlot ? "full" : "overflow") : "-";
+                    sb.Append("  ").Append(c.characterName).Append(" · ").Append(c.State)
+                      .Append(" · creep ").Append(c.Creep.ToString("0.00"))
+                      .Append(" · watched ").Append(c.IsWatched ? "yes" : "no")
+                      .Append(" · slot ").Append(slotLabel)
+                      .Append(" · spd ").Append(c.CurrentSpeed.ToString("0.00")).Append(" m/s\n");
+                }
             }
             if (controller.wristTag != null)
                 sb.Append("Wrist tag: ").Append(controller.wristTag.IsAttached ? controller.wristTag.ShownName : controller.wristTag.IsRemoved ? "removed" : "not tied").Append('\n');

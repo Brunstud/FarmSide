@@ -250,9 +250,15 @@ namespace FarmSide.Story
         public const float MaxSeconds = 15f;
         /// <summary>The same line is not said again within this many seconds (unless nothing else is left).</summary>
         public const float RepeatSeconds = 45f;
+        /// <summary>Fallback cooldown (s) before a chase:burst signal can trigger an immediate shout.</summary>
+        public const float BurstCooldownSeconds = 3f;
         /// <summary>Lines per tier: L_d3_shout_&lt;tier&gt;_1 .. _4 (missing ones are skipped).</summary>
         public const int PerTier = 4;
         public const string LinePrefix = "L_d3_shout_";
+
+        /// <summary>True when enough time has passed since the previous shout for a burst to shout immediately.</summary>
+        public static bool CanBurstShout(double now, double lastShoutAt, float cooldown) =>
+            now - lastShoutAt >= Math.Max(0f, cooldown);
 
         /// <summary>0 = pleading (&lt; 34), 1 = frantic (34-66), 2 = sobbing (&gt; 66).</summary>
         public static int Tier(float anxiety) => anxiety < 34f ? 0 : anxiety <= 66f ? 1 : 2;
@@ -278,14 +284,26 @@ namespace FarmSide.Story
         /// first those not said within <see cref="RepeatSeconds"/>, else (nothing fresh left) any other.
         /// saidAt[n - 1] = when line n was last said (a very old time = never).
         /// </summary>
-        public static int Pick(int tier, bool sees, int last, double[] saidAt, double now, Func<int, bool> exists, double rand01)
+        public static int Pick(int tier, bool sees, int last, double[] saidAt, double now, Func<int, bool> exists, double rand01) =>
+            PickFiltered(tier, sees, false, last, saidAt, now, exists, rand01);
+
+        /// <summary>
+        /// Picks only among lines that imply seeing the player (<see cref="NeedsSight"/>), preserving no-immediate-repeat
+        /// and the <see cref="RepeatSeconds"/> freshness pass. Returns -1 when no eligible sight line is available.
+        /// </summary>
+        public static int PickSightOnly(int tier, int last, double[] saidAt, double now, Func<int, bool> exists, double rand01) =>
+            PickFiltered(tier, true, true, last, saidAt, now, exists, rand01);
+
+        static int PickFiltered(int tier, bool sees, bool sightOnly, int last, double[] saidAt, double now, Func<int, bool> exists, double rand01)
         {
             for (int pass = 0; pass < 2; pass++)
             {
                 var candidates = new List<int>();
                 for (int n = 1; n <= PerTier; n++)
                 {
-                    if (n == last || !exists(n) || (!sees && NeedsSight(tier, n))) continue;
+                    if (n == last || !exists(n)) continue;
+                    if (sightOnly) { if (!NeedsSight(tier, n)) continue; }
+                    else if (!sees && NeedsSight(tier, n)) continue;
                     if (pass == 0 && saidAt != null && n - 1 < saidAt.Length && now - saidAt[n - 1] < RepeatSeconds) continue;
                     candidates.Add(n);
                 }

@@ -53,6 +53,9 @@ namespace FarmSide.Finale
         public Sound wallWrite = Cue(0.35f, 8f, 75);
         public Sound caught = Cue(0.54f, 1f, 30);
         public Sound restart = Cue(0.33f, 1f, 35);
+        public Sound heartbeat = Cue(0.60f, 1f, 50, 0f);
+        public Sound reach = Cue(0.55f, 10f, 55, 0.05f);
+        public Sound grabWhisper = Cue(0.65f, 1f, 35, 0.03f);
         public Sound tagClick = Cue(0.25f, 5f, 120);
         public Sound lockHum = Cue(0.25f, 10f, 155, 0f);
         [HideInInspector] public Sound exitHum;

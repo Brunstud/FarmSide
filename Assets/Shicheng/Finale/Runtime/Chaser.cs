@@ -1,4 +1,5 @@
 using System;
+using Unity.XR.CoreUtils;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -23,12 +24,16 @@ namespace FarmSide.Finale
     [RequireComponent(typeof(NavMeshAgent))]
     public class Chaser : MonoBehaviour
     {
-        public enum ChaserState { Dormant, Frozen, Chasing, Waiting, Caught, Stunned }
+        public enum ChaserState { Dormant, Frozen, Chasing, Waiting, Caught, Stunned, Reaching }
 
         public FinaleConfig config;
         public Animator animator;
         [Tooltip("Animator state with the looping walk clip.")]
         public string walkStateName = "Walk";
+        [Tooltip("Optional looping Animator state for the Reaching wind-up.")]
+        public string reachStateName = "Reach";
+        [Tooltip("Optional one-shot Animator state for the DeathCam Grab pose.")]
+        public string grabStateName = "Grab";
 
         /// <summary>The character this robot used to be (assigned by CopyRegistry; shown on its wrist tag).</summary>
         public string characterName;
@@ -54,6 +59,14 @@ namespace FarmSide.Finale
         public bool DebugFrozen { get; set; }
 
         public float Speed { get; private set; }
+        public float Creep { get; private set; }
+        public bool IsWatched { get; private set; }
+        public bool HasFullSlot { get; internal set; } = true;
+        public float CurrentSpeed => agent != null ? agent.speed : Speed;
+        public bool IsTutorial { get; private set; }
+        internal float CreepMaxScale { get; set; } = 1f;
+        internal bool IsActivelyChasing => State == ChaserState.Chasing || State == ChaserState.Reaching;
+        internal bool OccupiesChaseSlot => IsActivelyChasing && !IsLitByFreezingBeam && !DebugFrozen;
         /// <summary>Finale.md M7.3 layer (A / B / C); the per-layer look is P3.</summary>
         public FarmSide.Story.Identity.RobotLayer Layer { get; set; } = FarmSide.Story.Identity.RobotLayer.C;
         /// <summary>V0.5 S3: saved sex of the Sunshine this robot represents (Male = Player.vrm, Female = Plaxer.vrm).</summary>
@@ -64,17 +77,30 @@ namespace FarmSide.Finale
 
         /// <summary>Raised once when this robot touches the player.</summary>
         public event Action<Chaser> Caught;
+        /// <summary>Raised when this robot enters Reaching.</summary>
+        public event Action<Chaser> ReachStarted;
 
         NavMeshAgent agent;
         Transform head, chest;
-        float unlitFor, nextRepath, animBaseSpeed = 1f;
+        float unlitFor, nextRepath, nextWatchCheck, animBaseSpeed = 1f;
+        float servoBaseVolume = 1f, servoBasePitch = 1f;
         float nextWhisper, nextFreeze, stepDistance, eyeStart = -1f;
+        float reachElapsed, ikReachWeight, forcedFreezeTimer;
+        bool hasWalkState, hasReachState, hasGrabState;
+        bool ikReachActive, grabPoseActive, ikCallbackSeen;
+        Vector3 ikLeftTarget, ikRightTarget, ikLookTarget;
+        ChaserIKRelay ikRelay;
+        static bool warnedMissingReachClip;
         Vector3 lastAudioPosition;
         FinaleAudio audioHub;
         Renderer[] eyes;
         MaterialPropertyBlock eyeProperties;
         bool woke;
+        static readonly RaycastHit[] WatchHits = new RaycastHit[16];
         internal AudioSource ServoSource { get; private set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() => warnedMissingReachClip = false;
 
         internal void ConfigureAudio(FinaleAudio hub)
         {
@@ -113,14 +139,20 @@ namespace FarmSide.Finale
             lastAudioPosition = transform.position;
             movement.y = 0f;
             float distance = movement.magnitude;
-            bool chasing = running && State == ChaserState.Chasing && !DebugFrozen;
+            bool chasing = running && IsActivelyChasing && !DebugFrozen;
+            float volScale = ChaserPacingMath.AudioVolumeScale(Creep, Cfg(c => c.creepAudioVolumeBoost, 0.2f));
+            float pitchScale = ChaserPacingMath.AudioPitchScale(Creep, Cfg(c => c.creepAudioPitchBoost, 0.15f));
             if (chasing && sounds.servo.clip != null)
             {
                 if (ServoSource == null)
                 {
                     ServoSource = audioHub.CreateSource("Servo loop", transform);
                     audioHub.Configure(ServoSource, sounds.servo, true, true);
+                    servoBaseVolume = ServoSource.volume;
+                    servoBasePitch = ServoSource.pitch;
                 }
+                ServoSource.volume = Mathf.Clamp01(servoBaseVolume * volScale);
+                ServoSource.pitch = Mathf.Clamp(servoBasePitch * pitchScale, 0.1f, 3f);
                 if (!ServoSource.isPlaying) ServoSource.Play();
             }
             else if (ServoSource != null && ServoSource.isPlaying) ServoSource.Stop();
@@ -132,7 +164,7 @@ namespace FarmSide.Finale
                 if (stepDistance >= step)
                 {
                     stepDistance %= step;
-                    audioHub.Play(sounds.footsteps, transform);
+                    audioHub.Play(sounds.footsteps, transform, pitchScale, volScale);
                 }
             }
             else if (!chasing) stepDistance = 0f;
@@ -200,7 +232,7 @@ namespace FarmSide.Finale
             }
         }
 
-        int walkHash;
+        int walkHash, reachHash, grabHash;
         bool steppingOut;
         Vector3 stepOutTarget;
 
@@ -212,6 +244,11 @@ namespace FarmSide.Finale
             if (animator == null) animator = GetComponentInChildren<Animator>();
         }
 
+        void OnDestroy()
+        {
+            if (ikRelay != null) ikRelay.OnIK -= HandleAnimatorIK;
+        }
+
         /// <summary>Called right after spawning.</summary>
         public void Init(FinaleConfig cfg, string displayName, float speed, ChaserState initial, System.Random rng, Vector3 facePoint)
         {
@@ -219,8 +256,19 @@ namespace FarmSide.Finale
             characterName = displayName;
             name = "Chaser_" + displayName;
             Speed = speed;
+            Creep = 0f;
+            IsWatched = false;
+            HasFullSlot = true;
+            IsTutorial = false;
+            CreepMaxScale = 1f;
+            forcedFreezeTimer = 0f;
+            reachElapsed = 0f;
+            ikReachActive = false;
+            grabPoseActive = false;
+            ikReachWeight = 0f;
+            nextWatchCheck = Time.time + (float)rng.NextDouble() * Cfg(c => c.watchedCheckInterval, 0.1f);
 
-            agent.speed = speed;
+            agent.speed = Mathf.Min(speed, Cfg(c => c.maxRobotSpeed, 2.2f));
             agent.angularSpeed = 240f;
             agent.acceleration = 6f;
             agent.stoppingDistance = 0f;
@@ -240,15 +288,10 @@ namespace FarmSide.Finale
             if (animator != null)
             {
                 animator.applyRootMotion = false;
-                walkHash = Animator.StringToHash(walkStateName);
-                int fullPath = Animator.StringToHash("Base Layer." + walkStateName);
-                bool hasWalk = animator.runtimeAnimatorController != null && animator.layerCount > 0;
-                if (hasWalk && !animator.HasState(0, walkHash))
-                {
-                    if (animator.HasState(0, fullPath)) walkHash = fullPath;
-                    else hasWalk = false;
-                }
-                if (hasWalk)
+                hasWalkState = ResolveAnimatorState(walkStateName, out walkHash);
+                hasReachState = ResolveAnimatorState(reachStateName, out reachHash);
+                hasGrabState = ResolveAnimatorState(grabStateName, out grabHash);
+                if (hasWalkState)
                 {
                     animator.Play(walkHash, 0, (float)rng.NextDouble());   // a different frozen pose for each one
                     animator.Update(0f);
@@ -260,9 +303,27 @@ namespace FarmSide.Finale
                 head = animator.isHuman ? animator.GetBoneTransform(HumanBodyBones.Head) : null;
                 chest = animator.isHuman ? animator.GetBoneTransform(HumanBodyBones.Chest) : null;
                 animBaseSpeed = MeasureAnimSpeed();
+
+                ikRelay = animator.GetComponent<ChaserIKRelay>();
+                if (ikRelay == null) ikRelay = animator.gameObject.AddComponent<ChaserIKRelay>();
+                ikRelay.OnIK -= HandleAnimatorIK;
+                ikRelay.OnIK += HandleAnimatorIK;
             }
 
             SetState(initial, true);
+        }
+
+        bool ResolveAnimatorState(string stateName, out int hash)
+        {
+            hash = 0;
+            if (animator == null || string.IsNullOrEmpty(stateName) ||
+                animator.runtimeAnimatorController == null || animator.layerCount <= 0)
+                return false;
+            int shortHash = Animator.StringToHash(stateName);
+            if (animator.HasState(0, shortHash)) { hash = shortHash; return true; }
+            int fullHash = Animator.StringToHash("Base Layer." + stateName);
+            if (animator.HasState(0, fullHash)) { hash = fullHash; return true; }
+            return false;
         }
 
         /// <summary>Exact facing (death spot: the dead player's yaw; niche: the anchor's forward).</summary>
@@ -333,6 +394,15 @@ namespace FarmSide.Finale
                     break;
 
                 case ChaserState.Frozen:
+                    if (forcedFreezeTimer > 0f)
+                    {
+                        forcedFreezeTimer = Mathf.Max(0f, forcedFreezeTimer - deltaTime);
+                        unlitFor = 0f;
+                        Hold();
+                        if (forcedFreezeTimer <= 0f && !lit)
+                            SetState(ChaserState.Chasing);
+                        break;
+                    }
                     if (lit)
                     {
                         unlitFor = 0f;
@@ -362,18 +432,83 @@ namespace FarmSide.Finale
                         SetState(ChaserState.Waiting);
                         break;
                     }
+                    UpdateWatched(hasPlayer);
+                    Creep = ChaserPacingMath.StepCreep(Creep, deltaTime, Cfg(c => c.creepRampSeconds, 4f),
+                        canGrow: !IsWatched && HasFullSlot, shouldReset: false);
+                    ApplyDynamicSpeed();
                     if (hasPlayer) Chase(playerFeet);
                     if (animator != null)
                     {
                         float v = agent.isOnNavMesh ? agent.velocity.magnitude : 0f;
                         animator.speed = animBaseSpeed > 0.01f ? v / animBaseSpeed : 1f;
                     }
-                    if (hasPlayer && !invincible && !PlayerInSafeZone
-                        && FinalePlayer.Flat(transform.position, playerFeet) < Cfg(c => c.catchDistance, 0.7f)
+                    if (!ikReachActive)
+                        ikReachWeight = Mathf.MoveTowards(ikReachWeight, 0f, deltaTime / Mathf.Max(0.05f, Cfg(c => c.reachIkBlendSeconds, 0.25f)));
+                    if (hasPlayer && !PlayerInSafeZone
+                        && FinalePlayer.Flat(transform.position, playerFeet) <= Cfg(c => c.reachDistance, 1.3f)
                         && Mathf.Abs(playerFeet.y - transform.position.y) < Cfg(c => c.catchHeight, 1.5f))
+                    {
+                        SetState(ChaserState.Reaching);
+                    }
+                    break;
+
+                case ChaserState.Reaching:
+                    if (lit)
+                    {
+                        SetState(ChaserState.Frozen);
+                        break;
+                    }
+                    if (PlayerInSafeZone)
+                    {
+                        SetState(ChaserState.Chasing);
+                        break;
+                    }
+                    UpdateWatched(hasPlayer);
+                    Creep = ChaserPacingMath.StepCreep(Creep, deltaTime, Cfg(c => c.creepRampSeconds, 4f),
+                        canGrow: !IsWatched && HasFullSlot, shouldReset: false);
+                    ApplyDynamicSpeed(Cfg(c => c.reachSpeedMultiplier, 0.5f));
+                    if (hasPlayer) Chase(playerFeet);
+                    if (animator != null)
+                    {
+                        if (hasReachState) animator.speed = 1f;
+                        else
+                        {
+                            float v = agent.isOnNavMesh ? agent.velocity.magnitude : 0f;
+                            animator.speed = animBaseSpeed > 0.01f ? v / animBaseSpeed : 1f;
+                        }
+                    }
+                    if (!hasReachState)
+                    {
+                        ikReachWeight = Mathf.MoveTowards(ikReachWeight, 1f, deltaTime / Mathf.Max(0.05f, Cfg(c => c.reachIkBlendSeconds, 0.25f)));
+                        UpdateReachIKTargets();
+                    }
+                    reachElapsed += deltaTime;
+                    float reachDur = config != null ? config.EffectivePacing().ReachSeconds : 0.4f;
+                    if (IsTutorial)
+                    {
+                        if (reachElapsed >= reachDur)
+                        {
+                            IsTutorial = false;
+                            forcedFreezeTimer = Cfg(c => c.tutorialFreezeSeconds, 2f);
+                            Debug.Log($"[Finale] {name}: tutorial first reach ended -> frozen for {forcedFreezeTimer:0.0} s (now normal robot).", this);
+                            SetState(ChaserState.Frozen);
+                        }
+                        break;
+                    }
+                    float flatDist = hasPlayer ? FinalePlayer.Flat(transform.position, playerFeet) : float.PositiveInfinity;
+                    float dy = hasPlayer ? Mathf.Abs(playerFeet.y - transform.position.y) : float.PositiveInfinity;
+                    var outcome = ChaserPacingMath.EvaluateReach(
+                        reachElapsed, reachDur, flatDist, dy,
+                        Cfg(c => c.reachCatchDistance, 0.8f), Cfg(c => c.catchHeight, 1.5f),
+                        invincible, lit: false);
+                    if (outcome == ReachOutcome.Catch)
                     {
                         SetState(ChaserState.Caught);
                         Caught?.Invoke(this);
+                    }
+                    else if (outcome == ReachOutcome.Miss)
+                    {
+                        SetState(ChaserState.Chasing);
                     }
                     break;
 
@@ -397,10 +532,13 @@ namespace FarmSide.Finale
         public void Stun(float seconds)
         {
             if (seconds <= 0f || State == ChaserState.Caught) return;
-            if (State != ChaserState.Stunned) beforeStun = State;
+            forcedFreezeTimer = 0f;
+            if (State != ChaserState.Stunned) beforeStun = State == ChaserState.Reaching ? ChaserState.Chasing : State;
             StunTimer = Mathf.Max(StunTimer, seconds);
             SetState(ChaserState.Stunned);
         }
+
+        internal void MarkAsTutorial() => IsTutorial = true;
 
         /// <summary>A "noise" signal: wakes a dormant robot that is close enough to the player.</summary>
         public void OnNoise(bool hasPlayer, Vector3 playerFeet)
@@ -468,14 +606,27 @@ namespace FarmSide.Finale
                 Cfg(c => c.waitTurnSpeed, 120f) * deltaTime);
         }
 
-        void Hold()
+        internal void Hold()
         {
-            if (agent.enabled && agent.isOnNavMesh)
+            if (agent != null && agent.enabled && agent.isOnNavMesh)
             {
                 agent.isStopped = true;
                 agent.velocity = Vector3.zero;
             }
+            if (ServoSource != null && ServoSource.isPlaying) ServoSource.Stop();
             if (animator != null) animator.speed = 0f;
+        }
+
+        internal void PositionForDeathCam(Vector3 worldPos, Vector3 playerHead)
+        {
+            steppingOut = false;
+            if (agent != null) agent.enabled = false;
+            transform.position = worldPos;
+            Vector3 toHead = playerHead - worldPos;
+            toHead.y = 0f;
+            if (toHead.sqrMagnitude > 1e-4f)
+                transform.rotation = Quaternion.LookRotation(toHead.normalized);
+            if (animator != null) animator.speed = 1f;
         }
 
         void SetState(ChaserState next, bool force = false)
@@ -487,21 +638,63 @@ namespace FarmSide.Finale
             switch (next)
             {
                 case ChaserState.Dormant:
-                case ChaserState.Frozen:
                 case ChaserState.Waiting:
-                case ChaserState.Caught:
                 case ChaserState.Stunned:
+                    Creep = 0f;
+                    IsWatched = false;
+                    ikReachActive = false;
+                    grabPoseActive = false;
+                    ikReachWeight = 0f;
+                    Hold();
+                    break;
+                case ChaserState.Frozen:
+                case ChaserState.Caught:
+                    Creep = 0f;
+                    IsWatched = false;
                     Hold();
                     break;
                 case ChaserState.Chasing:
                     nextRepath = 0f;
+                    nextWatchCheck = 0f;
+                    ikReachActive = false;
+                    grabPoseActive = false;
+                    if (previous == ChaserState.Reaching && hasWalkState && hasReachState && animator != null)
+                        animator.CrossFade(walkHash, 0.12f, 0);
                     if (agent.enabled && agent.isOnNavMesh) agent.isStopped = false;
+                    break;
+                case ChaserState.Reaching:
+                    reachElapsed = 0f;
+                    nextRepath = 0f;
+                    if (agent.enabled && agent.isOnNavMesh) agent.isStopped = false;
+                    if (hasReachState && animator != null)
+                    {
+                        ikReachActive = false;
+                        animator.CrossFade(reachHash, 0.1f, 0);
+                    }
+                    else
+                    {
+                        ikReachActive = true;
+                        UpdateReachIKTargets();
+                    }
                     break;
             }
             if (!force) Debug.Log($"[Finale] {name}: {previous} -> {next}", this);
+            if (next == ChaserState.Reaching)
+            {
+                if (audioHub != null && audioHub.config != null)
+                {
+                    if (audioHub.config.reach.clip != null) audioHub.PlayAt(audioHub.config.reach, HeadPoint);
+                    else if (!warnedMissingReachClip)
+                    {
+                        warnedMissingReachClip = true;
+                        Debug.LogWarning("[Finale] FinaleAudioConfig.reach clip is missing; Reaching plays silently.", this);
+                    }
+                }
+                ReachStarted?.Invoke(this);
+            }
             if (audioHub == null || audioHub.config == null) return;
             if (next == ChaserState.Chasing) Wake();
-            if (next != ChaserState.Chasing && ServoSource != null) ServoSource.Stop();
+            if (!IsActivelyChasing && ServoSource != null) ServoSource.Stop();
             if (woke && next == ChaserState.Frozen && IsLitByFreezingBeam && Time.time >= nextFreeze)
             {
                 audioHub.Play(audioHub.config.freeze, transform);
@@ -511,6 +704,157 @@ namespace FarmSide.Finale
                 audioHub.Play(audioHub.config.stun, transform);
         }
 
+        void ApplyDynamicSpeed(float extraMultiplier = 1f)
+        {
+            if (agent == null || !agent.enabled) return;
+            float creepMax = (config != null ? config.EffectivePacing().CreepMaxMultiplier : 1.6f) * Mathf.Max(1f, CreepMaxScale);
+            float computed = ChaserPacingMath.ComputeSpeed(
+                Speed,
+                Creep,
+                creepMax,
+                IsWatched,
+                Cfg(c => c.watchedMultiplier, 0.6f),
+                HasFullSlot,
+                Cfg(c => c.overflowMultiplier, 0.4f),
+                Cfg(c => c.maxRobotSpeed, 2.2f));
+            agent.speed = Mathf.Min(computed * extraMultiplier, Cfg(c => c.maxRobotSpeed, 2.2f));
+        }
+
+        internal void PlayGrabPose()
+        {
+            if (animator != null) animator.speed = 1f;
+            if (hasGrabState && animator != null)
+            {
+                grabPoseActive = false;
+                animator.CrossFade(grabHash, 0.08f, 0);
+            }
+            else
+            {
+                grabPoseActive = true;
+                ikReachWeight = 1f;
+                UpdateReachIKTargets();
+            }
+        }
+
+        void UpdateReachIKTargets()
+        {
+            if (FinalePlayer.Exists && FinalePlayer.Camera != null)
+            {
+                Transform cam = FinalePlayer.Camera.transform;
+                float sideOffset = Cfg(c => c.reachIkHeadSideOffset, 0.15f);
+                Vector3 headPos = cam.position;
+                Vector3 right = Vector3.Cross(Vector3.up, (headPos - transform.position).normalized);
+                if (right.sqrMagnitude < 1e-4f) right = cam.right;
+                right.y = 0f;
+                right.Normalize();
+                ikLeftTarget = headPos - right * sideOffset;
+                ikRightTarget = headPos + right * sideOffset;
+                ikLookTarget = headPos;
+            }
+            else
+            {
+                Vector3 center = HeadPoint + transform.forward * 0.55f;
+                float sideOffset = Cfg(c => c.reachIkHeadSideOffset, 0.15f);
+                ikLeftTarget = center - transform.right * sideOffset;
+                ikRightTarget = center + transform.right * sideOffset;
+                ikLookTarget = center;
+            }
+        }
+
+        void HandleAnimatorIK(int layerIndex)
+        {
+            if (layerIndex != 0 || animator == null || !animator.isHuman) return;
+            ikCallbackSeen = true;
+            if (ikReachWeight <= 0.001f)
+            {
+                animator.SetIKPositionWeight(AvatarIKGoal.LeftHand, 0f);
+                animator.SetIKPositionWeight(AvatarIKGoal.RightHand, 0f);
+                animator.SetLookAtWeight(0f);
+                return;
+            }
+            if (State == ChaserState.Reaching || grabPoseActive) UpdateReachIKTargets();
+            animator.SetIKPositionWeight(AvatarIKGoal.LeftHand, ikReachWeight);
+            animator.SetIKPositionWeight(AvatarIKGoal.RightHand, ikReachWeight);
+            animator.SetIKPosition(AvatarIKGoal.LeftHand, ikLeftTarget);
+            animator.SetIKPosition(AvatarIKGoal.RightHand, ikRightTarget);
+            animator.SetLookAtWeight(ikReachWeight * 0.8f, ikReachWeight * 0.25f, ikReachWeight * 0.8f);
+            animator.SetLookAtPosition(ikLookTarget);
+        }
+
+        void LateUpdate()
+        {
+            // Procedural lean + head look fallback when Animator IK Pass is not active.
+            if ((State != ChaserState.Reaching && !grabPoseActive) || hasReachState || ikCallbackSeen ||
+                ikReachWeight <= 0.001f || !FinalePlayer.Exists)
+                return;
+            if (chest != null)
+                chest.localRotation = chest.localRotation * Quaternion.Euler(18f * ikReachWeight, 0f, 0f);
+            if (head != null && FinalePlayer.Camera != null)
+            {
+                Vector3 toCam = FinalePlayer.Camera.transform.position - head.position;
+                if (toCam.sqrMagnitude > 1e-4f)
+                    head.rotation = Quaternion.Slerp(head.rotation, Quaternion.LookRotation(toCam), ikReachWeight);
+            }
+        }
+
+        void UpdateWatched(bool hasPlayer)
+        {
+            if (!hasPlayer || FinalePlayer.Camera == null)
+            {
+                IsWatched = false;
+                return;
+            }
+            if (Time.time < nextWatchCheck) return;
+            nextWatchCheck = Time.time + Cfg(c => c.watchedCheckInterval, 0.1f);
+            IsWatched = CheckWatchedLineOfSight(FinalePlayer.Camera.transform);
+        }
+
+        bool CheckWatchedLineOfSight(Transform cam)
+        {
+            Vector3 origin = cam.position;
+            Vector3 toHead = HeadPoint - origin;
+            if (toHead.sqrMagnitude < 1e-4f) return true;
+            if (Vector3.Angle(cam.forward, toHead) > Cfg(c => c.watchedAngle, 50f)) return false;
+            return HasClearSightRay(origin, HeadPoint) || HasClearSightRay(origin, ChestPoint);
+        }
+
+        bool HasClearSightRay(Vector3 origin, Vector3 target)
+        {
+            Vector3 to = target - origin;
+            float distance = to.magnitude;
+            if (distance < 1e-3f) return true;
+            int mask = config != null ? config.beamBlockMask.value : ~0;
+            int n = Physics.RaycastNonAlloc(origin, to / distance, WatchHits, distance, mask, QueryTriggerInteraction.Ignore);
+            var blockers = WatchHits;
+            if (n == WatchHits.Length)
+            {
+                blockers = Physics.RaycastAll(origin, to / distance, distance, mask, QueryTriggerInteraction.Ignore);
+                n = blockers.Length;
+            }
+            for (int i = 0; i < n; i++)
+            {
+                var col = blockers[i].collider;
+                if (col == null || IgnoredWatchBlocker(col)) continue;
+                return false;
+            }
+            return true;
+        }
+
+        bool IgnoredWatchBlocker(Collider col)
+        {
+            if (col.transform.IsChildOf(transform) || col.GetComponentInParent<Chaser>() == this) return true;
+            if (col.GetComponentInParent<FlashlightBeam>() != null) return true;
+            if (col.GetComponentInParent<XROrigin>() != null) return true;
+            if (col.GetComponentInParent<CharacterController>() != null) return true;
+            return false;
+        }
+
         float Cfg(Func<FinaleConfig, float> get, float fallback) => config != null ? get(config) : fallback;
+    }
+
+    internal sealed class ChaserIKRelay : MonoBehaviour
+    {
+        public event Action<int> OnIK;
+        void OnAnimatorIK(int layerIndex) => OnIK?.Invoke(layerIndex);
     }
 }

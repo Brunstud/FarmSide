@@ -115,7 +115,7 @@ namespace FarmSide.Story
         /// <summary>Dynamic pacing (debug): mode, ratio, near time, next burst.</summary>
         public ChasePacer Pacer => pacer;
         public float NextBurstIn => pacer.NextBurstIn(Now);
-        public bool Pacing => S.pacing != null && S.pacing.enabled;
+        public bool Pacing => World != null && S.pacing != null && S.pacing.enabled;
         public double Unseen => lostTimer.Unseen(Now);
         public float StateSeconds => (float)(Now - stateSince);
 
@@ -123,7 +123,7 @@ namespace FarmSide.Story
         INpcActor Actor => director.Actor;
         ChaseSettings S => World.Settings;
 
-        double stateSince, nextSight, legStart, unreachableSince = double.NaN, caughtAt, lookStart, retryAt;
+        double stateSince, nextSight, legStart, unreachableSince = double.NaN, caughtAt, lookStart, retryAt, mercyLookResumeAt = double.NaN;
         float lookSeconds, lookBaseYaw, lookTurns = 1f;
         bool looking, suspended, hasMark, deathIssued;
         string lastCatchBlock;
@@ -157,6 +157,7 @@ namespace FarmSide.Story
             if (s.pacing != null) pacer.Reset(Now, s.pacing);
             lastSeenVelocity = Vector3.zero;
             predictOnLost = false;
+            mercyLookResumeAt = double.NaN;
             if (from == FromMarked)
             {
                 if (hasMark) { LastSeenPos = mark; HasLastSeen = true; }
@@ -208,6 +209,7 @@ namespace FarmSide.Story
         {
             if (!IsActive || suspended) return;
             suspended = true;
+            mercyLookResumeAt = double.NaN;
             World?.ClearLook();
         }
 
@@ -223,6 +225,7 @@ namespace FarmSide.Story
                 suspended = false;
                 legIssued = false;
                 if (looking) lookStart = now;
+                if (State == ChaseState.Chase) Actor.Look("player");
             }
 
             bool senses = State != ChaseState.Prepare && State != ChaseState.Caught && State != ChaseState.Exit;
@@ -253,6 +256,7 @@ namespace FarmSide.Story
             looking = false;
             leg = Leg.None;
             legIssued = false;
+            mercyLookResumeAt = double.NaN;
             World.ClearLook();
             StoryLog.Info($"[Chase] -> {state}");
             director.EmitSystem(SignalStatePrefix + state.ToString().ToLowerInvariant());
@@ -317,6 +321,7 @@ namespace FarmSide.Story
             State = ChaseState.Exit;
             director.EmitSystem(SignalStatePrefix + "exit");
             looking = false;
+            mercyLookResumeAt = double.NaN;
             World.ClearLook();
             Actor.Look("none");
             Actor.Face("none");
@@ -348,6 +353,11 @@ namespace FarmSide.Story
                 };
                 string signal = pacer.Step(input, s.pacing);
                 if (signal != null) director.EmitSystem(signal);
+                if (signal == ChasePacer.SignalMercy && s.pacing.mercyLookAwaySeconds > 0f)
+                {
+                    Actor.Look("none");
+                    mercyLookResumeAt = Now + s.pacing.mercyLookAwaySeconds;
+                }
                 Gait = pacer.Gait;
                 TargetSpeed = pacer.Speed;
             }
@@ -355,6 +365,11 @@ namespace FarmSide.Story
             {
                 Gait = walk ? NpcGait.Walk : ChaseGaitTable.GaitOf(Tier);
                 TargetSpeed = walk ? 0f : ChaseGaitTable.TargetSpeed(Tier, s.playerRefSpeed, s.tierSpeedRatio);
+            }
+            if (!double.IsNaN(mercyLookResumeAt) && Now >= mercyLookResumeAt)
+            {
+                mercyLookResumeAt = double.NaN;
+                if (State == ChaseState.Chase) Actor.Look("player");
             }
             World.ApplyGait(Gait, TargetSpeed);
         }

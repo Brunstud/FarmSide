@@ -111,5 +111,38 @@ namespace FarmSide.Story.Tests
             Assert.AreEqual(NpcGait.Walk, pacer.Gait);
             Assert.AreEqual(0f, pacer.Speed);
         }
+
+        [Test]
+        public void BurstShoutPicksOnlySightLinesAndNeverRepeats()
+        {
+            double[] neverSaid = { -1e9, -1e9, -1e9, -1e9 };
+            // Tier 1 has two sight lines (1 and 2); non-sight lines 3 and 4 must never be picked.
+            int first = ChaseShoutRules.PickSightOnly(1, -1, neverSaid, 10.0, n => n >= 1 && n <= 4, 0.0);
+            Assert.AreEqual(1, first);
+            int second = ChaseShoutRules.PickSightOnly(1, first, neverSaid, 11.0, n => n >= 1 && n <= 4, 0.0);
+            Assert.AreEqual(2, second);
+
+            // Tier 0 (only n=2) and Tier 2 (only n=3): picking again while that line was just said returns -1.
+            Assert.AreEqual(2, ChaseShoutRules.PickSightOnly(0, -1, neverSaid, 10.0, n => n >= 1 && n <= 3, 0.5));
+            Assert.AreEqual(-1, ChaseShoutRules.PickSightOnly(0, 2, neverSaid, 11.0, n => n >= 1 && n <= 3, 0.5));
+            Assert.AreEqual(3, ChaseShoutRules.PickSightOnly(2, -1, neverSaid, 10.0, n => n >= 1 && n <= 3, 0.5));
+            Assert.AreEqual(-1, ChaseShoutRules.PickSightOnly(2, 3, neverSaid, 11.0, n => n >= 1 && n <= 3, 0.5));
+        }
+
+        [Test]
+        public void BurstShoutCooldownEnforcesThreeSeconds()
+        {
+            Assert.IsFalse(ChaseShoutRules.CanBurstShout(12.9, 10.0, ChaseShoutRules.BurstCooldownSeconds));
+            Assert.IsTrue(ChaseShoutRules.CanBurstShout(13.0, 10.0, ChaseShoutRules.BurstCooldownSeconds));
+            Assert.IsTrue(ChaseShoutRules.CanBurstShout(13.1, 10.0, ChaseShoutRules.BurstCooldownSeconds));
+        }
+
+        [Test]
+        public void PacingDefaultsMatchBatch0Settings()
+        {
+            var p = new ChasePacingSettings();
+            Assert.AreEqual(3f, p.burstShoutCooldown, 1e-5f);
+            Assert.AreEqual(0.6f, p.mercyLookAwaySeconds, 1e-5f);
+        }
     }
 }

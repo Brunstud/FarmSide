@@ -27,6 +27,7 @@ namespace FarmSide.Story.Runtime
         System.Random rng = new System.Random(Environment.TickCount);
         ChaseState state = ChaseState.None;
         double nextAt;
+        double lastShoutAt = -1e9;
         int handle;
 
         static double[] NewSaid()
@@ -58,11 +59,16 @@ namespace FarmSide.Story.Runtime
         {
             if (signal == ChaseTask.SignalStart)
             {
+                lastShoutAt = -1e9;
                 ScheduleNext();
             }
             else if (signal == ChaseTask.SignalEnd)
             {
                 state = ChaseState.None;
+            }
+            else if (signal == ChasePacer.SignalBurst)
+            {
+                TryBurstShout();
             }
             else if (signal != null && signal.StartsWith(ChaseTask.SignalStatePrefix, StringComparison.Ordinal) &&
                      Enum.TryParse(signal.Substring(ChaseTask.SignalStatePrefix.Length), true, out ChaseState parsed))
@@ -72,6 +78,31 @@ namespace FarmSide.Story.Runtime
         }
 
         void ScheduleNext() => nextAt = Now + minSeconds + rng.NextDouble() * Math.Max(0f, maxSeconds - minSeconds);
+
+        void TryBurstShout()
+        {
+            if (director == null || !director.isActiveAndEnabled || director.State == null || director.actor == null) return;
+            if (!ChaseShoutRules.Shouts(state)) return;
+            var actor = director.actor;
+            if (handle != 0 && actor.IsSpeaking(handle)) return;   // never over her own line
+            var chaseSettings = director.Settings != null ? director.Settings.chase : null;
+            float cooldown = chaseSettings != null && chaseSettings.pacing != null
+                ? chaseSettings.pacing.burstShoutCooldown
+                : ChaseShoutRules.BurstCooldownSeconds;
+            if (!ChaseShoutRules.CanBurstShout(Now, lastShoutAt, cooldown)) return;
+            int tier = ChaseShoutRules.Tier(director.State.Get(NpcStat.Anxiety));
+            int pick = ChaseShoutRules.PickSightOnly(tier, lastPick[tier], saidAt[tier], Now,
+                n => director.Library.Lines.Contains(ChaseShoutRules.LineId(tier, n)), rng.NextDouble());
+            if (pick < 0) return;
+            if (actor.Say(ChaseShoutRules.LineId(tier, pick), out int h))
+            {
+                handle = h;
+                lastPick[tier] = pick;
+                saidAt[tier][pick - 1] = Now;
+                lastShoutAt = Now;
+                ScheduleNext();
+            }
+        }
 
         void Update()
         {
@@ -85,9 +116,13 @@ namespace FarmSide.Story.Runtime
             int pick = ChaseShoutRules.Pick(tier, sees, lastPick[tier], saidAt[tier], Now,
                 n => director.Library.Lines.Contains(ChaseShoutRules.LineId(tier, n)), rng.NextDouble());
             if (pick < 0) return;
-            lastPick[tier] = pick;
-            saidAt[tier][pick - 1] = Now;
-            if (actor.Say(ChaseShoutRules.LineId(tier, pick), out int h)) handle = h;
+            if (actor.Say(ChaseShoutRules.LineId(tier, pick), out int h))
+            {
+                handle = h;
+                lastPick[tier] = pick;
+                saidAt[tier][pick - 1] = Now;
+                lastShoutAt = Now;
+            }
         }
     }
 }

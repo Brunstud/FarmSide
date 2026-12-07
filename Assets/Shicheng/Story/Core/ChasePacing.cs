@@ -56,6 +56,8 @@ namespace FarmSide.Story
         public float burstEndDistance = 2.5f;
         [Tooltip("Burst length when she spots the player again (Lost / Search / Patrol / Guard -> Chase). 0 = none.")]
         public float resightBurstSeconds = 1.5f;
+        [Tooltip("Minimum seconds since the last chase shout before a burst triggers an immediate sight-only shout.")]
+        public float burstShoutCooldown = 3f;
 
         [Header("Mercy (near miss)")]
         [Tooltip("Continuous seconds inside nearDistance before she falters.")]
@@ -64,6 +66,8 @@ namespace FarmSide.Story
         public float mercyRatio = 0.7f;
         [Tooltip("No new mercy for this long after one ends (s).")]
         public float mercyCooldown = 6f;
+        [Tooltip("Seconds she drops her gaze from the player when mercy triggers ('catching her breath'). 0 = off.")]
+        public float mercyLookAwaySeconds = 0.6f;
 
         [Header("Not seeing the player")]
         [Tooltip("Chase state, sight just broken (before loseSightSeconds).")]

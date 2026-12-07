@@ -8,6 +8,23 @@ using UnityEngine.InputSystem;
 
 namespace FarmSide.Finale
 {
+    /// <summary>Finale chase difficulty preset (Normal uses the Inspector fields; Demo/Hard override select pacing values).</summary>
+    public enum FinaleDifficulty { Demo, Normal, Hard }
+
+    /// <summary>Whether the tutorial robot wakes on leaving the safe zone (Batch 4).</summary>
+    public enum TutorialRobotMode { None, FirstRoundOnly, EveryRound }
+
+    /// <summary>Resolved pacing values for the active <see cref="FinaleDifficulty"/> preset.</summary>
+    public struct FinaleEffectivePacing
+    {
+        public float CreepMaxMultiplier;
+        public int MaxChasing;
+        public float RespawnIntervalMin;
+        public float RespawnIntervalMax;
+        public float ReachSeconds;
+        public TutorialRobotMode TutorialMode;
+    }
+
     /// <summary>
     /// Every tunable number and text of the finale (room layout, props, doors, darkness, flashlight, chasers, flow,
     /// clues). Asset: Assets/Shicheng/Finale/Data/FinaleConfig.asset (created by the FarmSide/Finale menus when missing).
@@ -319,6 +336,7 @@ namespace FarmSide.Finale
         public Key debugNoiseKey = Key.Digit5;
         public Key debugReturnLightKey = Key.Digit6;
         public Key debugReturnKey = Key.Digit7;
+        public Key debugSurgeKey = Key.G;
         public string debugPrefix = "DEBUG: ";
         public string debugSkipGateLabel = "Gate requirements skipped";
         public string debugStartAtGateLabel = "Start at gate";
@@ -329,7 +347,7 @@ namespace FarmSide.Finale
         public string debugGateLabel = "Gate";
         public string debugFlashLabel = "Flash";
         public string debugStunnedLabel = "stunned";
-        public string debugControls = "F11 hide · Ctrl+0 simulate death · 1 caught · 2 escape · 3 respawn · 4 freeze all · 5 noise · 6 light return door · 7 return ending · 8 chaser mode · 9 invincible";
+        public string debugControls = "F11 hide · Ctrl+0 simulate death · 1 caught (death cam) · 2 escape · 3 respawn · 4 freeze all · 5 noise · 6 light return door · 7 return ending · 8 chaser mode · 9 invincible · Ctrl+G surge";
         public string debugUVNotesLabel = "UV notes read";
         public string debugLastWordsLabel = "Last words written";
         public string debugNamePoolLabel = "Name pool position";
@@ -492,6 +510,180 @@ namespace FarmSide.Finale
         public float behindDot = -0.3f;
         public float behindDistanceMin = 6f;
         public float behindDistanceMax = 10f;
+
+        [Header("Chasers: pacing, creep & pressure")]
+        [Tooltip("Difficulty preset. Normal uses the Inspector fields below; Demo and Hard apply preset overrides without overwriting fields.")]
+        public FinaleDifficulty difficulty = FinaleDifficulty.Normal;
+        [Tooltip("Seconds of uninterrupted unlit chasing for Creep to ramp from 0 to 1.")]
+        [Min(0.1f)] public float creepRampSeconds = 4f;
+        [Tooltip("Speed multiplier at Creep = 1 (Normal; Demo = 1.4, Hard = 1.8).")]
+        [Min(1f)] public float creepMaxMultiplier = 1.6f;
+        [Tooltip("Half-angle (degrees) around the player camera forward within which an unobstructed robot counts as watched.")]
+        [Range(0f, 180f)] public float watchedAngle = 50f;
+        [Tooltip("Speed multiplier applied while the player is looking at the robot (Creep also pauses).")]
+        [Range(0.1f, 1f)] public float watchedMultiplier = 0.6f;
+        [Tooltip("Seconds between cached line-of-sight raycasts for the watched check per robot.")]
+        [Min(0.02f)] public float watchedCheckInterval = 0.1f;
+        [Tooltip("Hard upper bound on any robot's agent.speed (m/s); must stay below player run speed.")]
+        [Min(0.1f)] public float maxRobotSpeed = 2.2f;
+        [Tooltip("Maximum simultaneously full-speed chasing robots (Normal; Demo = 2, Hard = 4).")]
+        [Min(1)] public int maxChasing = 3;
+        [Tooltip("Speed multiplier for chasing robots beyond the maxChasing slot cap (their Creep also pauses).")]
+        [Range(0.1f, 1f)] public float overflowMultiplier = 0.4f;
+        [Tooltip("Behind-player respawn pauses when at least respawnPauseNearCount chasing robots are within this horizontal radius (m).")]
+        [Min(0f)] public float respawnPauseRadius = 4f;
+        [Tooltip("Number of nearby chasing robots within respawnPauseRadius that pauses behind-player respawn.")]
+        [Min(1)] public int respawnPauseNearCount = 2;
+        [Tooltip("Seconds after waking from a death during which behind-player respawn is suppressed.")]
+        [Min(0f)] public float respawnGraceAfterDeath = 15f;
+        [Tooltip("Half-angle (degrees) around the player-to-exit direction where behind-player respawn candidates are rejected.")]
+        [Range(0f, 180f)] public float respawnExitConeAngle = 45f;
+        [Tooltip("Reach wind-up duration before a catch resolves (Normal; Demo = 0.6, Hard = 0.3; used in Batch 2).")]
+        [Min(0.05f)] public float reachSeconds = 0.4f;
+        [Tooltip("Extra servo and footstep volume fraction at Creep = 1 (1 + boost * Creep).")]
+        [Min(0f)] public float creepAudioVolumeBoost = 0.2f;
+        [Tooltip("Extra servo and footstep pitch fraction at Creep = 1 (1 + boost * Creep).")]
+        [Min(0f)] public float creepAudioPitchBoost = 0.15f;
+
+        [Header("Chasers: reaching (fair catch wind-up)")]
+        [Tooltip("Horizontal distance (m) at which a chasing robot starts its Reaching wind-up.")]
+        [Min(0.1f)] public float reachDistance = 1.3f;
+        [Tooltip("Maximum horizontal distance (m) at the end of Reaching to count as a catch.")]
+        [Min(0.1f)] public float reachCatchDistance = 0.8f;
+        [Tooltip("Movement speed multiplier while in the Reaching wind-up state.")]
+        [Range(0.1f, 1f)] public float reachSpeedMultiplier = 0.5f;
+        [Tooltip("Seconds for the fallback IK reach weight to ramp from 0 to 1 when no Reach clip exists.")]
+        [Min(0.05f)] public float reachIkBlendSeconds = 0.25f;
+        [Tooltip("Lateral offset (m) from the player's head center to each hand target for fallback IK reach.")]
+        [Min(0.01f)] public float reachIkHeadSideOffset = 0.15f;
+
+        [Header("Proximity feedback")]
+        [Tooltip("Horizontal distance (m) within which the 2D heartbeat begins.")]
+        [Min(0.5f)] public float heartbeatDistance = 4f;
+        [Tooltip("Distance (m) at which heartbeat BPM and volume reach their maximum.")]
+        [Min(0.1f)] public float heartbeatMinDistance = 1f;
+        [Tooltip("Heartbeat tempo (BPM) at heartbeatDistance.")]
+        [Min(20f)] public float heartbeatBpmMin = 60f;
+        [Tooltip("Heartbeat tempo (BPM) at heartbeatMinDistance.")]
+        [Min(20f)] public float heartbeatBpmMax = 120f;
+        [Tooltip("Heartbeat volume at heartbeatDistance.")]
+        [Range(0f, 1f)] public float heartbeatVolumeMin = 0.2f;
+        [Tooltip("Heartbeat volume at heartbeatMinDistance.")]
+        [Range(0f, 1f)] public float heartbeatVolumeMax = 0.6f;
+        [Tooltip("Seconds for the heartbeat to fade out once no moving robot is within heartbeatDistance.")]
+        [Min(0.05f)] public float heartbeatFadeOutSeconds = 1f;
+        [Tooltip("Horizontal distance (m) within which heartbeat pulses send controller haptics.")]
+        [Min(0.2f)] public float hapticDistance = 2.5f;
+        [Tooltip("Distance (m) at which heartbeat haptic amplitude reaches its maximum.")]
+        [Min(0.1f)] public float hapticMinDistance = 1f;
+        [Tooltip("Duration (s) of each heartbeat haptic pulse.")]
+        [Min(0.01f)] public float hapticBeatDuration = 0.05f;
+        [Tooltip("Heartbeat haptic amplitude at hapticDistance.")]
+        [Range(0f, 1f)] public float hapticStrengthMin = 0.1f;
+        [Tooltip("Heartbeat haptic amplitude at hapticMinDistance.")]
+        [Range(0f, 1f)] public float hapticStrengthMax = 0.45f;
+        [Tooltip("Haptic scale for the controller on the opposite side of the nearest robot.")]
+        [Range(0f, 1f)] public float hapticOffSideScale = 0.3f;
+        [Tooltip("Both-controller haptic amplitude when a robot starts Reaching.")]
+        [Range(0f, 1f)] public float reachHapticStrength = 0.8f;
+        [Tooltip("Both-controller haptic duration (s) when a robot starts Reaching.")]
+        [Min(0.01f)] public float reachHapticDuration = 0.15f;
+        [Tooltip("Half-angle (degrees) outside camera forward required for the dark-red edge pulse to show.")]
+        [Range(0f, 180f)] public float edgeOutOfViewAngle = 60f;
+        [Tooltip("Horizontal distance (m) within which an out-of-view moving robot triggers the edge pulse.")]
+        [Min(0.2f)] public float edgeDistance = 2.5f;
+        [Tooltip("Peak alpha of the heartbeat-synced dark-red edge pulse.")]
+        [Range(0f, 1f)] public float edgePulseMaxAlpha = 0.25f;
+        [Tooltip("Decay duration (s) of each heartbeat edge pulse.")]
+        [Min(0.05f)] public float edgePulseDecaySeconds = 0.35f;
+        [Tooltip("Peak alpha of the dark-red edge flash when a robot starts Reaching.")]
+        [Range(0f, 1f)] public float reachEdgeAlpha = 0.4f;
+        [Tooltip("Decay duration (s) of the Reaching edge flash.")]
+        [Min(0.05f)] public float reachEdgeDecaySeconds = 0.3f;
+        [Tooltip("Tint colour of the proximity / death-cam peripheral edge vignette.")]
+        public Color edgeDangerColor = new Color(0.45f, 0.02f, 0.02f, 1f);
+
+        [Header("Death cam")]
+        [Tooltip("Enable the VR-safe Death Cam beat before the death fade and name-wall reset. Off = legacy fade straight to black.")]
+        public bool deathCamEnabled = true;
+        [Tooltip("Duration (s) of the initial blink to black before placing the capturing robot in front of the player.")]
+        [Min(0.01f)] public float blinkSeconds = 0.1f;
+        [Tooltip("Duration (s) of the fade back in from the initial blink to reveal the capturing robot.")]
+        [Min(0.01f)] public float deathCamFadeIn = 0.15f;
+        [Tooltip("Target horizontal distance (m) from the player's head to place the capturing robot.")]
+        [Min(0.1f)] public float deathCamDistance = 0.55f;
+        [Tooltip("Minimum horizontal distance (m) when shortened by a wall in front of the player.")]
+        [Min(0.1f)] public float deathCamMinDistance = 0.35f;
+        [Tooltip("Half-angle (degrees) around the player's flat forward within which the robot stays along its original direction.")]
+        [Range(0f, 180f)] public float deathCamKeepAngle = 40f;
+        [Tooltip("Seconds to hold the grab reveal before fading out to black.")]
+        [Min(0.1f)] public float deathCamHold = 1.35f;
+        [Tooltip("Duration (s) of the slow fade to black at the end of the Death Cam.")]
+        [Min(0.05f)] public float deathCamFadeOut = 0.6f;
+        [Tooltip("URP ColorAdjustments saturation override applied during the Death Cam.")]
+        [Range(-100f, 0f)] public float deathCamSaturation = -70f;
+        [Tooltip("Seconds for the URP desaturation Volume weight to ramp from 0 to 1.")]
+        [Min(0.01f)] public float deathCamDesatRampSeconds = 0.25f;
+        [Tooltip("Alpha of the dark-red peripheral edge overlay held during the Death Cam.")]
+        [Range(0f, 1f)] public float deathCamEdgeAlpha = 0.5f;
+        [Tooltip("Initial strong both-hand haptic amplitude when the grab starts.")]
+        [Range(0f, 1f)] public float deathCamHapticStrong = 0.8f;
+        [Tooltip("Duration (s) of the initial strong grab haptic pulse.")]
+        [Min(0.01f)] public float deathCamHapticStrongSeconds = 0.3f;
+        [Tooltip("Follow-up sustained both-hand haptic amplitude after the initial grab pulse.")]
+        [Range(0f, 1f)] public float deathCamHapticWeak = 0.3f;
+        [Tooltip("Duration (s) of the follow-up sustained grab haptic pulse.")]
+        [Min(0.01f)] public float deathCamHapticWeakSeconds = 0.5f;
+
+        [Header("Chasers: pacing beats (tutorial & exit surge)")]
+        [Tooltip("Distance (m) inward from entrancePoint used to pick the closest Dormant robot for the tutorial wake.")]
+        [Min(0f)] public float tutorialTargetDistance = 6f;
+        [Tooltip("Seconds the tutorial robot stays Frozen after its first Reaching completes instead of catching the player.")]
+        [Min(0.1f)] public float tutorialFreezeSeconds = 2f;
+        [Tooltip("Horizontal distance (m) to the exit at which the exit surge triggers once per round.")]
+        [Min(0.5f)] public float surgeExitDistance = 8f;
+        [Tooltip("Multiplier applied to creepMaxMultiplier for the remainder of the round after exit surge triggers (Normal 1.6 -> 1.8).")]
+        [Min(1f)] public float surgeCreepScale = 1.125f;
+        [Tooltip("Extra full-speed chasing slots added for the remainder of the round after exit surge triggers.")]
+        [Min(0)] public int surgeExtraChasing = 2;
+
+        /// <summary>Returns the active pacing parameters for <see cref="difficulty"/> without mutating Inspector fields.</summary>
+        public FinaleEffectivePacing EffectivePacing()
+        {
+            switch (difficulty)
+            {
+                case FinaleDifficulty.Demo:
+                    return new FinaleEffectivePacing
+                    {
+                        CreepMaxMultiplier = 1.4f,
+                        MaxChasing = 2,
+                        RespawnIntervalMin = 45f,
+                        RespawnIntervalMax = 60f,
+                        ReachSeconds = 0.6f,
+                        TutorialMode = TutorialRobotMode.EveryRound,
+                    };
+                case FinaleDifficulty.Hard:
+                    return new FinaleEffectivePacing
+                    {
+                        CreepMaxMultiplier = 1.8f,
+                        MaxChasing = 4,
+                        RespawnIntervalMin = 18f,
+                        RespawnIntervalMax = 30f,
+                        ReachSeconds = 0.3f,
+                        TutorialMode = TutorialRobotMode.None,
+                    };
+                default:
+                    return new FinaleEffectivePacing
+                    {
+                        CreepMaxMultiplier = creepMaxMultiplier,
+                        MaxChasing = maxChasing,
+                        RespawnIntervalMin = respawnIntervalMin,
+                        RespawnIntervalMax = respawnIntervalMax,
+                        ReachSeconds = reachSeconds,
+                        TutorialMode = TutorialRobotMode.FirstRoundOnly,
+                    };
+            }
+        }
 
         // ================================================================== flow
 
@@ -722,6 +914,11 @@ namespace FarmSide.Finale
             doorLightRange = Mathf.Clamp(doorLightRange, 0f, 3.5f);
             gateSocketRadius = Mathf.Max(0.01f, gateSocketRadius);
             nameLineHeight = Mathf.Max(0.02f, nameLineHeight);
+            creepRampSeconds = Mathf.Max(0.1f, creepRampSeconds);
+            creepMaxMultiplier = Mathf.Max(1f, creepMaxMultiplier);
+            maxRobotSpeed = Mathf.Max(0.1f, maxRobotSpeed);
+            maxChasing = Mathf.Max(1, maxChasing);
+            deathCamMinDistance = Mathf.Min(deathCamMinDistance, deathCamDistance);
         }
     }
 }

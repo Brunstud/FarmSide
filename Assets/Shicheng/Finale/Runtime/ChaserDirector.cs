@@ -54,19 +54,38 @@ namespace FarmSide.Finale
         /// <summary>The player (feet) is inside the safe zone (updated every frame while running).</summary>
         public bool PlayerInSafeZone { get; private set; }
 
+        public const string SignalSurge = "finale:surge";
+
         /// <summary>Seconds until the next spawn behind the player (NaN when not running).</summary>
         public float RespawnCountdown => Running ? Mathf.Max(0f, nextRespawnAt - Time.time) : float.NaN;
+        public bool SurgeTriggered { get; private set; }
+        public Chaser TutorialChaser { get; private set; }
+        public string TutorialChaserName => TutorialChaser != null ? TutorialChaser.characterName : null;
 
         /// <summary>A robot touched the player.</summary>
         public event Action<Chaser> PlayerCaught;
+        public event Action<Chaser> ChaserReachStarted;
         public event Action<Chaser, bool> RobotSpawned;
         public FinaleAudio audioHub;
 
         static readonly List<Vector3> NoSpots = new List<Vector3>();
         System.Random rng = new System.Random();
         float nextRespawnAt;
+        float respawnGraceUntil;
+        bool pendingDeathGrace;
+        bool tutorialAttemptedThisRound;
         int roundIndex;
         bool warnedMissingFemalePrefab;
+        FinaleController cachedController;
+        readonly List<Chaser> slotCandidates = new List<Chaser>();
+        readonly List<float> slotDistances = new List<float>();
+        readonly List<int> slotOrder = new List<int>();
+        bool[] slotResults = new bool[FinaleConfig.RobotLimit];
+
+        void Awake()
+        {
+            cachedController = GetComponent<FinaleController>();
+        }
 
         public Chaser ResolvePrefab(SunshineSex sex) =>
             sex == SunshineSex.Female && chaserFemalePrefab != null ? chaserFemalePrefab : chaserPrefab;
@@ -89,6 +108,12 @@ namespace FarmSide.Finale
             Running = true;
             RefreshDebugMode();
             ScheduleRespawn();
+            if (pendingDeathGrace)
+            {
+                pendingDeathGrace = false;
+                respawnGraceUntil = Time.time + (config != null ? config.respawnGraceAfterDeath : 15f);
+                nextRespawnAt = Mathf.Max(nextRespawnAt, respawnGraceUntil);
+            }
         }
 
         /// <summary>Re-create the current roster. The registry is the only source of new death robots.</summary>
@@ -98,6 +123,11 @@ namespace FarmSide.Finale
         {
             ClearAll();
             if (config == null) return 0;
+            pendingDeathGrace = newDeathNumber > 0;
+            if (newDeathNumber <= 0) respawnGraceUntil = 0f;
+            SurgeTriggered = false;
+            TutorialChaser = null;
+            tutorialAttemptedThisRound = false;
             roundSpawned = true;
             spawnedMode = ChaserMode;
             if (spawnedMode == FinaleConfig.ChaserMode.None) return 0;
@@ -180,14 +210,51 @@ namespace FarmSide.Finale
         public void ClearAll()
         {
             roundSpawned = false;
+            SurgeTriggered = false;
+            TutorialChaser = null;
+            tutorialAttemptedThisRound = false;
             foreach (var c in Chasers)
                 if (c != null)
                 {
                     c.Caught -= OnChaserCaught;
+                    c.ReachStarted -= OnChaserReachStarted;
                     c.gameObject.SetActive(false);
                     Destroy(c.gameObject);
                 }
             Chasers.Clear();
+        }
+
+        internal void HoldAll()
+        {
+            for (int i = 0; i < Chasers.Count; i++)
+                if (Chasers[i] != null) Chasers[i].Hold();
+        }
+
+        internal Chaser FindBestForDebugDeathCam()
+        {
+            Vector3 feet = FinalePlayer.Exists ? FinalePlayer.Feet : Vector3.zero;
+            Chaser bestActive = null;
+            float bestActiveDist = float.PositiveInfinity;
+            Chaser bestAny = null;
+            float bestAnyDist = float.PositiveInfinity;
+
+            for (int i = 0; i < Chasers.Count; i++)
+            {
+                var c = Chasers[i];
+                if (c == null) continue;
+                float d = FinalePlayer.Flat(c.transform.position, feet);
+                if (c.IsActivelyChasing && d < bestActiveDist)
+                {
+                    bestActiveDist = d;
+                    bestActive = c;
+                }
+                if (d < bestAnyDist)
+                {
+                    bestAnyDist = d;
+                    bestAny = c;
+                }
+            }
+            return bestActive != null ? bestActive : bestAny;
         }
 
         /// <summary>Debug: toggle "hold every robot still".</summary>
@@ -225,11 +292,13 @@ namespace FarmSide.Finale
             chaser.Init(config, displayName, speed, state, rng, face);
             chaser.Layer = layer;
             chaser.Sex = sex;
+            if (SurgeTriggered && config != null) chaser.CreepMaxScale = config.surgeCreepScale;
             if (offMeshPosition.HasValue) chaser.PlaceOffMesh(offMeshPosition.Value, forward ?? chaser.transform.forward);
             else if (forward.HasValue) chaser.SetFacing(forward.Value);
             chaser.AttachNameTag();
             chaser.DebugFrozen = DebugFreezeAll;
             chaser.Caught += OnChaserCaught;
+            chaser.ReachStarted += OnChaserReachStarted;
             Chasers.Add(chaser);
             chaser.ConfigureAudio(audioHub);
             RobotSpawned?.Invoke(chaser, landing);
@@ -241,6 +310,11 @@ namespace FarmSide.Finale
             if (!Running) return;
             Debug.Log($"[Finale] caught by {c.name} ({c.characterName})", this);
             PlayerCaught?.Invoke(c);
+        }
+
+        void OnChaserReachStarted(Chaser c)
+        {
+            if (Running) ChaserReachStarted?.Invoke(c);
         }
 
         // ------------------------------------------------------------------ spawn spots and excluded areas
@@ -341,6 +415,16 @@ namespace FarmSide.Finale
             Vector3 feet = FinalePlayer.Feet;
             float dt = Time.deltaTime;
             PlayerInSafeZone = hasPlayer && safeZone != null && FinaleController.OutsideDistanceXZ(safeZone, feet) <= 0f;
+            if (hasPlayer && !PlayerInSafeZone && !tutorialAttemptedThisRound)
+            {
+                tutorialAttemptedThisRound = true;
+                TryTriggerTutorialRobot();
+            }
+            if (hasPlayer && !SurgeTriggered && config != null && TryGetExitCenter(out Vector3 exitCenter)
+                && FinalePlayer.Flat(feet, exitCenter) <= config.surgeExitDistance)
+            {
+                TriggerSurge();
+            }
             float waitDistance = config.waitEdgeDistance;
 
             for (int i = Chasers.Count - 1; i >= 0; i--)
@@ -350,11 +434,97 @@ namespace FarmSide.Finale
                 UpdateLight(c);
                 c.PlayerInSafeZone = PlayerInSafeZone;
                 c.NearSafeZone = safeZone != null && FinaleController.OutsideDistanceXZ(safeZone, c.transform.position) < waitDistance;
+                c.HasFullSlot = false;
+            }
+
+            AssignChaseSlots(hasPlayer, feet);
+
+            for (int i = Chasers.Count - 1; i >= 0; i--)
+            {
+                var c = Chasers[i];
+                if (c == null) continue;
                 c.Tick(dt, hasPlayer, feet, Invincible);
                 if (!Running) return;   // a catch stopped the round
             }
 
             if (Time.time >= nextRespawnAt) TrySpawnBehind();
+        }
+
+        void AssignChaseSlots(bool hasPlayer, Vector3 feet)
+        {
+            slotCandidates.Clear();
+            slotDistances.Clear();
+            for (int i = 0; i < Chasers.Count; i++)
+            {
+                var c = Chasers[i];
+                if (c == null || !c.OccupiesChaseSlot) continue;
+                slotCandidates.Add(c);
+                slotDistances.Add(hasPlayer ? FinalePlayer.Flat(c.transform.position, feet) : 0f);
+            }
+            if (slotCandidates.Count == 0) return;
+            if (slotResults.Length < slotCandidates.Count) slotResults = new bool[slotCandidates.Count];
+            int maxSlots = config != null ? config.EffectivePacing().MaxChasing : 3;
+            if (SurgeTriggered && config != null)
+                ChaserPacingMath.ApplySurge(1f, maxSlots, config.surgeCreepScale, config.surgeExtraChasing, out _, out maxSlots);
+            ChaserPacingMath.AssignFullSlots(slotDistances, maxSlots, slotOrder, slotResults);
+            for (int i = 0; i < slotCandidates.Count; i++)
+                slotCandidates[i].HasFullSlot = slotResults[i];
+        }
+
+        void TryTriggerTutorialRobot()
+        {
+            if (config == null) return;
+            int deaths = registry != null ? registry.Deaths : 0;
+            if (!ChaserPacingMath.ShouldTriggerTutorial(config.EffectivePacing().TutorialMode, deaths)) return;
+
+            Vector3 inward = roomRoot != null ? roomRoot.forward : (entrancePoint != null ? entrancePoint.forward : Vector3.forward);
+            inward.y = 0f;
+            inward = inward.sqrMagnitude > 1e-4f ? inward.normalized : Vector3.forward;
+            Vector3 origin = entrancePoint != null ? entrancePoint.position : (roomRoot != null ? roomRoot.position : Vector3.zero);
+            Vector3 target = origin + inward * config.tutorialTargetDistance;
+
+            var positions = new List<Vector3>(Chasers.Count);
+            var isDormant = new List<bool>(Chasers.Count);
+            var isLayerA = new List<bool>(Chasers.Count);
+            for (int i = 0; i < Chasers.Count; i++)
+            {
+                var c = Chasers[i];
+                positions.Add(c != null ? c.transform.position : Vector3.zero);
+                isDormant.Add(c != null && c.State == Chaser.ChaserState.Dormant);
+                isLayerA.Add(c != null && c.Layer == RobotLayer.A);
+            }
+
+            int idx = ChaserPacingMath.SelectTutorialCandidateIndex(positions, isDormant, isLayerA, target);
+            if (idx < 0)
+            {
+                Debug.Log("[Finale] tutorial robot skipped: no dormant chaser available.", this);
+                return;
+            }
+            var chosen = Chasers[idx];
+            chosen.MarkAsTutorial();
+            chosen.StartChasing();
+            TutorialChaser = chosen;
+            Debug.Log($"[Finale] tutorial robot woken: {chosen.name} (layer {chosen.Layer}, {FinalePlayer.Flat(chosen.transform.position, target):0.1} m from target).", this);
+        }
+
+        public void TriggerSurge()
+        {
+            if (SurgeTriggered || config == null) return;
+            SurgeTriggered = true;
+            int woken = 0;
+            for (int i = 0; i < Chasers.Count; i++)
+            {
+                var c = Chasers[i];
+                if (c == null) continue;
+                c.CreepMaxScale = config.surgeCreepScale;
+                if (c.State == Chaser.ChaserState.Dormant)
+                {
+                    c.StartChasing();
+                    woken++;
+                }
+            }
+            GameEvents.Raise(SignalSurge);
+            Debug.Log($"[Finale] exit surge triggered! Woke {woken} dormant chaser(s); creep x{config.surgeCreepScale:0.###}, slots +{config.surgeExtraChasing}.", this);
         }
 
         void OnFlash(FlashlightBeam beam)
@@ -411,15 +581,91 @@ namespace FarmSide.Finale
 
         void ScheduleRespawn()
         {
-            nextRespawnAt = Time.time + Mathf.Lerp(config.respawnIntervalMin, config.respawnIntervalMax, (float)rng.NextDouble());
+            var pacing = config.EffectivePacing();
+            nextRespawnAt = Time.time + Mathf.Lerp(pacing.RespawnIntervalMin, pacing.RespawnIntervalMax, (float)rng.NextDouble());
+        }
+
+        public bool IsRespawnPaused(out string reason)
+        {
+            if (!Running || ChaserMode != FinaleConfig.ChaserMode.Normal)
+            {
+                reason = "not running";
+                return true;
+            }
+            if (config == null)
+            {
+                reason = "no config";
+                return true;
+            }
+            if (Chasers.Count >= config.RobotCapacity)
+            {
+                reason = "at capacity";
+                return true;
+            }
+            if (Time.time < respawnGraceUntil)
+            {
+                reason = $"post-death grace ({respawnGraceUntil - Time.time:0.0} s)";
+                return true;
+            }
+            if (FinalePlayer.Exists)
+            {
+                int near = CountNearChasing(FinalePlayer.Feet, config.respawnPauseRadius);
+                if (near >= config.respawnPauseNearCount)
+                {
+                    reason = $"{near} chasing within {config.respawnPauseRadius:0.#} m";
+                    return true;
+                }
+            }
+            reason = null;
+            return false;
+        }
+
+        int CountNearChasing(Vector3 feet, float radius)
+        {
+            int count = 0;
+            for (int i = 0; i < Chasers.Count; i++)
+            {
+                var c = Chasers[i];
+                if (c != null && c.IsActivelyChasing && FinalePlayer.Flat(c.transform.position, feet) <= radius)
+                    count++;
+            }
+            return count;
+        }
+
+        bool TryGetExitCenter(out Vector3 center)
+        {
+            if (cachedController != null && cachedController.exitTrigger != null)
+            {
+                center = cachedController.exitTrigger.bounds.center;
+                return true;
+            }
+            if (exitPoint != null)
+            {
+                center = exitPoint.position;
+                return true;
+            }
+            center = Vector3.zero;
+            return false;
         }
 
         void TrySpawnBehind()
         {
             ScheduleRespawn();
             if (Chasers.Count >= config.RobotCapacity || !FinalePlayer.Exists) return;
+            if (Time.time < respawnGraceUntil)
+            {
+                nextRespawnAt = Mathf.Max(nextRespawnAt, respawnGraceUntil);
+                Debug.Log("[Finale] respawn behind skipped (post-death grace).", this);
+                return;
+            }
 
             Vector3 feet = FinalePlayer.Feet;
+            if (CountNearChasing(feet, config.respawnPauseRadius) >= config.respawnPauseNearCount)
+            {
+                Debug.Log("[Finale] respawn behind skipped (nearby chasers).", this);
+                return;
+            }
+            bool hasExit = TryGetExitCenter(out Vector3 exitCenter);
             Vector3 forward = FinalePlayer.FlatForward;
             for (int attempt = 0; attempt < 40; attempt++)
             {
@@ -430,6 +676,7 @@ namespace FarmSide.Finale
                 Vector3 p = hit.position;
                 if (!InsideRoom(p)) continue;
                 if (safeZone != null && FinaleController.OutsideDistanceXZ(safeZone, p) < 0.3f) continue;
+                if (hasExit && ChaserPacingMath.IsInExitCone(feet, p, exitCenter, config.respawnExitConeAngle)) continue;
                 Vector3 to = p - feet;
                 to.y = 0f;
                 if (to.sqrMagnitude < 1e-4f || Vector3.Dot(forward, to.normalized) >= config.behindDot) continue;
@@ -475,7 +722,13 @@ namespace FarmSide.Finale
         /// <summary>Counts per state (debug overlay).</summary>
         public void CountStates(out int dormant, out int frozen, out int chasing, out int waiting, out int caught, out int stunned)
         {
-            dormant = frozen = chasing = waiting = caught = stunned = 0;
+            CountStates(out dormant, out frozen, out int chaseOnly, out int reaching, out waiting, out caught, out stunned);
+            chasing = chaseOnly + reaching;
+        }
+
+        public void CountStates(out int dormant, out int frozen, out int chasing, out int reaching, out int waiting, out int caught, out int stunned)
+        {
+            dormant = frozen = chasing = reaching = waiting = caught = stunned = 0;
             foreach (var c in Chasers)
             {
                 if (c == null) continue;
@@ -484,6 +737,7 @@ namespace FarmSide.Finale
                     case Chaser.ChaserState.Dormant: dormant++; break;
                     case Chaser.ChaserState.Frozen: frozen++; break;
                     case Chaser.ChaserState.Chasing: chasing++; break;
+                    case Chaser.ChaserState.Reaching: reaching++; break;
                     case Chaser.ChaserState.Waiting: waiting++; break;
                     case Chaser.ChaserState.Stunned: stunned++; break;
                     default: caught++; break;

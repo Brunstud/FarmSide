@@ -41,6 +41,7 @@ namespace FarmSide.Finale.EditorTools
         const string PlayerVrmPath = FarmSide.Story.Identity.SunshineAvatar.MaleVrmPath;
         const string PlaxerVrmPath = FarmSide.Story.Identity.SunshineAvatar.FemaleVrmPath;
         const string WalkFbx = "Assets/Shicheng/Animations/X Bot@Female Walk.fbx";
+        const string AnimationsFolder = "Assets/Shicheng/Animations";
         const string SubtitleFontSetPath = "Assets/Shicheng/KuriSubtitle/Styles/SubtitleFontSet.asset";
         const string SubtitleEnglishStylePath = "Assets/Shicheng/KuriSubtitle/Styles/Style_En.asset";
         const string VignettePath = "Assets/Samples/XR Interaction Toolkit/3.5.1/Starter Assets/TunnelingVignette/TunnelingVignette.prefab";
@@ -380,23 +381,116 @@ namespace FarmSide.Finale.EditorTools
             }
         }
 
-        /// <summary>Chaser.controller: one looping "Walk" state with the Walking clip (empty when the clip is missing).</summary>
+        /// <summary>Chaser.controller: looping "Walk" state plus optional "Reach" (loop) and "Grab" (one-shot) states with IK Pass.</summary>
         static AnimatorController BuildChaserController(out string info)
         {
             EnsureFolder(AnimFolder);
-            var clip = LoadWalkClip(out info);
+            var walkClip = LoadWalkClip(out info);
+            var reachClip = FindOptionalChaserClip(new[] { "reach" }, loopTime: true, out string reachInfo);
+            var grabClip = FindOptionalChaserClip(new[] { "grab", "zombie attack" }, loopTime: false, out string grabInfo);
 
             var controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(ControllerPath);
             if (controller == null) controller = AnimatorController.CreateAnimatorControllerAtPath(ControllerPath);
+
+            var layers = controller.layers;
+            if (layers != null && layers.Length > 0)
+            {
+                layers[0].iKPass = true;
+                controller.layers = layers;
+            }
+
+            foreach (var p in controller.parameters.ToArray()) controller.RemoveParameter(p);
+            controller.AddParameter("Reach", AnimatorControllerParameterType.Trigger);
+            controller.AddParameter("Grab", AnimatorControllerParameterType.Trigger);
+
             var sm = controller.layers[0].stateMachine;
+            foreach (var t in sm.anyStateTransitions.ToArray()) sm.RemoveAnyStateTransition(t);
             foreach (var s in sm.states.ToArray()) sm.RemoveState(s.state);
+
             var walk = sm.AddState("Walk");
-            walk.motion = clip;
+            walk.motion = walkClip;
             walk.writeDefaultValues = true;
             sm.defaultState = walk;
+
+            if (reachClip != null)
+            {
+                var reach = sm.AddState("Reach");
+                reach.motion = reachClip;
+                reach.writeDefaultValues = true;
+                var toReach = sm.AddAnyStateTransition(reach);
+                toReach.AddCondition(AnimatorConditionMode.If, 0f, "Reach");
+                toReach.hasExitTime = false;
+                toReach.duration = 0.1f;
+                toReach.canTransitionToSelf = false;
+            }
+
+            if (grabClip != null)
+            {
+                var grab = sm.AddState("Grab");
+                grab.motion = grabClip;
+                grab.writeDefaultValues = true;
+                var toGrab = sm.AddAnyStateTransition(grab);
+                toGrab.AddCondition(AnimatorConditionMode.If, 0f, "Grab");
+                toGrab.hasExitTime = false;
+                toGrab.duration = 0.08f;
+                toGrab.canTransitionToSelf = false;
+            }
+
+            info = $"{info}; {reachInfo}; {grabInfo}; IK Pass on";
             EditorUtility.SetDirty(controller);
             AssetDatabase.SaveAssets();
             return controller;
+        }
+
+        static AnimationClip FindOptionalChaserClip(string[] keywords, bool loopTime, out string info)
+        {
+            if (!AssetDatabase.IsValidFolder(AnimationsFolder))
+            {
+                info = $"no {AnimationsFolder}";
+                return null;
+            }
+            string[] guids = AssetDatabase.FindAssets("t:Model", new[] { AnimationsFolder });
+            string matchedPath = null;
+            foreach (string guid in guids)
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                string file = Path.GetFileNameWithoutExtension(path).ToLowerInvariant();
+                foreach (string kw in keywords)
+                {
+                    if (file.Contains(kw)) { matchedPath = path; break; }
+                }
+                if (matchedPath != null) break;
+            }
+            if (matchedPath == null)
+            {
+                info = $"optional '{string.Join("/", keywords)}' clip not found (IK fallback)";
+                return null;
+            }
+
+            var importer = AssetImporter.GetAtPath(matchedPath) as ModelImporter;
+            if (importer != null)
+            {
+                bool dirty = false;
+                if (importer.animationType != ModelImporterAnimationType.Human)
+                {
+                    importer.animationType = ModelImporterAnimationType.Human;
+                    importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+                    dirty = true;
+                }
+                var clips = importer.clipAnimations;
+                if (clips == null || clips.Length == 0) clips = importer.defaultClipAnimations;
+                foreach (var c in clips)
+                    if (c.loopTime != loopTime) { c.loopTime = loopTime; dirty = true; }
+                if (dirty)
+                {
+                    importer.clipAnimations = clips;
+                    importer.SaveAndReimport();
+                }
+            }
+
+            var clip = AssetDatabase.LoadAllAssetsAtPath(matchedPath).OfType<AnimationClip>().FirstOrDefault(c => !c.name.StartsWith("__preview__"));
+            info = clip != null ? $"clip '{clip.name}' ({(loopTime ? "loop" : "once")})" : $"no clip inside {matchedPath}";
+            return clip;
         }
 
         static AnimationClip LoadWalkClip(out string info)
