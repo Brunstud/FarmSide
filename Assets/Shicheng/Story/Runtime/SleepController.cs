@@ -65,6 +65,11 @@ namespace FarmSide.Story.Runtime
         /// <summary>G: Yunfan's bed raises player_in_bed:&lt;n&gt; on every grab: debounce, sleep_day1 never sleeps (BedEntry).</summary>
         readonly BedEntry bedEntry = new BedEntry();
 
+        // The optional demo module registers the sole bed interception; absent module = normal sleep.
+        internal static System.Func<SleepController,float,System.Func<VrEyeTransition>,bool,bool> DaytimeRest;
+        internal bool TryDaytimeRest(bool fromDebug = false) =>
+            DaytimeRest?.Invoke(this, Hour, FindEye, fromDebug) == true;
+
         void OnSignal(string id)
         {
             switch (id)
@@ -75,6 +80,7 @@ namespace FarmSide.Story.Runtime
                         Debug.Log("[Sleep] player_in_bed repeated within 1 s: ignored.", this);
                         break;
                     }
+                    if (TryDaytimeRest()) { StartCoroutine(ClearInBedNextFrame()); break; }
                     if (BedEntry.ClearsInBed(Request(false))) StartCoroutine(ClearInBedNextFrame());
                     break;
                 case SleepRules.SignalRequest: Request(true); break;

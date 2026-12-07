@@ -90,6 +90,8 @@ namespace FarmSide.Comfort
             if (instance == this) instance = null;
         }
 
+        internal static void CancelForStage() => instance?.OnSignal(SignalEnd);
+
         void OnSignal(string id)
         {
             switch (id)

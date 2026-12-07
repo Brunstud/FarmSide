@@ -234,6 +234,36 @@ namespace FarmSide.Story.EditorTools
 
         // ------------------------------------------------------------------ advance
 
+        int seekDay = 1, stageIndex;
+        string seekTime = "08:30", stageNotice;
+        readonly HashSet<string> assumedStages = new HashSet<string>();
+
+        void DrawStages(Director core)
+        {
+            var rows = core.Timeline?.Rows;
+            if (rows == null || rows.Count == 0) return;
+            EditorGUILayout.LabelField("Set Time", EditorStyles.boldLabel);
+            seekDay = Mathf.Max(1, EditorGUILayout.IntField("Day",seekDay));
+            seekTime = EditorGUILayout.TextField("HH:MM",seekTime);
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                using (new EditorGUI.DisabledScope(!StageTimeline.TryMinute(seekTime, out int minute)))
+                    if (GUILayout.Button("Set Time")) stageNotice = core.SeekToTime(seekDay, minute / 60f, TimeSource.Debug);
+                if (GUILayout.Button("Skip Today")) stageNotice = core.SkipToNextMorning();
+            }
+            stageIndex = EditorGUILayout.Popup("Stage",Mathf.Clamp(stageIndex,0,rows.Count-1),rows.Select(s =>
+                $"D{s.Day} {StoryClock.Format(s.Hour)}  {s.Label}" + (s.WorldDeps.Length>0 ? " ⚠" : "")).ToArray());
+            var stage = rows[stageIndex];
+            bool exact = checkpointEntries.Any(e => e.taskId == stage.Task && e.hasSnapshot && !e.expired);
+            EditorGUILayout.LabelField(exact ? "exact" : "approx", stage.WorldDeps.Length>0 ? "⚠ "+stage.WorldDeps : "");
+            bool assume = EditorGUILayout.Toggle("Assume occurred",assumedStages.Contains(stage.Id));
+            if (assume) assumedStages.Add(stage.Id); else assumedStages.Remove(stage.Id);
+            if (assume) EditorGUILayout.LabelField(string.Join(", ",core.Assumptions(stage)),EditorStyles.wordWrappedLabel);
+            core.ApplySkippedRewards = EditorGUILayout.Toggle("Apply skipped rewards",core.ApplySkippedRewards);
+            if (GUILayout.Button("Enter")) stageNotice = core.EnterStage(stage.Id,assume);
+            if (!string.IsNullOrEmpty(stageNotice)) EditorGUILayout.HelpBox(stageNotice,MessageType.Info);
+        }
+
         void DrawAdvance(StoryDebugController c, bool live)
         {
             GUI.enabled = live;
@@ -292,6 +322,12 @@ namespace FarmSide.Story.EditorTools
                 EditorGUILayout.LabelField($"<b>Wrist</b> {Escape(c.WristStatus)}", wrap);
             }
 
+            if (live)
+            {
+                DrawStages(c.Core);
+                if (GUILayout.Button("Test daytime bed prompt (ignores bedSkip)") && !c.OpenDaytimeRest())
+                    stageNotice = "Available only during Story daytime (Days 1-2).";
+            }
             EditorGUILayout.LabelField("Jump To Checkpoint", EditorStyles.boldLabel);
             EditorGUILayout.LabelField(CheckpointLibrary.Status, wrap);
             EditorGUILayout.LabelField("Auto Advance 从头跑一遍会录满", wrap);

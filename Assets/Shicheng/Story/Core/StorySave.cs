@@ -54,6 +54,7 @@ namespace FarmSide.Story
     public sealed class StorySaveData
     {
         public int version = StorySave.CurrentVersion;
+        public bool stageDailyHandoff, approximateStage;
         public string savedAt = "";
         public int statsModelVersion;
         public int day;
@@ -120,6 +121,8 @@ namespace FarmSide.Story
         {
             var data = new StorySaveData { version = CurrentVersion, statsModelVersion = NpcStatsSettings.NpcStatsModelVersion, savedAt = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture) };
 
+            data.stageDailyHandoff = director.DailyAfterSeek;
+            data.approximateStage = director.ApproximateStage;
             foreach (var kv in board.Snapshot())
             {
                 if (NpcKeys.IsOwned(kv.Key)) continue;
@@ -245,6 +248,8 @@ namespace FarmSide.Story
             if (data.cooldowns != null)
                 foreach (var c in data.cooldowns) if (c != null && !string.IsNullOrEmpty(c.id)) cooldowns[c.id] = c.left;
             director.RestoreProgress(data.completed, cooldowns);
+            director.DailyAfterSeek = data.stageDailyHandoff;
+            director.ApproximateStage = data.approximateStage;
 
             // Blackboard: script keys are replaced by the saved ones; the NPC state mirror stays under the state model.
             var keys = new List<string>(board.Keys);

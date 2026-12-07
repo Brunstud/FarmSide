@@ -743,9 +743,13 @@ namespace FarmSide.Story.Steps
 
         public string Key;
         public double Amount;
+        internal string OnceToken(StoryTask task) => "stage-reward|" + task.Id + "|" + task.Steps.IndexOf(this);
 
         public override StepStatus Enter(StepContext c)
         {
+            var task = c.Runner.Task;
+            if (task != null && task.Once && task.Priority == TaskPriority.Story && task.Steps.Contains(this) &&
+                c.Runner.Owner != null && !c.Runner.Owner.AcceptStageReward(task,this)) return StepStatus.Done;
             c.Board.Add(Key, Amount);
             var rewards = c.Runner.Rewards;
             if (rewards != null)

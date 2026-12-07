@@ -174,6 +174,8 @@ namespace FarmSide.Story.Runtime
         }
 
         /// <summary>Ends the lock. stand = move the player back where they were; fade = through black (only with stand).</summary>
+        internal void CancelForStage() => End(false, false);
+
         void End(bool fade, bool stand)
         {
             if (active == null) return;

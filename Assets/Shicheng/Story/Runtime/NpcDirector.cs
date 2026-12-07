@@ -26,7 +26,7 @@ namespace FarmSide.Story.Runtime
     /// Right-click the component header for debug actions.
     /// </summary>
     [DefaultExecutionOrder(100)]
-    public class NpcDirector : MonoBehaviour
+    public partial class NpcDirector : MonoBehaviour
     {
         public enum IdleModeOverride { NoChange, Fixed, Flow }
 
@@ -449,15 +449,17 @@ namespace FarmSide.Story.Runtime
                 Clock = Clock,
                 Rewards = Rewards,
             };
+            Core.Timeline = StageTimelineReference.Read();
+            Core.StageClock = SetStageClock;
+            Core.StagePlacement = PlaceStage;
+            Core.StageTransition = BeginEndStage;
             Core.UnreachableTimeout = unreachableTimeout;
             Chase = new ChaseWorld(this);   // D3-B
             Core.Chase.World = Chase;
             // P0 wrap-up: emits go out through StorySignalLog so the debug panel can tell them from scene signals.
             Core.Emitted += StorySignalLog.RaiseSystem;
             Core.TaskStarting += OnStoryStarting;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
             Core.LoadCheckpoint = CheckpointLibrary.Load;
-#endif
             State.Emitted += StorySignalLog.RaiseSystem;
 
             StoryBus.Ensure();
@@ -682,13 +684,11 @@ namespace FarmSide.Story.Runtime
                 Clock.SetIdleMode(IdleClockMode.Flow, StoryClock.FlowMinutesPerSecond);
         }
 
-        /// <summary>D3-A debug: set the clock to an hour at once (no blend, no 2-hour guard). Day 3+ a crossed 08:00 counts.</summary>
+        /// <summary>External debug time follows the stage timeline on Days 1–2.</summary>
         public void DebugSetHour(float hour)
         {
             if (GameClock.I == null) { Debug.LogWarning("[Story] debug: no GameClock.", this); return; }
-            GameClock.I.JumpTo(hour, 0f);
-            Debug.Log($"[Story] debug: clock set to {StoryClock.Format(hour)}.", this);
-            ObserveDay();
+            Core?.SeekToTime(Board.GetInt("day",1),hour,TimeSource.Debug);
         }
 
         /// <summary>D3-A debug panel: real clock speed now (game min / s, 0 = stopped).</summary>
@@ -779,9 +779,9 @@ namespace FarmSide.Story.Runtime
             return summary == null ? null : summary + " · " + timeNote;
         }
 
-        string ApplyNodeStart(NodeStart node)
+        string ApplyNodeStart(NodeStart node, bool exactDay = false)
         {
-            int day = node.Day >= StoryMode.FreeFromDay ? Mathf.Max(node.Day, Board.GetInt(SleepRules.DayKey, 1)) : node.Day;   // a jump never lowers a Day 3+ day
+            int day = !exactDay && node.Day >= StoryMode.FreeFromDay ? Mathf.Max(node.Day, Board.GetInt(SleepRules.DayKey, 1)) : node.Day;   // a jump never lowers a Day 3+ day
             Board.Set(SleepRules.DayKey, day);
             StoryMode.Mirror(Board, freeSession);
             State.Phase = ComputePhase();
@@ -909,7 +909,6 @@ namespace FarmSide.Story.Runtime
             return ApplySnapshot(document.story);
         }
 
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
         internal bool LoadDebugSnapshot(StorySaveData data)
         {
             SetFreeSession(false);
@@ -917,7 +916,6 @@ namespace FarmSide.Story.Runtime
             Core.AutoRunStory = autoRunStory = farmStoryStarted = true;
             return ApplySnapshot(data);
         }
-#endif
 
         internal bool ApplySnapshot(StorySaveData data)
         {
@@ -1220,7 +1218,7 @@ namespace FarmSide.Story.Runtime
         /// Head camera position inside each StoryZone (3D), debounced (NpcStatsConfig.zoneHysteresis, 0.3 s). Accepted
         /// changes go into the state model (player.in.*) and out as enter:/exit:&lt;zoneId&gt; (when the zone raises them).
         /// </summary>
-        void TrackZones()
+        void TrackZones(bool immediate = false)
         {
             zoneSamples.Clear();
             zoneChanges.Clear();
@@ -1231,7 +1229,7 @@ namespace FarmSide.Story.Runtime
                 if (zone == null || string.IsNullOrWhiteSpace(zone.ZoneId)) continue;
                 zoneSamples.Add(new KeyValuePair<string, bool>(zone.ZoneId.Trim(), hasHead && zone.Contains(head)));
             }
-            zoneTracker.Hysteresis = Mathf.Max(0f, Settings.zoneHysteresis);
+            zoneTracker.Hysteresis = immediate ? 0f : Mathf.Max(0f, Settings.zoneHysteresis);
             zoneTracker.Step(zoneSamples, Time.timeAsDouble, zoneChanges);
             foreach (var change in zoneChanges)
             {
@@ -1427,7 +1425,7 @@ namespace FarmSide.Story.Runtime
             if (!CheckPlaying() || GameClock.I == null) return;
             float target = Routine.Schedule.NextBoundary(CurrentHour);
             Debug.Log($"[Story] clock jump {CurrentHour:0.00} -> {target:0.00}", this);
-            GameClock.I.JumpTo(target + 0.01f, 1f);
+            Core.SeekToTime(Board.GetInt("day",1), Mathf.Repeat(target + 0.01f,24f),TimeSource.Debug);
         }
 
         [ContextMenu("Dump Blackboard")]

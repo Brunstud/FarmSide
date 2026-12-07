@@ -1,0 +1,26 @@
+stageId,day,nominalTime,taskId,label,kind,playerPoint,npcPoint,order,demoSkip,worldDeps
+intro_wake,1,08:30,intro_wake,Wake up 08:30,time,WakeSpawn,bedroom_door,0,true,
+d1_dress,1,08:30,d1_dress,Get dressed,signal,bed_side,bedroom_door,1,true,Wardrobe
+d1_chores,1,09:30,d1_chores,Indoor chores 09:30,time,living_room,task_board_kuri,2,true,Duster / window cloth
+d1_walk,1,12:30,d1_walk,Walk to field 12:30,time,living_room,farmhouse_door,3,true,
+d1_field,1,13:00,d1_field,Field tutorial 13:00,time,farm_field,farm_field,4,true,Farm plot / seeds
+d1_afternoon,1,14:30,d1_afternoon,Afternoon free time 14:30,time,farm_field,sheep_pen,5,true,
+d1_tea,1,17:30,d1_tea,Make tea 17:30,time,kitchen_counter,kitchen_stove,6,true,Teapot / stove / cup
+d1_graves,1,19:30,d1_graves,Visit graves 19:30,time,living_room,study_room,7,true,
+d1_stars,1,21:00,d1_stars,Stargazing 21:00,time,cemetery,cemetery,8,true,
+d1_goodnight,1,23:30,d1_goodnight,Good night 23:30,time,stargazing_player,stargazing_kuri,9,true,
+d1_bedtime,1,23:30,d1_bedtime,Bedtime,signal,bed_side,bedroom_door,10,true,
+d2_wake,2,08:30,d2_wake,Good morning 08:30,time,WakeSpawn,bedroom_door,11,true,
+d2_morning,2,08:30,d2_morning,Morning free time 08:30,time,bed_side,sheep_pen,12,true,
+d2_sheep,2,10:30,d2_sheep,Tend sheep 10:30,time,sheep_fence,sheep_pen,13,true,Sheep pen / sheep
+d2_harvest,2,11:00,d2_harvest,Harvest 11:00,time,farm_field,farm_field,14,true,Ripe crops (timeout fallback)
+d2_lunch,2,11:30,d2_lunch,Cook and eat lunch 11:30,time,kitchen_counter,kitchen_stove,15,true,Carrots / tomatoes / two plates
+d2_afternoon,2,12:00,d2_afternoon,Afternoon free time 12:00,time,kitchen_counter,study_room,16,true,
+d2_fireside,2,18:00,d2_fireside,Fireside talk 18:00,time,living_room,fireplace,17,true,Firewood / radio
+d2_leave,2,22:00,d2_leave,She leaves 22:00,time,fireplace,farmhouse_door,18,true,
+d2_investigate,2,22:30,d2_investigate,Late-night study 22:30,time,living_room,cemetery,19,true,Mirror card / red book / study key / safe
+d2_return,2,00:10,d2_return,She returns 00:10,signal,study_room,farmhouse_door,20,false,
+d3_new,3,08:30,react_good_morning,New day,preset,WakeSpawn,bedroom_door,21,false,
+d3_tea,3,08:30,d3_tea_run,Danger tea,preset,kitchen_counter,kitchen_stove,22,false,
+d3_gate,3,08:30,,Front gate -> Chase 1,preset,@gate_key,kitchen_stove,23,false,Front gate key
+d3_finale,3,08:30,,Finale entrance,preset,@flashlight,kitchen_stove,24,false,Flashlight / finale entrance

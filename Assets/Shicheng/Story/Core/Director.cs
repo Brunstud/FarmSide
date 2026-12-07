@@ -58,7 +58,7 @@ namespace FarmSide.Story
     ///      is saved, and the new owner resumes (body restored, current step re-entered) or starts fresh (neutral body).
     ///   3. Tick the owner only.
     /// </summary>
-    public sealed class Director
+    public sealed partial class Director
     {
         /// <summary>Task library (replaced by <see cref="Reload"/>).</summary>
         public StoryLibrary Library { get; private set; }
@@ -154,6 +154,7 @@ namespace FarmSide.Story
             var r = new TaskRunner(Library, Board, Actor) { Name = name, Owner = this };
             r.Emitted += s =>
             {
+                if (changingStage) return;
                 Bedtime.OnSignal(s, Actor.Now, Board);   // R2-P1: armed in the same frame (the bus echo is ignored)
                 Emitted?.Invoke(s);
             };
@@ -164,6 +165,7 @@ namespace FarmSide.Story
         /// <summary>D3-B: a signal sent by the director itself (the chase), the same way as a script emit.</summary>
         internal void EmitSystem(string signal)
         {
+            if (changingStage) return;
             StoryLog.Info($"[Story]   emit {signal}");
             Bedtime.OnSignal(signal, Actor.Now, Board);
             Emitted?.Invoke(signal);
@@ -196,7 +198,7 @@ namespace FarmSide.Story
             if (state != RunnerState.Finished) return;
             if (task.Once) completed.Add(task.Id);
             if (runner == Routine) RoutineFinished?.Invoke(task);
-            else Emitted?.Invoke("task_done:" + task.Id);
+            else if (!changingStage) Emitted?.Invoke("task_done:" + task.Id);
         }
 
         // ------------------------------------------------------------------ signals
@@ -221,6 +223,7 @@ namespace FarmSide.Story
         public bool IsEligible(StoryTask t, TaskPriority layer)
         {
             if (t.Priority != layer) return false;
+            if (DailyAfterSeek && StoryNodeTime.DayOfFile(t.File) is 1 or 2) return false;
             if (t.Once && completed.Contains(t.Id)) return false;
             double now = Actor.Now;
             if (t.Cooldown > 0 && lastEnded.TryGetValue(t.Id, out double end) && now - end < t.Cooldown) return false;
@@ -236,9 +239,7 @@ namespace FarmSide.Story
         }
 
         public event Action<StoryTask> TaskStarting;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
         public Func<string, bool> LoadCheckpoint;
-#endif
 
         void StartTask(TaskRunner runner, StoryTask task)
         {
@@ -697,6 +698,9 @@ namespace FarmSide.Story
         public void RestoreProgress(IEnumerable<string> completedIds, IDictionary<string, double> cooldownLeft)
         {
             AbortAll();
+            ApproximateStage = DailyAfterSeek = false;
+            localRewardLedger.Clear();
+            Board.ClearStageAssumptions();
             completed.Clear();
             lastEnded.Clear();
             if (completedIds != null)

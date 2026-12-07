@@ -121,6 +121,11 @@ namespace FarmSide.Finale
             subtitles.FinishCurrent();
         }
 
+        internal void PrepareStageEntrance()
+        {
+            if (State == GateState.Locked) State = GateState.Unlocked;
+        }
+
         public void Unlock() => Unlock(null);
 
         internal void Unlock(Transform keyLock)

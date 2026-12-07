@@ -128,6 +128,7 @@ namespace FarmSide.Story.Runtime
                 body.text = "<b>Story debug</b>\nNo story director yet.";
                 return;
             }
+            if (stagePage.activeSelf) { RefreshStage(); return; }
             if (checkpointPage.activeSelf) { RefreshCheckpoints(); return; }
             var needs = controller.Needs();
             sb.Clear();
@@ -202,8 +203,11 @@ namespace FarmSide.Story.Runtime
             foreach (Transform child in new List<Transform>(Children(root)))
                 if (child.gameObject != waitPage && child.gameObject != back) child.SetParent(waitPage.transform, false);
             BuildCheckpoints();
-            Button("Checkpoints / Waits", new Vector3(0.01f, -0.177f, 0f), 0.22f, () =>
+            BuildStages();
+            Button("Stages", new Vector3(0.13f,-0.177f,0f),0.15f,() => { stagePage.SetActive(true); checkpointPage.SetActive(false); waitPage.SetActive(false); Refresh(); });
+            Button("Checkpoints / Waits", new Vector3(-0.09f, -0.177f, 0f), 0.22f, () =>
             {
+                stagePage.SetActive(false);
                 bool show = !checkpointPage.activeSelf;
                 waitPage.SetActive(!show);
                 checkpointPage.SetActive(show);
@@ -215,6 +219,70 @@ namespace FarmSide.Story.Runtime
         static IEnumerable<Transform> Children(Transform parent)
         {
             foreach (Transform child in parent) yield return child;
+        }
+
+        GameObject stagePage;
+        TextMeshPro stageHeader, assumptionLabel;
+        int stageIndex, seekDay = 1, seekMinute = 510;
+        string stageNotice;
+        bool stageExact;
+        float stageScan;
+        readonly HashSet<string> assumedStages = new HashSet<string>();
+
+        void BuildStages()
+        {
+            var parent = root;
+            stagePage = new GameObject("Stages");
+            stagePage.transform.SetParent(parent,false);
+            root = stagePage.transform;
+            stageHeader = Text("Stage",new Vector3(-0.212f,0.19f,0),new Vector2(0.43f,0.16f),0.13f,TextAlignmentOptions.TopLeft);
+            Button("‹",new Vector3(-0.18f,0.045f,0),0.07f,() => StepStage(-1));
+            Button("Enter",new Vector3(0,0.045f,0),0.22f,() => {
+                var stage=controller.Core.Timeline.Rows[stageIndex];
+                stageNotice=controller.Core.EnterStage(stage.Id,assumedStages.Contains(stage.Id)); RefreshStage();
+            });
+            Button("›",new Vector3(0.18f,0.045f,0),0.07f,() => StepStage(1));
+            assumptionLabel=Button("Assume",new Vector3(0,-0.002f,0),0.40f,() => {
+                string id=controller.Core.Timeline.Rows[stageIndex].Id;
+                if (!assumedStages.Add(id)) assumedStages.Remove(id); RefreshStage();
+            });
+            Button("D−",new Vector3(-0.17f,-0.053f,0),0.065f,() => { seekDay=Mathf.Max(1,seekDay-1); RefreshStage(); });
+            Button("D+",new Vector3(-0.095f,-0.053f,0),0.065f,() => { seekDay++; RefreshStage(); });
+            Button("H+",new Vector3(-0.017f,-0.053f,0),0.065f,() => { seekMinute=(seekMinute+60)%1440; RefreshStage(); });
+            Button("M−",new Vector3(0.065f,-0.053f,0),0.065f,() => { seekMinute=(seekMinute+1439)%1440; RefreshStage(); });
+            Button("M+",new Vector3(0.15f,-0.053f,0),0.065f,() => { seekMinute=(seekMinute+1)%1440; RefreshStage(); });
+            Button("Set Time",new Vector3(-0.14f,-0.105f,0),0.13f,() => {
+                stageNotice=controller.Core.SeekToTime(seekDay,seekMinute/60f,TimeSource.Debug); RefreshStage();
+            });
+            Button("Skip Today",new Vector3(0f,-0.105f,0),0.135f,() => {
+                stageNotice=controller.Core.SkipToNextMorning(); RefreshStage();
+            });
+            Button("Daytime Bed",new Vector3(0.145f,-0.105f,0),0.135f,() => {
+                if (controller.OpenDaytimeRest()) parent.gameObject.SetActive(false);
+                else { stageNotice="Available in daytime, Days 1–2"; RefreshStage(); }
+            });
+            root=parent;
+            stagePage.SetActive(false);
+        }
+
+        void StepStage(int delta)
+        {
+            int count=controller.Core.Timeline.Rows.Count;
+            stageIndex=(stageIndex+delta+count)%count;
+            stageScan=0;
+            stageNotice=null;
+            RefreshStage();
+        }
+
+        void RefreshStage()
+        {
+            var rows=controller.Core.Timeline?.Rows;
+            if (rows==null || rows.Count==0) return;
+            var s=rows[stageIndex];
+            if (Time.unscaledTime>=stageScan) { stageScan=Time.unscaledTime+1; stageExact=CheckpointLibrary.Valid(s.Task); }
+            stageHeader.text=$"D{s.Day} {StoryClock.Format(s.Hour)}  {s.Label}  {(stageExact ? "exact" : "approx")}\n"+
+                (s.WorldDeps.Length>0 ? "⚠ "+s.WorldDeps+"\n" : "")+$"Set Time   Day {seekDay}   {seekMinute/60:00}:{seekMinute%60:00}\n"+stageNotice;
+            assumptionLabel.text=assumedStages.Contains(s.Id) ? "[x] Assume occurred" : "[ ] Assume occurred";
         }
 
         void BuildCheckpoints()

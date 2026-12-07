@@ -1,4 +1,3 @@
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -8,6 +7,7 @@ namespace FarmSide.Story.Runtime
 {
     public static class CheckpointLibrary
     {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
         public readonly struct Entry
         {
             public readonly string taskId;
@@ -73,6 +73,7 @@ namespace FarmSide.Story.Runtime
         public static string EntryLabel(Entry entry, bool favorite) =>
             $"{(favorite ? "★ " : "")}{(entry.hasSnapshot && !entry.expired ? "✓" : "○")} {entry.taskId}";
 
+#endif
         static string Root => Path.Combine(ProgressService.Store.Root, "debug_checkpoints");
         static string FileFor(string root, string id)
         {
@@ -81,14 +82,17 @@ namespace FarmSide.Story.Runtime
             return Path.Combine(root, id + ".json");
         }
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
         internal static bool Record(StorySaveData data)
         {
+            if (data == null || data.approximateStage) return false;
             string path = FileFor(Root, data.currentStory);
             if (path == null) return false;
             try { ProgressStore.AtomicWrite(path, StorySave.ToJson(data)); return true; }
             catch (Exception e) { Debug.LogWarning("[Story] Could not record checkpoint: " + e.Message); return false; }
         }
 
+#endif
         internal static StorySaveData Read(string root, string id, out bool found)
         {
             found = false;
@@ -100,12 +104,13 @@ namespace FarmSide.Story.Runtime
             try
             {
                 var data = StorySave.FromJson(File.ReadAllText(path));
-                return data != null && data.currentStory == id && data.version == StorySave.CurrentVersion &&
+                return data != null && !data.approximateStage && data.currentStory == id && data.version == StorySave.CurrentVersion &&
                     data.statsModelVersion == NpcStatsConfig.NpcStatsModelVersion ? data : null;
             }
             catch (Exception e) { Debug.LogWarning("[Story] Could not load checkpoint: " + e.Message); return null; }
         }
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
         internal static List<Entry> List(string root, StoryLibrary library)
         {
             var result = new List<Entry>();
@@ -119,7 +124,9 @@ namespace FarmSide.Story.Runtime
             return result;
         }
 
+        public static bool Valid(string id) => !string.IsNullOrEmpty(id) && Read(Root, id, out _) != null;
         public static List<Entry> List() => List(Root, ProgressService.Director?.Library);
+#endif
         internal static bool Load(string root, string taskId, Func<StorySaveData, bool> apply)
         {
             var data = Read(root, taskId, out _);
@@ -134,4 +141,3 @@ namespace FarmSide.Story.Runtime
         }
     }
 }
-#endif
