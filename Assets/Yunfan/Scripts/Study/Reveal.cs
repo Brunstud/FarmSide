@@ -7,7 +7,7 @@ namespace Yunfan
     public class Reveal : MonoBehaviour
     {
         public string onEvent = "task_done:safe_opened";
-        public AudioSource calm;
+        public AudioSource calm;    // both may be left empty: no music then
         public AudioSource tense;
         public float musicVolume = 0.3f;
         public float fadeSeconds = 4f;
@@ -39,8 +39,8 @@ namespace Yunfan
             {
                 t += Time.deltaTime;
                 float k = Mathf.Clamp01(t / fadeSeconds);
-                calm.volume = musicVolume * (1f - k);
-                tense.volume = musicVolume * k;
+                if (calm != null) calm.volume = musicVolume * (1f - k);
+                if (tense != null) tense.volume = musicVolume * k;
                 if (t >= next)
                 {
                     bool lit = t >= flickerSeconds || Random.value > 0.5f;

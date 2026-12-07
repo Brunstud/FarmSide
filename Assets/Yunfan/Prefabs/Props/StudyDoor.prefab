@@ -943,6 +943,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::NPCDoorSensor
   doorLeaf: {fileID: 0}
   hingeAxis: {x: 0, y: 1, z: 0}
+  swingDirection: 0
+  allowNpcOpening: 1
   openAngle: 95
   openSeconds: 0.7
   closeSeconds: 0.9

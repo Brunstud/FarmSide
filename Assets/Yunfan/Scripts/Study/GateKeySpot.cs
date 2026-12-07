@@ -4,6 +4,7 @@ using UnityEngine.XR.Interaction.Toolkit.Interactables;
 namespace Yunfan
 {
     // The outdoor scene's gate key is moved here once loaded. Until then a stand-in lies here.
+    // Neither can be taken before the cellar has power.
     public class GateKeySpot : MonoBehaviour
     {
         public XRGrabInteractable standIn;
@@ -11,23 +12,45 @@ namespace Yunfan
         public string taskId;
         public string foundMessage;
         public FeedbackPlayer foundFeedback;
+        public string unlockEvent = "task_done:restore_power";
 
-        bool placed, found;
+        bool placed, found, unlocked;
+        Rigidbody held;     // the key lying here, frozen while locked
         void OnEnable()
         {
             UnityEngine.SceneManagement.SceneManager.sceneLoaded += OnSceneLoaded;
             SceneBootstrap.AllScenesLoaded += PlaceKey;
+            GameEvents.OnEvent += OnGameEvent;
         }
 
         void OnDisable()
         {
             UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnSceneLoaded;
             SceneBootstrap.AllScenesLoaded -= PlaceKey;
+            GameEvents.OnEvent -= OnGameEvent;
+        }
+
+        void OnGameEvent(string id)
+        {
+            if (id != unlockEvent || unlocked) return;
+            unlocked = true;
+            Hold(held);
+        }
+
+        // frozen and not grabbable until the power is on
+        void Hold(Rigidbody key)
+        {
+            held = key;
+            if (key == null) return;
+            key.isKinematic = !unlocked;
+            var grab = key.GetComponent<XRGrabInteractable>();
+            if (grab != null) grab.enabled = unlocked;
         }
 
         void Start()
         {
             standIn.selectEntered.AddListener(_ => Found());
+            Hold(standIn.GetComponent<Rigidbody>());
             PlaceKey();
         }
 
@@ -54,6 +77,7 @@ namespace Yunfan
                 var grab = key.GetComponent<XRGrabInteractable>();
                 if (grab != null) grab.selectEntered.AddListener(_ => Found());
                 standIn.gameObject.SetActive(false);
+                Hold(key);
                 placed = true;
                 return;
             }
