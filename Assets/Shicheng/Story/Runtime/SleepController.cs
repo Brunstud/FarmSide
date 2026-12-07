@@ -93,8 +93,16 @@ namespace FarmSide.Story.Runtime
                     Vignette().Begin(seconds, strength);
                     break;
                 }
-                case SignalMemory.SignalAwake: if (!IsSleeping && vignette != null) vignette.Clear(0.5f); break;
+                case SignalMemory.SignalAwake:
+                case BedtimeCurfew.SignalCancel:
+                    ClearDrowsy();
+                    break;
             }
+        }
+
+        internal void ClearDrowsy()
+        {
+            if (!IsSleeping && vignette != null) vignette.Clear(0.5f);
         }
 
         /// <summary>Ask for sleep (forced = the story's sleep:request).</summary>

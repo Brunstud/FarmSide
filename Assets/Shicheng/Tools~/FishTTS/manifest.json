@@ -1586,5 +1586,55 @@
   "hash": "facbe757d6ccd086099449c9480879c3bd404053ed0b25eb490f0beac13c21ea",
   "textHash": "e769ac0ec67a65f04f8767e5f17b2ac4550bae486d2e621017feef4a1ee8e471",
   "file": "3_Social/L_d3_check_rem_2_high.mp3"
+ },
+ "L_d1_talk_graves_breeze": {
+  "hash": "81e00902b3d43d3580c77dbd3cf91c08b25ddf313df52e4dda8fce52045a5a3a",
+  "textHash": "8b3688f24a6c84da62c5a4cbfd894f6bcc71e0ab5cb2e11a8c72013f9ae5a5b3",
+  "file": "1_Cemetery/L_d1_talk_graves_breeze.mp3"
+ },
+ "L_d1_talk_graves_lantern": {
+  "hash": "3fdb8c709183cb472156b9ff43455a9a41322581e14bc867961f4463c4eb77e8",
+  "textHash": "da6670df36b921eb3025e17a60dc965739a7b34db3e6942d4f4d895fa5a1c667",
+  "file": "1_Cemetery/L_d1_talk_graves_lantern.mp3"
+ },
+ "L_d1_talk_graves_quiet": {
+  "hash": "9a138957951398061d86d63ba4653c8f8fb60baaad8b6d6aedcfa2550c0947fa",
+  "textHash": "006a35b8225baf294fef052a0d3491d95540bb0d4aa095dbb924f1279cf894f0",
+  "file": "1_Cemetery/L_d1_talk_graves_quiet.mp3"
+ },
+ "L_d1_chat_sun": {
+  "hash": "85cbba1680949bc42a3d7fc3d19629f43a0a4fa9a6d734e6f389cfebd257174e",
+  "textHash": "342f750c9d0ff90d3c5d993168667b70ef820ec1b37ec03e471c70d2363ddae5",
+  "file": "3_Routine/L_d1_chat_sun.mp3"
+ },
+ "L_d1_chat_pace": {
+  "hash": "d85e160454dd0a4802f5c7cd0d512d372a54b1590e289f85eb6c4229c184f13c",
+  "textHash": "07a6ae61bfd65756b4a40b1f2582d7e760431fa745ee68b522c28f57fec7de8c",
+  "file": "3_Routine/L_d1_chat_pace.mp3"
+ },
+ "L_d1_chat_soil": {
+  "hash": "66905423f1171d14ab72fe50894e6f1d3e2079449c714755696fe8d4f042eb6c",
+  "textHash": "bcff8b2a1df44cc74132f5346fa054c02e1c8ce7447556c2717e77e4684a49d1",
+  "file": "3_Routine/L_d1_chat_soil.mp3"
+ },
+ "L_d1_talk_home_porch": {
+  "hash": "d355f1a9ba4a39957a6a04d86035f459b29cacc1285590ee2ffb444896fbc1b7",
+  "textHash": "e52fc412e9d76d53c556c8cc27a16420d6d3d787504d46683a1822426d4b2b10",
+  "file": "3_Routine/L_d1_talk_home_porch.mp3"
+ },
+ "L_d1_talk_home_tea": {
+  "hash": "6775826f76fc423230ab1c2da6a4ce190ff02635b63c23e45e9297370b6cf208",
+  "textHash": "fa534ec6a0c00b81571404055ec567e0a08cebed1fd393fa678270445656aead",
+  "file": "3_Routine/L_d1_talk_home_tea.mp3"
+ },
+ "L_d2_chat_soup": {
+  "hash": "1a03769e5beda642270ca09b868f951a6bccb5828f1dfc39ebacc15705cb8152",
+  "textHash": "7962e31cda4e14c2e52c75af9166977fd846194fd7e29db934755fe01bbbbf62",
+  "file": "3_Routine/L_d2_chat_soup.mp3"
+ },
+ "L_d2_chat_familiar": {
+  "hash": "c94087ea6b6008f8c61971cd2a5d9776f07124fd7d73359f4a64c7b0f30ce799",
+  "textHash": "dfd00da6ad2b7824bc2f43f65ab99145f390b6b0ac9ac6ef247c5947208b4882",
+  "file": "3_Routine/L_d2_chat_familiar.mp3"
  }
 }

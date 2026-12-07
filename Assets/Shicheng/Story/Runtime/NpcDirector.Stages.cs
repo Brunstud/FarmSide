@@ -40,7 +40,9 @@ namespace FarmSide.Story.Runtime
             if (day <= 2)
             {
                 foreach (var v in Library.Vars)
-                    if (v.Key.StartsWith("d3.") || v.Key == "did.alarm" || v.Key == "did.chase1_done") Board.Set(v.Key,v.Default);
+                    if (v.Key.StartsWith("d3.") || v.Key == "did.alarm" || v.Key == "did.chase1_done" ||
+                        v.Key == MainLineCoordinator.KeyD2Escape || v.Key == MainLineCoordinator.KeyD2EscapeWarp)
+                        Board.Set(v.Key, v.Default);
             }
             controlClock = true;
             if (Clock != null) Clock.ControlClock = true;

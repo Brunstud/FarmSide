@@ -30,8 +30,8 @@ line L_menu_welcome_revealed "Welcome back, Sunshine." tone="warm, fond, quietly
 # ---------------------------------------------------------------- M01-M03 first opening
 
 line L_menu_m01_hello "[joy]Oh! Hello there! Welcome to FarmSide!" tone="bright, genuinely pleased, buoyant start, warm welcome; genuine smile"   # 噢！你好呀！欢迎来到 FarmSide！（右手挥手，微微前倾）
-line L_menu_m02_goods "[joy]These tomatoes and carrots are fresh from the field. And the milk and wool are from our animals!" tone="proud of ordinary farm work, playful lift on milk and wool, no sales pitch"   # 这些番茄和胡萝卜刚从田里收来。牛奶和羊毛也是我们养的小动物带来的哦！
-line L_menu_m03_inside "[shy]There's so much to do inside. I've been looking forward to sharing it with you." tone="sincere anticipation, softer on the second sentence, inviting never needy"   # 庄园里有好多事情可以做。我一直很期待和你一起体验。
+line L_menu_m02_goods "[joy]These tomatoes and carrots are fresh from the field, and the milk and wool are from our animals! Go on, squeeze the grip to pick something up." tone="proud of ordinary farm work, playful lift on milk and wool, then an easy, encouraging invitation on pick something up; no sales pitch"   # 这些番茄和胡萝卜刚从田里收来，牛奶和羊毛也是我们养的小动物带来的哦！来，握住握键拿起一样试试。（教操作：握键 = 拿起）
+line L_menu_m03_inside "[shy]And pull the trigger to use it. There's so much to do inside, and I've been looking forward to sharing all of it with you." tone="a light practical tip first, then sincere anticipation, softer on the second sentence, inviting never needy"   # 再扣动扳机就能使用它。屋里有好多事情可以做，我一直很期待和你一起体验。（教操作：扳机 = 使用）
 
 # ---------------------------------------------------------------- M04 / M05 buttons
 

@@ -44,6 +44,13 @@ namespace FarmSide.Story.Runtime
         public const string KeyActive = "d3.active";
         public const string KeyAlarm = "did.alarm";
         public const string KeyChase1Done = "did.chase1_done";
+        public const string KeyD2Escape = "d2.escape";
+        public const string KeyD2EscapeWarp = "d2.escape_warp";
+        const string KeyD2Left = "d2.left";
+        const string KeyD2NoteRead = "d2.note_read";
+        const string KeyD2Done = "d2.done";
+        const string CemeteryPointId = "cemetery";
+        const float CemeteryRadius = 15f;
 
         public NpcDirector director;
         /// <summary>The danger-tea state machine and the once-only rules (also read by the debug overlay / panel).</summary>
@@ -104,8 +111,9 @@ namespace FarmSide.Story.Runtime
 
         bool Ready => director != null && director.isActiveAndEnabled && director.Core != null && director.State != null && director.Board != null;
 
-        /// <summary>The formal story from Day 3 on (StatPhase.Free; Sandbox / Farm Life = Settled, ending B = EndingB never count).</summary>
-        bool Formal => Ready && director.Phase == StatPhase.Free;
+        /// <summary>The formal story from Day 3 on (StatPhase.Free) or Day 2 night early escape (StatPhase.Story with d2.escape); Sandbox / Farm Life = Settled, ending B = EndingB never count.</summary>
+        bool Formal => Ready && EarlyEscapeRules.IsFormal(director.Phase, director.Board.GetBool(KeyD2Escape));
+        internal bool IsFormal => Formal;
 
         NpcActor Actor => director.actor;
 
@@ -494,7 +502,21 @@ namespace FarmSide.Story.Runtime
 
         void OnGateOpenFront()
         {
-            if (!Formal) { Debug.Log("[D3] gate_open:front ignored: not the formal story from Day 3.", this); return; }
+            if (!Formal)
+            {
+                int day = director.Board.GetInt(SleepRules.DayKey, 1);
+                bool d2Left = director.Board.GetBool(KeyD2Left);
+                bool d2Done = director.Board.GetBool(KeyD2Done);
+                var sleep = director.GetComponent<SleepController>();
+                bool sleeping = sleep != null && sleep.IsSleeping;
+                // Day 1 (day < EarlyEscapeDay) and Day 2 daytime (!d2.left) do not trigger; relax in EarlyEscapeRules if needed later.
+                if (!EarlyEscapeRules.IsDay2NightEarlyEscape(director.Phase, day, d2Left, d2Done, sleeping))
+                {
+                    Debug.Log("[D3] gate_open:front ignored: not the formal story from Day 3.", this);
+                    return;
+                }
+                PrepareDay2EarlyEscape(sleep);
+            }
             var chase = director.Core.Chase;
             var result = Logic.OnGateOpenFront(chase.IsActive);
             if (result.Action == AlarmAction.Ignore)
@@ -515,6 +537,30 @@ namespace FarmSide.Story.Runtime
             }
             Debug.Log("[D3] alarm: she wakes at once, takes the knife and goes for the front gate (Chase 1).", this);
             StartChase1Task(false);
+        }
+
+        void PrepareDay2EarlyEscape(SleepController sleep)
+        {
+            bool offstage = Actor is IStageActor stage && (stage.IsOffstage || stage.OffstagePending);
+            bool needWarp = offstage || IsNearCemetery();
+            director.Core.AbortAll(keepOffstage: needWarp);
+            director.Board.Set(SleepRules.LockedKey, false);
+            director.Board.Set(SleepRules.HoldKey, false);
+            director.Board.Set(KeyD2Left, true);
+            director.Board.Set(KeyD2NoteRead, true);
+            director.Board.Set(KeyD2Done, true);
+            director.Board.Set(KeyD2Escape, true);
+            if (needWarp) director.Board.Set(KeyD2EscapeWarp, true);
+            if (sleep != null) sleep.ClearDrowsy();
+            UpdateGates();
+            Debug.Log("[D2] early escape: gate_open:front at Day 2 night -> Chase 1.", this);
+        }
+
+        bool IsNearCemetery()
+        {
+            if (Actor == null) return false;
+            var point = StoryPointPlacement.ResolvePoint(CemeteryPointId);
+            return point != null && Vector3.Distance(Actor.transform.position, point.position) <= CemeteryRadius;
         }
 
         /// <summary>
@@ -663,6 +709,7 @@ namespace FarmSide.Story.Runtime
                 sb.Append(" <color=#fc6>").Append(tea.OfferLeft(Now).ToString("0.0")).Append(" / ").Append(tea.OfferSeconds.ToString("0")).Append(" s left</color>");
             sb.Append(" · did.alarm ").Append(Logic.AlarmHandled ? "<color=#8f8>yes</color>" : "no")
               .Append(" · did.chase1_done ").Append(Logic.Chase1Done ? "<color=#8f8>yes</color>" : "no")
+              .Append(director != null && director.Board != null && director.Board.GetBool(KeyD2Escape) ? " · <color=#fc6>d2.escape</color>" : "")
               .Append(" · restart ").Append(Logic.RestartPending ? "<color=#fc6>pending</color>" : "-")
               .Append(Logic.Released ? " · <color=#fc6>released to the Finale</color>" : "")
               .Append(Logic.EndingBDone ? " · <color=#fc6>ending B done: ignored</color>" : "");

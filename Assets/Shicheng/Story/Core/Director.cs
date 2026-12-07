@@ -657,14 +657,20 @@ namespace FarmSide.Story
         /// P3b: abort every running task, drop pending triggers and saved bodies and give the body back
         /// (the layers pick their tasks again on the next Tick). Once / cooldown history is kept.
         /// </summary>
-        public void AbortAll()
+        public void AbortAll() => AbortAll(false);
+
+        /// <summary>
+        /// Variant used when an immediate unseen warp follows (e.g. Day 2 early escape while offstage):
+        /// skips ComeOnstage when <paramref name="keepOffstage"/> is true so she does not pop visible before warping.
+        /// </summary>
+        public void AbortAll(bool keepOffstage)
         {
             Chase.Stop("director abort");   // D3-B
             Story.Abort();
             Reaction.Abort();
             Routine.Abort();
             // P1-b: a jump / load / reload starts from a visible body (an offstage beat hides her again itself).
-            if (Actor is IStageActor stage && (stage.IsOffstage || stage.OffstagePending))
+            if (!keepOffstage && Actor is IStageActor stage && (stage.IsOffstage || stage.OffstagePending))
             {
                 stage.ComeOnstage();
                 StoryLog.Info("[Story] director: she comes back on stage (tasks aborted).");

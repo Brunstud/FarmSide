@@ -3,6 +3,7 @@ using System.Linq;
 using FarmSide.Story.Identity;
 using FarmSide.Story.Steps;
 using NUnit.Framework;
+using UnityEngine;
 
 namespace FarmSide.Story.Tests
 {
@@ -375,6 +376,194 @@ namespace FarmSide.Story.Tests
             Assert.AreEqual(TeaWatchdogAction.AdvanceStep, TeaMoveWatchdog.Evaluate(follow, true, 6.0f));
             Assert.AreEqual(TeaWatchdogAction.None, TeaMoveWatchdog.Evaluate(wait, false, 6.5f));
             Assert.AreEqual(TeaWatchdogAction.StopFollow, TeaMoveWatchdog.Evaluate(wait, true, 6.0f));
+        }
+
+        // ------------------------------------------------------------------ Day 2 night early escape
+
+        sealed class FakeChaseWorld : IChaseWorld
+        {
+            public ChaseSettings Settings { get; } = new ChaseSettings();
+            public bool HasPlayer => true;
+            public Vector3 PlayerPosition => new Vector3(0f, 0f, 10f);
+            public float PlayerDistance => 10f;
+            public Vector3 NpcPosition => Vector3.zero;
+            public Vector3 NpcForward => Vector3.forward;
+            public bool CanSeePlayer(float range, float fovDegrees) => false;
+            public bool ClearLineToPlayer() => false;
+            public bool PlayerInEstate => true;
+            public bool InEstate(Vector3 groundPosition) => true;
+            public float Anxiety => 0f;
+            public bool TryReachablePoint(string pointId, out Vector3 position) { position = new Vector3(0f, 0f, 10f); return true; }
+            public void GoToMoving(Vector3 position, float stopDistance) { }
+            public void ApplyGait(NpcGait gait, float targetSpeed) { }
+            public float MeasuredSpeed => 0f;
+            public void LookAt(Vector3 worldPoint) { }
+            public void ClearLook() { }
+            public void Begin() { }
+            public void End() { }
+        }
+
+        [Test]
+        public void Day2NightEarlyEscapeEligibilityAndFormalRules()
+        {
+            // Day 2 night (d2.left = true, d2.done = false, awake) triggers
+            Assert.IsTrue(EarlyEscapeRules.IsDay2NightEarlyEscape(StatPhase.Story, 2, true, false, false));
+
+            // Negative gates
+            Assert.IsFalse(EarlyEscapeRules.IsDay2NightEarlyEscape(StatPhase.Story, 2, false, false, false), "d2.left false (Day 2 daytime)");
+            Assert.IsFalse(EarlyEscapeRules.IsDay2NightEarlyEscape(StatPhase.Story, 2, true, true, false), "d2.done true");
+            Assert.IsFalse(EarlyEscapeRules.IsDay2NightEarlyEscape(StatPhase.Story, 2, true, false, true), "player sleeping");
+            Assert.IsFalse(EarlyEscapeRules.IsDay2NightEarlyEscape(StatPhase.Story, 1, true, false, false), "Day 1 never triggers");
+            Assert.IsFalse(EarlyEscapeRules.IsDay2NightEarlyEscape(StatPhase.Settled, 2, true, false, false), "Sandbox / Farm Life never triggers");
+            Assert.IsFalse(EarlyEscapeRules.IsDay2NightEarlyEscape(StatPhase.EndingB, 2, true, false, false), "Ending B never triggers");
+
+            // Formal gate
+            Assert.IsTrue(EarlyEscapeRules.IsFormal(StatPhase.Free, false), "Day 3+ formal story unchanged");
+            Assert.IsFalse(EarlyEscapeRules.IsFormal(StatPhase.Story, false), "Day 1-2 without d2.escape");
+            Assert.IsTrue(EarlyEscapeRules.IsFormal(StatPhase.Story, true), "Day 2 early escape is formal");
+            Assert.IsFalse(EarlyEscapeRules.IsFormal(StatPhase.Settled, true), "Sandbox unaffected");
+            Assert.IsFalse(EarlyEscapeRules.IsFormal(StatPhase.EndingB, true), "Ending B unaffected");
+        }
+
+        [Test]
+        public void Day2NightEarlyEscapeWarpsUnseenToKnifeRackStartsChase1OnceAndHandlesChain()
+        {
+            var lib = LoadShipped();
+            var board = new Blackboard();
+            lib.ApplyDefaults(board);
+            board.Set("day", 2);
+            board.Set("d1.wake", true);
+            board.Set("d1.done", true);
+            board.Set("d2.fireside_done", true);
+            board.Set("d2.left", true);
+            board.Set("bed_locked", true);
+            board.Set("sleep.hold", true);
+
+            var actor = new FakeActor { IsOffstage = true, Unseen = true };
+            var director = new Director(lib, board, actor);
+            director.Chase.World = new FakeChaseWorld();
+            director.Bedtime.OnSignal(BedtimeCurfew.SignalStart, 0, board);
+
+            // Start d2_investigate as in Day 2 night
+            Assert.IsTrue(director.StartTaskById("d2_investigate"));
+            director.Tick();
+            Assert.IsTrue(director.Story.IsActive);
+            Assert.AreEqual("d2_investigate", director.Story.Task.Id);
+
+            // Trigger Day 2 night early escape
+            Assert.IsTrue(EarlyEscapeRules.IsDay2NightEarlyEscape(StatPhase.Story, board.GetInt("day", 1),
+                board.GetBool("d2.left"), board.GetBool("d2.done"), false));
+            director.AbortAll(keepOffstage: true);
+            Assert.IsTrue(actor.IsOffstage, "stays offstage until unseen warp to knife_rack");
+            Assert.AreEqual(BedtimeCurfew.Phase.Off, director.Bedtime.Current);
+
+            board.Set(SleepRules.LockedKey, false);
+            board.Set(SleepRules.HoldKey, false);
+            board.Set("d2.left", true);
+            board.Set("d2.note_read", true);
+            board.Set("d2.done", true);
+            board.Set("d2.escape", true);
+            board.Set("d2.escape_warp", true);
+
+            Assert.IsTrue(EarlyEscapeRules.IsFormal(StatPhase.Story, board.GetBool("d2.escape")));
+            var logic = new MainLineLogic();
+            var first = logic.OnGateOpenFront(director.Chase.IsActive);
+            Assert.AreEqual(AlarmAction.StartChase1, first.Action);
+            board.Set("did.alarm", true);
+
+            // Second gate_open:front does not repeat
+            Assert.AreEqual(AlarmAction.Ignore, logic.OnGateOpenFront(director.Chase.IsActive).Action);
+
+            Assert.IsTrue(director.StartTaskById("d3_chase1_go"));
+            for (int i = 0; i < 20; i++)
+            {
+                actor.Now += 0.1;
+                director.Tick();
+            }
+
+            Assert.IsFalse(actor.IsOffstage, "came onstage at knife_rack");
+            CollectionAssert.Contains(actor.Log, "warp knife_rack point");
+            CollectionAssert.DoesNotContain(actor.Log, "goto knife_rack");
+            CollectionAssert.Contains(actor.Log, "hold knife left");
+            Assert.IsTrue(director.Chase.IsActive);
+            Assert.AreEqual(DeathCause.Chase1, director.Chase.Cause);
+            Assert.AreEqual(2, board.GetInt("day", 1), "day remains 2");
+            Assert.IsFalse(board.GetBool("mode.free"), "clock / mode stays Day 2 Story");
+            Assert.IsFalse(board.GetBool("d2.escape_warp"));
+
+            // Chase 1 reset, old door unlock, finale enter all remain valid under Formal
+            director.Chase.Stop("caught");
+            Assert.IsTrue(logic.OnChase1Reset());
+            Assert.IsTrue(logic.ConfirmRestart());
+            Assert.IsTrue(logic.OnGateUnlocked());
+            Assert.IsTrue(logic.Chase1Done);
+            Assert.IsTrue(logic.OnFinaleEnter());
+            Assert.IsTrue(logic.Released);
+        }
+
+        [Test]
+        public void D2EscapeSurvivesStorySaveCaptureAndApply()
+        {
+            var lib = LoadShipped();
+            var board = new Blackboard();
+            lib.ApplyDefaults(board);
+            board.Set("day", 2);
+            board.Set("d2.left", true);
+            board.Set("d2.note_read", true);
+            board.Set("d2.done", true);
+            board.Set("d2.escape", true);
+            board.Set("did.alarm", true);
+
+            var actor = new FakeActor();
+            var director = new Director(lib, board, actor);
+            var state = new NpcStateModel(new NpcStatsSettings()) { Phase = StatPhase.Story, Day = 2 };
+            var data = StorySave.Capture(director, board, state, new RewardBook(new RewardTable()), null);
+            var savedEscape = data.blackboard.Find(v => v.key == "d2.escape");
+            Assert.IsNotNull(savedEscape);
+            Assert.AreEqual("true", savedEscape.value);
+
+            var board2 = new Blackboard();
+            var actor2 = new FakeActor();
+            var director2 = new Director(lib, board2, actor2);
+            var state2 = new NpcStateModel(new NpcStatsSettings()) { Phase = StatPhase.Story };
+            StorySave.Apply(data, director2, board2, state2, new RewardBook(new RewardTable()), null);
+
+            Assert.AreEqual(2, board2.GetInt("day", 1));
+            Assert.IsTrue(board2.GetBool("d2.escape"));
+            Assert.IsTrue(board2.GetBool("did.alarm"));
+            Assert.IsTrue(EarlyEscapeRules.IsFormal(StatPhase.Story, board2.GetBool("d2.escape")));
+
+            var logic2 = new MainLineLogic();
+            logic2.Restore(board2.GetBool("did.alarm"), board2.GetBool("did.chase1_done"));
+            Assert.IsTrue(logic2.Chase1Loop);
+            Assert.AreEqual(AlarmAction.Ignore, logic2.OnGateOpenFront(false).Action);
+        }
+
+        [Test]
+        public void Day3NormalChase1StillWalksToKnifeRackAndSandboxIsUnaffected()
+        {
+            var lib = LoadShipped();
+            var board = new Blackboard();
+            lib.ApplyDefaults(board);
+            board.Set("day", 3);
+
+            var actor = new FakeActor();
+            var director = new Director(lib, board, actor);
+            director.Chase.World = new FakeChaseWorld();
+            Assert.IsTrue(EarlyEscapeRules.IsFormal(StatPhase.Free, false));
+            Assert.IsFalse(EarlyEscapeRules.IsDay2NightEarlyEscape(StatPhase.Settled, 2, true, false, false));
+
+            Assert.IsTrue(director.StartTaskById("d3_chase1_go"));
+            for (int i = 0; i < 20; i++)
+            {
+                actor.Now += 0.1;
+                director.Tick();
+            }
+
+            CollectionAssert.Contains(actor.Log, "goto knife_rack");
+            CollectionAssert.DoesNotContain(actor.Log, "warp knife_rack point");
+            CollectionAssert.Contains(actor.Log, "hold knife left");
+            Assert.IsTrue(director.Chase.IsActive);
         }
     }
 }

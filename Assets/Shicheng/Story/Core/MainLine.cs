@@ -240,6 +240,26 @@ namespace FarmSide.Story
     }
 
     /// <summary>
+    /// Early-escape eligibility and formal-story gate shared by <see cref="MainLineCoordinator"/> and EditMode tests.
+    /// Day 1 (day &lt; <see cref="EarlyEscapeDay"/>) and Day 2 daytime (before d2.left) remain ignored unless relaxed here.
+    /// </summary>
+    public static class EarlyEscapeRules
+    {
+        /// <summary>Only Day 2 night counts as early escape; change or widen to allow Day 1 later.</summary>
+        public const int EarlyEscapeDay = 2;
+        /// <summary>Keep false so Day 2 daytime (d2.left == false) does not trigger early escape.</summary>
+        public const bool AllowBeforeNight = false;
+
+        /// <summary>Formal story main-line scope: Day 3+ (Free) or Day 2 night early escape (Story with d2.escape).</summary>
+        public static bool IsFormal(StatPhase phase, bool d2Escape) =>
+            phase == StatPhase.Free || (phase == StatPhase.Story && d2Escape);
+
+        /// <summary>True iff gate_open:front on a non-Formal state is a Day 2 night early escape.</summary>
+        public static bool IsDay2NightEarlyEscape(StatPhase phase, int day, bool d2Left, bool d2Done, bool isSleeping) =>
+            phase == StatPhase.Story && day == EarlyEscapeDay && (AllowBeforeNight || d2Left) && !d2Done && !isSleeping;
+    }
+
+    /// <summary>
     /// D3-C: the chase shouts (three Anxiety tiers, random interval). Pure rules; ChaseShouts plays them.
     /// Batch V03-R: lines that imply she sees the player are only used while she does (R08), and a line is not repeated
     /// within <see cref="RepeatSeconds"/> as long as another one is available.

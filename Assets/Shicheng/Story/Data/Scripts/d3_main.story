@@ -20,6 +20,7 @@ var d3.gate_key false
 var d3.old_key false
 var d3.knife false
 var d3.restart false
+var d2.escape_warp false
 var did.alarm false
 var did.chase1_done false
 
@@ -53,10 +54,18 @@ task d3_chase1_go priority=story cooldown=1 when d3.manual
       hold knife
     end
   else
-    # first alarm: she fetches the knife from the rack
-    if !d3.knife
-      goto knife_rack
-      hold knife
+    # first alarm: she fetches the knife from the rack (Day 2 early escape warps unseen from offstage / cemetery)
+    if d2.escape_warp
+      onstage knife_rack onlyUnseen=true
+      set d2.escape_warp false
+      if !d3.knife
+        hold knife
+      end
+    else
+      if !d3.knife
+        goto knife_rack
+        hold knife
+      end
     end
   end
   emit d3:face_angry

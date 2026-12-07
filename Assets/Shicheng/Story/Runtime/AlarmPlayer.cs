@@ -79,9 +79,9 @@ namespace FarmSide.Story.Runtime
         /// <summary>State rule (see class summary).</summary>
         bool Wanted()
         {
-            if (suppressed || director == null || !director.isActiveAndEnabled || director.Phase != StatPhase.Free) return false;
+            if (suppressed || director == null || !director.isActiveAndEnabled) return false;
             var main = director.MainLine;
-            if (main == null) return false;
+            if (main == null || !main.IsFormal) return false;
             var logic = main.Logic;
             return logic.Chase1Loop && !logic.Blocked;
         }

@@ -35,6 +35,7 @@ var d2.spotted false
 var d2.caught_hall false
 var d2.caught_study false
 var d2.done false
+var d2.escape false
 var sleep.hold false
 # R1: optional-task echoes; d2.chopping = the chop step waits (a click then gets the fridge hint)
 var did.found_d2_am false
