@@ -121,6 +121,14 @@ namespace FarmSide.Menu
             if (performance == null && welcome == null) ApplyHover();
         }
 
+        internal void ReplayInitialWelcome()
+        {
+            StopMenuSpeech();
+            deferWelcome = false;
+            endingRequested = false;
+            if (isActiveAndEnabled && speech != null) welcome = StartCoroutine(WelcomeSequence(false));
+        }
+
         public void PlayEndingAWelcome()
         {
             if (endingRequested || !isActiveAndEnabled || speech == null) return;

@@ -55,6 +55,21 @@ namespace FarmSide.Story
     {
         public int version = StorySave.CurrentVersion;
         public string savedAt = "";
+        public int statsModelVersion;
+        public int day;
+        public string checkpointLabel;
+        public bool hasPlayer;
+        public string playerPointId;
+        public Vector3 playerPosition;
+        public float playerYaw;
+        public string outfit;
+        public bool hasMusic;
+        public List<string> musicCues = new List<string>();
+        public string sustainedCue, exclusiveSong, musicClip, currentCue;
+        public int songSample;
+        public bool outdoorMusicLatched;
+        public List<SaveCooldown> musicHolds = new List<SaveCooldown>();
+        public List<SaveCooldown> musicDelays = new List<SaveCooldown>();
         /// <summary>Script keys only (the NPC state keys are saved in <see cref="stats"/>; flags are recomputed).</summary>
         public List<SaveValue> blackboard = new List<SaveValue>();
         public List<SaveStat> stats = new List<SaveStat>();
@@ -79,7 +94,8 @@ namespace FarmSide.Story
         public bool hasIdentity;
         public IdentitySnapshot identity = new IdentitySnapshot();
         /// <summary>C: task board snapshot (FixedTaskBoard for Day 1-2, CommissionBoard for Day 3+).</summary>
-        public bool hasTaskBoard;
+        public bool hasTaskBoard, hasCommissionClock;
+        public double commissionClock;
         public int fixedBoardDay;
         public List<SaveBoardTask> fixedBoardTasks = new List<SaveBoardTask>();
         public List<SaveCommission> commissions = new List<SaveCommission>();
@@ -100,9 +116,9 @@ namespace FarmSide.Story
 
         public static StorySaveData Capture(Director director, Blackboard board, NpcStateModel state, RewardBook rewards,
             StoryClock clock, bool hasNpc = false, Vector3 npcPosition = default, float npcYaw = 0f, SunshineIdentity identity = null,
-            FixedTaskBoard fixedBoard = null, CommissionBoard commissionBoard = null)
+            FixedTaskBoard fixedBoard = null, CommissionBoard commissionBoard = null, double? boardNow = null)
         {
-            var data = new StorySaveData { version = CurrentVersion, savedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) };
+            var data = new StorySaveData { version = CurrentVersion, statsModelVersion = NpcStatsSettings.NpcStatsModelVersion, savedAt = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture) };
 
             foreach (var kv in board.Snapshot())
             {
@@ -148,6 +164,8 @@ namespace FarmSide.Story
             if (fixedBoard != null || commissionBoard != null)
             {
                 data.hasTaskBoard = true;
+                data.hasCommissionClock = boardNow.HasValue;
+                data.commissionClock = boardNow.GetValueOrDefault();
                 if (fixedBoard != null)
                 {
                     data.fixedBoardDay = fixedBoard.Day;
@@ -165,7 +183,15 @@ namespace FarmSide.Story
                     data.commissionsUsedToday.Sort();
                 }
             }
+            data.day = Mathf.Max(1, board.GetInt("day", 1));
+            SetLabel(data);
             return data;
+        }
+
+        public static void SetLabel(StorySaveData data)
+        {
+            string period = data.hour < 6 || data.hour >= 21 ? "Night" : data.hour < 12 ? "Morning" : data.hour < 18 ? "Afternoon" : "Evening";
+            data.checkpointLabel = $"Day {data.day} · {period}";
         }
 
         public static string ToJson(StorySaveData data) => JsonUtility.ToJson(data, true);
@@ -211,7 +237,7 @@ namespace FarmSide.Story
         /// </summary>
         public static void Apply(StorySaveData data, Director director, Blackboard board, NpcStateModel state, RewardBook rewards, StoryClock clock,
             Func<IdentitySnapshot, SunshineIdentity> restoreIdentity = null,
-            FixedTaskBoard fixedBoard = null, CommissionBoard commissionBoard = null)
+            FixedTaskBoard fixedBoard = null, CommissionBoard commissionBoard = null, double? boardNow = null)
         {
             if (data == null) return;
 
@@ -232,6 +258,7 @@ namespace FarmSide.Story
                     else board.Set(v.key, Decode(v));
                 }
             director.Library.ApplyDefaults(board);
+            if (data.day > 0 && (data.day != 1 || board.Has("day"))) board.Set("day", data.day);
 
             // P1: identity first (the stat defaults depend on it).
             SunshineIdentity run = null;
@@ -250,15 +277,7 @@ namespace FarmSide.Story
             {
                 if (data.idleMode == "flow") clock.SetIdleMode(IdleClockMode.Flow, data.idleMinutesPerSecond > 0f ? data.idleMinutesPerSecond : (float?)null);
                 else if (data.idleMode == "fixed") clock.SetIdleMode(IdleClockMode.Fixed);
-                if (data.hasHour && clock.Available) clock.Jump(Mathf.Repeat(data.hour, 24f), 0f);
-            }
-
-            if (!string.IsNullOrEmpty(data.currentStory))
-            {
-                if (director.Library.Find(data.currentStory) == null)
-                    StoryLog.Warn($"[Story] save: story task '{data.currentStory}' no longer exists; it is not restarted.");
-                else
-                    director.StartTaskById(data.currentStory);
+                if (data.hasHour && clock.Available) clock.RestoreHour(Mathf.Repeat(data.hour, 24f));
             }
 
             if (data.hasTaskBoard)
@@ -273,15 +292,23 @@ namespace FarmSide.Story
                 }
                 if (commissionBoard != null)
                 {
+                    double offset = data.hasCommissionClock && boardNow.HasValue ? boardNow.Value - data.commissionClock : 0;
                     var items = new List<(CommissionKind, bool, double, double)>();
                     if (data.commissions != null)
                         foreach (var c in data.commissions)
-                            if (c != null) items.Add(((CommissionKind)c.kind, c.done, c.postedAt, c.doneAt));
+                            if (c != null) items.Add(((CommissionKind)c.kind, c.done, c.postedAt + offset, c.done ? c.doneAt + offset : 0));
                     var used = new List<CommissionKind>();
                     if (data.commissionsUsedToday != null)
                         foreach (int k in data.commissionsUsedToday) used.Add((CommissionKind)k);
                     commissionBoard.Restore(items, used);
                 }
+            }
+            if (!string.IsNullOrEmpty(data.currentStory))
+            {
+                if (director.Library.Find(data.currentStory) == null)
+                    StoryLog.Warn($"[Story] save: story task '{data.currentStory}' no longer exists; it is not restarted.");
+                else
+                    director.StartTaskById(data.currentStory);
             }
         }
 
@@ -291,7 +318,7 @@ namespace FarmSide.Story
         /// </summary>
         static void ApplyStats(StorySaveData data, NpcStateModel state, SunshineIdentity run)
         {
-            if (data.stats == null || data.stats.Count == 0) return;   // no stats in the file: the model keeps its values
+            if (data.statsModelVersion == 0 && (data.stats == null || data.stats.Count == 0)) return;   // no stats in the file: the model keeps its values
             var s = state.Settings;
             int index = run != null ? run.CurrentIndex : s.firstPlayerIndex;
             // D3-A: no control floor; old files' controlFloor is ignored (no save migration: every launch is a new game).
@@ -305,7 +332,7 @@ namespace FarmSide.Story
                     if (NpcKeys.TryStat(st.name, out var stat))
                     {
                         // P1-a patch: affection of this run never goes down; a save cannot lower it (max(memory, file)).
-                        float value = stat == NpcStat.Affection ? Mathf.Max(st.value, state.Get(NpcStat.Affection)) : st.value;
+                        float value = stat == NpcStat.Affection && data.statsModelVersion == 0 ? Mathf.Max(st.value, state.Get(NpcStat.Affection)) : st.value;
                         state.Set(stat, value, true);
                         seen.Add(st.name);
                     }
@@ -319,7 +346,7 @@ namespace FarmSide.Story
             {
                 var stat = (NpcStat)i;
                 if (seen.Contains(NpcKeys.Stats[i])) continue;
-                if (stat == NpcStat.Affection) continue;   // P1-a patch: keep the run's affection
+                if (stat == NpcStat.Affection && data.statsModelVersion == 0) continue;   // P1-a patch: keep the run's affection
                 float v = s.Start(stat);
                 state.Set(stat, v, true);
                 defaulted.Add(NpcKeys.Stats[i]);

@@ -429,6 +429,30 @@ namespace FarmSide.Story.Tests
         }
 
         [Test]
+        public void CheckpointIsCapturedBeforeBodyAndRepeatedApplyIsStable()
+        {
+            var w = Make(Script);
+            StorySaveData checkpoint = null;
+            w.Dir.TaskStarting += task =>
+            {
+                if (task.Id == "a" && checkpoint == null) checkpoint = Capture(w);
+            };
+            w.Board.Set("day", 2);
+            w.Board.Set("go", true);
+            TickAt(w.Dir, w.Actor, 0);
+            Assert.IsTrue(w.Board.GetBool("a_done"));
+            Assert.AreEqual("a", checkpoint.currentStory);
+            Assert.AreEqual(2, checkpoint.day);
+            Assert.IsFalse(checkpoint.blackboard.Exists(v => v.key == "a_done" && v.value == "true"));
+            w.State.Set(NpcStat.Affection, 99, true);
+            Apply(w, checkpoint);
+            Apply(w, checkpoint);
+            Assert.IsFalse(w.Board.GetBool("a_done"));
+            Assert.AreEqual(0, w.Dir.Story.Top.Index);
+            Assert.AreEqual(checkpoint.stats.Find(v => v.name == "affection").value, w.State.Get(NpcStat.Affection));
+        }
+
+        [Test]
         public void SaveThenLoadRoundTrip()
         {
             var w1 = MidGame();

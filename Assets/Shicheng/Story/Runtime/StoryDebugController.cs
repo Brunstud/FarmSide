@@ -96,7 +96,7 @@ namespace FarmSide.Story.Runtime
 
         void Update()
         {
-            if (!Ready) return;
+            if (!Ready || director.GameplayPaused) return;
             timer.Delay = autoDelay;
             if (!autoAdvance) { timer.Reset(); return; }
             var need = CurrentNeed();

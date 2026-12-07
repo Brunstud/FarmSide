@@ -1,107 +1,66 @@
 using System;
-using System.IO;
-using UnityEngine;
+using FarmSide.Story.Runtime;
 
 namespace FarmSide.Menu
 {
     [Serializable]
     internal sealed class EndingProgress
     {
-        const int CurrentVersion = 1;
         public int version;
-        public bool endingACompleted, endingBCompleted, farmLifeUnlocked, revealedMenuUnlocked;
-        /// <summary>V0.3 P2: Kuri has announced the Farm Life sign once (old files read false; same json, same version).</summary>
-        public bool farmLifeHinted;
-        [NonSerialized] bool readOnly;
-
-        /// <summary>Reset Progress: an all-default record that can be saved again (also replaces a read-only newer-version record).</summary>
-        internal static EndingProgress Fresh() => new EndingProgress { version = CurrentVersion };
-
-        /// <summary>Reset Progress: deletes the record, its .tmp and its .bak. True when every file is gone afterwards.</summary>
-        internal static bool DeleteFiles()
+        public bool endingACompleted, endingBCompleted, farmLifeUnlocked, revealedMenuUnlocked, farmLifeHinted;
+        internal static EndingProgress Live { get; set; }
+        internal static EndingProgress Fresh() => Live = new EndingProgress { version = 1 };
+        internal void Normalize() => farmLifeUnlocked = revealedMenuUnlocked = endingACompleted;
+        internal static bool ResetEndingOnly()
         {
-            bool clean = true;
-            foreach (var path in new[] { FilePath, FilePath + ".tmp", FilePath + ".bak" })
-            {
-                try { if (File.Exists(path)) File.Delete(path); }
-                catch (Exception error)
-                {
-                    clean = false;
-                    Debug.LogWarning($"[FarmSide] Could not delete {path}. {error.Message}");
-                }
-            }
-            return clean;
+            if (!ProgressService.Store.Change(data => data.ending = new EndingProgress { version = 1 })) return false;
+            ClearMemory();
+            return true;
         }
-
-        public static string FilePath => Path.Combine(Application.persistentDataPath, "farm_side_ending_progress.json");
+        internal static bool DeleteFiles() => ProgressService.ResetAll();
+        public static string FilePath => ProgressService.Store.PathName;
 
         public static EndingProgress Read()
         {
-            try
-            {
-                string path = File.Exists(FilePath) ? FilePath : FilePath + ".bak";
-                if (!File.Exists(path)) return new EndingProgress { version = CurrentVersion };
-                var data = JsonUtility.FromJson<EndingProgress>(File.ReadAllText(path));
-                if (data == null || data.version <= 0) throw new InvalidDataException("Invalid ending progress document.");
-                if (data.version > CurrentVersion)
-                {
-                    Debug.LogWarning("[FarmSide] Ending progress is from a newer version. The file will be preserved.");
-                    return new EndingProgress { version = CurrentVersion, readOnly = true };
-                }
-                data.farmLifeUnlocked = data.revealedMenuUnlocked = data.endingACompleted;
-                return data;
-            }
-            catch (Exception error)
-            {
-                Debug.LogWarning($"[FarmSide] Could not read ending progress at {FilePath}. Using defaults. {error.Message}");
-                return new EndingProgress { version = CurrentVersion };
-            }
+            ProgressService.Store.TryRead(out var data);
+            if (Live == null) Fresh();
+            Live.Merge(data.ending);
+            return Live;
         }
 
-        /// <summary>V0.3 P2: remembers that the Farm Life hint was started (saved at once, so a quit mid-line never repeats it).</summary>
+        internal static void ClearMemory()
+        {
+            if (Live != null)
+                Live.endingACompleted = Live.endingBCompleted = Live.farmLifeUnlocked =
+                    Live.revealedMenuUnlocked = Live.farmLifeHinted = false;
+        }
+
+        void Merge(EndingProgress other)
+        {
+            endingACompleted |= other.endingACompleted;
+            endingBCompleted |= other.endingBCompleted;
+            farmLifeHinted |= other.farmLifeHinted;
+            Normalize();
+        }
+
         public void RecordFarmLifeHint()
         {
-            if (farmLifeHinted) return;
             farmLifeHinted = true;
-            Save();
+            ProgressService.Store.Change(data => data.ending.Merge(this));
+            Live?.Merge(this);
         }
 
         public void RecordCompletion(bool returned)
         {
-            if (returned ? endingBCompleted : endingACompleted) return;
             if (returned) endingBCompleted = true;
-            else endingACompleted = farmLifeUnlocked = revealedMenuUnlocked = true;
-            Save();
-        }
-
-        void Save()
-        {
-            if (readOnly) return;
-
-            var temp = FilePath + ".tmp";
-            try
+            else endingACompleted = true;
+            Normalize();
+            ProgressService.Store.Change(data =>
             {
-                Directory.CreateDirectory(Application.persistentDataPath);
-                using (var output = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
-                {
-                    byte[] bytes = System.Text.Encoding.UTF8.GetBytes(JsonUtility.ToJson(this, true));
-                    output.Write(bytes, 0, bytes.Length);
-                    output.Flush(true);
-                }
-                // Unity's .NET profile provides the two-argument Move. Keep the previous record
-                // readable if the app exits between the two same-directory renames.
-                if (File.Exists(FilePath))
-                {
-                    string backup = FilePath + ".bak";
-                    File.Delete(backup);
-                    File.Move(FilePath, backup);
-                }
-                File.Move(temp, FilePath);
-            }
-            catch (Exception error)
-            {
-                Debug.LogWarning($"[FarmSide] Could not write ending progress at {FilePath}. The unlock is available in this session. {error.Message}");
-            }
+                data.ending.Merge(this);
+                data.story = null;
+            });
+            Live?.Merge(this);
         }
     }
 }

@@ -138,6 +138,16 @@ namespace FarmSide.Story.Runtime
 
         // ------------------------------------------------------------------ frame
 
+        internal void RestoreOutfit(string key)
+        {
+            if (string.IsNullOrEmpty(key)) { SyncToStageNow(); return; }
+            Requests.Cancel();
+            ticked = true;
+            if (Current == key) return;
+            var prefab = LoadNow(key);
+            if (prefab != null) Swap(key, prefab, true);
+        }
+
         void Update()
         {
             if (!ticked)
@@ -168,6 +178,7 @@ namespace FarmSide.Story.Runtime
                 return;
             }
 
+            if (director != null && director.GameplayPaused) return;
             if (ScreenFader.AnyCovering && StageMismatch(out string stage) && EnsureLoaded(stage)) Swap(stage, loaded, true);
         }
 

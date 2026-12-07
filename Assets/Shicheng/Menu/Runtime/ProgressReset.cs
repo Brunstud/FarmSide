@@ -7,8 +7,7 @@ namespace FarmSide.Menu
 {
     /// <summary>
     /// Settings "Reset Progress": the two-step tap state machine and the file clearing. No scene objects, so it is unit-testable.
-    /// What is cleared: farm_side_ending_progress.json (+ .tmp, .bak) and farmside_story.json. There is no separate team save in
-    /// the project (the only other persisted values are the comfort / outline PlayerPrefs, which are settings and stay).
+    /// Clears the unified progress file and its .tmp and .bak companions.
     /// </summary>
     internal static class ProgressReset
     {
@@ -64,13 +63,13 @@ namespace FarmSide.Menu
         /// <summary>Deletes the saved files (the caller zeroes the in-memory state).</summary>
         internal static Receipt ClearFiles()
         {
+            bool cleared = ProgressService.ResetAll();
             var receipt = new Receipt
             {
-                endingFilesGone = EndingProgress.DeleteFiles(),
+                endingFilesGone = cleared,
+                storyFileGone = cleared,
                 teamSave = "No team save is stored in this project, so nothing else was touched.",
             };
-            StorySaveFile.Delete();
-            receipt.storyFileGone = !StorySaveFile.Exists;
             return receipt;
         }
 

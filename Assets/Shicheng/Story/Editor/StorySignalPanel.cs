@@ -33,6 +33,11 @@ namespace FarmSide.Story.EditorTools
         string search = "";
         bool showWaiting = true, showAdvance = true, showHeld = true, showSignals = true, showLog = true, showState = true, showMainLine = true, showSocial = true;
         string setKey = "day", setValue = "3";
+        int dayIndex;
+        double refreshCheckpoints;
+        string checkpointNotice;
+        List<CheckpointLibrary.Entry> checkpointEntries = new List<CheckpointLibrary.Entry>();
+        HashSet<string> checkpointStars = new HashSet<string>();
         bool prepareJump = true;
         int jumpIndex;
         int chaseCause;   // D3-B: 0 = Tea, 1 = Chase1
@@ -287,16 +292,46 @@ namespace FarmSide.Story.EditorTools
                 EditorGUILayout.LabelField($"<b>Wrist</b> {Escape(c.WristStatus)}", wrap);
             }
 
-            var tasks = live ? c.StoryTasks() : new List<StoryTask>();
-            // U-E: every entry shows the day and time a jump to it restores, so the pick tells where the clock will be
-            var starts = tasks.Select(t => c.StartOf(t)).ToArray();
-            var names = tasks.Select((t, i) => $"{(starts[i].HasTime ? starts[i].Label : "no time")}  ·  {t.File} / {t.Id}").ToArray();
-            using (new EditorGUILayout.HorizontalScope())
+            EditorGUILayout.LabelField("Jump To Checkpoint", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField(CheckpointLibrary.Status, wrap);
+            EditorGUILayout.LabelField("Auto Advance 从头跑一遍会录满", wrap);
+            if (live)
             {
-                jumpIndex = Mathf.Clamp(EditorGUILayout.Popup("Jump To Task", jumpIndex, names.Length > 0 ? names : new[] { "-" }), 0, Math.Max(0, names.Length - 1));
-                if (tasks.Count > 0 && jumpIndex < starts.Length)
-                    GUILayout.Label("→ " + starts[jumpIndex].LabelWithMode, GUILayout.Width(150));   // U-E: next to the button
-                if (GUILayout.Button("Jump", GUILayout.Width(60)) && tasks.Count > 0) c.JumpTo(tasks[jumpIndex].Id, prepareJump);
+                if (EditorApplication.timeSinceStartup >= refreshCheckpoints)
+                {
+                    refreshCheckpoints = EditorApplication.timeSinceStartup + 1;
+                    checkpointEntries = CheckpointLibrary.List();
+                    checkpointStars = CheckpointLibrary.FavoriteTasks();
+                }
+                var orderedDays = checkpointEntries.Select(e => e.day).Distinct().ToArray();
+                dayIndex = Mathf.Clamp(dayIndex, 0, Math.Max(0, orderedDays.Length - 1));
+                if (orderedDays.Length != 0)
+                {
+                    dayIndex = EditorGUILayout.Popup("Day", dayIndex, orderedDays.Select(d => d > 0 ? $"Day {d}" : "Other").ToArray());
+                    var entries = checkpointEntries.Where(e => e.day == orderedDays[dayIndex]).ToArray();
+                    var names = entries.Select(e => CheckpointLibrary.EntryLabel(e, checkpointStars.Contains(e.taskId))).ToArray();
+                    using (new EditorGUILayout.HorizontalScope())
+                    {
+                        jumpIndex = EditorGUILayout.Popup(Mathf.Clamp(jumpIndex, 0, entries.Length - 1), names);
+                        string id = entries[jumpIndex].taskId;
+                        if (GUILayout.Button("Jump", GUILayout.Width(60))) c.JumpTo(id, prepareJump);
+                        if (GUILayout.Button(checkpointStars.Contains(id) ? "★" : "☆", GUILayout.Width(32)))
+                        {
+                            CheckpointLibrary.ToggleFavorite(id);
+                            refreshCheckpoints = 0;
+                        }
+                    }
+                }
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    if (GUILayout.Button("Save snapshot now"))
+                    {
+                        checkpointNotice = CheckpointLibrary.SaveCurrent() ? "Checkpoint saved." : "No active story checkpoint.";
+                        refreshCheckpoints = 0;
+                    }
+                    if (GUILayout.Button("Open checkpoint folder")) checkpointNotice = CheckpointLibrary.OpenFolder();
+                }
+                if (!string.IsNullOrEmpty(checkpointNotice)) EditorGUILayout.LabelField(checkpointNotice, wrap);
             }
             prepareJump = EditorGUILayout.ToggleLeft("prepare: earlier tasks of the file count as done, later ones reset, its 'when' made true", prepareJump);
             using (new EditorGUILayout.HorizontalScope())

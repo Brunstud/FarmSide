@@ -55,6 +55,13 @@ namespace FarmSide.Story
         }
 
         /// <summary>Forget the last hour (the next call only records it).</summary>
+        public void Restore(int day)
+        {
+            SettledDay = LastTickDay = Math.Max(1, day);
+            LastAnnounced = Math.Min(LastAnnounced, SettledDay);
+            Resync();
+        }
+
         public void Resync() => lastHour = float.NaN;
 
         /// <summary>G: the last day announced to the teammates (day_tick:&lt;n&gt;). Day 1 needs no tick.</summary>

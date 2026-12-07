@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using UnityEditor;
 using UnityEngine;
 
@@ -24,13 +23,11 @@ namespace FarmSide.Menu
         static void ResetRecords()
         {
             if (!EditorUtility.DisplayDialog("Reset FarmSide M6 Completion Records",
-                "This deletes the Ending A/B completion file for this Editor project and relocks the Revealed Menu and Farm Life on the next launch. " +
+                "This clears the Ending A/B completion flags for this Editor project and relocks the Revealed Menu and Farm Life on the next launch. " +
                 "Story and team saves stay intact.\n\n" + MenuSceneFlow.EndingProgressPath, "Delete M6 Records", "Cancel")) return;
             try
             {
-                File.Delete(MenuSceneFlow.EndingProgressPath);
-                File.Delete(MenuSceneFlow.EndingProgressPath + ".tmp");
-                File.Delete(MenuSceneFlow.EndingProgressPath + ".bak");
+                if (!EndingProgress.ResetEndingOnly()) return;
                 UnityEngine.Object.FindAnyObjectByType<MenuSceneFlow>()?.ReloadEndingProgress();
             }
             catch (Exception error)

@@ -47,7 +47,7 @@ namespace FarmSide.Story.Runtime
 
         public NpcDirector director;
         /// <summary>The danger-tea state machine and the once-only rules (also read by the debug overlay / panel).</summary>
-        public readonly MainLineLogic Logic = new MainLineLogic();
+        public MainLineLogic Logic { get; private set; } = new MainLineLogic();
         /// <summary>V03-R: the old-door plea follow-ups (stay -> Affection line -> stay -> Anxiety line). Numbers: NpcStatsConfig &gt; settings &gt; oldDoorPlea.</summary>
         public readonly OldDoorPlea Plea = new OldDoorPlea();
 
@@ -109,6 +109,24 @@ namespace FarmSide.Story.Runtime
 
         NpcActor Actor => director.actor;
 
+        internal void RestoreCheckpoint(string task)
+        {
+            if (drinkRoutine != null) { StopCoroutine(drinkRoutine); drinkRoutine = null; }
+            Plea.Stop();
+            CleanupProps();
+            ReleaseSleepBlock();
+            director.HoldRoutine(0f);
+            routineHeld = false;
+            restored = activeKnown = false;
+            Logic = new MainLineLogic();
+            UpdateGates();
+            if (task == TeaTask)
+            {
+                Logic.OnControlMax(false);
+                Logic.Tea.BeginBrewing(false);
+            }
+        }
+
         void UpdateGates()
         {
             if (!Ready) return;
@@ -131,6 +149,7 @@ namespace FarmSide.Story.Runtime
 
         void Update()
         {
+            if (director != null && director.GameplayPaused) return;
             if (!Ready) return;
             UpdateGates();
             var tea = Logic.Tea;

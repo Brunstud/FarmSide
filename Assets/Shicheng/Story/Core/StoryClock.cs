@@ -157,6 +157,17 @@ namespace FarmSide.Story
             reapplyAt = now + Math.Max(0f, blendSeconds) + 0.1;
         }
 
+        public void RestoreHour(float hour)
+        {
+            if (!Available) return;
+            FrozenBy = null;
+            Window = null;
+            inWindow = false;
+            reapplyAt = -1;
+            Device.JumpTo(hour, 0f);
+            ApplyIdle();
+        }
+
         // ------------------------------------------------------------------ per frame
 
         /// <param name="frozenBy">Id of the active task with time=frozen (story tasks by default), or null.</param>

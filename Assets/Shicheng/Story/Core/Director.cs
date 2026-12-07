@@ -235,10 +235,16 @@ namespace FarmSide.Story
             return null;
         }
 
+        public event Action<StoryTask> TaskStarting;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        public Func<string, bool> LoadCheckpoint;
+#endif
+
         void StartTask(TaskRunner runner, StoryTask task)
         {
             triggers.Remove(task.Id);
             runner.Start(task);
+            TaskStarting?.Invoke(task);
         }
 
         // ------------------------------------------------------------------ tick
@@ -478,7 +484,7 @@ namespace FarmSide.Story
             var r = ActiveRunner;
             if (r == null || r.Task == null) return false;
             completed.Remove(r.Task.Id);
-            r.Start(r.Task);
+            StartTask(r, r.Task);
             return true;
         }
 
@@ -557,6 +563,9 @@ namespace FarmSide.Story
         /// </summary>
         public string JumpToTask(string id, bool prepare = true)
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (LoadCheckpoint?.Invoke(id) == true) return id + " · 精确快照";
+#endif
             var target = Library.Find(id);
             if (target == null) { StoryLog.Warn($"[Story] jump: no task '{id}'."); return null; }
             AbortAll();
@@ -614,7 +623,7 @@ namespace FarmSide.Story
             var runner = RunnerOf(target.Priority == TaskPriority.Story ? Layer.Story : target.Priority == TaskPriority.Reaction ? Layer.Reaction : Layer.Routine);
             if (runner == Routine) ParkRoutineProvider(target);
             StartTask(runner, target);
-            string summary = $"jump to '{target.Id}'" + (notes.Count > 0 ? ": " + string.Join(", ", notes) : "");
+            string summary = $"近似 · jump to '{target.Id}'" + (notes.Count > 0 ? ": " + string.Join(", ", notes) : "");
             StoryLog.Info("[Story] " + summary);
             return summary;
         }

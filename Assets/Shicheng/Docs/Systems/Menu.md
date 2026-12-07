@@ -140,6 +140,12 @@ Shicheng_Menu
 
 ## 按钮行为
 
+有有效进度时，Home 在 Farm Life 木牌上方显示 Continue 木牌和断点标签。木牌在运行时从同款按钮创建，使用现有 XR 选择与淡入。Start / Restart 直接开始新局，首次存档才覆盖旧槽。Continue 使用现有闭眼过场读取断点。
+
+Settings 的 Reset Progress 保留二次点击确认。清档成功后立即回 Initial 首页、恢复 Sunshine Farm 标题、Start、初始音乐和栗子的首次欢迎，并收起 Farm Life 与 Continue。
+
+Quest 左手菜单键按住不到 0.8 秒并松开，会打开玩家前方的返回面板。Resume 恢复游戏，Save & Return 保存后返回，任务运行时显示上次自动存档标签并提供返回，Return without saving 沿用已有进度。面板打开期间暂停剧情。Finale 追逐、结局和 Credits 保留原按键。Editor 与 Development Build 长按 0.8 秒打开调试面板。
+
 | 操作 | 菜单行为 |
 | --- | --- |
 | Start / Restart（番茄箱） | 发出 `StartRequested`。农场宿主与出生点已接线时执行闭眼交接，缺少依赖时在招牌上显示 `Farm entry is unavailable.` |

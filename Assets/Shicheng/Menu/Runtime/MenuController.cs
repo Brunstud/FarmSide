@@ -27,12 +27,13 @@ namespace FarmSide.Menu
         [SerializeField] MenuRevealedProps revealedProps;
 
         MenuButton[] buttons;
-        MenuButton farmLifeButton;
+        MenuButton farmLifeButton, continueButton;
         Vector3 startPosition, startScale;
 
         internal void SetProgress(bool revealed, bool farmLife)
         {
             SetTitleMode(revealed ? MenuTitleMode.Revealed : MenuTitleMode.Initial);
+            RefreshContinue();
             if (farmLifeButton == null) return;
             if (stand != null && farmLifeButton == farmLifeSign)
             {
@@ -115,7 +116,7 @@ namespace FarmSide.Menu
             receipt = default;
             if (!CanResetProgress) return false;
             receipt = sceneFlow.ResetProgress(this);
-            return true;
+            return receipt.Ok;
         }
 
         internal void ClearFarmLifeHint()
@@ -162,9 +163,30 @@ namespace FarmSide.Menu
                 farmLifeButton.SetCommand(MenuButton.Command.FarmLife, "Farm Life");
             }
             farmLifeButton.gameObject.SetActive(false);
+            var template = farmLifeSign != null ? farmLifeSign : startButton;
+            continueButton = Instantiate(template, template.transform.parent);
+            continueButton.gameObject.name = "Continue Plank";
+            continueButton.SetCommand(MenuButton.Command.Continue, "Continue");
+            var plank = continueButton.transform;
+            plank.localPosition += plank.localRotation * Vector3.up * (farmLifeSign != null ? 0.15f : config.buttonSize.y * 4f + 0.24f);
+            RefreshContinue();
             buttons = GetComponentsInChildren<MenuButton>(true);
             eyeTransition = GetComponent<VrEyeTransition>();
             SetTitleMode(config.defaultTitleMode);
+        }
+
+        void RefreshContinue()
+        {
+            if (continueButton == null) return;
+            var summary = ProgressService.TryReadSummary();
+            continueButton.gameObject.SetActive(MenuProgressRules.ShowContinue(summary.valid));
+            if (summary.valid) continueButton.SetCheckpointLabel(summary.checkpointLabel);
+        }
+
+        internal void RestoreInitialAfterReset()
+        {
+            RestoreHome();
+            kuri.ReplayInitialWelcome();
         }
 
         void OnEnable()
@@ -382,6 +404,9 @@ namespace FarmSide.Menu
                 case MenuButton.Command.Start:
                     StartCoroutine(FarewellThenEnter());
                     break;
+                case MenuButton.Command.Continue:
+                    RequestFarmEntry(resume: true);
+                    break;
                 case MenuButton.Command.FarmLife:
                     RequestFarmEntry(farmLife: true);
                     break;
@@ -447,14 +472,8 @@ namespace FarmSide.Menu
 
         internal void BindSceneFlow(MenuSceneFlow flow) => sceneFlow = flow;
 
-        void RequestFarmEntry(bool preview = false, bool farmLife = false)
+        void RequestFarmEntry(bool preview = false, bool farmLife = false, bool resume = false)
         {
-            if (!preview && !farmLife)
-            {
-                // P1: Start / Restart begins a new run: new seed, the Sunshine name pool shuffled again, #5 again.
-                FarmSide.Story.Identity.SunshineRegistry.Reset();
-                StartRequested?.Invoke();
-            }
             bool managed = sceneFlow != null && prepareFarm == null;
             if (!managed && (prepareFarm == null || farmLife))
             {
@@ -469,13 +488,31 @@ namespace FarmSide.Menu
                 return;
             }
 
+            if (!preview && !farmLife)
+            {
+                if (!managed && !resume) FarmSide.Story.Identity.SunshineRegistry.Reset();
+                if (resume) StoryGameplay.BeginFromSave();
+                else
+                {
+                    StoryGameplay.StartNewRun();
+                    StartRequested?.Invoke();
+                }
+            }
+
             if (!TryEyeTransition(() => managed ? sceneFlow.PrepareFarm(this, eyeTransition, preview, farmLife) : PrepareAndPlace(), success =>
                 {
                     if (managed) sceneFlow.FinishFarmEntry(success);
                     if (success) FarmEntryCompleted?.Invoke();
-                    else ReportFarmFailure("Could not enter the farm.", "Farm preparation or placement failed. See the transition error.");
+                    else
+                    {
+                        StoryGameplay.StartNewRun();
+                        ReportFarmFailure("Could not enter the farm.", "Farm preparation or placement failed. See the transition error.");
+                    }
                 }))
+            {
+                StoryGameplay.StartNewRun();
                 ReportFarmFailure("Could not start the transition.", "A camera and an idle, configured VR fader are required.");
+            }
         }
 
         IEnumerator PrepareAndPlace()

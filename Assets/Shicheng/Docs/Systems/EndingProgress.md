@@ -2,18 +2,36 @@
 
 > 本文档于 M7 时根据代码重建（原文件未提交到仓库）。依据：`Menu/Runtime/EndingProgress.cs`、`MenuSceneFlow.cs`、`MenuSceneFlow.Endings.cs`、`MenuSceneFlow.FreeRoam.cs`、`Menu/Editor/EndingProgressTools.cs`。菜单表现见 [Menu.md](Menu.md)，结局演出见 [Finale.md](Finale.md)。
 
-## 永久进度文件
+## 统一进度与 T2 接口
 
-| 项 | 内容 |
+单槽文件为 `Application.persistentDataPath/farmside_progress.json`。根节点包含 `version`、`statsModelVersion`、`ending`、`story` 和 `ui.hintsShown`。结局块保留 A、B 完成标记、两项菜单解锁和 `farmLifeHinted`。正式结局完成时在同一事务中清空剧情槽。
+
+首次读取会导入旧的 `farm_side_ending_progress.json` 和 `farmside_story.json`，新文件落盘后将旧文件改名为 `.old`。写入先刷盘到 `.tmp`，再将主文件移到 `.bak` 并换入新文件。主文件缺失时读备份。损坏和未知新版禁止覆盖。数值公式变化时递增 `NpcStatsModelVersion`，旧剧情快照失效，保留菜单进度。
+
+| T2 调用（FarmSide.Story.Runtime） | 接入位置 |
 | --- | --- |
-| 路径 | `Application.persistentDataPath/farm_side_ending_progress.json`（另有 `.tmp`、`.bak`） |
-| 格式 | JSON：`version`（当前 1）、`endingACompleted`、`endingBCompleted`、`farmLifeUnlocked`、`revealedMenuUnlocked` |
-| 读取 | 主文件不存在时读 `.bak`；都不存在时使用默认值（全部未完成）。读取时 `farmLifeUnlocked` 与 `revealedMenuUnlocked` 一律由 `endingACompleted` 推出 |
-| 损坏或无效 | Console 警告，本次运行使用默认值，不覆盖文件 |
-| 更新版本的文件 | 以只读方式运行：使用默认值，之后的完成记录不写盘，原文件保留 |
-| 写入 | 先写 `.tmp` 并 Flush；已有主文件时改名为 `.bak`；再把 `.tmp` 改名为主文件。任一步失败只打警告，解锁在本次会话内仍然有效 |
+| `ProgressService.TryReadSummary()` | 首页按 `valid` 显示 Continue，用 `day / checkpointLabel / savedAt` 渲染摘要 |
+| `StoryGameplay.StartNewRun() / BeginFromSave()` | Start 或 Continue 按下后、启动已有的正式进场过渡前调用。Start 的首次存盘覆盖旧剧情槽 |
+| `director.SetPausedForUi(true / false)` | 左手菜单键短按打开返回面板时暂停，关闭时恢复 |
+| `ProgressService.CanManualSave(out reason) / ManualSave()` | 检查按钮可用性及禁用原因，保存返回成功标志 |
+| `ProgressService.ReturnToMenuPlan(save)` | 返回菜单前调用，返回保留的断点标签，T2 执行原有退场 |
+| `ProgressService.HasHint(id) / MarkHintShown(id)` | 查询或标记提示，例如 `saveTap` |
+| `ProgressService.ResetAll()` | Settings 原 Reset Progress 二次确认后调用，清空单槽和提示，回到 Initial 首页，保留调试断点 |
+| `CheckpointLibrary.List() / Load(taskId)` | 编辑器或开发版的剧情任务列表及精确跳转 |
 
-进度与剧情存档、团队存档互相独立；Start / Restart 不会清除它。
+[剧情断点及 Auto Advance](StorySystem.md#12-存档读档)。队友场景物体、手持道具和物理状态由对应系统管理。
+
+## 合并前的只读核对（ca39dd9）
+
+| 来源 | 当时的字段或入口 |
+| --- | --- |
+| StorySaveData | `version, savedAt, blackboard, stats, completed, cooldowns, rewardOnce, currentStory, hasHour, hour, idleMode, idleMinutesPerSecond, hasNpc, npcPosition, npcYaw, controlFloor, hasIdentity, identity, hasTaskBoard, fixedBoardDay, fixedBoardTasks, commissions, commissionsUsedToday` |
+| EndingProgress | `Read / RecordCompletion / RecordFarmLifeHint` 读写旧结局文件。先刷盘到 tmp，再轮转 bak，主文件缺失时回读 bak。新版设置只读；旧实现的损坏分支只返回默认值，统一存储补上了禁止覆盖 |
+| StorySaveFile | `Exists / Read / Write / Delete` 操作独立剧情 JSON，原写法用 tmp 替换主文件 |
+| StoryGameplay 进场 | `MenuSceneFlow.PrepareFarm` 在闭眼期间等待演员就绪，调用 `NpcDirector.BeginDay1()` 启动 `intro_wake` |
+| SunshineRegistry | `Capture / Restore / Reset / RecordDeath`；`CurrentName / Predecessors / History / Seed` 及 Tea、Chase1、Finale 死亡计数。恢复时 `OnRunStarted` 触发墓园 FullSync |
+| NPC 数值 | `NpcStatsConfig.settings` 提供公式参数，`NpcStateModel.Get / Set` 管理 energy、hunger、affection、trust、suspicion、detection、control、anxiety |
+| 任务板与音乐 | `SocialCoordinator.Fixed / Board` 持有固定任务、委托及当日已用种类。`StoryBgmController` 持有当前声道、MusicArbiter、延迟和持续 cue，以及独占歌曲播放位置 |
 
 ## 何时记录
 
@@ -65,7 +83,7 @@
 | --- | --- |
 | Log Free Roam State | Play 时打印模式、结局阶段、移动锁定、各 locomotion provider、XRI 动作启用数与已存进度 |
 | Simulate Unlocked Menu | Play 时切换「模拟解锁」（Revealed + Farm Life），只影响当前会话，不写盘 |
-| Reset M6 Completion Records | 确认后删除本项目 Editor 下的进度文件（含 `.tmp`、`.bak`），下次启动重新锁定；不影响剧情与团队存档 |
+| Reset M6 Completion Records | 确认后只重置统一文件中的结局块，保留剧情断点和提示记录 |
 
 ## 验收
 

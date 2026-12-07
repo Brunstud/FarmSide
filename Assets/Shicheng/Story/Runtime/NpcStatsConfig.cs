@@ -10,6 +10,9 @@ namespace FarmSide.Story.Runtime
     [CreateAssetMenu(fileName = "NpcStatsConfig", menuName = "FarmSide/NPC Stats Config")]
     public class NpcStatsConfig : ScriptableObject
     {
+        // NpcStatsSettings.NpcStatsModelVersion：公式改了就加 1。
+        public static int NpcStatsModelVersion => NpcStatsSettings.NpcStatsModelVersion;
+
         public NpcStatsSettings settings = new NpcStatsSettings();
 
         [Header("Alarm (B01)")]

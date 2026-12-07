@@ -9,7 +9,7 @@ namespace FarmSide.Menu
     [RequireComponent(typeof(XRSimpleInteractable))]
     public sealed class MenuButton : MonoBehaviour
     {
-        public enum Command { Start, Settings, Credits, Quit, Back, ToggleCreditsPause, FarmLife }
+        public enum Command { Start, Settings, Credits, Quit, Back, ToggleCreditsPause, FarmLife, Continue }
 
         [SerializeField] Command command;
         [SerializeField] TMP_Text label;
@@ -62,6 +62,17 @@ namespace FarmSide.Menu
         }
 
         public void SetLabel(string text) => label.text = text;
+
+        internal void SetCheckpointLabel(string text)
+        {
+            if (label is TextMeshPro mesh && !mesh.enableAutoSizing)
+            {
+                mesh.enableAutoSizing = true;
+                mesh.fontSizeMax = mesh.fontSize;
+                mesh.fontSizeMin = mesh.fontSize * 0.42f;
+            }
+            label.text = "Continue\n<size=65%>" + text + "</size>";
+        }
 
         public void SetInputEnabled(bool enabled)
         {

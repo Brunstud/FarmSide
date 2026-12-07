@@ -44,7 +44,7 @@ Assets/Shicheng/Story/
 │   ├─ StoryBus            GameEvents ⇄ 剧情信号桥（含最近 10 条信号）
 │   ├─ ActivityLabel       头顶活动占位标签 "[浇水]"（哼歌时加 ♪）
 │   ├─ StoryDebugOverlay   IMGUI 调试面板 + 调试按键（仅 Editor / Development Build）
-│   ├─ StorySaveFile (P3b) 存档文件 Application.persistentDataPath/farmside_story.json（临时文件 + 替换）
+│   ├─ StorySaveFile (P3b) 存档文件 Application.persistentDataPath/farmside_progress.json（临时文件 + 替换）
 │   ├─ DebugKeys           按键封装（新输入系统，旧输入 #if 兼容）
 │   ├─ DesktopTestPlayer   测试场景里的桌面玩家（WASD + 右键转视角；P3a：Teleport 供 F11 用）
 │   └─ FaceCameraBillboard 测试场景点位标签朝向相机
@@ -511,8 +511,8 @@ Play 时在 Start 末尾**最先**应用（早于第一次导演选择），Cons
 | F10           | （P3a，仅 Editor）热重载：从磁盘重新读取所有 .story、lines.csv、schedule / routes / activities / rewards.csv，重建任务库与日程；正在运行的任务全部中止，导演重新挑选；黑板、状态、once / cooldown、奖励 once 记录保留。解析失败则保留旧库并在 Console 报错 |
 | F11           | （P3a）满足当前等待：拥有身体的层在 wait_signal → Raise 一个匹配的信号（`*` 换成 `test`，`?` 换成 `x`）；在 wait_player → 把 DesktopTestPlayer 传送到她面前 1.5 m；在 wait_hour → JumpTo 该时刻 |
 | Ctrl+1–6      | （P3b）Raise 备用测试信号：`watered:field_a`（浇错）、`fed:rooster`（喂错）、`item_drop:watering_can`、`gift:flower`、`enter:basement`、`exit:basement`（P1-a 补丁：原 forbidden_cellar 自动迁移；Inspector 的 altSignals 可改） |
-| F5            | （P3b）存档（Application.persistentDataPath/farmside_story.json） |
-| F9            | （P3b）读档；**Shift+F9 删除存档** |
+| F5            | （P3b）存档（Application.persistentDataPath/farmside_progress.json） |
+| F9            | （P3b）读档；**Shift+F9 清除剧情槽** |
 
 面板：拥有身体的层 + 是否在等台词说完、三层各自任务 / 状态 / 步骤 / 等待原因（P3a：被暂停层的缓冲信号数）、
 **Clock rule**（P3a：空闲模式、是否被冻结、由哪个任务冻结、最近一次时钟操作）、当前活动 + 日程原因 + 时段剩余、8 状态进度条、8 标志、
@@ -563,28 +563,17 @@ NpcDirector 右键菜单：Start Task、Skip Step、Restart Task、Next Story Ta
 
 ---
 
-## 12. 存档读档（P3b）
+## 12. 存档读档
 
-- 文件：`Application.persistentDataPath/farmside_story.json`（Windows：`%USERPROFILE%/AppData/LocalLow/<公司>/<项目>/farmside_story.json`），JSON，写入走临时文件再替换。
-- 内容（`StorySaveData`，版本号 `version`，当前 1）：
+剧情使用统一文件 `farmside_progress.json` 的 `story` 块。v2 保存黑板、八项数值、任务与奖励历史、时钟、身份和墓园种子、任务板、服装、BGM、玩家和 NPC 的位置朝向，以及天数、断点标签和 UTC 时间。
 
-| 字段 | 内容 |
-| --- | --- |
-| `blackboard` | 脚本键（key / kind / value）；NPC 状态镜像键和标志不存（标志每帧重算） |
-| `stats` | 8 个状态的值 |
-| `completed` | 已完成的 once 任务（lesson 也是 once）|
-| `cooldowns` | 还在冷却的任务和剩余秒数 |
-| `rewardOnce` | 奖励表 once 记录（`pattern|signal`） |
-| `currentStory` | 存档时正在运行的 story 任务 id（"" = 无）；读档后**从该任务开头重来**（lesson 会重置自己的 hints / wrong / seconds / helped） |
-| `hasHour / hour`、`idleMode / idleMinutesPerSecond` | GameClock.hour（读档时 `JumpTo(hour, 0)`）和空闲模式 |
-| `hasNpc / npcPosition / npcYaw` | NPC 位置：读档时 NavMesh.SamplePosition 校正后 Warp |
+每个剧情任务在第一步执行前记录。同一任务中的 F5 重写任务开头的快照。自由活动时，整点、换日和手动存档记录当前状态。睡前任务跨日时，下一剧情任务开头记录新一天。F9 从记录的任务第一步重播，空任务按 `when` 选取。Shift+F9 清除剧情槽。
 
-- **自动存档**：每个 story 任务（含 lesson）正常结束时（在它的奖励结算之后）+ `GameClock.OnHourPassed`（跳时间一次跨很多小时，最多每 2 真实秒存一次）。
-  NpcDirector.autoSave 可关。**上一次会话留下的存档**在这次会话 F9 读取 / F5 覆盖 / Shift+F9 删除之前不会被自动存档覆盖
-  （否则新一轮开局的第一次跳时间就把存档冲掉了；Console 会提示一次）。
-- **调试键**：F5 存、F9 读、Shift+F9 删除。NpcDirector 选项 `loadOnStart`（默认 false，测试场景里可勾）：Play 开始时读档；`debugStart` 在它之后应用。
-- **兼容**：字段缺失用默认值（黑板缺的键由 `var` 补上，没有状态 = 保持当前，没有时间 = 不动时钟）；版本比当前高 → 警告并尽量读取；JSON 损坏 → 警告并当作没有存档。
-- 读档会：中止所有运行中的任务和台词、清掉暂停期间缓冲的信号和 `on=` 触发、替换 once / 冷却记录。
+Editor 和 Development Build 的 `debug_checkpoints/<taskId>.json` 使用同一快照版本。从头 Auto Advance 跑一遍即可录满经过的剧情任务。跳转优先恢复精确快照，缺失或过期时显示“近似”并执行 prepare。ResetAll 保留断点库。
+
+腕带系好后，首次自由时间以心声字幕提示轻点名字。戳碰或射线选择名字可尝试手动存档。可存时显示 `Saved · {label}`，剧情任务运行时显示 `Can’t save right now.`。剧本内的 `free_time` 仍属于当前任务。提示记录在 `ui.hintsShown` 的 `saveTap`。
+
+菜单接口、迁移和只读行为见 [统一进度](EndingProgress.md)。
 
 ---
 
@@ -647,7 +636,7 @@ NpcDirector 右键菜单：Start Task、Skip Step、Restart Task、Next Story Ta
 - P3b：fail_soft 的「她帮忙做完」只是再演示一遍动作和台词，不会替玩家 emit watered:* / fed:*（农田 / 动物状态由队友的系统决定）。
 - P3b：`appear behind player` 是瞬移（无淡入淡出）；落点取玩家身后的 NavMesh 最近点（2.5 m 内），找不到就警告并继续。
 - P3b：存档的 NPC 位置读档时 Warp 到 NavMesh；`hour` 用 JumpTo(0 s) 恢复，会触发一次 OnHourPassed。
-- P3b：上一次会话的存档在 F9 / F5 / Shift+F9 之前不会被自动存档覆盖；没有存档文件时从第一个存档点起正常自动存档。
+- 新局首次存档时覆盖剧情槽。Continue 读档后允许后续断点自动保存。
 - P3b：玩家名字「小禾」是占位，day1.story 里还没有按玩家实际名字替换的机制。
 
 ## M6 结局后导演交接
@@ -895,6 +884,8 @@ goto farmhouse_door on_see=d2_spotted
 - 新增 / 改用的信号见 [SignalCatalog.md](../SignalCatalog.md)：Day 2 等待的 `harvested:*`、`chopped:*`、`pot_added:*`、`stirred:pot`、`washed:plate_1|2`、`served:plate_1|2`、`candle_lit:*`、`fireplace_lit`、`radio_on`、`clue:*`、`safe_open`；发出的 `bgm:fireside`、`radio:switch`、`bed:locked` / `bed:unlocked`、`sfx:front_door`（**新增**：总脉络没有信号名）。
 
 ### 18.5 调试面板
+
+Signal Panel 与 VR 面板的 **Jump To Checkpoint** 按剧情顺序和天数分组。✓ 表示可恢复快照，○ 表示缺失或过期，Jump 会走近似跳转。★ 保存在调试目录的 `_favorites.json`。**Save snapshot now** 重写当前任务开头的快照。**Open checkpoint folder** 在桌面打开目录，Quest 上显示设备目录路径。状态行显示断点与快照版本。Auto Advance 从头跑一遍会录满经过的剧情任务。
 
 - 「正在等待」新增两类：`Sight`（带 on_see 的 goto / approach）——按钮「she sees you」「she sees you outside the rooms (hallway)」「she sees you in the study / basement / bedroom」（先发对应的 `enter:` / `exit:`，再强制看见一次）；**不加入 Satisfy**（没被看到也是合法结果，Auto Advance 不会替你触发）。`Gaze`（wait_gaze）——把玩家传送到她面前并面向她。按钮可以串联（`WaitAction.Then`）。
 - `player.in.<zone>` 条件现在映射到 `enter:<zone>` / `exit:<zone>` 信号（D2-07 的 `wait_until player.in.study` 一键满足）。
