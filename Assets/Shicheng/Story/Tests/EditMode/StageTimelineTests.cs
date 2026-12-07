@@ -171,5 +171,77 @@ namespace FarmSide.Story.Tests
             board.Set(SleepRules.AllowedKey, true);
             Assert.IsFalse(DemoStages.CanShowBedPanel(true, false, 1, 13f, false, true, false, true, false, false, false, board, true));
         }
+
+        static string Why(bool bedSkip = true, bool debug = false, int day = 1, float hour = 13f, bool ready = true, bool paused = false,
+            bool story = true, bool blocked = false, bool chase = false, bool finale = false, Blackboard board = null, int targets = 3) =>
+            DemoStages.BedPanelBlockReason(bedSkip, debug, day, hour, false, ready, paused, story, blocked, chase, finale, board ?? new Blackboard(), targets);
+
+        [Test]
+        public void BedPanelReasonNamesFirstFailingRule()
+        {
+            Assert.IsNull(Why());
+            Assert.IsNull(Why(bedSkip: false, debug: true));
+            StringAssert.StartsWith("bedSkip", Why(bedSkip: false));
+            StringAssert.StartsWith("day=3", Why(day: 3));
+            StringAssert.StartsWith("targets=0", Why(targets: 0));
+            StringAssert.StartsWith("session", Why(ready: false));
+            StringAssert.StartsWith("gameplay paused", Why(paused: true));
+            StringAssert.StartsWith("phase", Why(story: false));
+            Assert.AreEqual("sleepBlocked", Why(blocked: true));
+            Assert.AreEqual("chase active", Why(chase: true));
+            Assert.AreEqual("finale active", Why(finale: true));
+            StringAssert.StartsWith("hour=22:30", Why(hour: 22.5f));
+            var board = new Blackboard();
+            board.Set(SleepRules.LockedKey, true);
+            Assert.AreEqual("bed_locked", Why(board: board));
+            // order: bedSkip is reported before everything else
+            StringAssert.StartsWith("bedSkip", Why(bedSkip: false, day: 3, chase: true));
+            // the bool wrapper agrees with the reason version
+            Assert.AreEqual(Why() == null, DemoStages.CanShowBedPanel(true, false, 1, 13f, false, true, false, true, false, false, false, new Blackboard(), true));
+        }
+
+        [TestCase(0, 1)]
+        [TestCase(1, 1)]
+        [TestCase(4, 1)]
+        [TestCase(5, 2)]
+        [TestCase(8, 2)]
+        [TestCase(9, 3)]
+        public void BedPanelPageCount(int count, int pages) => Assert.AreEqual(pages, DemoStages.PageCount(count));
+
+        [Test]
+        public void BedPanelPagingMath()
+        {
+            Assert.AreEqual(0, DemoStages.PageOf(0));
+            Assert.AreEqual(0, DemoStages.PageOf(3));
+            Assert.AreEqual(1, DemoStages.PageOf(4));
+            Assert.AreEqual(2, DemoStages.PageOf(9));
+            Assert.AreEqual(1, DemoStages.StepPage(0, 1, 9));
+            Assert.AreEqual(0, DemoStages.StepPage(2, 1, 9));    // wraps forward
+            Assert.AreEqual(2, DemoStages.StepPage(0, -1, 9));   // wraps backward
+            Assert.AreEqual(0, DemoStages.StepPage(0, 1, 3));    // single page stays
+            Assert.AreEqual(4, DemoStages.RowsOnPage(0, 9));
+            Assert.AreEqual(4, DemoStages.RowsOnPage(1, 9));
+            Assert.AreEqual(1, DemoStages.RowsOnPage(2, 9));
+            Assert.AreEqual(0, DemoStages.RowsOnPage(3, 9));
+            Assert.AreEqual(0, DemoStages.RowsOnPage(0, 0));
+        }
+
+        [Test]
+        public void BedPanelTextIsAscii()
+        {
+            Assert.AreEqual("Skip to next morning (Day 2, 08:30)", DemoStages.SkipCaption(1));
+            Assert.AreEqual("Skip to next morning (Day 3, 08:30)", DemoStages.SkipCaption(2));
+            Assert.AreEqual("Page 2 / 3", DemoStages.PageCaption(1, 9));
+            Assert.AreEqual("Day 2  13:30   Lunch - soup", DemoStages.StageCaption(2, 13.5f, "Lunch \u2013 soup"));
+            Assert.AreEqual("It's still early in the day.", DemoStages.Subtitle(9f));
+            Assert.AreEqual("It's only the afternoon.", DemoStages.Subtitle(14f));
+            Assert.AreEqual("Wait... it's 'fine' -> go", DemoStages.Ascii("Wait\u2026 it\u2019s \u2018fine\u2019 \u2192 go"));
+            Assert.AreEqual("abc", DemoStages.Ascii("a\u25BEb\u203Ac"));
+            foreach (var s in Timeline().Rows)
+                foreach (char c in DemoStages.StageCaption(s.Day, s.Hour, s.Label))
+                    Assert.IsTrue(c >= 0x20 && c <= 0x7E, $"non-ASCII in caption of {s.Id}");
+            foreach (string s in new[] { DemoStages.Title, DemoStages.StageTitle, DemoStages.Subtitle(20f) })
+                foreach (char c in s) Assert.IsTrue(c >= 0x20 && c <= 0x7E, s);
+        }
     }
 }
