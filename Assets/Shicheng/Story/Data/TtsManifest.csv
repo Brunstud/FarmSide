@@ -180,6 +180,12 @@ L_d2_lunch_sweet,Lunch,1,locked,5f98d7bd1077878120d1b348c5bd606e3baa584d4f06d93a
 L_d2_lunch_taste,Lunch,1,locked,06875bb5d88f24b8affe7254f82cef8bd83b0c15c8cb7364530eba83c99fe594,"real tasting reaction with a mouthful smile, no exaggerated eating sounds",Assets/Shicheng/Story/Resources/StoryAudio/1_Lunch/L_d2_lunch_taste.mp3
 L_d2_lunch_thanks,Lunch,1,locked,3e496574d7340df73717b9a83761eac864eb5753c13815a983edd3aa2be7efea,"grateful, lower volume on Really",Assets/Shicheng/Story/Resources/StoryAudio/1_Lunch/L_d2_lunch_thanks.mp3
 L_d2_lunch_two,Lunch,1,locked,4bca07dd7fb3a12b677bf841971d6d4e45e94cf1494282e17fa8b651e2fc3e04,"a tiny unplanned admission, soft trailing edge, no crying",Assets/Shicheng/Story/Resources/StoryAudio/1_Lunch/L_d2_lunch_two.mp3
+L_d2_nag_2,Routine,3,pending,e141f1224ee51c5949351edab6de1d503532943e6538e74c4daabc0dc8e0f888,"soft, worried, gently pleading",
+L_d2_nag_3,Routine,3,pending,48059aa59b7736f69017395b86c20a9ccd3684f1c37e51318205b36006cab612,"anxious but gentle, a slight unsteadiness in the voice",
+L_d2_nag_4,Routine,3,pending,b29db7a85339c6072581f085511cc2bdf13ed2a609c28f8d142cb4559d26b325,"quiet, firm under the softness, worried, a thin edge beneath",
+L_d2_nag_5,Routine,3,pending,171d1b9a93404c255dc8f885d8c01c7ce3e199a62abb36a8655dde22e13dfa59,"low, flat, patient on the surface, an edge underneath",
+L_d2_nag_6,Routine,3,pending,409a06a5247bad5f2ac55630c43fe19073e39bcffa986687a94fe78772512b12,"wounded, confused, struggling to keep her voice gentle",
+L_d2_nag_relief,Routine,3,pending,d6a41797c7963ac3d972b47e468e903b1dc0cee458ef5dea2ff9f1c16f714f69,"soft relief, warm, quietly certain, a gentle smile",
 L_d2_radio_notthis,Fireside,1,locked,4cabeed07b687e30f78bcc1b5acdac548d6bbe7ed6bb94c051d5525f2e99e956,"brief understated discomfort, low, careful, then quickly moving on",Assets/Shicheng/Story/Resources/StoryAudio/1_Fireside/L_d2_radio_notthis.mp3
 L_d2_return_room,Routine,3,locked,1987e606f3fd804da1d3741c0cc8622c121f4d5b1a2fc618181c704c995bff52,"soft, sleepy, teasing",Assets/Shicheng/Story/Resources/StoryAudio/3_Routine/L_d2_return_room.mp3
 L_d2_shear_already,Teaching,4,locked,aaf95d8b31ec298fad833e468995633aa3826d0c06d66a1bfb76f564c2528643,"pleased, a little surprised",Assets/Shicheng/Story/Resources/StoryAudio/4_Teaching/L_d2_shear_already.mp3

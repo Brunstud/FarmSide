@@ -40,6 +40,12 @@ task d3_old_key priority=reaction on=item_pickup:old_door_key once when d3.activ
   set d3.old_key true
 end
 
+# The player SEES the old-door key (ItemSightSignal: close, in view, nothing in between; StoryItemOutline scanner adds it to "OldDoorKey").
+# Inner voice only: it ties the key to the basement door (Day 3 formal story, key not picked up yet).
+task d3_old_key_sight priority=reaction on=sight:old_door_key once when d3.active and !d3.old_key
+  think L_d3_think_old_key "…That key. It looks just like the one for the old basement door. Maybe I should take it."   # 心声：……那把钥匙。跟地下室那扇旧门的很像。也许我该带上它。
+end
+
 # ---------------------------------------------------------------- front-gate alarm: Chase 1 (D-13)
 # Started by id from the coordinator: first time by the alarm (she was woken at once, even from sleep), again after every
 # capture (chase1:reset: A put her at the kitchen stove and the player at Chase1_Checkpoint).

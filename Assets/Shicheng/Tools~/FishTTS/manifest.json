@@ -1636,5 +1636,35 @@
   "hash": "c94087ea6b6008f8c61971cd2a5d9776f07124fd7d73359f4a64c7b0f30ce799",
   "textHash": "dfd00da6ad2b7824bc2f43f65ab99145f390b6b0ac9ac6ef247c5947208b4882",
   "file": "3_Routine/L_d2_chat_familiar.mp3"
+ },
+ "L_d2_nag_2": {
+  "hash": "7cc9ba0daeb695b0fbaf968ae5ba8ec753b90b08f4e93779981c284bc1217c7d",
+  "textHash": "e141f1224ee51c5949351edab6de1d503532943e6538e74c4daabc0dc8e0f888",
+  "file": "3_Routine/L_d2_nag_2.mp3"
+ },
+ "L_d2_nag_3": {
+  "hash": "ca0a828d5005533cafede641b6b2d716c6cf33d88474a4c8204f170f8701bd8d",
+  "textHash": "48059aa59b7736f69017395b86c20a9ccd3684f1c37e51318205b36006cab612",
+  "file": "3_Routine/L_d2_nag_3.mp3"
+ },
+ "L_d2_nag_5": {
+  "hash": "a97cf5bd36f1d747b533c30c3525624c594bd638b73f694b23e5babc4766bccd",
+  "textHash": "171d1b9a93404c255dc8f885d8c01c7ce3e199a62abb36a8655dde22e13dfa59",
+  "file": "3_Routine/L_d2_nag_5.mp3"
+ },
+ "L_d2_nag_4": {
+  "hash": "33c56eb04a6ebb820b802f42e8449b25a97dddf431766a92cae8ead02fb43bd8",
+  "textHash": "b29db7a85339c6072581f085511cc2bdf13ed2a609c28f8d142cb4559d26b325",
+  "file": "3_Routine/L_d2_nag_4.mp3"
+ },
+ "L_d2_nag_6": {
+  "hash": "67cbb9514d4511da963933c519608ba2f88bfd459c7dad103df5c029dc94e29c",
+  "textHash": "409a06a5247bad5f2ac55630c43fe19073e39bcffa986687a94fe78772512b12",
+  "file": "3_Routine/L_d2_nag_6.mp3"
+ },
+ "L_d2_nag_relief": {
+  "hash": "3c9bf38fbd8a7cf490faebd437d095e4dee3ad671bd7dd2eba5312eafd6e816c",
+  "textHash": "d6a41797c7963ac3d972b47e468e903b1dc0cee458ef5dea2ff9f1c16f714f69",
+  "file": "3_Routine/L_d2_nag_relief.mp3"
  }
 }

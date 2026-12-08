@@ -1,5 +1,5 @@
 # 3_Routine
-# Lines: 36
+# Lines: 42
 # Scene: 庄园 · 日常路线
 # 日常走路聊天、领路、邀请和晚安。
 L_r_invite_tea|[warm, hopeful] I'm making tea by the fire, Sunshine. Want to sit with me for a bit?
@@ -38,3 +38,9 @@ L_d1_talk_home_porch|[soft, drowsy, fond and content] See the porch light? The h
 L_d1_talk_home_tea|[warm, caring, gentle night hush] If you're still chilly when we get inside, I can warm up a little milk.
 L_d2_chat_soup|[warm, eager, lightly teasing] Fresh carrots and tomatoes make the best soup — wait till you smell it simmering.
 L_d2_chat_familiar|[soft, fond, quietly pleased] You're already walking around here like you know every corner of the yard.
+L_d2_nag_2|[soft, worried, gently pleading] Sunshine, please. It's really late. You need your rest.
+L_d2_nag_3|[anxious but gentle, a slight unsteadiness in the voice] It isn't safe to wander around at night. Come and lie down, for me?
+L_d2_nag_4|[quiet, firm under the softness, worried, a thin edge beneath] I'm not going anywhere until you're in bed. Please don't make me worry.
+L_d2_nag_5|[low, flat, patient on the surface, an edge underneath] Bed, Sunshine. Please. Now.
+L_d2_nag_6|[wounded, confused, struggling to keep her voice gentle] Why won't you listen to me…? I only want you safe.
+L_d2_nag_relief|[soft relief, warm, quietly certain, a gentle smile] Thank you, Sunshine. That's all I wanted.

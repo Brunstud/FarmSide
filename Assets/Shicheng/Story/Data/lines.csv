@@ -387,3 +387,10 @@ L_d1_talk_home_porch,kuri,[shy]See the porch light? The house always looks extra
 L_d1_talk_home_tea,kuri,"[fun]If you're still chilly when we get inside, I can warm up a little milk.",,inline: day1.story:512,"warm, caring, gentle night hush"
 L_d2_chat_soup,kuri,[joy]Fresh carrots and tomatoes make the best soup — wait till you smell it simmering.,,inline: day2.story:49,"warm, eager, lightly teasing"
 L_d2_chat_familiar,kuri,[shy]You're already walking around here like you know every corner of the yard.,,inline: day2.story:50,"soft, fond, quietly pleased"
+L_d3_think_old_key,player_voice,…That key. It looks just like the one for the old basement door. Maybe I should take it.,,inline: d3_main.story:46,
+L_d2_nag_2,kuri,"[sad]Sunshine, please. It's really late. You need your rest.",,inline: day2.story:680,"soft, worried, gently pleading"
+L_d2_nag_3,kuri,"[sad]It isn't safe to wander around at night. Come and lie down, for me?",,inline: day2.story:681,"anxious but gentle, a slight unsteadiness in the voice"
+L_d2_nag_4,kuri,[sad]I'm not going anywhere until you're in bed. Please don't make me worry.,,inline: day2.story:682,"quiet, firm under the softness, worried, a thin edge beneath"
+L_d2_nag_5,kuri,"[neutral]Bed, Sunshine. Please. Now.",,inline: day2.story:683,"low, flat, patient on the surface, an edge underneath"
+L_d2_nag_6,kuri,[sad]Why won't you listen to me…? I only want you safe.,,inline: day2.story:684,"wounded, confused, struggling to keep her voice gentle"
+L_d2_nag_relief,kuri,"[joy]Thank you, Sunshine. [shy]That's all I wanted.",,inline: day2.story:685,"soft relief, warm, quietly certain, a gentle smile"

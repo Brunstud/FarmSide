@@ -59,9 +59,9 @@ namespace FarmSide.Finale
         [Tooltip("Pink of section titles in the scroll.")]
         public Color sectionColor = new Color32(0xFF, 0x7D, 0xB8, 0xFF);
 
-        [Header("Sealed old title")]
-        [Tooltip("Three boards nailed across the chalk 'Sunshine Farm' on the title card (like the sealed door) instead of a strike-through line.")]
-        public bool nailBoards = true;
+        [Header("Crossed-out old title")]
+        [Tooltip("Two white chalk lines drawn through 'Sunshine Farm' on the title card (instead of the thin strike-through tag). Off = the strike-through tag.")]
+        public bool nailBoards = true;   // (name kept: the serialized value of the first version)
 
         [Header("Fades (seconds)")]
         [Min(0.6f)] public float cardFade = 1.5f;
@@ -215,9 +215,9 @@ namespace FarmSide.Finale
         // ------------------------------------------------------------------ boards over the old title
 
         /// <summary>
-        /// Three planks (two crossing diagonals and one low, nearly flat) with nails, bent onto the same cylinder as the text and drawn over the
-        /// chalk "Sunshine Farm". One mesh, drawn in index order (planks first, nails last) with the dust shader (unlit, vertex colour,
-        /// ZTest Always) one queue above the card text; no new assets. It is a child of the erased text, so it appears, fades and hides with it.
+        /// Two white chalk lines, bent onto the same cylinder as the text and drawn over the chalk "Sunshine Farm". One mesh with the dust
+        /// shader (unlit, vertex colour, ZTest Always) one queue above the card text; no new assets. It is a child of the erased text, so it
+        /// appears, fades and hides with it.
         /// </summary>
         void BuildBoards(float radius)
         {
@@ -229,50 +229,36 @@ namespace FarmSide.Finale
 
             float em = Mathf.Max(0.05f, erased.Text.fontSize * 0.1f);
             float textWidth = Mathf.Max(0.8f, erased.Text.GetPreferredValues(erased.Text.text).x);
-            float plankHeight = em * 0.30f;
+            float thickness = Mathf.Max(0.02f, em * 0.085f);
             var verts = new List<Vector3>();
             var colors = new List<Color32>();
             var tris = new List<int>();
 
-            var planks = new[]
+            // two white chalk strokes through the old name, a little off level and not quite the same length (hand drawn)
+            var strokes = new[]
             {
-                (angle: 1.5f, x: -0.05f, y: -em * 0.30f, length: textWidth * 1.10f, tone: new Color(0.33f, 0.20f, 0.11f), seed: 0.7f),
-                (angle: 12f, x: 0f, y: 0.02f, length: textWidth * 1.22f, tone: new Color(0.40f, 0.25f, 0.14f), seed: 2.1f),
-                (angle: -9f, x: 0.06f, y: -0.01f, length: textWidth * 1.18f, tone: new Color(0.36f, 0.22f, 0.12f), seed: 4.3f),
+                (angle: 1.1f, x: 0.03f, y: em * 0.02f, length: textWidth * 1.14f, tone: new Color32(240, 237, 226, 255)),
+                (angle: -0.8f, x: -0.04f, y: -em * 0.20f, length: textWidth * 1.06f, tone: new Color32(232, 229, 217, 255)),
             };
-            var nailShadow = new Color32(26, 17, 11, 255);
-            var nailHead = new Color32(190, 182, 168, 255);
-            var nails = new List<Vector3>();   // (u, v, 0)
-            foreach (var p in planks)
+            foreach (var p in strokes)
             {
                 float cos = Mathf.Cos(p.angle * Mathf.Deg2Rad), sin = Mathf.Sin(p.angle * Mathf.Deg2Rad);
-                float half = p.length * 0.5f, halfH = plankHeight * 0.5f;
-                AddBand(verts, colors, tris, radius, p.x, p.y, cos, sin, -half - 0.02f, half + 0.02f, -halfH - 0.012f, halfH + 0.012f, new Color32(24, 15, 9, 255));
-                float bandHeight = plankHeight / 4f;
-                for (int b = 0; b < 4; b++)
-                {
-                    float shade = 0.93f + 0.09f * Mathf.Sin(p.seed * 1.7f + b * 2.3f);
-                    var tone = new Color(p.tone.r * shade, p.tone.g * shade, p.tone.b * shade, 1f);
-                    AddBand(verts, colors, tris, radius, p.x, p.y, cos, sin, -half, half, -halfH + b * bandHeight, -halfH + (b + 1) * bandHeight, tone);
-                }
-                foreach (float s in new[] { -half + 0.11f, half - 0.11f })
-                    nails.Add(new Vector3(p.x + s * cos, p.y + s * sin, 0f));
+                float half = p.length * 0.5f, halfH = thickness * 0.5f;
+                AddBand(verts, colors, tris, radius, p.x, p.y, cos, sin, -half, half, -halfH, halfH, p.tone);
             }
-            foreach (var n in nails) AddDisc(verts, colors, tris, radius, n.x, n.y, 0.021f, nailShadow);
-            foreach (var n in nails) AddDisc(verts, colors, tris, radius, n.x, n.y, 0.014f, nailHead);
 
             var uv = new Vector2[verts.Count];
             for (int i = 0; i < uv.Length; i++) uv[i] = new Vector2(0.5f, 0.5f);   // the dust shader's soft disc is 1 at the centre
-            boardMesh = new Mesh { name = "Ending B boards" };
+            boardMesh = new Mesh { name = "Ending B chalk lines" };
             boardMesh.SetVertices(verts);
             boardMesh.SetColors(colors);
             boardMesh.SetUVs(0, uv);
             boardMesh.SetTriangles(tris, 0);
             boardMesh.RecalculateBounds();
 
-            boardMaterial = new Material(shader) { name = "Ending B boards", renderQueue = CardQueue + 1 };
+            boardMaterial = new Material(shader) { name = "Ending B chalk lines", renderQueue = CardQueue + 1 };
             SetBoardAlpha(0f);
-            boardRoot = new GameObject("Sealing boards");
+            boardRoot = new GameObject("Chalk cross-out");
             boardRoot.transform.SetParent(erased.transform, false);
             boardRoot.layer = erased.gameObject.layer;
             boardRoot.AddComponent<MeshFilter>().sharedMesh = boardMesh;

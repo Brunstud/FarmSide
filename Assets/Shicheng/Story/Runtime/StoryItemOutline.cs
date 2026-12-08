@@ -217,15 +217,18 @@ namespace FarmSide.Story.Runtime
 
         // ------------------------------------------------------------------ the scanner (GetOrAdd)
 
-        /// <summary>Key story items by object name (exact, "(Clone)" and a trailing number ignored), group and the signals that mean "used".</summary>
-        static readonly (string Name, Group Group, string OffSignals)[] Targets =
+        /// <summary>
+        /// Key story items by object name (exact, "(Clone)" and a trailing number ignored), group, the signals that mean "used" and
+        /// (optional) the signal ItemSightSignal raises when the player sees the item ("" = none).
+        /// </summary>
+        static readonly (string Name, Group Group, string OffSignals, string Sight)[] Targets =
         {
-            ("GateKey_Front", Group.Key, "item_pickup:gate_key|gate_open:front"),
-            ("OldDoorKey", Group.Key, "item_pickup:old_door_key"),
-            ("Fuse", Group.Key, "item_pickup:fuse|task_done:restore_power"),
-            ("StudyKey", Group.Key, "item_pickup:study_key"),
-            ("HandMirror", Group.Tool, "item_pickup:hand_mirror"),
-            ("Flashlight", Group.Tool, "item_pickup:flashlight"),
+            ("GateKey_Front", Group.Key, "item_pickup:gate_key|gate_open:front", ""),
+            ("OldDoorKey", Group.Key, "item_pickup:old_door_key", "sight:old_door_key"),   // d3_main.story: d3_old_key_sight (inner voice)
+            ("Fuse", Group.Key, "item_pickup:fuse|task_done:restore_power", ""),
+            ("StudyKey", Group.Key, "item_pickup:study_key", ""),
+            ("HandMirror", Group.Tool, "item_pickup:hand_mirror", ""),
+            ("Flashlight", Group.Tool, "item_pickup:flashlight", ""),
             // ("D3_Knife", Group.Danger, ...): her prop (not an XR grabbable), only shown for the Day 3 chase preparation: not done
         };
 
@@ -241,22 +244,27 @@ namespace FarmSide.Story.Runtime
             {
                 if (Time.unscaledTime < next) return;
                 next = Time.unscaledTime + 4f;
-                if (!Enabled) return;
                 foreach (var g in FindObjectsByType<XRGrabInteractable>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
                 {
-                    if (g.TryGetComponent<StoryItemOutline>(out _)) continue;
                     string key = Normalize(g.name);
                     foreach (var t in Targets)
                     {
                         if (!string.Equals(key, t.Name, StringComparison.OrdinalIgnoreCase)) continue;
-                        var o = g.gameObject.AddComponent<StoryItemOutline>();
-                        o.group = t.Group;
-                        o.offSignals = t.OffSignals;
-                        o.Rebuild();   // OnEnable already ran with the defaults before the fields were set
+                        // sight signal: independent of the outline switch
+                        if (!string.IsNullOrEmpty(t.Sight) && !g.TryGetComponent<ItemSightSignal>(out _))
+                            g.gameObject.AddComponent<ItemSightSignal>().signal = t.Sight;
+                        if (Enabled && !g.TryGetComponent<StoryItemOutline>(out _))
+                        {
+                            var o = g.gameObject.AddComponent<StoryItemOutline>();
+                            o.group = t.Group;
+                            o.offSignals = t.OffSignals;
+                            o.Rebuild();   // OnEnable already ran with the defaults before the fields were set
+                        }
                         found.Add(t.Name);
                         break;
                     }
                 }
+                if (!Enabled) return;
                 // one warning for items that never showed up (they may simply spawn later: they are picked up when they appear)
                 if (!warned && Time.realtimeSinceStartup - bornAt > 60f && found.Count > 0)
                 {
