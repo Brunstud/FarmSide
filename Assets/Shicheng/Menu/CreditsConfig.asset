@@ -15,159 +15,163 @@ MonoBehaviour:
   initialTitle: Sunshine Farm
   revealedTitle: FarmSide
   tribute: A Tribute to MiSide
-  course: "CS 417 \u00b7 Intro to Extended Reality\nUniversity of Illinois Urbana-Champaign \u00b7 Fall 2026\nInstructor: Livingston McPherson\nTeaching Assistant: William Goss"
-  project: SIM Project
+  course: 
+  project: 
   sections:
-  - title: "Team"
+  - title: "Developed by"
+    compact: 0
     entries:
     - name: "Shicheng Hu"
       contribution: "NPC Design and Behavior"
-      description: "Kuri's character, story, dialogue and behavior systems \u00b7 main menu \u00b7 finale"
+      description: 
     - name: "Yunfan Zhang"
       contribution: "Indoor Scene and Tasks"
-      description: "Farmhouse interiors, indoor tools and interactions"
+      description: 
     - name: "Zijian Zhong"
       contribution: "Outdoor Scene and Tasks"
-      description: "Outdoor farming, crops and animal systems"
-  - title: "Voice"
+      description: 
+  - title: "Course"
+    compact: 1
     entries:
-    - name: "Kuri's voice is AI-generated with Fish Audio"
-      contribution: "Voice model \"Crazy Mita\" by @saikochan lilets"
+    - name: "CS 417 \u00b7 Intro to Extended Reality"
+      contribution: "UIUC \u00b7 Fall 2026"
+      description: 
+    - name: "Instructor"
+      contribution: "Livingston McPherson"
+      description: 
+    - name: "Teaching Assistant"
+      contribution: "William Goss"
+      description: 
+  - title: "Voice"
+    compact: 1
+    entries:
+    - name: "Kuri's voice"
+      contribution: "AI-generated with Fish Audio"
+      description: 
+    - name: "Voice model \"Crazy Mita\""
+      contribution: "@saikochan lilets"
       description: 
   - title: "Characters & Animation"
+    compact: 1
     entries:
-    - name: "Kuri (Farm, Baker, Sleepwear, Stargaze)"
+    - name: "Kuri"
       contribution: "Shicheng Hu, made with VRoid Studio (pixiv)"
-      description: "Other outfit parts: VRoid Studio built-in items"
-    - name: "Outfit and texture assets from BOOTH"
-      contribution: 
       description: 
-    - name: "Salopette Skirt \u00b7 Knit Cardigan"
-      contribution: "HULAFT"
+    - name: "Salopette Skirt, Knit Cardigan"
+      contribution: "HULAFT (BOOTH)"
       description: 
-    - name: "Hikari Summer Dress (straw hat)"
-      contribution: "awa"
-      description: 
-    - name: "Nemesia Pajamas (top, bottoms, slippers, nightcap)"
-      contribution: "awa"
+    - name: "Hikari Summer Dress, Nemesia Pajamas"
+      contribution: "awa (BOOTH)"
       description: 
     - name: "Short Boots"
-      contribution: "Kuro no Soko"
+      contribution: "Kuro no Soko (BOOTH)"
       description: 
     - name: "Starry Sky Shoes"
-      contribution: "Es-R"
+      contribution: "Es-R (BOOTH)"
       description: 
     - name: "Sparkling Eye Texture"
-      contribution: "TEGE"
+      contribution: "TEGE (BOOTH)"
       description: 
-    - name: "Custom Hair Accessory (flower crown)"
-      contribution: "Kyo / Akataki (Rocket Studio)"
+    - name: "Flower Crown"
+      contribution: "Kyo / Akataki, Rocket Studio (BOOTH)"
       description: 
-    - name: "Character animations"
+    - name: "Animations"
       contribution: "Mixamo (Adobe)"
       description: 
   - title: "Music"
+    compact: 1
     entries:
     - name: "MusicMenu"
-      contribution: "MakenCat"
-      description: "MiSide OST"
-    - name: "Hoshi Ga Matataku Konnayoruni (Orgel Version)"
+      contribution: "MakenCat (MiSide OST)"
+      description: 
+    - name: "Hoshi Ga Matataku Konnayoruni (Orgel)"
       contribution: "supercell"
       description: 
     - name: "Dao Xiang"
       contribution: "Jay Chou"
       description: 
-    - name: "Carefree"
+    - name: "Carefree, Cattails, Chase Pulse, Darkest Child"
       contribution: "Kevin MacLeod (incompetech.com)"
       description: 
-    - name: "Gogo no Nemuri"
-      contribution: "Hideyuki Fukasawa, performed by FeZus"
-      description: "Witch on the Holy Night OST, after Satie's Gymnop\u00e9die No. 1"
+    - name: "Licensed under Creative Commons: By Attribution 4.0"
+      contribution: "creativecommons.org/licenses/by/4.0"
+      description: 
+    - name: "Gogo no Nemuri, Kuonji-tei de Choushoku wo"
+      contribution: "Hideyuki Fukasawa, perf. FeZus"
+      description: 
     - name: "Echo of Starsong (feat. Eda)"
       contribution: "Triodust & Chia-Wei Hsu"
-      description: "OPUS: Echo of Starsong"
+      description: 
+    - name: "I Know That I'll Always Have a Place Here With You"
+      contribution: "Triodust & Chia-Wei Hsu"
+      description: 
     - name: "First Step"
       contribution: "Hans Zimmer"
-      description: "Interstellar"
-    - name: "Cattails"
-      contribution: "Kevin MacLeod (incompetech.com)"
       description: 
     - name: "Le Grand Caf\u00e9 de Lumi\u00e8re"
       contribution: "Lorien Testard"
-      description: "Clair Obscur: Expedition 33"
-    - name: "I Know That I'll Always Have a Place Here With You"
-      contribution: "Triodust & Chia-Wei Hsu"
-      description: "OPUS: Echo of Starsong"
+      description: 
     - name: "Sleep"
-      contribution: "Scott Buckley \u2014 released under CC-BY 4.0"
-      description: "www.scottbuckley.com.au"
+      contribution: "Scott Buckley (CC-BY 4.0, scottbuckley.com.au)"
+      description: 
     - name: "Double Back (VHS ver.)"
       contribution: "Cicada Sirens & 1000 Eyes"
-      description: "SIGNALIS OST"
-    - name: "Chase Pulse"
-      contribution: "Kevin MacLeod (incompetech.com)"
       description: 
     - name: "Nightmare Assembly Line"
-      contribution: "Center Music"
-      description: "Path to Nowhere"
-    - name: "Darkest Child"
-      contribution: "Kevin MacLeod (incompetech.com)"
+      contribution: "Center Music (Path to Nowhere)"
       description: 
     - name: "Mita no Shokyoku"
       contribution: "taOsama7"
       description: 
     - name: "Yume Tourou"
       contribution: "RADWIMPS"
-      description: "Your Name"
-    - name: "Kuonji-tei de Choushoku wo"
-      contribution: "Hideyuki Fukasawa & FeZus"
-      description: "Witch on the Holy Night OST, after Haydn's S\u00e9r\u00e9nade Op. 3 No. 5"
+      description: 
     - name: "Kaerimichi (The Road Home)"
       contribution: "Hideyuki Fukasawa"
-      description: "Tsukihime Remake OST"
+      description: 
     - name: "Catch You Now"
       contribution: "Reverse: 1999"
-      description: "Jessica EP"
-    - name: "Licensed under Creative Commons: By Attribution 4.0"
-      contribution: "Applies to Carefree, Cattails, Chase Pulse and Darkest Child by Kevin MacLeod"
-      description: "creativecommons.org/licenses/by/4.0"
+      description: 
   - title: "Software and Fonts"
+    compact: 1
     entries:
     - name: "Unity \u00b7 XR Interaction Toolkit \u00b7 TextMeshPro"
       contribution: "Unity Technologies"
       description: 
     - name: "UniVRM"
-      contribution: "VRM Consortium (MIT License)"
+      contribution: "VRM Consortium (MIT)"
       description: 
     - name: "VRoid Studio"
       contribution: "pixiv"
       description: 
-    - name: "Fredoka \u2014 SIL Open Font License"
-      contribution: 
+    - name: "Fredoka"
+      contribution: "SIL Open Font License"
       description: 
   - title: "Special Thanks"
+    compact: 1
     entries:
-    - name: "Livingston McPherson"
-      contribution: "Instructor"
-      description: 
-    - name: "William Goss"
-      contribution: "Teaching Assistant"
-      description: 
     - name: "MiSide"
-      contribution: "The game that inspired this project"
+      contribution: "the game that inspired this project"
       description: 
   - title: "Notice"
+    compact: 1
     entries:
     - name: "FarmSide is an unofficial, non-commercial fan tribute made for coursework."
-      contribution: "MiSide and all referenced music belong to their respective owners."
-      description: "Music is used for educational, non-commercial coursework only."
+      contribution: 
+      description: 
+    - name: "MiSide and all referenced music belong to their respective owners."
+      contribution: 
+      description: 
+    - name: "Music is used for educational, non-commercial coursework only."
+      contribution: 
+      description: 
   scrollSpeed: 33
   openingHold: 2
   endingHold: 3
   allowEndingASkip: 1
   allowEndingBSkip: 1
   endingBClosing: Good night, Sunshine.
-  endingBScrollScale: 0.85
+  endingBScrollScale: 1
   endingBHeartbeat: {fileID: 0}
   endingBHeartbeats: 4
   endingBAmbience: {fileID: 0}

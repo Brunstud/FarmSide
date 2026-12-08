@@ -223,20 +223,24 @@ namespace FarmSide.Story.Runtime
         internal void ForgetCheckpoint() => taskStart = null;
         VrEyeTransition resumeTransition;
         bool restoreFlowAfterFade;
-        bool uiPaused;
+        bool uiPaused, uiFrozeTime;
         TaskRunner pausedRunner;
         object pausedBody;
         bool clockWasFlowing;
         float clockRate, uiTimeScale;
 
-        public void SetPausedForUi(bool pause)
+        public void SetPausedForUi(bool pause, bool freezeTime = true)
         {
             if (uiPaused == pause || Core == null) return;
             uiPaused = pause;
             if (pause)
             {
-                uiTimeScale = Time.timeScale;
-                Time.timeScale = 0f;
+                uiFrozeTime = freezeTime;
+                if (freezeTime)
+                {
+                    uiTimeScale = Time.timeScale;
+                    Time.timeScale = 0f;
+                }
                 var runner = Core.ActiveRunner;
                 if (runner != null && runner.State == RunnerState.Running)
                 {
@@ -252,7 +256,11 @@ namespace FarmSide.Story.Runtime
             }
             else
             {
-                Time.timeScale = uiTimeScale;
+                if (uiFrozeTime)
+                {
+                    Time.timeScale = uiTimeScale;
+                    uiFrozeTime = false;
+                }
                 if (pausedRunner != null && pausedRunner.Resume()) actor.RestoreBody(pausedBody);
                 pausedRunner = null;
                 pausedBody = null;

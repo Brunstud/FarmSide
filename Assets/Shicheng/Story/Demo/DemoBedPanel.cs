@@ -87,7 +87,7 @@ namespace FarmSide.Story.Runtime
             ui.notice = null;
             ui.paused = true;
             ui.openedAt = float.MaxValue;   // set when the panel actually appears
-            d.SetPausedForUi(true);
+            d.SetPausedForUi(true, freezeTime: false);
             Debug.Log($"[DemoBed] open: day {day} {StoryClock.Format(hour)}, {targets.Count} stage(s), debug={fromDebug}", sleep);
             ui.RequestRedraw();             // next frame: never build inside the bed's select event
             return true;
@@ -143,7 +143,7 @@ namespace FarmSide.Story.Runtime
         {
             bool wasOpen = panel || paused;
             ClearPanel();
-            if (paused && director) director.SetPausedForUi(false);
+            if (paused && director) director.SetPausedForUi(false, freezeTime: false);
             paused = false;
             if (wasOpen) Debug.Log($"[DemoBed] close: {why}", this);
         }

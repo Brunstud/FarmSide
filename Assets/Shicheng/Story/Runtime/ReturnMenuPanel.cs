@@ -75,7 +75,7 @@ namespace FarmSide.Story.Runtime
             if (panel == null) Build();
             director = ProgressService.Director;
             pausedByPanel = director != null && !director.GameplayPaused;
-            if (pausedByPanel) director.SetPausedForUi(true);
+            if (pausedByPanel) director.SetPausedForUi(true, freezeTime: false);
             bool canSave = ProgressService.CanManualSave(out _);
             saveReturn.text = MenuProgressRules.SaveReturnLabel(canSave, ProgressService.ReturnToMenuPlan(false));
             panel.gameObject.SetActive(true);
@@ -86,7 +86,7 @@ namespace FarmSide.Story.Runtime
         void Close()
         {
             if (panel != null) panel.gameObject.SetActive(false);
-            if (pausedByPanel && director != null) director.SetPausedForUi(false);
+            if (pausedByPanel && director != null) director.SetPausedForUi(false, freezeTime: false);
             pausedByPanel = false;
             director = null;
             IsOpen = false;

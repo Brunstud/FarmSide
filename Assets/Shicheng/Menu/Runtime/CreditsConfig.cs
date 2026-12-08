@@ -17,6 +17,8 @@ namespace FarmSide.Menu
         public sealed class Section
         {
             public string title;
+            [Tooltip("Dense block: every entry is ONE small line (name \u2014 contribution), no blank line between entries, description ignored.")]
+            public bool compact;
             public Entry[] entries;
         }
 
@@ -58,6 +60,10 @@ namespace FarmSide.Menu
         [Min(1f)] public float endingBTitleSeconds = 6f;
         [Tooltip("Closing card hold before the final 2 s fade to black.")]
         [Min(0f)] public float endingBClosingHold = 4f;
+        [Tooltip("With the song: if the scroll would still be running when the closing card has to start to finish before the song ends, scroll faster (never slower) so the credits end with the song.")]
+        public bool endingBFitToSong = true;
+        [Tooltip("Largest speed-up the fit may apply (1 = never speed up).")]
+        [Range(1f, 3f)] public float endingBMaxFitSpeedup = 2.5f;
 
         // S2: the Ending B song. Empty song = Ending B without it, with the old timing (black endingBBlackSeconds, then the title).
         public const string EndingBSongLock = "ending_b_song";

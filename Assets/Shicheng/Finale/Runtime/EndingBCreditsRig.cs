@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using FarmSide.Menu;
 using FarmSide.Story;
 using FarmSide.Story.Runtime;
@@ -58,6 +59,10 @@ namespace FarmSide.Finale
         [Tooltip("Pink of section titles in the scroll.")]
         public Color sectionColor = new Color32(0xFF, 0x7D, 0xB8, 0xFF);
 
+        [Header("Sealed old title")]
+        [Tooltip("Three boards nailed across the chalk 'Sunshine Farm' on the title card (like the sealed door) instead of a strike-through line.")]
+        public bool nailBoards = true;
+
         [Header("Fades (seconds)")]
         [Min(0.6f)] public float cardFade = 1.5f;
         [Min(0.6f)] public float finalFade = 2f;
@@ -68,6 +73,9 @@ namespace FarmSide.Finale
         Action onComplete;
         float blackOverride = -1f;   // P1: >= 0 = MenuSceneFlow compressed the black part (EndingBPacing step 3)
         Material dustMaterial;
+        GameObject boardRoot;
+        Mesh boardMesh;
+        Material boardMaterial;
         Coroutine routine;
         static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
 
@@ -117,6 +125,7 @@ namespace FarmSide.Finale
         void OnDestroy()
         {
             if (dustMaterial != null) Destroy(dustMaterial);
+            DestroyBoards();
         }
 
         // ------------------------------------------------------------------ layout
@@ -130,7 +139,7 @@ namespace FarmSide.Finale
             {
                 if (part == null) continue;
                 part.radius = radius;
-                part.Alpha = 0f;
+                SetCardAlpha(part, 0f);
                 part.gameObject.SetActive(false);
             }
 
@@ -142,7 +151,8 @@ namespace FarmSide.Finale
             if (erased != null)
             {
                 Place(erased, erasedHeight, radius);
-                erased.Text.text = $"<s>{(string.IsNullOrWhiteSpace(credits.initialTitle) ? "Sunshine Farm" : credits.initialTitle)}</s>";
+                string oldTitle = string.IsNullOrWhiteSpace(credits.initialTitle) ? "Sunshine Farm" : credits.initialTitle;
+                erased.Text.text = nailBoards ? oldTitle : $"<s>{oldTitle}</s>";   // boards replace the strike-through line
             }
 
             // Scroll body: same content as the board, pink section titles. fontSize = em / 0.1 (TextMeshPro 3D scale).
@@ -151,6 +161,7 @@ namespace FarmSide.Finale
                 titleOpen = "<size=150%><b>", titleClose = "</b></size>",
                 sectionOpen = $"<size=118%><b><color=#{ColorUtility.ToHtmlStringRGB(sectionColor)}>", sectionClose = "</color></b></size>",
                 nameOpen = "<b>", nameClose = "</b>",
+                compactOpen = "<size=72%>", compactClose = "</size>",
             };
             body.Text.text = CreditsPlayer.BuildText(credits, true, style);
             body.Text.fontSize = bodyEm / 0.1f;
@@ -198,6 +209,137 @@ namespace FarmSide.Finale
                 }
                 dust.gameObject.SetActive(count > 0);
             }
+            BuildBoards(radius);
+        }
+
+        // ------------------------------------------------------------------ boards over the old title
+
+        /// <summary>
+        /// Three planks (two crossing diagonals and one low, nearly flat) with nails, bent onto the same cylinder as the text and drawn over the
+        /// chalk "Sunshine Farm". One mesh, drawn in index order (planks first, nails last) with the dust shader (unlit, vertex colour,
+        /// ZTest Always) one queue above the card text; no new assets. It is a child of the erased text, so it appears, fades and hides with it.
+        /// </summary>
+        void BuildBoards(float radius)
+        {
+            DestroyBoards();
+            if (!nailBoards || erased == null || dust == null) return;
+            var source = dust.GetComponent<ParticleSystemRenderer>();
+            var shader = source != null && source.sharedMaterial != null ? source.sharedMaterial.shader : null;
+            if (shader == null) return;
+
+            float em = Mathf.Max(0.05f, erased.Text.fontSize * 0.1f);
+            float textWidth = Mathf.Max(0.8f, erased.Text.GetPreferredValues(erased.Text.text).x);
+            float plankHeight = em * 0.30f;
+            var verts = new List<Vector3>();
+            var colors = new List<Color32>();
+            var tris = new List<int>();
+
+            var planks = new[]
+            {
+                (angle: 1.5f, x: -0.05f, y: -em * 0.30f, length: textWidth * 1.10f, tone: new Color(0.33f, 0.20f, 0.11f), seed: 0.7f),
+                (angle: 12f, x: 0f, y: 0.02f, length: textWidth * 1.22f, tone: new Color(0.40f, 0.25f, 0.14f), seed: 2.1f),
+                (angle: -9f, x: 0.06f, y: -0.01f, length: textWidth * 1.18f, tone: new Color(0.36f, 0.22f, 0.12f), seed: 4.3f),
+            };
+            var nailShadow = new Color32(26, 17, 11, 255);
+            var nailHead = new Color32(190, 182, 168, 255);
+            var nails = new List<Vector3>();   // (u, v, 0)
+            foreach (var p in planks)
+            {
+                float cos = Mathf.Cos(p.angle * Mathf.Deg2Rad), sin = Mathf.Sin(p.angle * Mathf.Deg2Rad);
+                float half = p.length * 0.5f, halfH = plankHeight * 0.5f;
+                AddBand(verts, colors, tris, radius, p.x, p.y, cos, sin, -half - 0.02f, half + 0.02f, -halfH - 0.012f, halfH + 0.012f, new Color32(24, 15, 9, 255));
+                float bandHeight = plankHeight / 4f;
+                for (int b = 0; b < 4; b++)
+                {
+                    float shade = 0.93f + 0.09f * Mathf.Sin(p.seed * 1.7f + b * 2.3f);
+                    var tone = new Color(p.tone.r * shade, p.tone.g * shade, p.tone.b * shade, 1f);
+                    AddBand(verts, colors, tris, radius, p.x, p.y, cos, sin, -half, half, -halfH + b * bandHeight, -halfH + (b + 1) * bandHeight, tone);
+                }
+                foreach (float s in new[] { -half + 0.11f, half - 0.11f })
+                    nails.Add(new Vector3(p.x + s * cos, p.y + s * sin, 0f));
+            }
+            foreach (var n in nails) AddDisc(verts, colors, tris, radius, n.x, n.y, 0.021f, nailShadow);
+            foreach (var n in nails) AddDisc(verts, colors, tris, radius, n.x, n.y, 0.014f, nailHead);
+
+            var uv = new Vector2[verts.Count];
+            for (int i = 0; i < uv.Length; i++) uv[i] = new Vector2(0.5f, 0.5f);   // the dust shader's soft disc is 1 at the centre
+            boardMesh = new Mesh { name = "Ending B boards" };
+            boardMesh.SetVertices(verts);
+            boardMesh.SetColors(colors);
+            boardMesh.SetUVs(0, uv);
+            boardMesh.SetTriangles(tris, 0);
+            boardMesh.RecalculateBounds();
+
+            boardMaterial = new Material(shader) { name = "Ending B boards", renderQueue = CardQueue + 1 };
+            SetBoardAlpha(0f);
+            boardRoot = new GameObject("Sealing boards");
+            boardRoot.transform.SetParent(erased.transform, false);
+            boardRoot.layer = erased.gameObject.layer;
+            boardRoot.AddComponent<MeshFilter>().sharedMesh = boardMesh;
+            var mr = boardRoot.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = boardMaterial;
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+            mr.sortingOrder = erased.Text.renderer != null ? erased.Text.renderer.sortingOrder + 1 : 0;
+        }
+
+        static Vector3 OnCylinder(float radius, float u, float v) =>
+            new Vector3(radius * Mathf.Sin(u / radius), v, radius * (Mathf.Cos(u / radius) - 1f));   // same mapping as CurvedCreditsText
+
+        /// <summary>A strip along a rotated board: s along its length, t across it (both in board space), bent onto the cylinder.</summary>
+        static void AddBand(List<Vector3> v, List<Color32> c, List<int> t, float radius, float cx, float cy, float cos, float sin,
+            float s0, float s1, float t0, float t1, Color32 color)
+        {
+            int steps = Mathf.Max(2, Mathf.CeilToInt((s1 - s0) / 0.1f));
+            int first = v.Count;
+            for (int i = 0; i <= steps; i++)
+            {
+                float s = Mathf.Lerp(s0, s1, i / (float)steps);
+                v.Add(OnCylinder(radius, cx + s * cos - t0 * sin, cy + s * sin + t0 * cos)); c.Add(color);
+                v.Add(OnCylinder(radius, cx + s * cos - t1 * sin, cy + s * sin + t1 * cos)); c.Add(color);
+            }
+            for (int i = 0; i < steps; i++)
+            {
+                int a = first + i * 2;
+                t.Add(a); t.Add(a + 1); t.Add(a + 2);
+                t.Add(a + 1); t.Add(a + 3); t.Add(a + 2);
+            }
+        }
+
+        static void AddDisc(List<Vector3> v, List<Color32> c, List<int> t, float radius, float cx, float cy, float r, Color32 color)
+        {
+            const int seg = 10;
+            int centre = v.Count;
+            v.Add(OnCylinder(radius, cx, cy)); c.Add(color);
+            for (int i = 0; i < seg; i++)
+            {
+                float a = i * Mathf.PI * 2f / seg;
+                v.Add(OnCylinder(radius, cx + Mathf.Cos(a) * r, cy + Mathf.Sin(a) * r)); c.Add(color);
+            }
+            for (int i = 0; i < seg; i++)
+            {
+                t.Add(centre); t.Add(centre + 1 + i); t.Add(centre + 1 + (i + 1) % seg);
+            }
+        }
+
+        void SetBoardAlpha(float a)
+        {
+            if (boardMaterial != null) boardMaterial.SetColor(BaseColorId, new Color(1f, 1f, 1f, Mathf.Clamp01(a)));
+        }
+
+        /// <summary>Card parts fade through here so the boards follow the erased title's alpha.</summary>
+        void SetCardAlpha(CurvedCreditsText part, float a)
+        {
+            part.Alpha = a;
+            if (part == erased) SetBoardAlpha(a);
+        }
+
+        void DestroyBoards()
+        {
+            if (boardRoot != null) Destroy(boardRoot);
+            if (boardMesh != null) Destroy(boardMesh);
+            if (boardMaterial != null) Destroy(boardMaterial);
+            boardRoot = null; boardMesh = null; boardMaterial = null;
         }
 
         static void Place(CurvedCreditsText part, float height, float radius)
@@ -279,6 +421,7 @@ namespace FarmSide.Finale
             body.Alpha = 1f;
             body.gameObject.SetActive(true);
             if (!dustOn) StartDust();
+            speed = FitSpeedToSong(speed, from, to, song ? bgm : null);
             float y = from;
             while (y < to)
             {
@@ -306,6 +449,24 @@ namespace FarmSide.Finale
             Finish();
         }
 
+        /// <summary>
+        /// With the song: the scroll must be over (and the closing card shown) before the song ends. If the natural speed would run past
+        /// that point, scroll faster by exactly the missing factor (capped by endingBMaxFitSpeedup); never slower than designed.
+        /// </summary>
+        float FitSpeedToSong(float speed, float from, float to, StoryBgmController bgm)
+        {
+            if (bgm == null || !credits.endingBFitToSong || !bgm.IsExclusive(CreditsConfig.EndingBSongLock) || bgm.ExclusiveClip == null) return speed;
+            var clip = bgm.ExclusiveClip;
+            float left = clip.length - (float)bgm.ExclusiveTimeSamples / clip.frequency;
+            float tail = cardFade + credits.endingBClosingHold + finalFade + 1f;   // closing card in, hold, fade out, one breath
+            float available = left - tail;
+            float needed = (to - from) / Mathf.Max(0.001f, speed);
+            if (available < 5f || needed <= available) return speed;
+            float factor = Mathf.Min(needed / available, Mathf.Max(1f, credits.endingBMaxFitSpeedup));
+            Debug.Log($"[Finale] Credits fit to song: scroll needs {needed:0.0} s, {available:0.0} s left before the closing card; speed x{factor:0.00}.", this);
+            return speed * factor;
+        }
+
         void StartDust()
         {
             if (dust != null && dust.gameObject.activeSelf) dust.Play(true);
@@ -316,16 +477,16 @@ namespace FarmSide.Finale
         {
             foreach (var part in parts)
             {
-                part.Alpha = from;
+                SetCardAlpha(part, from);
                 part.gameObject.SetActive(true);
             }
             for (float t = visibleAtOnce ? Dt() : 0f; t < seconds; t += Dt())
             {
                 float k = Mathf.SmoothStep(from, to, t / seconds);
-                foreach (var part in parts) part.Alpha = k;
+                foreach (var part in parts) SetCardAlpha(part, k);
                 yield return null;
             }
-            foreach (var part in parts) part.Alpha = to;
+            foreach (var part in parts) SetCardAlpha(part, to);
         }
 
         static IEnumerator Wait(float seconds)
