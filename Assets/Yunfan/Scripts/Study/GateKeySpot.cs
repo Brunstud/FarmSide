@@ -15,7 +15,7 @@ namespace Yunfan
         public string unlockEvent = "task_done:restore_power";
 
         bool placed, found, unlocked;
-        Rigidbody held;     // the key lying here, frozen while locked
+        Rigidbody real;     // the outdoor scene's key, once it has been moved here
         void OnEnable()
         {
             UnityEngine.SceneManagement.SceneManager.sceneLoaded += OnSceneLoaded;
@@ -34,13 +34,13 @@ namespace Yunfan
         {
             if (id != unlockEvent || unlocked) return;
             unlocked = true;
-            Hold(held);
+            Hold(standIn.GetComponent<Rigidbody>());
+            Hold(real);
         }
 
         // frozen and not grabbable until the power is on
         void Hold(Rigidbody key)
         {
-            held = key;
             if (key == null) return;
             key.isKinematic = !unlocked;
             var grab = key.GetComponent<XRGrabInteractable>();
@@ -77,6 +77,7 @@ namespace Yunfan
                 var grab = key.GetComponent<XRGrabInteractable>();
                 if (grab != null) grab.selectEntered.AddListener(_ => Found());
                 standIn.gameObject.SetActive(false);
+                real = key;
                 Hold(key);
                 placed = true;
                 return;
