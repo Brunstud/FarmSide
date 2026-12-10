@@ -7,12 +7,13 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.XR.Interaction.Toolkit;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
+using UnityEngine.XR.Interaction.Toolkit.Filtering;
 
 namespace FarmSide.Story.Runtime
 {
     /// <summary>
     /// P0 wrap-up (Editor and Development Builds only): world-space story debug panel for the headset.
-    ///   Toggle: hold the LEFT menu button for <see cref="holdSeconds"/> (not while the Finale chase runs, which uses the
+    ///   Toggle: hold the LEFT menu button for 0.8 s (not while the Finale chase runs, which uses the
     ///   same button to restart), or press F12.
     ///   Shows what the body owner waits for; buttons: Skip (satisfy the wait and continue), Auto on/off, delay - / +,
     ///   and the first four actions of the current wait. Buttons are XRSimpleInteractables (ray select / activate or poke).
@@ -22,18 +23,26 @@ namespace FarmSide.Story.Runtime
     public sealed class StoryDebugVrPanel : MonoBehaviour
     {
         public StoryDebugController controller;
-        [Min(0.1f)] public float holdSeconds = 0.8f;
         public Vector3 offset = new Vector3(-0.28f, -0.22f, 0.55f);   // right, up, forward from the head (yaw only)
         public float width = 0.46f;
 
         const int ActionButtons = 4;
 
         Transform root;
+        GameObject waitPage, checkpointPage;
+        TextMeshPro checkpointHeader, checkpointFooter;
+        readonly List<TextMeshPro> checkpointRows = new List<TextMeshPro>();
+        HashSet<string> stars = new HashSet<string>();
+        int checkpointPageIndex, selectedCheckpoint;
+        string checkpointNotice = "";
+        float nextCheckpointScan;
+        const int CheckpointRows = 4;
         TextMeshPro body, autoLabel, footer;
         readonly List<(TextMeshPro Label, GameObject Go)> actionButtons = new List<(TextMeshPro, GameObject)>();
         readonly List<WaitAction> shownActions = new List<WaitAction>();
         InputAction menuButton, keyboard;
-        float held, nextRefresh;
+        float nextRefresh;
+        double holdUntil;
         bool latched;
         Material plate, button, buttonHot;
         readonly StringBuilder sb = new StringBuilder();
@@ -63,15 +72,17 @@ namespace FarmSide.Story.Runtime
 
         void Update()
         {
+            if (ReturnMenuPanel.IsOpen) { holdUntil = 0; latched = true; return; }
             if (keyboard != null && keyboard.WasPressedThisFrame()) Toggle();
             if (menuButton != null)
             {
                 if (menuButton.IsPressed() && !FinaleUsesMenuButton())
                 {
-                    held += Time.unscaledDeltaTime;
-                    if (!latched && held >= holdSeconds) { latched = true; Toggle(); }
+                    double now = Time.unscaledTimeAsDouble;
+                    if (holdUntil == 0) holdUntil = now + FarmSide.Menu.MenuProgressRules.HoldSeconds;
+                    if (!latched && now >= holdUntil) { latched = true; Toggle(); }
                 }
-                else { held = 0f; latched = false; }
+                else { holdUntil = 0; latched = false; }
             }
 
             if (root == null || !root.gameObject.activeSelf) return;
@@ -91,6 +102,7 @@ namespace FarmSide.Story.Runtime
             return false;
         }
 
+        internal bool IsOpen => root != null && root.gameObject.activeSelf;
         public void Toggle()
         {
             if (root == null) Build();
@@ -105,30 +117,7 @@ namespace FarmSide.Story.Runtime
 
         // ------------------------------------------------------------------ placement
 
-        void Follow(bool snap)
-        {
-            var cam = FinalePlayer.Camera;
-            if (cam == null) return;
-            Vector3 fwd = cam.transform.forward;
-            fwd.y = 0f;
-            if (fwd.sqrMagnitude < 1e-4f) fwd = cam.transform.up;
-            fwd.y = 0f;
-            fwd.Normalize();
-            var yaw = Quaternion.LookRotation(fwd, Vector3.up);
-            Vector3 head = cam.transform.position;
-            Vector3 target = head + yaw * offset;
-
-            Vector3 toPanel = root.position - head;
-            toPanel.y = 0f;
-            bool far = (root.position - target).magnitude > 0.45f;
-            bool turned = toPanel.sqrMagnitude > 1e-4f && Vector3.Angle(toPanel, yaw * new Vector3(offset.x, 0f, offset.z)) > 40f;
-            if (snap || far || turned)
-            {
-                root.position = snap ? target : Vector3.Lerp(root.position, target, 1f - Mathf.Exp(-6f * Time.unscaledDeltaTime));
-            }
-            Vector3 look = root.position - head;
-            if (look.sqrMagnitude > 1e-4f) root.rotation = Quaternion.LookRotation(look, Vector3.up);
-        }
+        void Follow(bool snap) => VrPanelPlacement.Follow(root, offset, snap);
 
         // ------------------------------------------------------------------ content
 
@@ -139,6 +128,8 @@ namespace FarmSide.Story.Runtime
                 body.text = "<b>Story debug</b>\nNo story director yet.";
                 return;
             }
+            if (stagePage.activeSelf) { RefreshStage(); return; }
+            if (checkpointPage.activeSelf) { RefreshCheckpoints(); return; }
             var needs = controller.Needs();
             sb.Clear();
             sb.Append("<b>Waiting for</b>\n");
@@ -186,6 +177,8 @@ namespace FarmSide.Story.Runtime
             back.transform.localScale = new Vector3(width, height, 1f);
             back.GetComponent<Renderer>().sharedMaterial = plate;
 
+            waitPage = new GameObject("Waits");
+            waitPage.transform.SetParent(root, false);
             body = Text("Body", new Vector3(-width / 2f + 0.015f, height / 2f - 0.015f, 0f), new Vector2(width - 0.03f, 0.20f), 0.16f, TextAlignmentOptions.TopLeft);
 
             float y = -0.06f;
@@ -207,7 +200,181 @@ namespace FarmSide.Story.Runtime
 
             footer = Text("Footer", new Vector3(-width / 2f + 0.015f, -height / 2f + 0.03f, 0f), new Vector2(width - 0.03f, 0.03f), 0.11f, TextAlignmentOptions.BottomLeft);
             Button("×", new Vector3(width / 2f - 0.025f, height / 2f - 0.025f, 0f), 0.035f, () => root.gameObject.SetActive(false));
+            foreach (Transform child in new List<Transform>(Children(root)))
+                if (child.gameObject != waitPage && child.gameObject != back) child.SetParent(waitPage.transform, false);
+            BuildCheckpoints();
+            BuildStages();
+            Button("Stages", new Vector3(0.13f,-0.177f,0f),0.15f,() => { stagePage.SetActive(true); checkpointPage.SetActive(false); waitPage.SetActive(false); Refresh(); });
+            Button("Checkpoints / Waits", new Vector3(-0.09f, -0.177f, 0f), 0.22f, () =>
+            {
+                stagePage.SetActive(false);
+                bool show = !checkpointPage.activeSelf;
+                waitPage.SetActive(!show);
+                checkpointPage.SetActive(show);
+                Refresh();
+            });
             root.gameObject.SetActive(false);
+        }
+
+        static IEnumerable<Transform> Children(Transform parent)
+        {
+            foreach (Transform child in parent) yield return child;
+        }
+
+        GameObject stagePage;
+        TextMeshPro stageHeader, assumptionLabel;
+        int stageIndex, seekDay = 1, seekMinute = 510;
+        string stageNotice;
+        bool stageExact;
+        float stageScan;
+        readonly HashSet<string> assumedStages = new HashSet<string>();
+
+        void BuildStages()
+        {
+            var parent = root;
+            stagePage = new GameObject("Stages");
+            stagePage.transform.SetParent(parent,false);
+            root = stagePage.transform;
+            stageHeader = Text("Stage",new Vector3(-0.212f,0.19f,0),new Vector2(0.43f,0.16f),0.13f,TextAlignmentOptions.TopLeft);
+            Button("‹",new Vector3(-0.18f,0.045f,0),0.07f,() => StepStage(-1));
+            Button("Enter",new Vector3(0,0.045f,0),0.22f,() => {
+                var stage=controller.Core.Timeline.Rows[stageIndex];
+                stageNotice=controller.Core.EnterStage(stage.Id,assumedStages.Contains(stage.Id)); RefreshStage();
+            });
+            Button("›",new Vector3(0.18f,0.045f,0),0.07f,() => StepStage(1));
+            assumptionLabel=Button("Assume",new Vector3(0,-0.002f,0),0.40f,() => {
+                string id=controller.Core.Timeline.Rows[stageIndex].Id;
+                if (!assumedStages.Add(id)) assumedStages.Remove(id); RefreshStage();
+            });
+            Button("D−",new Vector3(-0.17f,-0.053f,0),0.065f,() => { seekDay=Mathf.Max(1,seekDay-1); RefreshStage(); });
+            Button("D+",new Vector3(-0.095f,-0.053f,0),0.065f,() => { seekDay++; RefreshStage(); });
+            Button("H+",new Vector3(-0.017f,-0.053f,0),0.065f,() => { seekMinute=(seekMinute+60)%1440; RefreshStage(); });
+            Button("M−",new Vector3(0.065f,-0.053f,0),0.065f,() => { seekMinute=(seekMinute+1439)%1440; RefreshStage(); });
+            Button("M+",new Vector3(0.15f,-0.053f,0),0.065f,() => { seekMinute=(seekMinute+1)%1440; RefreshStage(); });
+            Button("Set Time",new Vector3(-0.14f,-0.105f,0),0.13f,() => {
+                stageNotice=controller.Core.SeekToTime(seekDay,seekMinute/60f,TimeSource.Debug); RefreshStage();
+            });
+            Button("Skip Today",new Vector3(0f,-0.105f,0),0.135f,() => {
+                stageNotice=controller.Core.SkipToNextMorning(); RefreshStage();
+            });
+            Button("Daytime Bed",new Vector3(0.145f,-0.105f,0),0.135f,() => {
+                if (controller.OpenDaytimeRest()) parent.gameObject.SetActive(false);
+                else { stageNotice="Available in daytime, Days 1–2"; RefreshStage(); }
+            });
+            root=parent;
+            stagePage.SetActive(false);
+        }
+
+        void StepStage(int delta)
+        {
+            int count=controller.Core.Timeline.Rows.Count;
+            stageIndex=(stageIndex+delta+count)%count;
+            stageScan=0;
+            stageNotice=null;
+            RefreshStage();
+        }
+
+        void RefreshStage()
+        {
+            var rows=controller.Core.Timeline?.Rows;
+            if (rows==null || rows.Count==0) return;
+            var s=rows[stageIndex];
+            if (Time.unscaledTime>=stageScan) { stageScan=Time.unscaledTime+1; stageExact=CheckpointLibrary.Valid(s.Task); }
+            stageHeader.text=$"D{s.Day} {StoryClock.Format(s.Hour)}  {s.Label}  {(stageExact ? "exact" : "approx")}\n"+
+                (s.WorldDeps.Length>0 ? "⚠ "+s.WorldDeps+"\n" : "")+$"Set Time   Day {seekDay}   {seekMinute/60:00}:{seekMinute%60:00}\n"+stageNotice;
+            assumptionLabel.text=assumedStages.Contains(s.Id) ? "[x] Assume occurred" : "[ ] Assume occurred";
+        }
+
+        void BuildCheckpoints()
+        {
+            checkpointPage = new GameObject("Checkpoints");
+            checkpointPage.transform.SetParent(root, false);
+            var panelRoot = root;
+            root = checkpointPage.transform;
+            checkpointHeader = Text("Jump To Checkpoint", new Vector3(-0.21f, 0.19f, 0), new Vector2(0.42f, 0.09f), 0.105f, TextAlignmentOptions.TopLeft);
+            for (int i = 0; i < CheckpointRows; i++)
+            {
+                int row = i;
+                checkpointRows.Add(Button("", new Vector3(0, 0.085f - i * 0.044f, 0), 0.42f, () =>
+                {
+                    selectedCheckpoint = row;
+                    RefreshCheckpoints();
+                }));
+            }
+            Button("‹", new Vector3(-0.20f, -0.095f, 0), 0.05f, () => StepCheckpointPage(-1));
+            Button("Jump", new Vector3(-0.11f, -0.095f, 0), 0.1f, () => WithSelection(id => controller.JumpTo(id)));
+            Button("☆ / ★", new Vector3(0, -0.095f, 0), 0.09f, () => WithSelection(id =>
+            {
+                CheckpointLibrary.ToggleFavorite(id);
+                nextCheckpointScan = 0;
+                RefreshCheckpoints();
+            }));
+            Button("Save snapshot now", new Vector3(0.11f, -0.095f, 0), 0.13f, () =>
+            {
+                checkpointNotice = CheckpointLibrary.SaveCurrent() ? "Checkpoint saved." : "No active story checkpoint.";
+                nextCheckpointScan = 0;
+                RefreshCheckpoints();
+            });
+            Button("›", new Vector3(0.20f, -0.095f, 0), 0.05f, () => StepCheckpointPage(1));
+            Button("Open checkpoint folder", new Vector3(-0.105f, -0.137f, 0), 0.22f, () =>
+            {
+                checkpointNotice = CheckpointLibrary.OpenFolder();
+                RefreshCheckpoints();
+            });
+            Button("Close", new Vector3(0.15f, -0.137f, 0), 0.13f, () => panelRoot.gameObject.SetActive(false));
+            checkpointFooter = Text("Status", new Vector3(-0.21f, -0.203f, 0), new Vector2(0.42f, 0.08f), 0.08f, TextAlignmentOptions.TopLeft);
+            root = panelRoot;
+            checkpointPage.SetActive(false);
+        }
+
+        readonly List<List<CheckpointLibrary.Entry>> pages = new List<List<CheckpointLibrary.Entry>>();
+
+        void RefreshCheckpoints()
+        {
+            if (Time.unscaledTime >= nextCheckpointScan)
+            {
+                nextCheckpointScan = Time.unscaledTime + 1f;
+                stars = CheckpointLibrary.FavoriteTasks();
+                pages.Clear();
+                foreach (var entry in CheckpointLibrary.List())
+                {
+                    if (pages.Count == 0 || pages[pages.Count - 1][0].day != entry.day || pages[pages.Count - 1].Count == CheckpointRows)
+                        pages.Add(new List<CheckpointLibrary.Entry>());
+                    pages[pages.Count - 1].Add(entry);
+                }
+                checkpointPageIndex = Mathf.Clamp(checkpointPageIndex, 0, Mathf.Max(0, pages.Count - 1));
+            }
+            var page = pages.Count > 0 ? pages[checkpointPageIndex] : null;
+            string group = page == null ? "" : $" · Day {page[0].day} · {checkpointPageIndex + 1}/{pages.Count}";
+            checkpointHeader.text = "Jump To Checkpoint" + group + "\n" + CheckpointLibrary.Status +
+                "\nAuto Advance 从头跑一遍会录满";
+            for (int i = 0; i < checkpointRows.Count; i++)
+            {
+                var label = checkpointRows[i];
+                bool visible = page != null && i < page.Count;
+                label.transform.parent.gameObject.SetActive(visible);
+                if (visible)
+                    label.text = (i == selectedCheckpoint ? "› " : "") + CheckpointLibrary.EntryLabel(page[i], stars.Contains(page[i].taskId));
+            }
+            checkpointFooter.text = string.IsNullOrEmpty(checkpointNotice) ? controller.LastNotice : checkpointNotice;
+        }
+
+        void StepCheckpointPage(int direction)
+        {
+            if (pages.Count == 0) return;
+            checkpointPageIndex = (checkpointPageIndex + direction + pages.Count) % pages.Count;
+            selectedCheckpoint = 0;
+            RefreshCheckpoints();
+        }
+
+        void WithSelection(System.Action<string> action)
+        {
+            if (pages.Count == 0) return;
+            var page = pages[checkpointPageIndex];
+            if (selectedCheckpoint >= page.Count) return;
+            checkpointNotice = "";
+            action(page[selectedCheckpoint].taskId);
+            RefreshCheckpoints();
         }
 
         TextMeshPro Text(string name, Vector3 corner, Vector2 size, float fontSize, TextAlignmentOptions align)
@@ -253,6 +420,10 @@ namespace FarmSide.Story.Runtime
             t.text = label;
 
             var interactable = go.AddComponent<XRSimpleInteractable>();
+            var poke = go.AddComponent<XRPokeFilter>();
+            poke.pokeInteractable = interactable;
+            poke.pokeCollider = col;
+            poke.pokeConfiguration = new PokeThresholdDatumProperty(new PokeThresholdData { pokeDirection = PokeAxis.Z });
             float lastPress = -1f;
             void Press()
             {

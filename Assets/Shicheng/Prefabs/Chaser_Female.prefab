@@ -71,6 +71,8 @@ MonoBehaviour:
   config: {fileID: 11400000, guid: bdb4e76134a4ce443b977c1caf782a65, type: 2}
   animator: {fileID: 1781769034607281211}
   walkStateName: Walk
+  reachStateName: Reach
+  grabStateName: Grab
   characterName: 
 --- !u!1001 &6570101555809024570
 PrefabInstance:

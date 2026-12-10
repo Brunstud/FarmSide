@@ -31,7 +31,7 @@ task d3_tea_run priority=story cooldown=2 when d3.manual
   act make_tea 6
   hold tea_cup
   emit tea:cup_ready
-  seek player
+  seek player max=6 silent=true
   face player
   look player
   anim reachout

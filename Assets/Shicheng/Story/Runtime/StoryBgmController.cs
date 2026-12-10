@@ -415,6 +415,66 @@ namespace FarmSide.Story.Runtime
             ResetToDefault($"scene '{scene.name}' unloaded");
         }
 
+        internal void CaptureMusic(StorySaveData data)
+        {
+            data.hasMusic = ready;
+            if (!ready) return;
+            foreach (Cue cue in arbiter.OnNow()) data.musicCues.Add(cue.name);
+            data.sustainedCue = (sustain.Cue as Cue)?.name;
+            data.exclusiveSong = arbiter.LockId;
+            data.songSample = active?.Source != null ? active.Source.timeSamples : 0;
+            data.musicClip = active?.Source?.clip?.name;
+            data.currentCue = current?.name;
+            data.outdoorMusicLatched = outdoorLatch.Latched;
+            foreach (var entry in holds.Deadlines)
+                data.musicHolds.Add(new SaveCooldown { id = ((Cue)entry.Key).name, left = Mathf.Max(0f, entry.Value - Time.unscaledTime) });
+            foreach (var entry in delayedStarts.Deadlines)
+                data.musicDelays.Add(new SaveCooldown { id = ((Cue)entry.Key).name, left = Mathf.Max(0f, entry.Value - Time.unscaledTime) });
+        }
+
+        internal void RestoreMusic(StorySaveData data)
+        {
+            if (!ready) return;
+            if (arbiter.Locked) ReleaseExclusive();
+            outdoorLatch.Reset();
+            if (data.outdoorMusicLatched) outdoorLatch.Apply(DailyKind.Outdoor, data.day, true);
+            ReevaluateAfterJump("checkpoint");
+            if (!data.hasMusic) return;
+            if (data.exclusiveSong == Day1Music.StargazeLockId)
+            {
+                var song = cues.Find(c => c != null && Day1Music.IsSongCue(c.name));
+                if (song != null) StartStargazeSong(song);
+            }
+            if (data.musicCues != null)
+                foreach (var name in data.musicCues)
+                {
+                    var cue = FindCue(name);
+                    if (cue == null) continue;
+                    if (name == data.sustainedCue) sustain.Begin(cue);
+                    StartCue(cue);
+                }
+            if (data.musicHolds != null)
+                foreach (var entry in data.musicHolds)
+                {
+                    var cue = FindCue(entry.id);
+                    if (cue != null) holds.Arm(cue, Time.unscaledTime, Mathf.Max(0.001f, entry.left));
+                }
+            if (data.musicDelays != null)
+                foreach (var entry in data.musicDelays)
+                {
+                    var cue = FindCue(entry.id);
+                    if (cue != null) delayedStarts.Schedule(cue, Time.unscaledTime + entry.left);
+                }
+            Evaluate(false, "restore checkpoint");
+            if (!arbiter.Locked && current == null && !string.IsNullOrEmpty(data.currentCue))
+            {
+                var cue = FindCue(data.currentCue);
+                if (cue != null) { SwitchTo(cue, "restore lingering cue"); lingering = true; }
+            }
+            if (active?.Source?.clip != null && active.Source.clip.name == data.musicClip)
+                active.Source.timeSamples = Mathf.Clamp(data.songSample, 0, active.Source.clip.samples - 1);
+        }
+
         public void ResetToDefault() => ResetToDefault("reset");
 
         /// <summary>

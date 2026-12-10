@@ -58,7 +58,7 @@ namespace FarmSide.Story
     ///      is saved, and the new owner resumes (body restored, current step re-entered) or starts fresh (neutral body).
     ///   3. Tick the owner only.
     /// </summary>
-    public sealed class Director
+    public sealed partial class Director
     {
         /// <summary>Task library (replaced by <see cref="Reload"/>).</summary>
         public StoryLibrary Library { get; private set; }
@@ -154,6 +154,7 @@ namespace FarmSide.Story
             var r = new TaskRunner(Library, Board, Actor) { Name = name, Owner = this };
             r.Emitted += s =>
             {
+                if (changingStage) return;
                 Bedtime.OnSignal(s, Actor.Now, Board);   // R2-P1: armed in the same frame (the bus echo is ignored)
                 Emitted?.Invoke(s);
             };
@@ -164,6 +165,7 @@ namespace FarmSide.Story
         /// <summary>D3-B: a signal sent by the director itself (the chase), the same way as a script emit.</summary>
         internal void EmitSystem(string signal)
         {
+            if (changingStage) return;
             StoryLog.Info($"[Story]   emit {signal}");
             Bedtime.OnSignal(signal, Actor.Now, Board);
             Emitted?.Invoke(signal);
@@ -196,7 +198,7 @@ namespace FarmSide.Story
             if (state != RunnerState.Finished) return;
             if (task.Once) completed.Add(task.Id);
             if (runner == Routine) RoutineFinished?.Invoke(task);
-            else Emitted?.Invoke("task_done:" + task.Id);
+            else if (!changingStage) Emitted?.Invoke("task_done:" + task.Id);
         }
 
         // ------------------------------------------------------------------ signals
@@ -221,6 +223,7 @@ namespace FarmSide.Story
         public bool IsEligible(StoryTask t, TaskPriority layer)
         {
             if (t.Priority != layer) return false;
+            if (DailyAfterSeek && StoryNodeTime.DayOfFile(t.File) is 1 or 2) return false;
             if (t.Once && completed.Contains(t.Id)) return false;
             double now = Actor.Now;
             if (t.Cooldown > 0 && lastEnded.TryGetValue(t.Id, out double end) && now - end < t.Cooldown) return false;
@@ -235,10 +238,14 @@ namespace FarmSide.Story
             return null;
         }
 
+        public event Action<StoryTask> TaskStarting;
+        public Func<string, bool> LoadCheckpoint;
+
         void StartTask(TaskRunner runner, StoryTask task)
         {
             triggers.Remove(task.Id);
             runner.Start(task);
+            TaskStarting?.Invoke(task);
         }
 
         // ------------------------------------------------------------------ tick
@@ -478,7 +485,7 @@ namespace FarmSide.Story
             var r = ActiveRunner;
             if (r == null || r.Task == null) return false;
             completed.Remove(r.Task.Id);
-            r.Start(r.Task);
+            StartTask(r, r.Task);
             return true;
         }
 
@@ -557,6 +564,9 @@ namespace FarmSide.Story
         /// </summary>
         public string JumpToTask(string id, bool prepare = true)
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (LoadCheckpoint?.Invoke(id) == true) return id + " · 精确快照";
+#endif
             var target = Library.Find(id);
             if (target == null) { StoryLog.Warn($"[Story] jump: no task '{id}'."); return null; }
             AbortAll();
@@ -614,7 +624,7 @@ namespace FarmSide.Story
             var runner = RunnerOf(target.Priority == TaskPriority.Story ? Layer.Story : target.Priority == TaskPriority.Reaction ? Layer.Reaction : Layer.Routine);
             if (runner == Routine) ParkRoutineProvider(target);
             StartTask(runner, target);
-            string summary = $"jump to '{target.Id}'" + (notes.Count > 0 ? ": " + string.Join(", ", notes) : "");
+            string summary = $"近似 · jump to '{target.Id}'" + (notes.Count > 0 ? ": " + string.Join(", ", notes) : "");
             StoryLog.Info("[Story] " + summary);
             return summary;
         }
@@ -647,14 +657,20 @@ namespace FarmSide.Story
         /// P3b: abort every running task, drop pending triggers and saved bodies and give the body back
         /// (the layers pick their tasks again on the next Tick). Once / cooldown history is kept.
         /// </summary>
-        public void AbortAll()
+        public void AbortAll() => AbortAll(false);
+
+        /// <summary>
+        /// Variant used when an immediate unseen warp follows (e.g. Day 2 early escape while offstage):
+        /// skips ComeOnstage when <paramref name="keepOffstage"/> is true so she does not pop visible before warping.
+        /// </summary>
+        public void AbortAll(bool keepOffstage)
         {
             Chase.Stop("director abort");   // D3-B
             Story.Abort();
             Reaction.Abort();
             Routine.Abort();
             // P1-b: a jump / load / reload starts from a visible body (an offstage beat hides her again itself).
-            if (Actor is IStageActor stage && (stage.IsOffstage || stage.OffstagePending))
+            if (!keepOffstage && Actor is IStageActor stage && (stage.IsOffstage || stage.OffstagePending))
             {
                 stage.ComeOnstage();
                 StoryLog.Info("[Story] director: she comes back on stage (tasks aborted).");
@@ -688,6 +704,9 @@ namespace FarmSide.Story
         public void RestoreProgress(IEnumerable<string> completedIds, IDictionary<string, double> cooldownLeft)
         {
             AbortAll();
+            ApproximateStage = DailyAfterSeek = false;
+            localRewardLedger.Clear();
+            Board.ClearStageAssumptions();
             completed.Clear();
             lastEnded.Clear();
             if (completedIds != null)

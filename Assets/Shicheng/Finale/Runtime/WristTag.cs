@@ -1,3 +1,7 @@
+using FarmSide.Menu;
+using FarmSide.Story.Runtime;
+using UnityEngine.XR.Interaction.Toolkit.Interactables;
+using UnityEngine.XR.Interaction.Toolkit.Filtering;
 using System.Collections;
 using System.Collections.Generic;
 using System.Text;
@@ -137,6 +141,9 @@ namespace FarmSide.Finale
         {
             if (ambient) UpdateAmbient();
             if (holder == null || removing) return;
+            bool saveMode = InWristSaveMode();
+            if (nameSaveTarget != null && nameSaveTarget.enabled != saveMode) nameSaveTarget.enabled = saveMode;
+            if (saveMode) CheckSaveHint();
 
             if (dial != null)
             {
@@ -244,10 +251,58 @@ namespace FarmSide.Finale
             ShownName = registry != null && !string.IsNullOrEmpty(registry.CurrentName) ? registry.CurrentName : FarmSide.Story.Runtime.PlayerIdentity.Current;
             dial?.Destroy();
             visual = WristDial.BuildPlayerBand(holder, config, ShownName, out dial);
+            var label = visual.Text;
+            var tap = label.gameObject.AddComponent<BoxCollider>();
+            Vector2 area = label.rectTransform.sizeDelta;
+            tap.size = new Vector3(area.x, Mathf.Max(area.y, 0.016f), 0.012f);
+            tap.isTrigger = true;
+            var interactable = nameSaveTarget = label.gameObject.AddComponent<XRSimpleInteractable>();
+            var poke = label.gameObject.AddComponent<XRPokeFilter>();
+            poke.pokeInteractable = interactable;
+            poke.pokeCollider = tap;
+            poke.pokeConfiguration = new PokeThresholdDatumProperty(new PokeThresholdData { pokeDirection = PokeAxis.Z });
+            interactable.selectEntered.AddListener(_ => TapSaveName());
+            interactable.enabled = InWristSaveMode();
             if (dial != null && GameClock.I != null) dial.SetHour(GameClock.I.hour);
             removing = false;
             nextNameCheck = Time.unscaledTime + 1f;
             Debug.Log($"[Finale] wrist {(ambient ? "band (ambient)" : "tag")} tied on the left hand: {ShownName}; time from {TimeSource}", this);
+        }
+
+        bool saveHintShown;
+        XRSimpleInteractable nameSaveTarget;
+        MenuSceneFlow menuFlow;
+
+        bool InWristSaveMode()
+        {
+            if (menuFlow == null) menuFlow = FindAnyObjectByType<MenuSceneFlow>();
+            return menuFlow != null && menuFlow.CanUseWristSave && !ReturnMenuPanel.IsOpen;
+        }
+
+        void CheckSaveHint()
+        {
+            if (saveHintShown) return;
+            var director = ProgressService.Director;
+            bool freeTime = ProgressService.CanManualSave(out _) ||
+                (director?.Board != null && director.Board.GetString(FarmSide.Story.FreeTime.ActiveKey).Length != 0);
+            if (!freeTime) return;
+            if (KuriSubtitle.PlayerVoiceSubtitle.Exists && KuriSubtitle.PlayerVoiceSubtitle.Instance.Showing) return;
+            bool seen = ProgressService.HasHint("saveTap");
+            saveHintShown = seen;
+            if (!MenuProgressRules.CanOfferSaveHint(IsAttached, freeTime, seen)) return;
+            if (KuriSubtitle.PlayerVoiceSubtitle.Instance.Speak("Tap your name to save.") != 0)
+            {
+                saveHintShown = true;
+                ProgressService.MarkHintShown("saveTap");
+            }
+        }
+
+        void TapSaveName()
+        {
+            if (!IsAttached || !InWristSaveMode()) return;
+            bool saved = ProgressService.CanManualSave(out _) && ProgressService.ManualSave();
+            string text = saved ? "Saved · " + ProgressService.TryReadSummary().checkpointLabel : "Can’t save right now.";
+            KuriSubtitle.PlayerVoiceSubtitle.Instance.Speak(text);
         }
 
         /// <summary>Show a name; animated = scramble first (after a death).</summary>

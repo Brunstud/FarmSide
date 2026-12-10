@@ -111,6 +111,7 @@ namespace FarmSide.Menu
 
             var flow = bootstrap.gameObject.AddComponent<MenuSceneFlow>();
             flow.main = main;
+            flow.gameObject.AddComponent<ReturnMenuPanel>().Bind(flow);
             flow.origin = origin;
             flow.clock = FindInScene<GameClock>(main);
             if (flow.clock != null)
@@ -305,19 +306,31 @@ namespace FarmSide.Menu
                 else
                 {
                     yield return null;
-                    var marker = MenuFarmSpawn.TeleportToDay1Spawn(menu.Config.day1SpawnPath);
                     if (director == null || director.Core == null)
                         throw new InvalidOperationException("Shicheng_NPC did not initialize its NPC director.");
-                    if (director.Day1Intro == null)
+                    bool continued = false;
+                    if (StoryGameplay.ContinueRequested)
                     {
-                        if (!warnedAboutDay1Intro) Debug.LogWarning("[Story] Formal Day 1 has no intro_wake yet. The player is at the Day 1 spawn. Skipping the opening.", director);
-                        warnedAboutDay1Intro = true;
-                    }
-                    else
-                    {
-                        MenuFarmSpawn.ValidateDay1Story(marker, director);
                         while (!director.actor.IsReady) yield return null;
-                        if (!director.BeginDay1()) throw new InvalidOperationException("The Day 1 director could not start intro_wake.");
+                        continued = director.TryBeginContinue(() => MenuFarmSpawn.TeleportToDay1Spawn(menu.Config.day1SpawnPath));
+                    }
+                    if (!continued)
+                    {
+                        AffectionMemory.Run.Clear();
+                        FarmSide.Story.Identity.SunshineRegistry.Reset();
+                        director.ResetNewRunStats();
+                        var marker = MenuFarmSpawn.TeleportToDay1Spawn(menu.Config.day1SpawnPath);
+                        if (director.Day1Intro == null)
+                        {
+                            if (!warnedAboutDay1Intro) Debug.LogWarning("[Story] Formal Day 1 has no intro_wake yet. The player is at the Day 1 spawn. Skipping the opening.", director);
+                            warnedAboutDay1Intro = true;
+                        }
+                        else
+                        {
+                            MenuFarmSpawn.ValidateDay1Story(marker, director);
+                            while (!director.actor.IsReady) yield return null;
+                            if (!director.BeginDay1()) throw new InvalidOperationException("The Day 1 director could not start intro_wake.");
+                        }
                     }
                     SetFarmSystems(true, allowLocomotion: false);
                 }
@@ -364,6 +377,7 @@ namespace FarmSide.Menu
             try
             {
                 bool sandbox = loadingMode != FarmRunMode.StoryGameplay;
+                bool debugLite = loadingMode == FarmRunMode.SandboxGameplay;
                 foreach (var root in scene.GetRootGameObjects())
                 {
                     if (loadingMode == FarmRunMode.FarmLife)
@@ -371,7 +385,7 @@ namespace FarmSide.Menu
                     foreach (var runner in root.GetComponentsInChildren<StoryRunner>(true)) runner.enabled = false;
                     foreach (var candidate in root.GetComponentsInChildren<NpcDirector>(true))
                     {
-                        candidate.ConfigureFarmSession(sandbox);
+                        candidate.ConfigureFarmSession(sandbox, debugLite);
                         if (director == null) director = candidate;
                         else if (director != candidate)
                             farmLoadError ??= new InvalidOperationException("Shicheng_NPC must contain only one NpcDirector.");
@@ -383,7 +397,7 @@ namespace FarmSide.Menu
                     var motor = FindInScene<NPCMotor>(scene);
                     if (motor == null) throw new InvalidOperationException("Shicheng_NPC must contain its farm NPC.");
                     director = FarmNpcContent.Bind(motor, !sandbox);
-                    director.ConfigureFarmSession(sandbox);
+                    director.ConfigureFarmSession(sandbox, debugLite);
                 }
             }
             catch (Exception error)
@@ -519,7 +533,9 @@ namespace FarmSide.Menu
         /// Return from Gameplay while the caller covers Main's camera. Run this on a host
         /// that survives the farm unload and apply the desired menu presentation in onReady.
         /// </summary>
-        public static IEnumerator ReturnToMenu(Action<MenuController> onReady = null)
+        public static IEnumerator ReturnToMenu(Action<MenuController> onReady = null) => ReturnToMenu(onReady, null);
+
+        static IEnumerator ReturnToMenu(Action<MenuController> onReady, ScreenFader cover)
         {
             var main = SceneManager.GetSceneByName(SceneBootstrap.MainScene);
             if (!main.isLoaded || !CanLoad(MenuPath))
@@ -547,7 +563,7 @@ namespace FarmSide.Menu
                 yield break;
             }
 
-            flow.StartCoroutine(flow.EnterMenu(null));
+            flow.StartCoroutine(flow.EnterMenu(cover, false));
             while (flow.busy) yield return null;
             var scene = SceneManager.GetActiveScene();
             var menu = scene.path == MenuPath ? FindInScene<MenuController>(scene) : null;
@@ -555,11 +571,58 @@ namespace FarmSide.Menu
             onReady?.Invoke(menu);
         }
 
-        IEnumerator EnterMenu(ScreenFader endingCover)
+        internal bool CanOpenReturnPanel
+        {
+            get
+            {
+                if (busy || panelReturning || Mode == FarmRunMode.Menu ||
+                    (Ending != EndingStage.None && Ending != EndingStage.FreeRoam)) return false;
+                if (director != null && director.TryGetComponent<SleepController>(out var sleep) && sleep.IsSleeping) return false;
+                foreach (var finale in FindObjectsByType<FinaleController>(FindObjectsSortMode.None))
+                    if (finale.State is FinaleController.FinaleState.Running or FinaleController.FinaleState.Resetting) return false;
+                return true;
+            }
+        }
+
+        internal bool CanUseWristSave => Mode == FarmRunMode.StoryGameplay && CanOpenReturnPanel;
+
+        bool panelReturning;
+        internal void BeginPanelReturn()
+        {
+            if (CanOpenReturnPanel) StartCoroutine(ReturnWithCover());
+        }
+
+        IEnumerator ReturnWithCover()
+        {
+            panelReturning = true;
+            var departingDirector = director;
+            if (departingDirector != null) departingDirector.ReturningToMenu = true;
+            var cover = gameObject.AddComponent<ScreenFader>();
+            SetPlayerLocomotion(false);
+            MenuController destination = null;
+            try
+            {
+                yield return cover.FadeOut(Color.black, 0.35f);
+                yield return ReturnToMenu(menu => destination = menu, cover);
+                var fader = destination != null ? destination.GetComponent<ScreenFader>() : null;
+                if (fader != null) yield return fader.FadeIn(0.45f);
+                else yield return cover.FadeIn(0.45f);
+            }
+            finally
+            {
+                if (departingDirector != null) departingDirector.ReturningToMenu = false;
+                Destroy(cover);
+                panelReturning = false;
+                if (Mode != FarmRunMode.Menu) SetPlayerLocomotion(true);
+            }
+        }
+
+        IEnumerator EnterMenu(ScreenFader endingCover) => EnterMenu(endingCover, endingCover != null);
+
+        IEnumerator EnterMenu(ScreenFader endingCover, bool endingReturn)
         {
             // Main owns the scene operations so unloading the caller cannot strand a partial return.
             busy = true;
-            bool endingReturn = endingCover != null;
             SceneManager.sceneLoaded += StageMenuForReturn;
             try
             {
@@ -590,6 +653,8 @@ namespace FarmSide.Menu
                     Mode = FarmRunMode.Menu;
                     ShowMenuPresentation();
                     if (endingReturn) destination.PrepareEndingArrival();
+                    else if (endingCover != null)
+                        destination.GetComponent<ScreenFader>().FadeOut(Color.black, 0f).MoveNext();
                 }
                 else StoryBgmController.MenuMode = Mode == FarmRunMode.Menu;
             }

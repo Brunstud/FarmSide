@@ -89,6 +89,7 @@ namespace FarmSide.Story
         readonly LostSightTimer lostTimer = new LostSightTimer();
         readonly CatchTimer catchTimer = new CatchTimer();
         readonly NoRepeatPicker picker = new NoRepeatPicker(Environment.TickCount);
+        readonly ChasePacer pacer = new ChasePacer(Environment.TickCount ^ 0x5eed);
 
         public ChaseTask(Director director) { this.director = director; }
 
@@ -109,6 +110,12 @@ namespace FarmSide.Story
         public Vector3 TargetPosition { get; private set; }
         public bool Looking => looking;
         public double CatchHeld => catchTimer.Held(Now);
+        /// <summary>Effective catch hold (s): catchHoldSeconds, raised by the Demo preset.</summary>
+        public float CatchHold => catchTimer.Hold;
+        /// <summary>Dynamic pacing (debug): mode, ratio, near time, next burst.</summary>
+        public ChasePacer Pacer => pacer;
+        public float NextBurstIn => pacer.NextBurstIn(Now);
+        public bool Pacing => World != null && S.pacing != null && S.pacing.enabled;
         public double Unseen => lostTimer.Unseen(Now);
         public float StateSeconds => (float)(Now - stateSince);
 
@@ -116,7 +123,7 @@ namespace FarmSide.Story
         INpcActor Actor => director.Actor;
         ChaseSettings S => World.Settings;
 
-        double stateSince, nextSight, legStart, unreachableSince = double.NaN, caughtAt, lookStart, retryAt;
+        double stateSince, nextSight, legStart, unreachableSince = double.NaN, caughtAt, lookStart, retryAt, mercyLookResumeAt = double.NaN;
         float lookSeconds, lookBaseYaw, lookTurns = 1f;
         bool looking, suspended, hasMark, deathIssued;
         string lastCatchBlock;
@@ -126,6 +133,8 @@ namespace FarmSide.Story
         Vector3 legPosition;
         float legStop;
         bool legIssued;
+        Vector3 lastSeenVelocity;
+        bool predictOnLost;
 
         // ------------------------------------------------------------------ control
 
@@ -142,9 +151,13 @@ namespace FarmSide.Story
             var s = S;
             lostTimer.LoseAfter = Mathf.Max(0.1f, s.loseSightSeconds);
             catchTimer.Distance = s.catchDistance;
-            catchTimer.Hold = s.catchHoldSeconds;
+            catchTimer.Hold = Mathf.Max(s.catchHoldSeconds, s.pacing != null && s.pacing.enabled ? s.pacing.MinCatchHold : 0f);
             catchTimer.Reset();
             picker.Forget();
+            if (s.pacing != null) pacer.Reset(Now, s.pacing);
+            lastSeenVelocity = Vector3.zero;
+            predictOnLost = false;
+            mercyLookResumeAt = double.NaN;
             if (from == FromMarked)
             {
                 if (hasMark) { LastSeenPos = mark; HasLastSeen = true; }
@@ -196,6 +209,7 @@ namespace FarmSide.Story
         {
             if (!IsActive || suspended) return;
             suspended = true;
+            mercyLookResumeAt = double.NaN;
             World?.ClearLook();
         }
 
@@ -211,6 +225,7 @@ namespace FarmSide.Story
                 suspended = false;
                 legIssued = false;
                 if (looking) lookStart = now;
+                if (State == ChaseState.Chase) Actor.Look("player");
             }
 
             bool senses = State != ChaseState.Prepare && State != ChaseState.Caught && State != ChaseState.Exit;
@@ -241,6 +256,7 @@ namespace FarmSide.Story
             looking = false;
             leg = Leg.None;
             legIssued = false;
+            mercyLookResumeAt = double.NaN;
             World.ClearLook();
             StoryLog.Info($"[Chase] -> {state}");
             director.EmitSystem(SignalStatePrefix + state.ToString().ToLowerInvariant());
@@ -263,7 +279,9 @@ namespace FarmSide.Story
                 case ChaseState.Lost:
                     director.EmitSystem(SignalLost);
                     Actor.Look("none");
-                    SetLeg(Leg.Position, null, LastSeenPos, 0.4f, "last seen");
+                    if (predictOnLost && TryPredict(out var guess)) SetLeg(Leg.Position, null, guess, 0.4f, "predicted (last seen + run direction)");
+                    else SetLeg(Leg.Position, null, LastSeenPos, 0.4f, "last seen");
+                    predictOnLost = false;
                     break;
                 case ChaseState.Search:
                     // D-09 (simplified): circle on the spot at the last-seen position, then patrol.
@@ -303,6 +321,7 @@ namespace FarmSide.Story
             State = ChaseState.Exit;
             director.EmitSystem(SignalStatePrefix + "exit");
             looking = false;
+            mercyLookResumeAt = double.NaN;
             World.ClearLook();
             Actor.Look("none");
             Actor.Face("none");
@@ -318,8 +337,40 @@ namespace FarmSide.Story
             Tier = ChaseGaitTable.Tier(World.Anxiety, s.anxietyTierFrom);
             // B09: Patrol jogs at the tier speed like the chase itself; Search (circling on the spot), Prepare and Caught stay walk
             bool walk = State == ChaseState.Search || State == ChaseState.Prepare || State == ChaseState.Caught;
-            Gait = walk ? NpcGait.Walk : ChaseGaitTable.GaitOf(Tier);
-            TargetSpeed = walk ? 0f : ChaseGaitTable.TargetSpeed(Tier, s.playerRefSpeed, s.tierSpeedRatio);
+            if (s.pacing != null && s.pacing.enabled)
+            {
+                // Dynamic pacing: distance band + bursts + mercy + stall punishment (ChasePacing.cs)
+                var motion = World as IChasePlayerMotion;
+                var input = new ChasePaceInput
+                {
+                    Now = Now,
+                    State = State,   // Prepare / Search / Caught -> the pacer walks
+                    Sees = SeesPlayer,
+                    Distance = World.PlayerDistance,
+                    PlayerSpeed = motion != null ? motion.PlayerSpeed : s.playerRefSpeed,
+                    Tier = Tier,
+                    PlayerRefSpeed = s.playerRefSpeed,
+                };
+                string signal = pacer.Step(input, s.pacing);
+                if (signal != null) director.EmitSystem(signal);
+                if (signal == ChasePacer.SignalMercy && s.pacing.mercyLookAwaySeconds > 0f)
+                {
+                    Actor.Look("none");
+                    mercyLookResumeAt = Now + s.pacing.mercyLookAwaySeconds;
+                }
+                Gait = pacer.Gait;
+                TargetSpeed = pacer.Speed;
+            }
+            else
+            {
+                Gait = walk ? NpcGait.Walk : ChaseGaitTable.GaitOf(Tier);
+                TargetSpeed = walk ? 0f : ChaseGaitTable.TargetSpeed(Tier, s.playerRefSpeed, s.tierSpeedRatio);
+            }
+            if (!double.IsNaN(mercyLookResumeAt) && Now >= mercyLookResumeAt)
+            {
+                mercyLookResumeAt = double.NaN;
+                if (State == ChaseState.Chase) Actor.Look("player");
+            }
             World.ApplyGait(Gait, TargetSpeed);
         }
 
@@ -338,6 +389,7 @@ namespace FarmSide.Story
                 // D-08: only inside a real line of sight is the exact position read.
                 LastSeenPos = World.PlayerPosition;
                 HasLastSeen = true;
+                if (World is IChasePlayerMotion motion) lastSeenVelocity = motion.PlayerVelocity;
                 nextSight = now + Mathf.Max(0.05f, s.sightUpdateInterval);
                 if (leg == Leg.Moving)
                 {
@@ -345,6 +397,15 @@ namespace FarmSide.Story
                     IssueLeg();
                 }
                 else SetLeg(Leg.Moving, null, LastSeenPos, s.approachStop, "player");
+            }
+            else if (!SeesPlayer && Pacing && World.HasPlayer && lostTimer.Unseen(now) <= s.pacing.trackAfterLossSeconds && now >= nextSight)
+            {
+                // Pacing: for a moment after sight breaks she still follows the real position ("heard the footsteps"),
+                // so a single corner does not shake her off. The catch still needs a clear line.
+                LastSeenPos = World.PlayerPosition;
+                if (World is IChasePlayerMotion motion) lastSeenVelocity = motion.PlayerVelocity;
+                nextSight = now + Mathf.Max(0.05f, s.sightUpdateInterval);
+                if (leg == Leg.Moving) { legPosition = TargetPosition = LastSeenPos; TargetLabel = "player (heard)"; IssueLeg(); }
             }
             if (!legIssued) IssueLeg();
 
@@ -361,7 +422,28 @@ namespace FarmSide.Story
                 if (now - unreachableSince >= 2.0) { Actor.StopMoving(); Enter(ChaseState.Lost); return; }
             }
             else unreachableSince = double.NaN;
-            if (!SeesPlayer && lostTimer.IsLost(now)) Enter(ChaseState.Lost);
+            if (!SeesPlayer && lostTimer.IsLost(now))
+            {
+                predictOnLost = Pacing;
+                Enter(ChaseState.Lost);
+            }
+        }
+
+        /// <summary>Pacing: last-seen position pushed predictDistance along the player's last run direction, on the NavMesh.</summary>
+        bool TryPredict(out Vector3 guess)
+        {
+            guess = LastSeenPos;
+            var p = S.pacing;
+            if (p == null || p.predictDistance <= 0.01f || !(World is IChasePlayerMotion motion)) return false;
+            Vector3 v = lastSeenVelocity;
+            v.y = 0f;
+            if (v.magnitude < 0.5f) return false;   // standing: no direction to extrapolate
+            Vector3 dir = v.normalized;
+            // try the full distance, then shorter (walls)
+            for (float f = 1f; f > 0.2f; f -= 0.25f)
+                if (motion.TryReachablePosition(LastSeenPos + dir * p.predictDistance * f, out guess)) return true;
+            guess = LastSeenPos;
+            return false;
         }
 
         void TickLost()

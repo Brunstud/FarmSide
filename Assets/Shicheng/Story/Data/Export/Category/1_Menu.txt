@@ -4,8 +4,8 @@
 # 首次和回访欢迎词、悬停、退出及制作名单对话。
 L_menu_welcome_revealed|[warm, fond, quietly pleased] Welcome back, Sunshine.
 L_menu_m01_hello|[bright, genuinely pleased, buoyant start, warm welcome; genuine smile] Oh! Hello there! Welcome to FarmSide!
-L_menu_m02_goods|[proud of ordinary farm work, playful lift on milk and wool, no sales pitch] These tomatoes and carrots are fresh from the field. And the milk and wool are from our animals!
-L_menu_m03_inside|[sincere anticipation, softer on the second sentence, inviting never needy] There's so much to do inside. I've been looking forward to sharing it with you.
+L_menu_m02_goods|[proud of ordinary farm work, playful lift on milk and wool, then an easy, encouraging invitation on pick something up; no sales pitch] These tomatoes and carrots are fresh from the field, and the milk and wool are from our animals! Go on, squeeze the grip to pick something up.
+L_menu_m03_inside|[a light practical tip first, then sincere anticipation, softer on the second sentence, inviting never needy] And pull the trigger to use it. There's so much to do inside, and I've been looking forward to sharing all of it with you.
 L_menu_m04_farewell|[light upward energy on Ready, a short happy exhale] Ready? Then let's make a lovely day of it!
 L_menu_m05_settings|[casual personal tip, brisk, a tiny smile at the end] Oh, the settings? If you're playing in VR, try turning the FOV up a little. It can feel much nicer that way~
 L_menu_m06_credits_first|[quiet pride and gratitude, stress on helped and without them] These are the people who helped me build this little farm. I couldn't have done it without them.

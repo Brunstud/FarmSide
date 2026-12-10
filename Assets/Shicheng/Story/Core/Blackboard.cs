@@ -28,10 +28,15 @@ namespace FarmSide.Story
             return list;
         }
 
+        readonly HashSet<string> stageAssumptions = new HashSet<string>();
+        internal void ClearStageAssumptions() => stageAssumptions.Clear();
+        internal void AssumeForStage(string key) => stageAssumptions.Add(key);
+
         public bool Has(string key) => key != null && values.ContainsKey(key);
 
         public bool TryGet(string key, out StoryValue value)
         {
+            if (key != null && stageAssumptions.Contains(key)) { value = StoryValue.From(true); return true; }
             if (key != null && values.TryGetValue(key, out value)) return true;
             value = StoryValue.None;
             return false;
@@ -70,6 +75,7 @@ namespace FarmSide.Story
         public void SetSystem(string key, StoryValue value)
         {
             if (string.IsNullOrEmpty(key)) throw new ArgumentException("Blackboard key is empty.", nameof(key));
+            stageAssumptions.Remove(key);
             if (value.IsNone) { Remove(key); return; }
             if (!IsValidKey(key) && warnedKeys.Add(key))
                 StoryLog.Warn($"[Story] Blackboard key '{key}' does not follow the naming rule (lowercase, digits, '_' or '.').");

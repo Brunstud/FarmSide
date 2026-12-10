@@ -101,6 +101,7 @@ namespace FarmSide.Story.Runtime
 
         void Update()
         {
+            if (director != null && director.GameplayPaused) return;
             if (!Ready) return;
             float dt = Time.unscaledDeltaTime;
 

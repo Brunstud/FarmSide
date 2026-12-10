@@ -36,7 +36,7 @@ namespace FarmSide.Menu
         internal ProgressReset.Receipt ResetProgress(MenuController menu)
         {
             var receipt = ProgressReset.ClearFiles();
-            if (director != null) director.DeleteSave();   // in-memory story state of a still-loaded farm, if any
+            if (!receipt.Ok) return receipt;
             progress = EndingProgress.Fresh();
             revealedThisSession = false;
             endingAArrival = false;
@@ -44,6 +44,7 @@ namespace FarmSide.Menu
             CompletedEnding = null;
             menu.ClearFarmLifeHint();
             ApplyMenuProgress(menu);   // SetProgress(false, false) + MakenCat
+            menu.RestoreInitialAfterReset();
             Debug.Log($"[Menu] Progress reset. Ending files gone={receipt.endingFilesGone}, story file gone={receipt.storyFileGone}. {receipt.teamSave}", this);
             return receipt;
         }

@@ -26,7 +26,7 @@ namespace FarmSide.Story.Runtime
     /// Right-click the component header for debug actions.
     /// </summary>
     [DefaultExecutionOrder(100)]
-    public class NpcDirector : MonoBehaviour
+    public partial class NpcDirector : MonoBehaviour
     {
         public enum IdleModeOverride { NoChange, Fixed, Flow }
 
@@ -83,9 +83,9 @@ namespace FarmSide.Story.Runtime
         public float clockMinutesPerSecond = 1f;
 
         [Header("Save (P3b)")]
-        [Tooltip("Load Application.persistentDataPath/farmside_story.json when Play starts (debugStart is applied after it).")]
+        [Tooltip("Load the unified story checkpoint when Play starts (standalone debug scenes).")]
         public bool loadOnStart;
-        [Tooltip("Save when a story task (lessons included) finishes and every game hour (F5 / F9 / Shift+F9 in the debug panel).")]
+        [Tooltip("Save before each story task and on idle day/hour changes (F5 / F9 / Shift+F9 in the debug panel).")]
         public bool autoSave = true;
 
         [Header("Player (B2)")]
@@ -185,20 +185,86 @@ namespace FarmSide.Story.Runtime
             if (Core != null) Core.FreeSession = free;
         }
 
-        internal void ConfigureFarmSession(bool sandbox)
+        internal void ConfigureFarmSession(bool freeMode, bool debugLiteRoutine = true)
         {
             managedFarmSession = true;
-            SetFreeSession(sandbox);   // StoryGameplay = false; SandboxGameplay / Farm Life / free roam = true
+            SetFreeSession(freeMode);   // StoryGameplay = false; SandboxGameplay / Farm Life / free roam = true
             autoRunStory = false;
-            controlClock = !sandbox;
-            idleMode = sandbox ? IdleClockMode.Flow : IdleClockMode.Fixed;
-            if (sandbox)
+            controlClock = !freeMode;
+            idleMode = freeMode ? IdleClockMode.Flow : IdleClockMode.Fixed;
+            if (freeMode)
             {
                 startClockFlow = false;
                 autoSave = false;
+                if (debugLiteRoutine)
+                {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-                routineEnabled = false;   // Debug-lite: a sandbox starts without the daily routine (panel toggle "Routine")
+                    routineEnabled = false;   // Debug-lite: a sandbox starts without the daily routine (panel toggle "Routine")
 #endif
+                }
+                else
+                {
+                    routineEnabled = true;
+                    Debug.Log("[FarmLife] routine ON, clock flowing", this);
+                }
+            }
+        }
+
+        internal bool ReturningToMenu { get; set; }
+        internal bool SessionReady => isActiveAndEnabled && Core != null && !loading && !postEndingControl && !ReturningToMenu &&
+            (resumeTransition == null || !resumeTransition.IsRunning) &&
+            (!managedFarmSession || (farmStoryStarted && !freeSession));
+        const string DeathWakeTask = "react_good_morning";
+        bool DeathWakeRunning => Core.Reaction.IsActive && Core.Reaction.Task.Id == DeathWakeTask &&
+            taskStart?.currentStory == DeathWakeTask;
+        internal bool StoryBusy => Core.Story.IsActive || Core.Chase.IsActive || DeathWakeRunning;
+        internal bool GameplayPaused => uiPaused || (resumeTransition != null && resumeTransition.IsRunning);
+        StorySaveData taskStart;
+        internal void ForgetCheckpoint() => taskStart = null;
+        VrEyeTransition resumeTransition;
+        bool restoreFlowAfterFade;
+        bool uiPaused, uiFrozeTime;
+        TaskRunner pausedRunner;
+        object pausedBody;
+        bool clockWasFlowing;
+        float clockRate, uiTimeScale;
+
+        public void SetPausedForUi(bool pause, bool freezeTime = true)
+        {
+            if (uiPaused == pause || Core == null) return;
+            uiPaused = pause;
+            if (pause)
+            {
+                uiFrozeTime = freezeTime;
+                if (freezeTime)
+                {
+                    uiTimeScale = Time.timeScale;
+                    Time.timeScale = 0f;
+                }
+                var runner = Core.ActiveRunner;
+                if (runner != null && runner.State == RunnerState.Running)
+                {
+                    pausedBody = actor.CaptureBody();
+                    runner.Pause();
+                    pausedRunner = runner;
+                }
+                var clock = GameClock.I;
+                clockWasFlowing = clock != null && clock.flowing;
+                if (clock != null) { clockRate = clock.gameMinutesPerSecond; clock.StopFlow(); }
+                actor.StopMoving();
+                actor.ResetBody();
+            }
+            else
+            {
+                if (uiFrozeTime)
+                {
+                    Time.timeScale = uiTimeScale;
+                    uiFrozeTime = false;
+                }
+                if (pausedRunner != null && pausedRunner.Resume()) actor.RestoreBody(pausedBody);
+                pausedRunner = null;
+                pausedBody = null;
+                if (clockWasFlowing && GameClock.I != null) GameClock.I.StartFlow(clockRate);
             }
         }
 
@@ -207,16 +273,50 @@ namespace FarmSide.Story.Runtime
         /// <summary>Debug: no routine task is chosen for this many seconds (after "Interrupt Routine").</summary>
         public void HoldRoutine(float seconds) => routineHoldUntil = Time.time + seconds;
 
+        internal void ResetNewRunStats()
+        {
+            State.Set(NpcStat.Affection, Settings.Start(NpcStat.Affection), true);
+            State.ResetForIdentity(SunshineRegistry.CurrentIndex);
+            State.WriteTo(Board);
+        }
+
         internal StoryTask Day1Intro => Library?.Find("intro_wake");
+
+        internal bool TryBeginContinue(Action placeLegacyPlayer)
+        {
+            if (!StoryGameplay.TakeContinue()) return false;
+            if (!ProgressService.Store.TryRead(out var progress) || progress.story == null)
+            {
+                Debug.LogWarning("[Story] Continue unavailable. Starting Day 1.", this);
+                return false;
+            }
+            if (!progress.story.hasPlayer) placeLegacyPlayer?.Invoke();
+            if (!ApplySnapshot(progress.story))
+            {
+                Debug.LogWarning("[Story] Continue unavailable. Starting Day 1.", this);
+                return false;
+            }
+            farmStoryStarted = true;
+            Core.AutoRunStory = autoRunStory = true;
+            foreach (var eye in FindObjectsByType<VrEyeTransition>(FindObjectsSortMode.None))
+                if (eye.IsRunning) { resumeTransition = eye; break; }
+            if (resumeTransition != null && GameClock.I != null && GameClock.I.flowing)
+            {
+                GameClock.I.StopFlow();
+                restoreFlowAfterFade = true;
+            }
+            return true;
+        }
 
         internal bool BeginDay1()
         {
             var intro = Day1Intro;
             if (!managedFarmSession || !controlClock || Core == null || !actor.IsReady || farmStoryStarted ||
-                intro == null || intro.Priority != TaskPriority.Story || !Core.StartTaskById(intro.Id))
+                intro == null || intro.Priority != TaskPriority.Story)
                 return false;
 
             farmStoryStarted = true;
+            if (!Core.StartTaskById(intro.Id)) { farmStoryStarted = false; return false; }
             Core.AutoRunStory = autoRunStory = true;
             return true;
         }
@@ -365,12 +465,17 @@ namespace FarmSide.Story.Runtime
                 Clock = Clock,
                 Rewards = Rewards,
             };
+            Core.Timeline = StageTimelineReference.Read();
+            Core.StageClock = SetStageClock;
+            Core.StagePlacement = PlaceStage;
+            Core.StageTransition = BeginEndStage;
             Core.UnreachableTimeout = unreachableTimeout;
             Chase = new ChaseWorld(this);   // D3-B
             Core.Chase.World = Chase;
             // P0 wrap-up: emits go out through StorySignalLog so the debug panel can tell them from scene signals.
             Core.Emitted += StorySignalLog.RaiseSystem;
-            Core.Emitted += OnDirectorEmitted;   // after the raise: rewards of the finished task are in before the save
+            Core.TaskStarting += OnStoryStarting;
+            Core.LoadCheckpoint = CheckpointLibrary.Load;
             State.Emitted += StorySignalLog.RaiseSystem;
 
             StoryBus.Ensure();
@@ -394,16 +499,16 @@ namespace FarmSide.Story.Runtime
                 GameClock.I.StartFlow(clockMinutesPerSecond);
             }
 
-            ownsSave = !StorySaveFile.Exists;
+            ProgressService.Director = this;
+            if (sleepTransition) SleepController.Attach(this);   // B2
+            MainLine = MainLineCoordinator.Attach(this);          // D3-C (acts only in the formal story from Day 3)
+            Social = SocialCoordinator.Attach(this);               // D3-D (Day 3+ free mode; Sandbox only with the panel switch)
+            KeyWatch = KeyWatchCoordinator.Attach(this);           // U-B (she sees a key in the player's hand; free mode only)
             if (!managedFarmSession)
             {
                 if (loadOnStart) LoadGame();
                 ApplyDebugStart();
             }
-            if (sleepTransition) SleepController.Attach(this);   // B2
-            MainLine = MainLineCoordinator.Attach(this);          // D3-C (acts only in the formal story from Day 3)
-            Social = SocialCoordinator.Attach(this);               // D3-D (Day 3+ free mode; Sandbox only with the panel switch)
-            KeyWatch = KeyWatchCoordinator.Attach(this);           // U-B (she sees a key in the player's hand; free mode only)
             if (wristBand) FarmSide.Finale.WristTag.EnsureAmbient(transform, wristBandConfig);   // R2-P1 (was the B2 watch)
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             StoryDebugController.Attach(this);   // P0 wrap-up: signal panel (Editor window + VR panel)
@@ -453,6 +558,11 @@ namespace FarmSide.Story.Runtime
             return day;
         }
 
+        void OnDisable()
+        {
+            if (uiPaused) SetPausedForUi(false);
+        }
+
         void OnDestroy()
         {
             StoryBus.Signal -= OnSignal;
@@ -462,7 +572,8 @@ namespace FarmSide.Story.Runtime
             if (Core != null)
             {
                 Core.Emitted -= StorySignalLog.RaiseSystem;
-                Core.Emitted -= OnDirectorEmitted;
+                Core.TaskStarting -= OnStoryStarting;
+                if (ProgressService.Director == this) ProgressService.Director = null;
                 Core.Story.Abort();
                 Core.Reaction.Abort();
                 Core.Routine.Abort();
@@ -485,7 +596,7 @@ namespace FarmSide.Story.Runtime
 
         void OnSignal(string signal)
         {
-            if (State == null) return;
+            if (State == null || loading) return;
             State.OnSignal(signal, Time.timeAsDouble, actor.PlayerDistance);
             // P1: Day 1-2 only the story writes the relationship stats (KuriStateSystem 5); rewards.csv from Day 3 / free sessions.
             if (State.Phase != StatPhase.Story) Rewards.OnSignal(signal, Time.timeAsDouble);
@@ -568,6 +679,7 @@ namespace FarmSide.Story.Runtime
                 Debug.Log($"[Story] day {day} begins ({StoryClock.Format(GameClock.I.hour)}).", this);
                 Days.NoteAnnounced(day);
                 StorySignalLog.RaiseSystem(DayService.SignalPrefix + day);
+                daySavePending = true;
                 return;
             }
             // G: the day moved without a tick (script fallback "set day", jump into a later beat, loaded save): tell the teammates once.
@@ -575,6 +687,7 @@ namespace FarmSide.Story.Runtime
             if (behind <= 0) return;
             Debug.Log($"[Story] day {behind} announced to the teammates (the day changed without passing 08:00 here).", this);
             StorySignalLog.RaiseSystem(DayService.SignalPrefix + behind);
+            daySavePending = true;
         }
 
         /// <summary>D3-A (D-02): entering the Day 3+ free mode starts the shared flow (freeClockMinPerSec).</summary>
@@ -587,13 +700,11 @@ namespace FarmSide.Story.Runtime
                 Clock.SetIdleMode(IdleClockMode.Flow, StoryClock.FlowMinutesPerSecond);
         }
 
-        /// <summary>D3-A debug: set the clock to an hour at once (no blend, no 2-hour guard). Day 3+ a crossed 08:00 counts.</summary>
+        /// <summary>External debug time follows the stage timeline on Days 1–2.</summary>
         public void DebugSetHour(float hour)
         {
             if (GameClock.I == null) { Debug.LogWarning("[Story] debug: no GameClock.", this); return; }
-            GameClock.I.JumpTo(hour, 0f);
-            Debug.Log($"[Story] debug: clock set to {StoryClock.Format(hour)}.", this);
-            ObserveDay();
+            Core?.SeekToTime(Board.GetInt("day",1),hour,TimeSource.Debug);
         }
 
         /// <summary>D3-A debug panel: real clock speed now (game min / s, 0 = stopped).</summary>
@@ -613,8 +724,9 @@ namespace FarmSide.Story.Runtime
             if (Planner == null) return;
             var e = Routine.Schedule.Find(hour + 0.001f);
             StoryLog.Info($"[Story] {hour:00}:00 -> {(e != null ? e.ToString() : "no slot")}");
-            // A clock jump crosses many hours in one go: save at most every 2 real seconds.
-            if (autoSave && Time.realtimeSinceStartup - lastAutoSave > 2f) AutoSave($"hour {hour:00}:00");
+            // Capture after the day service and wake placement have observed the same clock change.
+            if (autoSave && !GameplayPaused && ProgressService.CanManualSave(SessionReady, StoryBusy, out _))
+                hourSavePending = true;
         }
 
         // ------------------------------------------------------------------ U-E: jump to a story node (Story Debug Panel)
@@ -639,6 +751,9 @@ namespace FarmSide.Story.Runtime
             var task = Library.Find(taskId);
             if (task == null) return Core.JumpToTask(taskId, prepare);   // warns, returns null
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (CheckpointLibrary.Load(taskId)) return taskId + " · 精确快照";
+#endif
             var node = StoryNodeTime.Resolve(Library, task);
 
             // 0. from here on the story runs by the FORMAL rules, whatever session the panel was opened in (a Sandbox session has no story
@@ -666,19 +781,23 @@ namespace FarmSide.Story.Runtime
             string timeNote = node.HasTime ? ApplyNodeStart(node) : "time unchanged (helper task)";
 
             // 3. the jump
-            string summary = Core.JumpToTask(taskId, prepare);
+            string summary;
+            approximateJump = true;
+            try { summary = Core.JumpToTask(taskId, prepare); }
+            finally { approximateJump = false; }
 
             // 4. time-dependent systems judge again now
             MirrorClock();
             Daily?.Reset();
             if (actor.TryGetComponent<NpcOutfit>(out var outfit)) outfit.SyncToStageNow();
             StoryBgmController.Instance?.ReevaluateAfterJump(taskId);
+            if (Core.Story.IsActive && Core.Story.Task.Id == taskId) taskStart = CaptureSnapshot();
             return summary == null ? null : summary + " · " + timeNote;
         }
 
-        string ApplyNodeStart(NodeStart node)
+        string ApplyNodeStart(NodeStart node, bool exactDay = false)
         {
-            int day = node.Day >= StoryMode.FreeFromDay ? Mathf.Max(node.Day, Board.GetInt(SleepRules.DayKey, 1)) : node.Day;   // a jump never lowers a Day 3+ day
+            int day = !exactDay && node.Day >= StoryMode.FreeFromDay ? Mathf.Max(node.Day, Board.GetInt(SleepRules.DayKey, 1)) : node.Day;   // a jump never lowers a Day 3+ day
             Board.Set(SleepRules.DayKey, day);
             StoryMode.Mirror(Board, freeSession);
             State.Phase = ComputePhase();
@@ -703,54 +822,85 @@ namespace FarmSide.Story.Runtime
 
         // ------------------------------------------------------------------ P3b: save / load
 
-        float lastAutoSave = -100f;
         bool loading;
-
-        /// <summary>One line about the last save / load, for the debug panel.</summary>
+        bool hourSavePending, daySavePending;
+        bool approximateJump;
         public string LastSaveInfo { get; private set; } = "-";
 
-        void OnDirectorEmitted(string signal)
+        void FlushIdleSave()
         {
-            const string prefix = "task_done:";
-            if (!autoSave || loading || !signal.StartsWith(prefix, StringComparison.Ordinal)) return;
-            var task = Library.Find(signal.Substring(prefix.Length));
-            if (task != null && task.Priority == TaskPriority.Story) AutoSave(signal);
+            if (!hourSavePending && !daySavePending) return;
+            hourSavePending = false;
+            if (!autoSave || GameplayPaused || jumpingTime || !ProgressService.CanManualSave(SessionReady, StoryBusy, out _)) return;
+            if (TryGetComponent<SleepController>(out var sleep) && sleep.IsSleeping) return;
+            SaveGame(daySavePending ? "day start" : "hour");
+            daySavePending = false;
         }
 
-        // A save left by an earlier session is never overwritten by the automatic saves until this session has
-        // loaded it (F9 / loadOnStart), replaced it by hand (F5) or deleted it (Shift+F9). Otherwise the opening
-        // beats of a fresh Play would overwrite it before F9 could be pressed.
-        bool ownsSave = true;
-        bool warnedProtected;
-
-        void AutoSave(string reason)
+        void OnStoryStarting(StoryTask task)
         {
-            if (loading || Core == null) return;
-            if (!ownsSave)
+            if (loading || (task.Priority != TaskPriority.Story &&
+                (task.Id != DeathWakeTask || !Board.GetBool("wake.after_death") || Core.Story.IsActive))) return;
+            taskStart = CaptureSnapshot();
+            taskStart.currentStory = task.Id;
+            if (approximateJump) return;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (task.Priority == TaskPriority.Story) CheckpointLibrary.Record(taskStart);
+#endif
+            if (!autoSave || freeSession || !SessionReady) return;
+            hourSavePending = daySavePending = false;
+            WriteSnapshot(taskStart, "task " + task.Id);
+        }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        internal string ActiveCheckpoint => taskStart?.currentStory;
+
+        internal bool SaveDebugCheckpoint()
+        {
+            if (taskStart == null || !Core.Story.IsActive || Core.Story.Task.Id != taskStart.currentStory) return false;
+            return CheckpointLibrary.Record(taskStart);
+        }
+#endif
+
+        StorySaveData CaptureSnapshot()
+        {
+            var t = actor.transform;
+            var data = StorySave.Capture(Core, Board, State, Rewards, Clock, true, t.position, t.eulerAngles.y,
+                SunshineRegistry.Instance, Social?.Fixed, Social?.Board, Time.realtimeSinceStartupAsDouble);
+            data.statsModelVersion = NpcStatsConfig.NpcStatsModelVersion;
+            if (FarmSide.Finale.FinalePlayer.Exists)
             {
-                if (!warnedProtected)
+                data.hasPlayer = true;
+                data.playerPosition = FarmSide.Finale.FinalePlayer.Feet;
+                data.playerYaw = Quaternion.LookRotation(FarmSide.Finale.FinalePlayer.FlatForward).eulerAngles.y;
+                float best = 0.25f * 0.25f;
+                foreach (var pair in StoryPointPlacement.All)
                 {
-                    warnedProtected = true;
-                    Debug.Log("[Story] autosave paused: a save from an earlier session exists. F9 loads it, F5 overwrites it, Shift+F9 deletes it.", this);
+                    if (!pair.Value.Configured) continue;
+                    float distance = (data.playerPosition - pair.Value.transform.position).sqrMagnitude;
+                    if (distance >= best) continue;
+                    best = distance;
+                    data.playerPointId = pair.Key;
                 }
-                return;
             }
-            lastAutoSave = Time.realtimeSinceStartup;
-            SaveGame("auto: " + reason);
+            if (actor.TryGetComponent<NpcOutfit>(out var outfit)) data.outfit = outfit.Current;
+            StoryBgmController.Instance?.CaptureMusic(data);
+            return data;
         }
 
-        /// <summary>Write Application.persistentDataPath/farmside_story.json (F5).</summary>
         [ContextMenu("Save (F5)")]
         public bool SaveGame() => SaveGame("manual");
 
         public bool SaveGame(string reason)
         {
-            if (Core == null) return false;
-            var t = actor.transform;
-            var data = StorySave.Capture(Core, Board, State, Rewards, Clock, true, t.position, t.eulerAngles.y, SunshineRegistry.Instance,
-                Social != null ? Social.Fixed : null, Social != null ? Social.Board : null);
-            bool ok = StorySaveFile.Write(StorySave.ToJson(data));
-            if (ok && reason == "manual") ownsSave = true;
+            if (Core == null || loading) return false;
+            var snapshot = StoryBusy ? taskStart : CaptureSnapshot();
+            return snapshot != null && WriteSnapshot(snapshot, reason);
+        }
+
+        bool WriteSnapshot(StorySaveData data, string reason)
+        {
+            bool ok = ProgressService.Store.Change(doc => doc.story = data);
             LastSaveInfo = ok
                 ? $"saved {DateTime.Now:HH:mm:ss} ({reason}): {data.completed.Count} done, story '{(data.currentStory.Length > 0 ? data.currentStory : "-")}', hour {StoryClock.Format(data.hour)}"
                 : "save FAILED";
@@ -766,42 +916,75 @@ namespace FarmSide.Story.Runtime
         public bool LoadGame()
         {
             if (Core == null) return false;
-            string json = StorySaveFile.Read();
-            if (json == null)
+            if (!ProgressService.Store.TryRead(out var document) || document.story == null)
             {
                 LastSaveInfo = "no save file";
                 Debug.Log($"[Story] no save file at {StorySaveFile.Path}", this);
                 return false;
             }
-            var data = StorySave.FromJson(json);
-            if (data == null)
-            {
-                LastSaveInfo = "save file unreadable";
-                Debug.LogWarning("[Story] the save file could not be read; starting fresh.", this);
-                return false;
-            }
+            return ApplySnapshot(document.story);
+        }
 
+        internal bool LoadDebugSnapshot(StorySaveData data)
+        {
+            SetFreeSession(false);
+            Clock.ControlClock = controlClock = true;
+            Core.AutoRunStory = autoRunStory = farmStoryStarted = true;
+            return ApplySnapshot(data);
+        }
+
+        internal bool ApplySnapshot(StorySaveData data)
+        {
+            if (Core == null || data == null || (!string.IsNullOrEmpty(data.currentStory) &&
+                Library.Find(data.currentStory)?.Priority != TaskPriority.Story &&
+                !(data.currentStory == DeathWakeTask && Library.Find(DeathWakeTask) != null))) return false;
             loading = true;
             try
             {
                 actor.StopSpeaking();
+                Social?.Yield("load");
+                KeyWatch?.AbortNow("load");
+                if (FarmSide.Comfort.StargazeTwinkle.Active) StorySignalLog.RaiseSystem("stargaze:end");
+                if (PlayerAnchorController.ActiveName != null) StorySignalLog.RaiseSystem("anchor:release");
+                DialogueGate.Set(false, null);
+                hourSavePending = daySavePending = false;
+                Days.Resync();
+                lastClockHour = float.NaN;
                 StorySave.Apply(data, Core, Board, State, Rewards, Clock, snap =>
                 {
                     SunshineRegistry.Restore(snap);
                     return SunshineRegistry.Instance;
-                }, Social != null ? Social.Fixed : null, Social != null ? Social.Board : null);
-                Social?.RefreshViewNow();
+                }, Social?.Fixed, Social?.Board, Time.realtimeSinceStartupAsDouble);
+                Social?.RestoreBoardDay(Board.GetInt("day", 1));
                 Daily.Reset();
+                Days.Restore(Board.GetInt("day", 1));
+                zoneTracker.Clear();
                 heldTracker.Clear();   // P1-a patch: held.* is not saved; items still in hand are announced again next frame
                 if (data.hasNpc) actor.WarpTo(data.npcPosition, data.npcYaw, WarpReason.SaveLoad);
                 MirrorClock();
-                if (actor.TryGetComponent<NpcOutfit>(out var outfit)) outfit.SyncToStageNow();   // O1
+                if (data.hasPlayer)
+                {
+                    var point = StoryPointPlacement.ResolvePoint(data.playerPointId, true);
+                    var position = point != null ? point.position : data.playerPosition;
+                    if (NavMesh.SamplePosition(position, out var hit, 3f, NavMesh.AllAreas))
+                    {
+                        if (!FarmSide.Finale.FinalePlayer.TeleportTo(hit.position, Quaternion.Euler(0, data.playerYaw, 0) * Vector3.forward))
+                            FindAnyObjectByType<DesktopTestPlayer>()?.Teleport(hit.position, data.playerYaw);
+                    }
+                    else Debug.LogWarning("[Story] Saved player position is outside the NavMesh.", this);
+                }
+                if (actor.TryGetComponent<NpcOutfit>(out var outfit)) outfit.RestoreOutfit(data.outfit);
+                StoryBgmController.Instance?.RestoreMusic(data);
+                State.Phase = ComputePhase();
+                State.Day = Board.GetInt("day", 1);
+                MainLine?.RestoreCheckpoint(data.currentStory);
+                wasFreePhase = State.Phase == StatPhase.Free;
+                taskStart = string.IsNullOrEmpty(data.currentStory) ? null : data;
             }
             finally
             {
                 loading = false;
             }
-            ownsSave = true;
             LastSaveInfo = $"loaded {DateTime.Now:HH:mm:ss}: saved {data.savedAt}, {data.completed.Count} done, story '{(data.currentStory.Length > 0 ? data.currentStory : "-")}'";
             Debug.Log($"[Story] {LastSaveInfo}", this);
             return true;
@@ -812,7 +995,6 @@ namespace FarmSide.Story.Runtime
         public void DeleteSave()
         {
             bool deleted = StorySaveFile.Delete();
-            ownsSave = true;
             LastSaveInfo = deleted ? "save deleted" : "no save to delete";
             Debug.Log($"[Story] {LastSaveInfo} ({StorySaveFile.Path})", this);
         }
@@ -849,7 +1031,7 @@ namespace FarmSide.Story.Runtime
         {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             var o = debugStart;
-            if (o == null || !o.enabled) return;
+            if (o == null || !o.enabled || managedFarmSession) return;
             routineEnabled = false;   // Debug-lite: a debug session starts without the daily routine (panel toggle "Routine")
             var summary = new List<string>();
 
@@ -920,6 +1102,12 @@ namespace FarmSide.Story.Runtime
         void Update()
         {
             if (Core == null) return;
+            if (GameplayPaused) return;
+            if (restoreFlowAfterFade)
+            {
+                restoreFlowAfterFade = false;
+                Clock.ApplyIdle();
+            }
             float dt = Time.deltaTime;
 
             var input = new NpcStateInput
@@ -984,6 +1172,7 @@ namespace FarmSide.Story.Runtime
             Core.Bedtime.SleepSeconds = Settings.bedtimeSleepSeconds;
             Core.AutoRunStory = autoRunStory && (!managedFarmSession || farmStoryStarted);
             Core.AutoRunReactions = autoRunReactions;
+            FlushIdleSave();
             Core.Tick();   // also ticks the StoryClock (time=frozen)
             TraceRoutineGate();
         }
@@ -1045,7 +1234,7 @@ namespace FarmSide.Story.Runtime
         /// Head camera position inside each StoryZone (3D), debounced (NpcStatsConfig.zoneHysteresis, 0.3 s). Accepted
         /// changes go into the state model (player.in.*) and out as enter:/exit:&lt;zoneId&gt; (when the zone raises them).
         /// </summary>
-        void TrackZones()
+        void TrackZones(bool immediate = false)
         {
             zoneSamples.Clear();
             zoneChanges.Clear();
@@ -1056,7 +1245,7 @@ namespace FarmSide.Story.Runtime
                 if (zone == null || string.IsNullOrWhiteSpace(zone.ZoneId)) continue;
                 zoneSamples.Add(new KeyValuePair<string, bool>(zone.ZoneId.Trim(), hasHead && zone.Contains(head)));
             }
-            zoneTracker.Hysteresis = Mathf.Max(0f, Settings.zoneHysteresis);
+            zoneTracker.Hysteresis = immediate ? 0f : Mathf.Max(0f, Settings.zoneHysteresis);
             zoneTracker.Step(zoneSamples, Time.timeAsDouble, zoneChanges);
             foreach (var change in zoneChanges)
             {
@@ -1252,7 +1441,7 @@ namespace FarmSide.Story.Runtime
             if (!CheckPlaying() || GameClock.I == null) return;
             float target = Routine.Schedule.NextBoundary(CurrentHour);
             Debug.Log($"[Story] clock jump {CurrentHour:0.00} -> {target:0.00}", this);
-            GameClock.I.JumpTo(target + 0.01f, 1f);
+            Core.SeekToTime(Board.GetInt("day",1), Mathf.Repeat(target + 0.01f,24f),TimeSource.Debug);
         }
 
         [ContextMenu("Dump Blackboard")]

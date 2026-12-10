@@ -130,6 +130,8 @@ namespace FarmSide.Story
     [Serializable]
     public class NpcStatsSettings
     {
+        // 公式改了就加 1
+        public const int NpcStatsModelVersion = 1;
         [Header("Start values (0-100; trust and control depend on the identity, KuriStateSystem 6)")]
         public float energy = 90f;
         public float hunger = 20f;

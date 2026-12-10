@@ -9,7 +9,7 @@
 # S5 (V0.2, Docs/Design/V02_Diff.md): lunch and fireside talks rewritten; the player's feelings are never spoken for them.
 # Lines: English, invite never command, say where things are, no pointing, no demonstrations (KuriCharacterBible 2.2 / 26 / 27).
 # Each line is followed by a Chinese reference comment (中文对照). tone="..." is the Fish Audio S2 prompt.
-# affection: D2-04 +8, D2-05 +20 (the story is its only writer on Day 1-2). suspicion: D2-08 only (+5 hallway / +25 study).
+# affection: D2-04 +8, D2-05 +20 (the story is its only writer on Day 1-2). suspicion: D2-08 only (+5 hallway / +25 study; +5 per ignored plea in d2_bed_nag, three pleas = +15 at most).
 # P1-b commands used here: offstage / onstage <point> (she leaves and comes back unseen), goto|approach ... on_see=<task>
 # (the moment she sees the player she stops and calls the task), wait_gaze (the fireside silences end when the player
 # looks at her), lead ... missing=<line> (said when require= is not met), sleep.hold (in bed but not asleep yet).
@@ -34,7 +34,11 @@ var d2.note_read false
 var d2.spotted false
 var d2.caught_hall false
 var d2.caught_study false
+# worried bedtime persuasion (d2_bed_nag): she showed the drowsy vignette herself / already asked for sleep:request herself
+var d2.nag_drowsy false
+var d2.nag_slept false
 var d2.done false
+var d2.escape false
 var sleep.hold false
 # R1: optional-task echoes; d2.chopping = the chop step waits (a click then gets the fridge hint)
 var did.found_d2_am false
@@ -607,14 +611,13 @@ task d2_return once when d2.note_read and !d2.done
       end
     end
   end
-  # 被看到以后：话变少、一直注视玩家，但仍劝睡（她站在原地看着你去睡）
-  if d2.caught_hall or d2.caught_study
-    face player
-    look player
-  end
   # 睡前约束同 0.4（已经在床上 = 立刻入睡）
   set sleep.hold false
-  call bedtime_drowsy
+  # 玩家不在床上：她担心地跟着玩家、一句比一句重地劝睡（d2_bed_nag），期间睡前约束同时计时；劝不动，约束到点照样闭眼
+  call d2_bed_nag
+  if !d2.nag_slept
+    call bedtime_drowsy
+  end
   # 睡眠转场在黑屏中把 day 加 1（→ 3），然后发 player_awake；mode.free 随 day >= 3 变 true，早安由 react_good_morning 负责
   wait_until day >= 3 timeout=90
   if day < 3
@@ -647,8 +650,7 @@ task d2_spotted priority=routine
         face player
         look player
         say L_d2_return_room "[fun]Oh — still up? Into bed with you, sleepyhead~" tone="soft, sleepy, teasing"   # 噢——还没睡呀？快上床吧，小瞌睡虫~
-        look none
-        goto study_room
+        # (she no longer walks off to the study here: d2_bed_nag follows if the player does not lie down)
       else
         # 走廊或卧室外：温和地催睡
         face player
@@ -658,6 +660,103 @@ task d2_spotted priority=routine
         say L_d2_caught_watch "[neutral]Go on. I'll wait." tone="soft but flat, watching closely"   # 去吧。我等着。
         reward suspicion 5
         set d2.caught_hall true
+      end
+    end
+  end
+end
+
+# ---------------------------------------------------------------- D2-08b 担心地劝睡（玩家看到她以后还没上床）
+# Called by d2_return after d2_spotted. She switches from "waiting" to a worried escort: she walks up to the player again every
+# round (closer and then hurrying), says a heavier plea each time, and stays at it until the player lies down or the eyes close.
+# It is NOT the chase (no knife, no shouting, no Chase 1 logic) and not a Day 3 control tier (stalk / blink are free mode only):
+# on Day 2 the mask holds, she is only afraid something happens to the player at night. Same shape as the Day 3 key watch
+# (KeyWatchCoordinator: ask -> demand -> press, suspicion +5 per level, max 3 levels), written as a story task because it is one beat.
+# Numbers: pleas at about 8 s, 22 s, 36 s, 50 s ... ; distance 1.9 -> 1.5 -> 1.2 -> 1.1 m (she hurries from the fourth plea on);
+# suspicion +5 on pleas 2, 3, 4 (= +15, like keyWatch maxLevel 3 x suspicionPerLevel 5; anxiety grows by itself while she is near);
+# trust / affection never drop. The bedtime curfew (NpcStatsConfig > Bedtime, 60 s + 60 s) is armed at the start: the view darkens
+# after about 60 s (the player's own tired thought, the same line as bedtime_drowsy) and the eyes close after about 120 s, so
+# the night can never hang here. Lying down at any moment ends it with one soft line and the usual goodnight.
+
+line L_d2_nag_2 "[sad]Sunshine, please. It's really late. You need your rest." tone="soft, worried, gently pleading"   # Sunshine，求你了。真的很晚了。你需要休息。
+line L_d2_nag_3 "[sad]It isn't safe to wander around at night. Come and lie down, for me?" tone="anxious but gentle, a slight unsteadiness in the voice"   # 晚上到处走动不安全。过来躺下吧，就当是为了我，好吗？
+line L_d2_nag_4 "[sad]I'm not going anywhere until you're in bed. Please don't make me worry." tone="quiet, firm under the softness, worried, a thin edge beneath"   # 你上床之前我哪儿也不去。求你别让我担心。
+line L_d2_nag_5 "[neutral]Bed, Sunshine. Please. Now." tone="low, flat, patient on the surface, an edge underneath"   # 上床，Sunshine。拜托。现在。
+line L_d2_nag_6 "[sad]Why won't you listen to me…? I only want you safe." tone="wounded, confused, struggling to keep her voice gentle"   # 你为什么就是不肯听我的……？我只是想让你平安。
+line L_d2_nag_relief "[joy]Thank you, Sunshine. [shy]That's all I wanted." tone="soft relief, warm, quietly certain, a gentle smile"   # 谢谢你，Sunshine。我要的就只是这个。
+
+task d2_bed_nag priority=routine
+  if !player_asleep and !player_in_bed
+    emit bedtime:start
+    face player
+    look player
+    # 第一句劝（d2_spotted 或回房时那一句）之后，先给玩家 8 秒自己上床
+    wait_until player_in_bed or player_asleep or bedtime.sleep timeout=8
+
+    # 第二次：走到玩家身边
+    if !player_in_bed and !player_asleep and !bedtime.sleep
+      approach player 1.9
+      face player
+      look player
+      say L_d2_nag_2
+      reward suspicion 5
+      wait_until player_in_bed or player_asleep or bedtime.sleep timeout=10
+    end
+    # 第三次：靠得更近
+    if !player_in_bed and !player_asleep and !bedtime.sleep
+      approach player 1.5
+      face player
+      look player
+      say L_d2_nag_3
+      reward suspicion 5
+      wait_until player_in_bed or player_asleep or bedtime.sleep timeout=10
+    end
+    # 第四次：小跑着追上来，语气发紧
+    if !player_in_bed and !player_asleep and !bedtime.sleep
+      approach player 1.2 run
+      face player
+      look player
+      say L_d2_nag_4
+      reward suspicion 5
+      wait_until player_in_bed or player_asleep or bedtime.sleep timeout=10
+    end
+    # 约 60 秒：玩家自己的困意（和 bedtime_drowsy 同一句、同一个变暗），然后她继续劝
+    if !player_in_bed and !player_asleep and !bedtime.sleep
+      wait_until player_in_bed or player_asleep or bedtime.drowsy timeout=15
+      if !player_in_bed and !player_asleep and !bedtime.sleep
+        think L_r_think_tired
+        emit vision:drowsy
+        set d2.nag_drowsy true
+      end
+    end
+    # 第五、第六次：不再加 suspicion（封顶 3 次），只是更重、更无助
+    if !player_in_bed and !player_asleep and !bedtime.sleep
+      approach player 1.1 run
+      face player
+      look player
+      say L_d2_nag_5
+      wait_until player_in_bed or player_asleep or bedtime.sleep timeout=12
+    end
+    if !player_in_bed and !player_asleep and !bedtime.sleep
+      approach player 1.1
+      face player
+      look player
+      say L_d2_nag_6
+    end
+    # 约束到点之前继续陪着；上床 / 闭眼立即结束
+    wait_until player_in_bed or player_asleep or bedtime.sleep timeout=45
+
+    if player_in_bed and !player_asleep
+      # 躺下了：一句放松的话，然后照旧去床边道晚安
+      face player
+      look player
+      say L_d2_nag_relief
+      call d2_goodnight_soft
+    else
+      if !player_asleep and !player_in_bed
+        # 一直没上床：睡前约束到点，眼睛闭上（和 bedtime_drowsy 末尾一样），她停下
+        look none
+        emit sleep:request
+        set d2.nag_slept true
       end
     end
   end

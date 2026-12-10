@@ -240,6 +240,26 @@ namespace FarmSide.Story
     }
 
     /// <summary>
+    /// Early-escape eligibility and formal-story gate shared by <see cref="MainLineCoordinator"/> and EditMode tests.
+    /// Day 1 (day &lt; <see cref="EarlyEscapeDay"/>) and Day 2 daytime (before d2.left) remain ignored unless relaxed here.
+    /// </summary>
+    public static class EarlyEscapeRules
+    {
+        /// <summary>Only Day 2 night counts as early escape; change or widen to allow Day 1 later.</summary>
+        public const int EarlyEscapeDay = 2;
+        /// <summary>Keep false so Day 2 daytime (d2.left == false) does not trigger early escape.</summary>
+        public const bool AllowBeforeNight = false;
+
+        /// <summary>Formal story main-line scope: Day 3+ (Free) or Day 2 night early escape (Story with d2.escape).</summary>
+        public static bool IsFormal(StatPhase phase, bool d2Escape) =>
+            phase == StatPhase.Free || (phase == StatPhase.Story && d2Escape);
+
+        /// <summary>True iff gate_open:front on a non-Formal state is a Day 2 night early escape.</summary>
+        public static bool IsDay2NightEarlyEscape(StatPhase phase, int day, bool d2Left, bool d2Done, bool isSleeping) =>
+            phase == StatPhase.Story && day == EarlyEscapeDay && (AllowBeforeNight || d2Left) && !d2Done && !isSleeping;
+    }
+
+    /// <summary>
     /// D3-C: the chase shouts (three Anxiety tiers, random interval). Pure rules; ChaseShouts plays them.
     /// Batch V03-R: lines that imply she sees the player are only used while she does (R08), and a line is not repeated
     /// within <see cref="RepeatSeconds"/> as long as another one is available.
@@ -250,9 +270,15 @@ namespace FarmSide.Story
         public const float MaxSeconds = 15f;
         /// <summary>The same line is not said again within this many seconds (unless nothing else is left).</summary>
         public const float RepeatSeconds = 45f;
+        /// <summary>Fallback cooldown (s) before a chase:burst signal can trigger an immediate shout.</summary>
+        public const float BurstCooldownSeconds = 3f;
         /// <summary>Lines per tier: L_d3_shout_&lt;tier&gt;_1 .. _4 (missing ones are skipped).</summary>
         public const int PerTier = 4;
         public const string LinePrefix = "L_d3_shout_";
+
+        /// <summary>True when enough time has passed since the previous shout for a burst to shout immediately.</summary>
+        public static bool CanBurstShout(double now, double lastShoutAt, float cooldown) =>
+            now - lastShoutAt >= Math.Max(0f, cooldown);
 
         /// <summary>0 = pleading (&lt; 34), 1 = frantic (34-66), 2 = sobbing (&gt; 66).</summary>
         public static int Tier(float anxiety) => anxiety < 34f ? 0 : anxiety <= 66f ? 1 : 2;
@@ -278,14 +304,26 @@ namespace FarmSide.Story
         /// first those not said within <see cref="RepeatSeconds"/>, else (nothing fresh left) any other.
         /// saidAt[n - 1] = when line n was last said (a very old time = never).
         /// </summary>
-        public static int Pick(int tier, bool sees, int last, double[] saidAt, double now, Func<int, bool> exists, double rand01)
+        public static int Pick(int tier, bool sees, int last, double[] saidAt, double now, Func<int, bool> exists, double rand01) =>
+            PickFiltered(tier, sees, false, last, saidAt, now, exists, rand01);
+
+        /// <summary>
+        /// Picks only among lines that imply seeing the player (<see cref="NeedsSight"/>), preserving no-immediate-repeat
+        /// and the <see cref="RepeatSeconds"/> freshness pass. Returns -1 when no eligible sight line is available.
+        /// </summary>
+        public static int PickSightOnly(int tier, int last, double[] saidAt, double now, Func<int, bool> exists, double rand01) =>
+            PickFiltered(tier, true, true, last, saidAt, now, exists, rand01);
+
+        static int PickFiltered(int tier, bool sees, bool sightOnly, int last, double[] saidAt, double now, Func<int, bool> exists, double rand01)
         {
             for (int pass = 0; pass < 2; pass++)
             {
                 var candidates = new List<int>();
                 for (int n = 1; n <= PerTier; n++)
                 {
-                    if (n == last || !exists(n) || (!sees && NeedsSight(tier, n))) continue;
+                    if (n == last || !exists(n)) continue;
+                    if (sightOnly) { if (!NeedsSight(tier, n)) continue; }
+                    else if (!sees && NeedsSight(tier, n)) continue;
                     if (pass == 0 && saidAt != null && n - 1 < saidAt.Length && now - saidAt[n - 1] < RepeatSeconds) continue;
                     candidates.Add(n);
                 }
@@ -355,5 +393,64 @@ namespace FarmSide.Story
         [UnityEngine.Tooltip("Real seconds the player must stay after that line before the Anxiety line (s).")] public float secondStaySeconds = 5f;
         [UnityEngine.Tooltip("Affection from which the first line is the 'we could go home' one (else the 'stay a little while' one). Default = the social close tier.")] public float affectionHigh = 67f;
         [UnityEngine.Tooltip("Anxiety from which the closing line is the 'don't know what I'll do' one (else 'I thought we were happy').")] public float anxietyHigh = 50f;
+    }
+
+    /// <summary>Pure filtering and selection for scene tea_cup candidates (no suction when grabbed or too far).</summary>
+    public static class TeaCupCandidateLogic
+    {
+        public const float MaxNavDistance = 4f;
+
+        public readonly struct Candidate
+        {
+            public readonly int Index;
+            public readonly bool GrabbedByPlayer;
+            public readonly float NavDistance;
+
+            public Candidate(int index, bool grabbedByPlayer, float navDistance)
+            {
+                Index = index;
+                GrabbedByPlayer = grabbedByPlayer;
+                NavDistance = navDistance;
+            }
+        }
+
+        public static bool IsEligible(bool grabbedByPlayer, float navDistance, float maxDistance = MaxNavDistance) =>
+            !grabbedByPlayer && !float.IsNaN(navDistance) && !float.IsInfinity(navDistance) &&
+            navDistance >= 0f && navDistance <= maxDistance;
+
+        public static int PickBest(IReadOnlyList<Candidate> candidates, float maxDistance = MaxNavDistance)
+        {
+            int best = -1;
+            float bestDist = float.PositiveInfinity;
+            if (candidates == null) return -1;
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                var c = candidates[i];
+                if (!IsEligible(c.GrabbedByPlayer, c.NavDistance, maxDistance)) continue;
+                if (c.NavDistance < bestDist)
+                {
+                    bestDist = c.NavDistance;
+                    best = c.Index;
+                }
+            }
+            return best;
+        }
+    }
+
+    public enum TeaWatchdogAction { None, AdvanceStep, StopFollow }
+
+    /// <summary>Stall evaluation for d3_tea_run while speed stays below 0.1 m/s on a movement step.</summary>
+    public static class TeaMoveWatchdog
+    {
+        public const float DefaultStallSeconds = 6f;
+
+        public static TeaWatchdogAction Evaluate(Step currentStep, bool isFollowing, float stallSeconds, float threshold = DefaultStallSeconds)
+        {
+            if (stallSeconds < threshold) return TeaWatchdogAction.None;
+            if (currentStep is Steps.GotoStep || currentStep is Steps.SeekStep || currentStep is Steps.FollowStep)
+                return TeaWatchdogAction.AdvanceStep;
+            if (isFollowing) return TeaWatchdogAction.StopFollow;
+            return TeaWatchdogAction.None;
+        }
     }
 }

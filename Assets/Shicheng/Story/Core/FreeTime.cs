@@ -152,10 +152,14 @@ namespace FarmSide.Story.Steps
         public float Timeout = -1f;
         /// <summary>S-D: wait=; seconds she waits in place before giving up (negative = no limit).</summary>
         public float WaitLimit = -1f;
+        /// <summary>max=; total seconds before seek stops and continues in place (negative = no limit).</summary>
+        public float MaxSeconds = -1f;
+        /// <summary>silent=true; do not speak the seek call-out line on timeout or unreachable.</summary>
+        public bool Silent;
 
         public override StepStatus Enter(StepContext c)
         {
-            var run = new SeekRun(Distance, CallLine, Timeout, WaitLimit);
+            var run = new SeekRun(Distance, CallLine, Timeout, WaitLimit, MaxSeconds, Silent);
             c.State = run;
             run.Begin(c);
             return Tick(c);
@@ -202,6 +206,9 @@ namespace FarmSide.Story.Steps
         readonly string callLine;
         readonly float timeout;
         readonly float waitLimit;
+        readonly float maxSeconds;
+        readonly bool silent;
+        double startedAt = -1;
         double waitingSince = -1;
 
         public Phase Current { get; private set; } = Phase.Seeking;
@@ -214,12 +221,14 @@ namespace FarmSide.Story.Steps
         double stuckSince = -1;
         int handle;
 
-        public SeekRun(float distance, string callLine, float timeout, float waitLimit = -1f)
+        public SeekRun(float distance, string callLine, float timeout, float waitLimit = -1f, float maxSeconds = -1f, bool silent = false)
         {
             requested = distance;
             this.callLine = string.IsNullOrEmpty(callLine) ? SeekStep.DefaultCallLine : callLine;
             this.timeout = timeout;
             this.waitLimit = waitLimit;
+            this.maxSeconds = maxSeconds;
+            this.silent = silent;
         }
 
         /// <summary>dist= when given, else the body's talk distance, else 2.5 m.</summary>
@@ -236,6 +245,7 @@ namespace FarmSide.Story.Steps
 
         public void Begin(StepContext c)
         {
+            startedAt = c.Now;
             if (c.Actor is IGaitActor body)
             {
                 gaitSaved = true;
@@ -283,16 +293,25 @@ namespace FarmSide.Story.Steps
                 return Result.Arrived;
             }
 
+            if (startedAt < 0) startedAt = c.Now;
+            if (maxSeconds >= 0f && c.Now - startedAt >= maxSeconds && handle == 0)
+            {
+                StoryLog.Info($"[Story] {step.Location} seek: reached max {maxSeconds:0.#} s; continuing in place.");
+                c.Actor.StopMoving();
+                c.Actor.Face(TargetNames.Player);
+                return Result.GaveUp;
+            }
+
             if (status == MoveStatus.Unreachable || status == MoveStatus.Idle)
             {
                 if (stuckSince < 0) stuckSince = c.Now;
                 double stuck = c.Now - stuckSince;
-                if (!Called && stuck >= SeekStep.CallAfter) Call(c, step, "no way through yet");
+                if (!silent && !Called && stuck >= SeekStep.CallAfter) Call(c, step, "no way through yet");
                 float limit = timeout >= 0f ? timeout : c.Runner.UnreachableTimeout;
                 if (stuck >= limit)
                 {
                     StoryLog.Warn($"[Story] {step.Location} seek: the player is not reachable for {limit:0} s; she waits where she is (no teleport).");
-                    if (!Called) Call(c, step, "time-out");
+                    if (!silent && !Called) Call(c, step, "time-out");
                     c.Actor.StopMoving();
                     c.Actor.Face(TargetNames.Player);
                     Current = Phase.Waiting;

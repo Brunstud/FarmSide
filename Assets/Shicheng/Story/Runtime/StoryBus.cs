@@ -36,6 +36,7 @@ namespace FarmSide.Story.Runtime
         {
             if (hooked) GameEvents.OnEvent -= OnGameEvent;
             hooked = false;
+            StageTransitionActive = false;
             Signal = null;
             recent.Clear();
         }
@@ -49,9 +50,11 @@ namespace FarmSide.Story.Runtime
         }
 
         /// <summary>Raise a signal on GameEvents (it comes back through <see cref="Signal"/>).</summary>
+        internal static bool StageTransitionActive;
+
         public static void Raise(string id)
         {
-            if (string.IsNullOrEmpty(id)) return;
+            if (StageTransitionActive || string.IsNullOrEmpty(id)) return;
             Ensure();
             GameEvents.Raise(id);
         }

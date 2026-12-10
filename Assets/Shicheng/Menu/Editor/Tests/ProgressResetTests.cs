@@ -4,29 +4,30 @@ using NUnit.Framework;
 
 namespace FarmSide.Menu.Tests
 {
-    // Pure logic of Settings > Reset Progress. Touches the real persistent files, so it saves and restores them.
     public sealed class ProgressResetTests
     {
-        string endingBackup, storyBackup;
+        string root;
+        ProgressStore previousStore;
+        EndingProgress previousEnding;
 
         [SetUp]
         public void SetUp()
         {
-            endingBackup = Stash(EndingProgress.FilePath);
-            storyBackup = Stash(StorySaveFile.Path);
+            root = Path.Combine(Path.GetTempPath(), "FarmSide-reset-" + System.Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(root);
+            previousStore = ProgressService.StorageOverride;
+            previousEnding = EndingProgress.Live;
+            EndingProgress.Live = null;
+            ProgressService.StorageOverride = new ProgressStore(root, _ => { });
         }
 
         [TearDown]
         public void TearDown()
         {
-            EndingProgress.DeleteFiles();
-            StorySaveFile.Delete();
-            Restore(EndingProgress.FilePath, endingBackup);
-            Restore(StorySaveFile.Path, storyBackup);
+            ProgressService.StorageOverride = previousStore;
+            EndingProgress.Live = previousEnding;
+            Directory.Delete(root, true);
         }
-
-        static string Stash(string path) => File.Exists(path) ? File.ReadAllText(path) : null;
-        static void Restore(string path, string text) { if (text != null) File.WriteAllText(path, text); }
 
         [Test]
         public void ResetRemovesFilesAndReadsBackDefaults()
@@ -34,7 +35,7 @@ namespace FarmSide.Menu.Tests
             var progress = EndingProgress.Fresh();
             progress.RecordCompletion(false);
             progress.RecordCompletion(true);   // second save also produces the .bak
-            Assert.IsTrue(StorySaveFile.Write("{\"x\":1}"));
+            Assert.IsTrue(StorySaveFile.Write("{\"version\":2}"));
             Assert.IsTrue(File.Exists(EndingProgress.FilePath));
             Assert.IsTrue(StorySaveFile.Exists);
             Assert.IsTrue(EndingProgress.Read().farmLifeUnlocked);

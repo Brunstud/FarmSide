@@ -246,6 +246,206 @@ namespace FarmSide.EditorTools
             }
         }
 
+        [Test]
+        public void ExpressionMixerSupportsWinkPlusMouthOnlySmileAndMultiVrmMixOnActualKuri()
+        {
+            const string scenePath = "Assets/Shicheng/Scenes/Shicheng_NPC.unity";
+            const string prefabPath = "Assets/Shicheng/Prefabs/NPC.prefab";
+            var scene = SceneManager.GetSceneByPath(scenePath);
+            bool openedHere = !scene.isLoaded;
+            if (openedHere)
+                scene = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Additive);
+            try
+            {
+                bool sceneWasDirty = scene.isDirty;
+                var npc = scene.GetRootGameObjects().First(root =>
+                    PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(root) == prefabPath);
+                var source = PromoPhotoSubject.FindModel(npc);
+                var sourceAnimator = PromoPhotoSubject.FindAnimator(source);
+                var idle = sourceAnimator.runtimeAnimatorController.animationClips.Single(a => a.name == "Idle");
+                var sourceFace = source.GetComponentsInChildren<SkinnedMeshRenderer>(true)
+                    .First(r => r.sharedMesh != null && r.sharedMesh.GetBlendShapeIndex("Fcl_MTH_Joy") >= 0);
+                int idxJoyAll = sourceFace.sharedMesh.GetBlendShapeIndex("Fcl_ALL_Joy");
+                int idxMthJoy = sourceFace.sharedMesh.GetBlendShapeIndex("Fcl_MTH_Joy");
+                int idxEyeL = sourceFace.sharedMesh.GetBlendShapeIndex("Fcl_EYE_Close_L");
+                int idxEyeR = sourceFace.sharedMesh.GetBlendShapeIndex("Fcl_EYE_Close_R");
+                float origJoyAll = sourceFace.GetBlendShapeWeight(idxJoyAll);
+                float origMthJoy = sourceFace.GetBlendShapeWeight(idxMthJoy);
+                float origEyeL = sourceFace.GetBlendShapeWeight(idxEyeL);
+                float origEyeR = sourceFace.GetBlendShapeWeight(idxEyeR);
+
+                using (var studio = new PromoPhotoCapture())
+                {
+                    studio.CreateCamera();
+                    using var subject = new PromoPhotoSubject(studio.Stage, source);
+                    subject.SetClip(idle);
+                    subject.Sample(0f);
+
+                    Assert.That(subject.HasMouthOnlySmile, Is.True, "Kuri's VRoid face mesh should expose Fcl_MTH_Joy.");
+
+                    // 1. Multi-VRM mix: Happy 0.8 + BlinkLeft 1.0 + BlinkRight 0.0
+                    var happyWink = new PromoExpressionMix
+                    {
+                        emotionId = PromoExpressionMixer.VrmOptionId(ExpressionKey.Happy),
+                        emotionWeight = 0.8f,
+                        leftEyeId = PromoExpressionMixer.VrmOptionId(ExpressionKey.BlinkLeft),
+                        leftEyeWeight = 1f,
+                        rightEyeId = PromoExpressionMixer.VrmOptionId(ExpressionKey.BlinkRight),
+                        rightEyeWeight = 0f
+                    };
+                    subject.SetExpressionMix(happyWink);
+                    Assert.That(subject.GetBlendShapeWeight("Fcl_ALL_Joy"), Is.EqualTo(80f).Within(0.5f));
+                    Assert.That(subject.GetBlendShapeWeight("Fcl_EYE_Close_L"), Is.EqualTo(100f).Within(0.5f));
+                    Assert.That(subject.GetBlendShapeWeight("Fcl_EYE_Close_R"), Is.EqualTo(0f).Within(0.5f));
+                    Assert.That(subject.GetMixDiagnostic(), Does.Contain("Fcl_ALL_Joy"),
+                        "Combining full-face Happy with Blink should report eye-interference diagnostic.");
+
+                    // 2. Reliable Wink + Smile preset (Left Eye Blink 1.0, Right Eye 0.0, Mouth-Only Smile 0.85, Emotion None)
+                    var winkSmile = PromoExpressionMixer.CreateWinkSmilePreset(
+                        subject.EmotionOptions, subject.MouthOptions, subject.LeftEyeOptions, subject.RightEyeOptions);
+                    subject.SetExpressionMix(winkSmile);
+                    Assert.That(subject.GetBlendShapeWeight("Fcl_ALL_Joy"), Is.EqualTo(0f).Within(0.5f),
+                        "Full-face Happy must stay 0 so the right eye remains cleanly open.");
+                    Assert.That(subject.GetBlendShapeWeight("Fcl_EYE_Close_L"), Is.EqualTo(100f).Within(0.5f));
+                    Assert.That(subject.GetBlendShapeWeight("Fcl_EYE_Close_R"), Is.EqualTo(0f).Within(0.5f));
+                    Assert.That(subject.GetBlendShapeWeight("Fcl_MTH_Joy"), Is.EqualTo(85f).Within(0.5f));
+                    Assert.That(subject.GetMixDiagnostic(), Is.Null);
+
+                    // 3. Sampling animation pose must preserve both VRM BlinkLeft and Mouth-Only Smile overlay
+                    subject.Sample(0.45f);
+                    Assert.That(subject.GetBlendShapeWeight("Fcl_EYE_Close_L"), Is.EqualTo(100f).Within(0.5f));
+                    Assert.That(subject.GetBlendShapeWeight("Fcl_EYE_Close_R"), Is.EqualTo(0f).Within(0.5f));
+                    Assert.That(subject.GetBlendShapeWeight("Fcl_MTH_Joy"), Is.EqualTo(85f).Within(0.5f));
+
+                    // 4. Reset All restores all VRM and overlay BlendShapes back to baseline
+                    subject.SetExpressionMix(PromoExpressionMix.Empty);
+                    Assert.That(subject.GetBlendShapeWeight("Fcl_ALL_Joy"), Is.EqualTo(origJoyAll).Within(0.1f));
+                    Assert.That(subject.GetBlendShapeWeight("Fcl_MTH_Joy"), Is.EqualTo(origMthJoy).Within(0.1f));
+                    Assert.That(subject.GetBlendShapeWeight("Fcl_EYE_Close_L"), Is.EqualTo(origEyeL).Within(0.1f));
+                    Assert.That(subject.GetBlendShapeWeight("Fcl_EYE_Close_R"), Is.EqualTo(origEyeR).Within(0.1f));
+                }
+
+                // Original scene NPC must remain untouched
+                Assert.That(scene.isDirty, Is.EqualTo(sceneWasDirty));
+                Assert.That(sourceFace.GetBlendShapeWeight(idxJoyAll), Is.EqualTo(origJoyAll));
+                Assert.That(sourceFace.GetBlendShapeWeight(idxMthJoy), Is.EqualTo(origMthJoy));
+                Assert.That(sourceFace.GetBlendShapeWeight(idxEyeL), Is.EqualTo(origEyeL));
+                Assert.That(sourceFace.GetBlendShapeWeight(idxEyeR), Is.EqualTo(origEyeR));
+            }
+            finally
+            {
+                if (openedHere)
+                    EditorSceneManager.CloseScene(scene, true);
+            }
+        }
+
+        [Test]
+        public void ExpressionPresetsSaveLoadOverwriteAndDeleteCleanly()
+        {
+            string prefsKey = "FarmSide.PromoPhotoStudio.TestPresets." + Guid.NewGuid().ToString("N");
+            try
+            {
+                Assert.That(PromoExpressionMixer.LoadPresets(prefsKey), Is.Empty);
+
+                var mixA = new PromoExpressionMix
+                {
+                    emotionId = "",
+                    emotionWeight = 0f,
+                    mouthId = "bs:Fcl_MTH_Joy",
+                    mouthWeight = 0.85f,
+                    leftEyeId = "vrm:blinkLeft",
+                    leftEyeWeight = 1f,
+                    rightEyeId = "vrm:blinkRight",
+                    rightEyeWeight = 0f
+                };
+                PromoExpressionMixer.SavePreset("Cover Wink", mixA, prefsKey);
+                var loaded = PromoExpressionMixer.LoadPresets(prefsKey);
+                Assert.That(loaded, Has.Count.EqualTo(1));
+                Assert.That(loaded[0].name, Is.EqualTo("Cover Wink"));
+                Assert.That(loaded[0].mix, Is.EqualTo(mixA));
+
+                var mixB = mixA;
+                mixB.mouthWeight = 0.6f;
+                PromoExpressionMixer.SavePreset("Cover Wink", mixB, prefsKey);
+                loaded = PromoExpressionMixer.LoadPresets(prefsKey);
+                Assert.That(loaded, Has.Count.EqualTo(1));
+                Assert.That(loaded[0].mix.mouthWeight, Is.EqualTo(0.6f).Within(0.001f));
+
+                Assert.That(PromoExpressionMixer.DeletePreset("Cover Wink", prefsKey), Is.True);
+                Assert.That(PromoExpressionMixer.LoadPresets(prefsKey), Is.Empty);
+            }
+            finally
+            {
+                EditorPrefs.DeleteKey(prefsKey);
+            }
+        }
+
+        [Test]
+        public void UpperBodyOverrideCombinesLowerBodyAndUpperBodyClipsOnActualKuri()
+        {
+            const string scenePath = "Assets/Shicheng/Scenes/Shicheng_NPC.unity";
+            const string prefabPath = "Assets/Shicheng/Prefabs/NPC.prefab";
+            var scene = SceneManager.GetSceneByPath(scenePath);
+            bool openedHere = !scene.isLoaded;
+            if (openedHere)
+                scene = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Additive);
+            try
+            {
+                bool sceneWasDirty = scene.isDirty;
+                var npc = scene.GetRootGameObjects().First(root =>
+                    PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(root) == prefabPath);
+                var source = PromoPhotoSubject.FindModel(npc);
+                var sitting = LoadHumanoidClip("Assets/Shicheng/Animations/X Bot@Sitting Idle.fbx");
+                var waving = LoadHumanoidClip("Assets/Shicheng/Animations/X Bot@Waving.fbx");
+
+                using (var studio = new PromoPhotoCapture())
+                {
+                    studio.CreateCamera();
+                    using var subject = new PromoPhotoSubject(studio.Stage, source);
+                    var leg = subject.Animator.GetBoneTransform(HumanBodyBones.LeftUpperLeg);
+                    var rightArm = subject.Animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
+
+                    subject.SetClip(sitting);
+                    subject.Sample(0.25f, 0f);
+                    var sittingLeg = leg.localRotation;
+                    var sittingRightArm = rightArm.localRotation;
+
+                    subject.SetUpperBodyClip(waving, 1f, true);
+                    subject.Sample(0.25f, 0.5f);
+                    Assert.That(Quaternion.Angle(sittingLeg, leg.localRotation), Is.LessThan(0.5f),
+                        "Lower body leg should keep the Sitting Idle pose.");
+                    Assert.That(Quaternion.Angle(sittingRightArm, rightArm.localRotation), Is.GreaterThan(10f),
+                        "Upper body arm should adopt the Waving pose.");
+
+                    subject.SetUpperBodySettings(0f, true);
+                    Assert.That(Quaternion.Angle(sittingRightArm, rightArm.localRotation), Is.LessThan(0.5f),
+                        "Zero upper body weight should return to the base pose.");
+
+                    var winkSmile = PromoExpressionMixer.CreateWinkSmilePreset(
+                        subject.EmotionOptions, subject.MouthOptions, subject.LeftEyeOptions, subject.RightEyeOptions);
+                    subject.SetExpressionMix(winkSmile);
+                    subject.SetUpperBodySettings(1f, true);
+                    Assert.That(Quaternion.Angle(sittingLeg, leg.localRotation), Is.LessThan(0.5f));
+                    Assert.That(Quaternion.Angle(sittingRightArm, rightArm.localRotation), Is.GreaterThan(10f));
+                    Assert.That(subject.GetBlendShapeWeight("Fcl_EYE_Close_L"), Is.EqualTo(100f).Within(0.5f));
+                    Assert.That(subject.GetBlendShapeWeight("Fcl_MTH_Joy"), Is.EqualTo(85f).Within(0.5f));
+                }
+
+                Assert.That(scene.isDirty, Is.EqualTo(sceneWasDirty));
+            }
+            finally
+            {
+                if (openedHere)
+                    EditorSceneManager.CloseScene(scene, true);
+            }
+        }
+
+        static AnimationClip LoadHumanoidClip(string assetPath) =>
+            AssetDatabase.LoadAllAssetRepresentationsAtPath(assetPath)
+                .Append(AssetDatabase.LoadMainAssetAtPath(assetPath))
+                .OfType<AnimationClip>()
+                .First(c => c != null && c.humanMotion && !c.legacy && c.length > 0);
+
         static Renderer Cube(Scene scene, Material material, Vector3 position, Vector3 scale)
         {
             var cube = EditorUtility.CreateGameObjectWithHideFlags(

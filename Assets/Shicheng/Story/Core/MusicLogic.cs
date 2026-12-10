@@ -94,6 +94,8 @@ namespace FarmSide.Story
     {
         readonly Dictionary<object, float> until = new Dictionary<object, float>();
 
+        public IReadOnlyDictionary<object, float> Deadlines => until;
+
         public bool IsHeld(object cue) => until.ContainsKey(cue);
 
         /// <summary>A start signal arrived: the cue stays on until now + seconds (seconds &lt;= 0 = no hold, nothing recorded).</summary>
@@ -290,6 +292,7 @@ namespace FarmSide.Story
     public sealed class DelayedStarts
     {
         readonly Dictionary<object, float> due = new Dictionary<object, float>();
+        public IReadOnlyDictionary<object, float> Deadlines => due;
         public int Count => due.Count;
         public bool Has(object cue) => due.ContainsKey(cue);
 

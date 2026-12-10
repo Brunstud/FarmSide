@@ -492,7 +492,7 @@ namespace FarmSide.Story.Runtime
               .Append(chase.Looking ? " <color=#fc6>(looking around)</color>" : "")
               .Append("\n  sees ").Append(chase.SeesPlayer ? "<color=#8f8>yes</color>" : "no")
               .Append(" · unseen ").Append(chase.Unseen.ToString("0.0")).Append('/').Append(s.loseSightSeconds.ToString("0.#"))
-              .Append(" s · catch <b>").Append(chase.CatchHeld.ToString("0.00")).Append('/').Append(s.catchHoldSeconds.ToString("0.00"))
+              .Append(" s · catch <b>").Append(chase.CatchHeld.ToString("0.00")).Append('/').Append(chase.CatchHold.ToString("0.00"))
               .Append("</b> s · in estate ").Append(world.PlayerInEstate ? "yes" : "<color=#fc6>no</color>")
               .Append("\n  last seen ").Append(chase.HasLastSeen ? chase.LastSeenPos.ToString("F1") : "-")
               .Append("\n  anxiety ").Append(anxiety.ToString("0")).Append(" -> tier ").Append(ChaseGaitTable.Describe(chase.Tier))
@@ -501,6 +501,16 @@ namespace FarmSide.Story.Runtime
               .Append(" <color=#aaa>(clip est jog ").Append(world.JogClipEstimate.ToString("0.0")).Append(" / run ")
               .Append(world.RunClipEstimate.ToString("0.0")).Append(d.actor.motor != null && !d.actor.motor.CanJog ? ", no Jog state: Run" : "")
               .Append(")</color>");
+            if (chase.Pacing)
+            {
+                var pacer = chase.Pacer;
+                var p = s.pacing;
+                sb.Append("\n  pace <b>").Append(pacer.Mode).Append("</b> x").Append(pacer.Ratio.ToString("0.00"))
+                  .Append(" · ").Append(p.difficulty)
+                  .Append(" · dist ").Append(world.PlayerDistance.ToString("0.0")).Append(" m")
+                  .Append(" · near ").Append(pacer.NearTime.ToString("0.0")).Append('/').Append(p.MercyAfter.ToString("0.#"))
+                  .Append(" s · burst in ").Append(chase.NextBurstIn.ToString("0.0")).Append(" s");
+            }
         }
 
         static Color BarColor(NpcStat stat, float v)

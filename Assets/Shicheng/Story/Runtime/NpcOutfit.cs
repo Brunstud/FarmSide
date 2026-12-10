@@ -138,6 +138,16 @@ namespace FarmSide.Story.Runtime
 
         // ------------------------------------------------------------------ frame
 
+        internal void RestoreOutfit(string key)
+        {
+            if (string.IsNullOrEmpty(key)) { SyncToStageNow(); return; }
+            Requests.Cancel();
+            ticked = true;
+            if (Current == key) return;
+            var prefab = LoadNow(key);
+            if (prefab != null) Swap(key, prefab, true);
+        }
+
         void Update()
         {
             if (!ticked)
@@ -168,6 +178,7 @@ namespace FarmSide.Story.Runtime
                 return;
             }
 
+            if (director != null && director.GameplayPaused) return;
             if (ScreenFader.AnyCovering && StageMismatch(out string stage) && EnsureLoaded(stage)) Swap(stage, loaded, true);
         }
 
@@ -266,6 +277,9 @@ namespace FarmSide.Story.Runtime
                 return Fail(key, "not a Humanoid VRM");
             }
             _ = vrm.Runtime;   // built now, in the bind pose, like the prefab's own model
+            // NPC_Stargaze: zero tangents on the hair accessory + _NORMALMAP = NaN in MToon, Bloom turns it into white haze.
+            // After Runtime so the stripper edits the material copies Vrm10 already made (Docs/Systems/Outfit.md).
+            if (key == OutfitKeys.Stargazing && go.GetComponent<VrmNormalMapStripper>() == null) go.AddComponent<VrmNormalMapStripper>();
             vrm.UpdateType = oldVrm.UpdateType;
 
             CopyAnimatorSetup(oldAnimator, animator);

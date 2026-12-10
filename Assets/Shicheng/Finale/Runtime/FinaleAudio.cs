@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace FarmSide.Finale
@@ -22,7 +22,11 @@ namespace FarmSide.Finale
         readonly List<Voice> voices = new List<Voice>();
         AudioSource ambience, exitSource, returnSource, wallSource;
         bool spatializerAvailable, wasPresent;
+        static bool warnedMissingGrabWhisper;
         public bool IsMuted { get; private set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetAudioStatics() => warnedMissingGrabWhisper = false;
 
         public int Active3DSources
         {
@@ -215,9 +219,29 @@ namespace FarmSide.Finale
             }
         }
 
-        internal void Play(FinaleAudioConfig.Sound sound, Transform emitter, float pitch = 1f)
+        internal void Play(FinaleAudioConfig.Sound sound, Transform emitter, float pitch = 1f, float volumeScale = 1f)
         {
-            if (emitter != null) PlayAt(sound, emitter.position, pitch: pitch);
+            if (emitter != null) PlayAt(sound, emitter.position, pitch: pitch, volumeScale: volumeScale);
+        }
+
+        internal void PlayGrabWhisper()
+        {
+            if (config == null || !InAudioZone(FinalePlayer.Camera)) return;
+            if (config.grabWhisper.clip != null)
+            {
+                PlayAt(config.grabWhisper, transform.position, spatial: false);
+                return;
+            }
+            if (config.whisper.clip != null)
+            {
+                PlayAt(config.whisper, transform.position, spatial: false);
+                return;
+            }
+            if (!warnedMissingGrabWhisper)
+            {
+                warnedMissingGrabWhisper = true;
+                Debug.LogWarning("[Finale] FinaleAudioConfig.grabWhisper and whisper clips are missing; DeathCam whisper plays silently.", this);
+            }
         }
 
         internal bool PlayWhisper(Transform emitter)
@@ -231,7 +255,7 @@ namespace FarmSide.Finale
         }
 
         internal bool PlayAt(FinaleAudioConfig.Sound sound, Vector3 position, bool spatial = true, float pitch = 1f,
-            Transform follow = null, bool whisper = false)
+            Transform follow = null, bool whisper = false, float volumeScale = 1f)
         {
             if (!isActiveAndEnabled || sound.clip == null) return false;
             Voice available = null;
@@ -254,7 +278,7 @@ namespace FarmSide.Finale
             available.Follow = follow;
             available.Whisper = whisper;
             source.transform.position = position;
-            Configure(source, sound, spatial, false, pitch);
+            Configure(source, sound, spatial, false, pitch, volumeScale);
             source.Play();
             return true;
         }
@@ -272,10 +296,10 @@ namespace FarmSide.Finale
             return source;
         }
 
-        internal void Configure(AudioSource source, FinaleAudioConfig.Sound sound, bool spatial, bool loop, float pitch = 1f)
+        internal void Configure(AudioSource source, FinaleAudioConfig.Sound sound, bool spatial, bool loop, float pitch = 1f, float volumeScale = 1f)
         {
             source.clip = sound.clip;
-            source.volume = sound.volume;
+            source.volume = Mathf.Clamp01(sound.volume * volumeScale);
             float lo = Mathf.Clamp(sound.pitchRange.x <= 0f ? 1f : sound.pitchRange.x, 0.1f, 3f);
             float hi = Mathf.Clamp(sound.pitchRange.y <= 0f ? 1f : sound.pitchRange.y, lo, 3f);
             source.pitch = Mathf.Clamp(pitch * Random.Range(lo, hi), 0.1f, 3f);

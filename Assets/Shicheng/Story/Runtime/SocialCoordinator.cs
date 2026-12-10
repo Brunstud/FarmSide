@@ -161,6 +161,7 @@ namespace FarmSide.Story.Runtime
 
         void Update()
         {
+            if (director != null && director.GameplayPaused) return;
             if (!Ready) return;
             var s = S;
             Board.Capacity = Mathf.Clamp(s.boardCapacity, 1, 5);
@@ -728,6 +729,12 @@ namespace FarmSide.Story.Runtime
             nextViewScan = Time.unscaledTime + 3f;
             View = FindFirstObjectByType<TaskBoardView>(FindObjectsInactive.Include);
             if (View != null) RefreshView();
+        }
+
+        internal void RestoreBoardDay(int day)
+        {
+            lastDayRefresh = day;
+            RefreshView();
         }
 
         public void RefreshViewNow() => RefreshView();

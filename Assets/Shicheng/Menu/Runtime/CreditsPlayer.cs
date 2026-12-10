@@ -20,6 +20,7 @@ namespace FarmSide.Menu
         public string titleOpen = "<size=128%><b>", titleClose = "</b></size>";
         public string sectionOpen = "<b>", sectionClose = "</b>";
         public string nameOpen = "<b>", nameClose = "</b>";
+        public string compactOpen = "<size=78%>", compactClose = "</size>";
         public static readonly CreditsTextStyle Board = new CreditsTextStyle();
     }
 
@@ -144,14 +145,25 @@ namespace FarmSide.Menu
             var content = new StringBuilder();
             content.Append(style.titleOpen).Append(revealed ? config.revealedTitle : config.initialTitle).AppendLine(style.titleClose);
             if (revealed) content.AppendLine(config.tribute);
-            content.AppendLine(config.course).AppendLine(config.project);
+            if (!string.IsNullOrWhiteSpace(config.course)) content.AppendLine(config.course);
+            if (!string.IsNullOrWhiteSpace(config.project)) content.AppendLine(config.project);
             foreach (var section in config.sections)
             {
                 if (section == null || section.entries == null) continue;
-                content.AppendLine().Append(style.sectionOpen).Append(section.title).AppendLine(style.sectionClose);
+                if (!string.IsNullOrWhiteSpace(section.title))
+                    content.AppendLine().Append(style.sectionOpen).Append(section.title).AppendLine(style.sectionClose);
+                else content.AppendLine();
                 foreach (var entry in section.entries)
                 {
                     if (entry == null || string.IsNullOrWhiteSpace(entry.name)) continue;
+                    if (section.compact)
+                    {
+                        // one small line, no blank line: "name \u2014 contribution" (description is not shown here)
+                        content.Append(style.compactOpen).Append(entry.name);
+                        if (!string.IsNullOrWhiteSpace(entry.contribution)) content.Append(" \u2014 ").Append(entry.contribution);
+                        content.AppendLine(style.compactClose);
+                        continue;
+                    }
                     content.AppendLine().Append(style.nameOpen).Append(entry.name).AppendLine(style.nameClose);
                     if (!string.IsNullOrWhiteSpace(entry.contribution)) content.AppendLine(entry.contribution);
                     if (!string.IsNullOrWhiteSpace(entry.description)) content.AppendLine(entry.description);

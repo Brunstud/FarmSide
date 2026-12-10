@@ -1,8 +1,14 @@
 using System.Collections;
+using System.Collections.Generic;
 using FarmSide.Menu;
+using Unity.XR.CoreUtils;
 using UnityEngine;
+using UnityEngine.AI;
 using UnityEngine.InputSystem;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.XR.Interaction.Toolkit.Interactors;
+using UnityEngine.XR.Interaction.Toolkit.Locomotion;
 
 namespace FarmSide.Finale
 {
@@ -47,6 +53,7 @@ namespace FarmSide.Finale
         public EntryGate entryGate;
         public DarknessThreshold darknessThreshold;
         public FinaleVignette vignette;
+        public ChaserProximityFeedback proximityFeedback;
         [Tooltip("Finale_Root (room space).")]
         public Transform roomRoot;
         public BoxCollider entryTrigger;
@@ -64,6 +71,15 @@ namespace FarmSide.Finale
         InputAction restartMenu, restartKeyboard;
         float restartHeldTime;
         bool restartRequiresRelease;
+        readonly List<(LocomotionProvider Provider, bool WasEnabled)> lockedLocomotion = new List<(LocomotionProvider, bool)>();
+        GameObject deathCamVolumeGo;
+        Volume deathCamVolume;
+        VolumeProfile deathCamProfile;
+        static readonly RaycastHit[] DeathCamHits = new RaycastHit[16];
+        static bool warnedPostProcessingOff;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetControllerStatics() => warnedPostProcessingOff = false;
 
         void Awake()
         {
@@ -72,6 +88,9 @@ namespace FarmSide.Finale
             if (atmosphere == null) atmosphere = GetComponent<FinaleAtmosphere>();
             if (fader == null) fader = GetComponent<ScreenFader>();
             if (wristTag == null) wristTag = GetComponent<WristTag>();
+            if (proximityFeedback == null) proximityFeedback = GetComponent<ChaserProximityFeedback>();
+            if (proximityFeedback == null) proximityFeedback = gameObject.AddComponent<ChaserProximityFeedback>();
+            proximityFeedback.Configure(this, director, config);
             restartMenu = new InputAction("Finale Restart", InputActionType.Button, "<XRController>{LeftHand}/menuButton");
             if (FinaleConfig.DebugEnabled && config != null && !string.IsNullOrEmpty(config.keyboardRestart))
                 restartKeyboard = new InputAction("Finale Restart (desktop)", InputActionType.Button, config.keyboardRestart);
@@ -93,10 +112,14 @@ namespace FarmSide.Finale
             restartRequiresRelease = true;
             if (wristTag != null) wristTag.SetRestartProgress(0f);
             if (uvNotes.Length > 0) FlashlightBeam.PublishUV(false, config);
+            CleanupDesaturationVolume();
+            RestoreLocomotion();
         }
 
         void OnDestroy()
         {
+            CleanupDesaturationVolume();
+            RestoreLocomotion();
             restartMenu?.Dispose();
             restartKeyboard?.Dispose();
         }
@@ -200,14 +223,27 @@ namespace FarmSide.Finale
         void OnPlayerCaught(Chaser by)
         {
             if (State != FinaleState.Running) return;
-            StartCoroutine(CaughtRoutine(CopyRegistry.DeathCause.Captured));
+            if (config != null && config.deathCamEnabled) StartCoroutine(DeathCamRoutine(by));
+            else StartCoroutine(CaughtRoutine(CopyRegistry.DeathCause.Captured));
         }
 
-        /// <summary>Debug Ctrl+1 / external: the player is caught now (only while running).</summary>
+        /// <summary>Debug Ctrl+1 / external: the player is caught now (only while running; demonstrates Death Cam when enabled).</summary>
         public void ForceCaught()
         {
-            if (State == FinaleState.Running) StartCoroutine(CaughtRoutine(CopyRegistry.DeathCause.Captured));
-            else Debug.Log($"[Finale] ForceCaught ignored in state {State}.", this);
+            if (State != FinaleState.Running)
+            {
+                Debug.Log($"[Finale] ForceCaught ignored in state {State}.", this);
+                return;
+            }
+            if (config != null && config.deathCamEnabled)
+            {
+                var by = director != null ? director.FindBestForDebugDeathCam() : null;
+                StartCoroutine(DeathCamRoutine(by));
+            }
+            else
+            {
+                StartCoroutine(CaughtRoutine(CopyRegistry.DeathCause.Captured));
+            }
         }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -217,45 +253,259 @@ namespace FarmSide.Finale
         }
 #endif
 
-        IEnumerator CaughtRoutine(CopyRegistry.DeathCause cause)
+        void LockLocomotion()
         {
-            State = FinaleState.Resetting;
-            director.Running = false;
-            if (cause != CopyRegistry.DeathCause.GaveUp) CaughtStarted?.Invoke();
-            var death = registry.RecordDeath(cause, FinalePlayer.Feet, FinalePlayer.FlatForward);
-            bool gaveUp = cause == CopyRegistry.DeathCause.GaveUp;
-            if (wristTag != null) wristTag.SetRestartProgress(0f);
-            if (gaveUp) GameEvents.Raise(SignalGiveUp);
-            Debug.Log(gaveUp ? "[Finale] Running -> Resetting (gave up)" : "[Finale] Running -> Resetting (caught)", this);
+            if (lockedLocomotion.Count > 0) return;
+            var origin = FinalePlayer.Origin;
+            if (origin == null) return;
+            foreach (var provider in origin.GetComponentsInChildren<LocomotionProvider>(true))
+            {
+                if (provider == null) continue;
+                lockedLocomotion.Add((provider, provider.enabled));
+                provider.enabled = false;
+            }
+        }
 
-            if (fader != null) yield return fader.FadeOut(Color.black, config.fadeToBlackSeconds);
+        void RestoreLocomotion()
+        {
+            for (int i = 0; i < lockedLocomotion.Count; i++)
+            {
+                var entry = lockedLocomotion[i];
+                if (entry.Provider != null) entry.Provider.enabled = entry.WasEnabled;
+            }
+            lockedLocomotion.Clear();
+        }
 
-            director.ClearAll();
-            if (nameWall != null) nameWall.Rebuild(death.DeathNumber);
+        void CreateDesaturationVolume()
+        {
+            CleanupDesaturationVolume();
+            var cam = FinalePlayer.Camera;
+            if (cam == null) return;
+            var camData = cam.GetUniversalAdditionalCameraData();
+            if (camData == null || !camData.renderPostProcessing)
+            {
+                if (!warnedPostProcessingOff)
+                {
+                    warnedPostProcessingOff = true;
+                    Debug.LogWarning("[Finale] Camera Post Processing is disabled; DeathCam uses dark-red edge without URP desaturation.", this);
+                }
+                return;
+            }
+            deathCamVolumeGo = new GameObject("FinaleDeathCamVolume");
+            deathCamVolume = deathCamVolumeGo.AddComponent<Volume>();
+            deathCamVolume.isGlobal = true;
+            deathCamVolume.priority = 100f;
+            deathCamVolume.weight = 0f;
+            deathCamProfile = ScriptableObject.CreateInstance<VolumeProfile>();
+            var colorAdj = deathCamProfile.Add<ColorAdjustments>(true);
+            colorAdj.saturation.Override(config != null ? config.deathCamSaturation : -70f);
+            deathCamVolume.profile = deathCamProfile;
+        }
 
-            KeepFlashlightInHand();
-            Vector3 face = nameWall != null ? nameWall.NewestNamePosition - (entrancePoint != null ? entrancePoint.position : FinalePlayer.Feet)
-                                            : (roomRoot != null ? -roomRoot.right : Vector3.left);
-            if (entrancePoint != null) FinalePlayer.TeleportTo(entrancePoint.position, face);
-            if (returnDoor != null) returnDoor.SetLitImmediate();
-            yield return null;   // let the rig settle before spawning around it
+        void CleanupDesaturationVolume()
+        {
+            if (deathCamVolumeGo != null) Destroy(deathCamVolumeGo);
+            if (deathCamProfile != null) Destroy(deathCamProfile);
+            deathCamVolumeGo = null;
+            deathCamVolume = null;
+            deathCamProfile = null;
+        }
 
-            director.SpawnRound(death.DeathNumber);
-            GameEvents.Raise(SignalDeep);   // V1.0: the door is lit from the start now: the escape music goes on (or returns after a give-up)
-            if (wristTag != null) wristTag.SetName(registry.CurrentName, true);
-            WokeAfterDeath?.Invoke();
-            if (fader != null) yield return fader.FadeIn(config.fadeFromBlackSeconds);
+        bool TryPlaceChaserForDeathCam(Chaser by)
+        {
+            try
+            {
+                if (by == null || !FinalePlayer.Exists || config == null) return false;
+                Vector3 head = FinalePlayer.Head;
+                Vector3 feet = FinalePlayer.Feet;
+                Vector3 f = FinalePlayer.FlatForward;
+                Vector3 dir = ChaserPacingMath.ComputeDeathCamDirection(f, head, by.transform.position, config.deathCamKeepAngle);
 
-            registry.BeginRound();
-            if (nameWall != null) yield return nameWall.PlayLiquidation();
-            else yield return new WaitForSecondsRealtime(config.liquidationSeconds);
+                bool wallHit = false;
+                float nearestWall = config.deathCamDistance;
+                int mask = config.beamBlockMask.value;
+                int n = Physics.RaycastNonAlloc(head, dir, DeathCamHits, config.deathCamDistance, mask, QueryTriggerInteraction.Ignore);
+                var hits = DeathCamHits;
+                if (n == DeathCamHits.Length)
+                {
+                    hits = Physics.RaycastAll(head, dir, config.deathCamDistance, mask, QueryTriggerInteraction.Ignore);
+                    n = hits.Length;
+                }
+                for (int i = 0; i < n; i++)
+                {
+                    var col = hits[i].collider;
+                    if (col == null) continue;
+                    if (col.GetComponentInParent<XROrigin>() != null) continue;
+                    if (col.GetComponentInParent<CharacterController>() != null) continue;
+                    if (col.GetComponentInParent<FlashlightBeam>() != null) continue;
+                    if (col.GetComponentInParent<Chaser>() != null) continue;
+                    if (hits[i].distance < nearestWall)
+                    {
+                        nearestWall = hits[i].distance;
+                        wallHit = true;
+                    }
+                }
 
-            State = FinaleState.Running;
-            director.ResumeRound();
-            Debug.Log("[Finale] Resetting -> Running", this);
-            if (!gaveUp) GameEvents.Raise(SignalCaught);
-            GameEvents.Raise(SignalRestart);
-            GameEvents.Raise(SignalLiquidationDone);
+                float dist = ChaserPacingMath.ClampDeathCamDistance(config.deathCamDistance, config.deathCamMinDistance, wallHit, nearestWall);
+                Vector3 target = new Vector3(head.x + dir.x * dist, feet.y, head.z + dir.z * dist);
+                if (NavMesh.SamplePosition(target, out var navHit, 1.5f, NavMesh.AllAreas)) target.y = navHit.position.y;
+                by.PositionForDeathCam(target, head);
+                return true;
+            }
+            catch (System.Exception ex)
+            {
+                Debug.LogWarning($"[Finale] DeathCam placement failed: {ex.Message}", this);
+                return false;
+            }
+        }
+
+        IEnumerator DeathCamRoutine(Chaser by)
+        {
+            bool handedOff = false;
+            bool caughtFired = false;
+            try
+            {
+                State = FinaleState.Resetting;
+                if (director != null)
+                {
+                    director.Running = false;
+                    director.HoldAll();
+                }
+                if (proximityFeedback != null) proximityFeedback.StopFeedback();
+                LockLocomotion();
+
+                if (by == null)
+                {
+                    handedOff = true;
+                    yield return CaughtRoutine(CopyRegistry.DeathCause.Captured, skipFadeOut: false, caughtStartedAlreadyFired: false);
+                    yield break;
+                }
+
+                if (fader != null) yield return fader.FadeOut(Color.black, config.blinkSeconds);
+
+                if (by == null || !TryPlaceChaserForDeathCam(by))
+                {
+                    handedOff = true;
+                    yield return CaughtRoutine(CopyRegistry.DeathCause.Captured, skipFadeOut: true, caughtStartedAlreadyFired: false);
+                    yield break;
+                }
+
+                try { CreateDesaturationVolume(); }
+                catch (System.Exception ex)
+                {
+                    Debug.LogWarning($"[Finale] DeathCam Volume failed: {ex.Message}", this);
+                }
+
+                Coroutine fadeIn = fader != null ? StartCoroutine(fader.FadeIn(config.deathCamFadeIn)) : null;
+                float visualElapsed = 0f;
+                float fadeInSeconds = Mathf.Max(0.01f, config.deathCamFadeIn);
+                while (visualElapsed < config.deathCamFadeIn)
+                {
+                    if (by == null) break;
+                    visualElapsed += Time.unscaledDeltaTime;
+                    if (deathCamVolume != null)
+                        deathCamVolume.weight = Mathf.Clamp01(visualElapsed / Mathf.Max(0.01f, config.deathCamDesatRampSeconds));
+                    if (proximityFeedback != null)
+                        proximityFeedback.SetEdgeOverride(Mathf.Lerp(0f, config.deathCamEdgeAlpha, Mathf.Clamp01(visualElapsed / fadeInSeconds)));
+                    yield return null;
+                }
+                if (fadeIn != null) yield return fadeIn;
+                if (proximityFeedback != null) proximityFeedback.SetEdgeOverride(config.deathCamEdgeAlpha);
+
+                if (by != null)
+                {
+                    by.PlayGrabPose();
+                    caughtFired = true;
+                    CaughtStarted?.Invoke();
+                    if (director != null && director.audioHub != null) director.audioHub.PlayGrabWhisper();
+                    if (proximityFeedback != null)
+                        proximityFeedback.SendDualHaptic(config.deathCamHapticStrong, config.deathCamHapticStrongSeconds);
+
+                    float holdElapsed = 0f;
+                    bool weakSent = false;
+                    while (holdElapsed < config.deathCamHold && by != null)
+                    {
+                        float dt = Time.unscaledDeltaTime;
+                        holdElapsed += dt;
+                        visualElapsed += dt;
+                        if (deathCamVolume != null && deathCamVolume.weight < 1f)
+                            deathCamVolume.weight = Mathf.Clamp01(visualElapsed / Mathf.Max(0.01f, config.deathCamDesatRampSeconds));
+                        if (!weakSent && holdElapsed >= config.deathCamHapticStrongSeconds)
+                        {
+                            weakSent = true;
+                            if (proximityFeedback != null)
+                                proximityFeedback.SendDualHaptic(config.deathCamHapticWeak, config.deathCamHapticWeakSeconds);
+                        }
+                        yield return null;
+                    }
+                }
+
+                if (fader != null) yield return fader.FadeOut(Color.black, config.deathCamFadeOut);
+
+                CleanupDesaturationVolume();
+                if (proximityFeedback != null) proximityFeedback.SetEdgeOverride(0f);
+                handedOff = true;
+                yield return CaughtRoutine(CopyRegistry.DeathCause.Captured, skipFadeOut: true, caughtStartedAlreadyFired: caughtFired);
+            }
+            finally
+            {
+                CleanupDesaturationVolume();
+                if (proximityFeedback != null) proximityFeedback.SetEdgeOverride(0f);
+                if (!handedOff)
+                {
+                    RestoreLocomotion();
+                    if (this != null && isActiveAndEnabled && State == FinaleState.Resetting)
+                        StartCoroutine(CaughtRoutine(CopyRegistry.DeathCause.Captured, skipFadeOut: fader != null && fader.Alpha >= 0.99f, caughtStartedAlreadyFired: caughtFired));
+                }
+            }
+        }
+
+        IEnumerator CaughtRoutine(CopyRegistry.DeathCause cause, bool skipFadeOut = false, bool caughtStartedAlreadyFired = false)
+        {
+            try
+            {
+                State = FinaleState.Resetting;
+                if (director != null) director.Running = false;
+                if (cause != CopyRegistry.DeathCause.GaveUp && !caughtStartedAlreadyFired) CaughtStarted?.Invoke();
+                var death = registry.RecordDeath(cause, FinalePlayer.Feet, FinalePlayer.FlatForward);
+                bool gaveUp = cause == CopyRegistry.DeathCause.GaveUp;
+                if (wristTag != null) wristTag.SetRestartProgress(0f);
+                if (gaveUp) GameEvents.Raise(SignalGiveUp);
+                Debug.Log(gaveUp ? "[Finale] Running -> Resetting (gave up)" : "[Finale] Running -> Resetting (caught)", this);
+
+                if (!skipFadeOut && fader != null) yield return fader.FadeOut(Color.black, config.fadeToBlackSeconds);
+
+                director.ClearAll();
+                if (nameWall != null) nameWall.Rebuild(death.DeathNumber);
+
+                KeepFlashlightInHand();
+                Vector3 face = nameWall != null ? nameWall.NewestNamePosition - (entrancePoint != null ? entrancePoint.position : FinalePlayer.Feet)
+                                                : (roomRoot != null ? -roomRoot.right : Vector3.left);
+                if (entrancePoint != null) FinalePlayer.TeleportTo(entrancePoint.position, face);
+                if (returnDoor != null) returnDoor.SetLitImmediate();
+                yield return null;   // let the rig settle before spawning around it
+
+                director.SpawnRound(death.DeathNumber);
+                GameEvents.Raise(SignalDeep);   // V1.0: the door is lit from the start now: the escape music goes on (or returns after a give-up)
+                if (wristTag != null) wristTag.SetName(registry.CurrentName, true);
+                WokeAfterDeath?.Invoke();
+                if (fader != null) yield return fader.FadeIn(config.fadeFromBlackSeconds);
+
+                registry.BeginRound();
+                if (nameWall != null) yield return nameWall.PlayLiquidation();
+                else yield return new WaitForSecondsRealtime(config.liquidationSeconds);
+
+                State = FinaleState.Running;
+                director.ResumeRound();
+                Debug.Log("[Finale] Resetting -> Running", this);
+                if (!gaveUp) GameEvents.Raise(SignalCaught);
+                GameEvents.Raise(SignalRestart);
+                GameEvents.Raise(SignalLiquidationDone);
+            }
+            finally
+            {
+                RestoreLocomotion();
+            }
         }
 
         /// <summary>The flashlight stays with the player: attached to the hand that held it (right by default), on.</summary>
@@ -327,6 +577,9 @@ namespace FarmSide.Finale
         {
             bool running = State == FinaleState.Running;
             State = returned ? FinaleState.Returned : FinaleState.Escaped;
+            RestoreLocomotion();
+            CleanupDesaturationVolume();
+            if (proximityFeedback != null) proximityFeedback.StopFeedback();
             director.Running = false;
             director.ClearAll();
             if (running && !preview) registry.EndRound();
@@ -354,6 +607,9 @@ namespace FarmSide.Finale
         {
             var from = State;
             State = FinaleState.Resetting;   // blocks the triggers while fading
+            RestoreLocomotion();
+            CleanupDesaturationVolume();
+            if (proximityFeedback != null) proximityFeedback.StopFeedback();
             if (wristTag != null) wristTag.SetRestartProgress(0f);
             if (vignette != null) vignette.Suppress();
             director.Running = false;

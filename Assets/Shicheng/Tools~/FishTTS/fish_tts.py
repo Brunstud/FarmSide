@@ -32,6 +32,12 @@ def sha256(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def source_hashes(data):
+    """Hashes of a source file as raw bytes, LF-normalized and CRLF-normalized, so a line-ending change alone is not 'out of date'."""
+    lf = data.replace(b'\r\n', b'\n')
+    return {sha256(data), sha256(lf), sha256(lf.replace(b'\n', b'\r\n'))}
+
+
 CATEGORY = re.compile(r'[1-5]_[A-Za-z_][A-Za-z0-9_]*\Z')
 AUDIO_EXTENSIONS = {'.wav', '.mp3', '.ogg'}
 MANUAL_PREFIX = '@'
@@ -46,7 +52,7 @@ def read_input(cfg):
     paths = {path.relative_to(data).as_posix(): path for path in current}
     stale = set(sources).symmetric_difference(paths)
     stale.update(name for name in set(sources).intersection(paths)
-                 if not paths[name].is_file() or sha256(paths[name].read_bytes()) != sources[name])
+                 if not paths[name].is_file() or sources[name] not in source_hashes(paths[name].read_bytes()))
     if stale:
         raise ValueError('Category export is out of date. Run Export TTS Script. Changed sources: ' + ', '.join(sorted(stale)))
 

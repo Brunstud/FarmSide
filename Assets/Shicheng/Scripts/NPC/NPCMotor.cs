@@ -1042,6 +1042,10 @@ public class NPCMotor : MonoBehaviour
                $"nearestDoor=[{doorInfo}] task={core?.ActiveLayer}/{runner?.Task?.Id} step={stepInfo} wait_signal={waitSignal} waitReason={waitReason}";
     }
 
+    internal float LowSpeedStallSeconds => watchdogLowSpeedTime;
+    internal string DescribeStuckState(string tag) => BuildWatchdogReport(tag, traversingLink);
+    internal void ClearLowSpeedStall() => watchdogLowSpeedTime = 0f;
+
     public bool WaitingAtDoor => doorGate.Holding;
     public bool HoldingAtDoor => doorGate.Holding;
     public bool FinalFacingSettled => !arrivalArmed || finalTurn.Done;

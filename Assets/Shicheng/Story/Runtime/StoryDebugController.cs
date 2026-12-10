@@ -61,6 +61,9 @@ namespace FarmSide.Story.Runtime
             if (vrPanel && GetComponent<StoryDebugVrPanel>() == null) gameObject.AddComponent<StoryDebugVrPanel>().controller = this;
         }
 
+        public bool OpenDaytimeRest() => director && director.TryGetComponent<SleepController>(out var sleep)
+            && sleep.TryDaytimeRest(fromDebug:true);
+
         public Director Core => director != null ? director.Core : null;
         public bool Ready => Application.isPlaying && Core != null;
 
@@ -96,7 +99,7 @@ namespace FarmSide.Story.Runtime
 
         void Update()
         {
-            if (!Ready) return;
+            if (!Ready || director.GameplayPaused) return;
             timer.Delay = autoDelay;
             if (!autoAdvance) { timer.Reset(); return; }
             var need = CurrentNeed();
@@ -219,7 +222,8 @@ namespace FarmSide.Story.Runtime
                 case WaitActionKind.JumpHour:
                     if (GameClock.I == null) { Report("no GameClock"); return; }
                     BeforeStart();
-                    GameClock.I.JumpTo(action.Hour, 1f);
+                    if (report) Core.SeekToTime(Core.Board.GetInt("day",1),action.Hour,TimeSource.Debug);
+                    else GameClock.I.JumpTo(action.Hour,1f); // satisfy an active scripted wait
                     if (report) Report("clock → " + StoryClock.Format(action.Hour));
                     break;
             }

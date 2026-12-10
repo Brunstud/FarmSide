@@ -15,23 +15,154 @@ MonoBehaviour:
   initialTitle: Sunshine Farm
   revealedTitle: FarmSide
   tribute: A Tribute to MiSide
-  course: "CS 417 \xB7 Intro to Extended Reality"
-  project: SIM Project
+  course: 
+  project: 
   sections:
-  - title: Team
+  - title: "Developed by"
+    compact: 0
     entries:
-    - name: Shicheng
-      contribution: NPC Design and Behavior
+    - name: "Shicheng Hu"
+      contribution: "NPC Design and Behavior"
       description: 
-    - name: Yunfan
-      contribution: Indoor Scene and Tasks
+    - name: "Yunfan Zhang"
+      contribution: "Indoor Scene and Tasks"
       description: 
-    - name: Zijian
-      contribution: Outdoor Scene and Tasks
+    - name: "Zijian Zhong"
+      contribution: "Outdoor Scene and Tasks"
       description: 
-  - title: Fonts
+  - title: "Course"
+    compact: 1
     entries:
-    - name: "Fredoka \u2014 SIL Open Font License"
+    - name: "CS 417 \u00b7 Intro to Extended Reality"
+      contribution: "UIUC \u00b7 Fall 2026"
+      description: 
+    - name: "Instructor"
+      contribution: "Livingston McPherson"
+      description: 
+    - name: "Teaching Assistant"
+      contribution: "William Goss"
+      description: 
+  - title: "Voice"
+    compact: 1
+    entries:
+    - name: "Kuri's voice"
+      contribution: "AI-generated with Fish Audio"
+      description: 
+    - name: "Voice model \"Crazy Mita\""
+      contribution: "@saikochan lilets"
+      description: 
+  - title: "Characters & Animation"
+    compact: 1
+    entries:
+    - name: "Kuri"
+      contribution: "Shicheng Hu, made with VRoid Studio (pixiv)"
+      description: 
+    - name: "Salopette Skirt, Knit Cardigan"
+      contribution: "HULAFT (BOOTH)"
+      description: 
+    - name: "Hikari Summer Dress, Nemesia Pajamas"
+      contribution: "awa (BOOTH)"
+      description: 
+    - name: "Short Boots"
+      contribution: "Kuro no Soko (BOOTH)"
+      description: 
+    - name: "Starry Sky Shoes"
+      contribution: "Es-R (BOOTH)"
+      description: 
+    - name: "Sparkling Eye Texture"
+      contribution: "TEGE (BOOTH)"
+      description: 
+    - name: "Flower Crown"
+      contribution: "Kyo / Akataki, Rocket Studio (BOOTH)"
+      description: 
+    - name: "Animations"
+      contribution: "Mixamo (Adobe)"
+      description: 
+  - title: "Music"
+    compact: 1
+    entries:
+    - name: "MusicMenu"
+      contribution: "MakenCat (MiSide OST)"
+      description: 
+    - name: "Hoshi Ga Matataku Konnayoruni (Orgel)"
+      contribution: "supercell"
+      description: 
+    - name: "Dao Xiang"
+      contribution: "Jay Chou"
+      description: 
+    - name: "Carefree, Cattails, Chase Pulse, Darkest Child"
+      contribution: "Kevin MacLeod (incompetech.com)"
+      description: 
+    - name: "Licensed under Creative Commons: By Attribution 4.0"
+      contribution: "creativecommons.org/licenses/by/4.0"
+      description: 
+    - name: "Gogo no Nemuri, Kuonji-tei de Choushoku wo"
+      contribution: "Hideyuki Fukasawa, perf. FeZus"
+      description: 
+    - name: "Echo of Starsong (feat. Eda)"
+      contribution: "Triodust & Chia-Wei Hsu"
+      description: 
+    - name: "I Know That I'll Always Have a Place Here With You"
+      contribution: "Triodust & Chia-Wei Hsu"
+      description: 
+    - name: "First Step"
+      contribution: "Hans Zimmer"
+      description: 
+    - name: "Le Grand Caf\u00e9 de Lumi\u00e8re"
+      contribution: "Lorien Testard"
+      description: 
+    - name: "Sleep"
+      contribution: "Scott Buckley (CC-BY 4.0, scottbuckley.com.au)"
+      description: 
+    - name: "Double Back (VHS ver.)"
+      contribution: "Cicada Sirens & 1000 Eyes"
+      description: 
+    - name: "Nightmare Assembly Line"
+      contribution: "Center Music (Path to Nowhere)"
+      description: 
+    - name: "Mita no Shokyoku"
+      contribution: "taOsama7"
+      description: 
+    - name: "Yume Tourou"
+      contribution: "RADWIMPS"
+      description: 
+    - name: "Kaerimichi (The Road Home)"
+      contribution: "Hideyuki Fukasawa"
+      description: 
+    - name: "Catch You Now"
+      contribution: "Reverse: 1999"
+      description: 
+  - title: "Software and Fonts"
+    compact: 1
+    entries:
+    - name: "Unity \u00b7 XR Interaction Toolkit \u00b7 TextMeshPro"
+      contribution: "Unity Technologies"
+      description: 
+    - name: "UniVRM"
+      contribution: "VRM Consortium (MIT)"
+      description: 
+    - name: "VRoid Studio"
+      contribution: "pixiv"
+      description: 
+    - name: "Fredoka"
+      contribution: "SIL Open Font License"
+      description: 
+  - title: "Special Thanks"
+    compact: 1
+    entries:
+    - name: "MiSide"
+      contribution: "the game that inspired this project"
+      description: 
+  - title: "Notice"
+    compact: 1
+    entries:
+    - name: "FarmSide is an unofficial, non-commercial fan tribute made for coursework."
+      contribution: 
+      description: 
+    - name: "MiSide and all referenced music belong to their respective owners."
+      contribution: 
+      description: 
+    - name: "Music is used for educational, non-commercial coursework only."
       contribution: 
       description: 
   scrollSpeed: 33
@@ -40,7 +171,7 @@ MonoBehaviour:
   allowEndingASkip: 1
   allowEndingBSkip: 1
   endingBClosing: Good night, Sunshine.
-  endingBScrollScale: 0.85
+  endingBScrollScale: 1
   endingBHeartbeat: {fileID: 0}
   endingBHeartbeats: 4
   endingBAmbience: {fileID: 0}

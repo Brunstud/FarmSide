@@ -346,7 +346,7 @@ namespace FarmSide.Menu
             {
                 if (endingAWelcome != null && endingAWelcome.Length != 0)
                 {
-                    var filtered = System.Array.FindAll(endingAWelcome, l => l != null && (string.IsNullOrEmpty(l.id) || l.id == MenuLineIds.M14));
+                    var filtered = System.Array.FindAll(endingAWelcome, l => l != null && l.id == MenuLineIds.M14);
                     if (filtered.Length != 0) return filtered;
                 }
                 return DefaultEndingWelcome();
