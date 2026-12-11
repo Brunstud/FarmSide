@@ -614,12 +614,16 @@ task d2_return once when d2.note_read and !d2.done
   # 睡前约束同 0.4（已经在床上 = 立刻入睡）
   set sleep.hold false
   # 玩家不在床上：她担心地跟着玩家、一句比一句重地劝睡（d2_bed_nag），期间睡前约束同时计时；劝不动，约束到点照样闭眼
-  call d2_bed_nag
-  if !d2.nag_slept
+  if day < 3 and !player_asleep
+    call d2_bed_nag
+  end
+  if !d2.nag_slept and day < 3 and !player_asleep
     call bedtime_drowsy
   end
   # 睡眠转场在黑屏中把 day 加 1（→ 3），然后发 player_awake；mode.free 随 day >= 3 变 true，早安由 react_good_morning 负责
-  wait_until day >= 3 timeout=90
+  if day < 3
+    wait_until day >= 3 timeout=90
+  end
   if day < 3
     set day 3
   end
@@ -685,78 +689,92 @@ line L_d2_nag_6 "[sad]Why won't you listen to me…? I only want you safe." tone
 line L_d2_nag_relief "[joy]Thank you, Sunshine. [shy]That's all I wanted." tone="soft relief, warm, quietly certain, a gentle smile"   # 谢谢你，Sunshine。我要的就只是这个。
 
 task d2_bed_nag priority=routine
-  if !player_asleep and !player_in_bed
+  if !player_asleep and !player_in_bed and day < 3
     emit bedtime:start
     face player
     look player
     # 第一句劝（d2_spotted 或回房时那一句）之后，先给玩家 8 秒自己上床
-    wait_until player_in_bed or player_asleep or bedtime.sleep timeout=8
+    wait_until player_in_bed or player_asleep or bedtime.sleep or day >= 3 timeout=8
 
     # 第二次：走到玩家身边
-    if !player_in_bed and !player_asleep and !bedtime.sleep
+    if !player_in_bed and !player_asleep and !bedtime.sleep and day < 3
       approach player 1.9
-      face player
-      look player
-      say L_d2_nag_2
-      reward suspicion 5
-      wait_until player_in_bed or player_asleep or bedtime.sleep timeout=10
+      if !player_in_bed and !player_asleep and !bedtime.sleep and day < 3
+        face player
+        look player
+        say L_d2_nag_2
+        reward suspicion 5
+        wait_until player_in_bed or player_asleep or bedtime.sleep or day >= 3 timeout=10
+      end
     end
     # 第三次：靠得更近
-    if !player_in_bed and !player_asleep and !bedtime.sleep
+    if !player_in_bed and !player_asleep and !bedtime.sleep and day < 3
       approach player 1.5
-      face player
-      look player
-      say L_d2_nag_3
-      reward suspicion 5
-      wait_until player_in_bed or player_asleep or bedtime.sleep timeout=10
+      if !player_in_bed and !player_asleep and !bedtime.sleep and day < 3
+        face player
+        look player
+        say L_d2_nag_3
+        reward suspicion 5
+        wait_until player_in_bed or player_asleep or bedtime.sleep or day >= 3 timeout=10
+      end
     end
     # 第四次：小跑着追上来，语气发紧
-    if !player_in_bed and !player_asleep and !bedtime.sleep
+    if !player_in_bed and !player_asleep and !bedtime.sleep and day < 3
       approach player 1.2 run
-      face player
-      look player
-      say L_d2_nag_4
-      reward suspicion 5
-      wait_until player_in_bed or player_asleep or bedtime.sleep timeout=10
+      if !player_in_bed and !player_asleep and !bedtime.sleep and day < 3
+        face player
+        look player
+        say L_d2_nag_4
+        reward suspicion 5
+        wait_until player_in_bed or player_asleep or bedtime.sleep or day >= 3 timeout=10
+      end
     end
     # 约 60 秒：玩家自己的困意（和 bedtime_drowsy 同一句、同一个变暗），然后她继续劝
-    if !player_in_bed and !player_asleep and !bedtime.sleep
-      wait_until player_in_bed or player_asleep or bedtime.drowsy timeout=15
-      if !player_in_bed and !player_asleep and !bedtime.sleep
+    if !player_in_bed and !player_asleep and !bedtime.sleep and day < 3
+      wait_until player_in_bed or player_asleep or bedtime.drowsy or day >= 3 timeout=15
+      if !player_in_bed and !player_asleep and !bedtime.sleep and day < 3
         think L_r_think_tired
         emit vision:drowsy
         set d2.nag_drowsy true
       end
     end
     # 第五、第六次：不再加 suspicion（封顶 3 次），只是更重、更无助
-    if !player_in_bed and !player_asleep and !bedtime.sleep
+    if !player_in_bed and !player_asleep and !bedtime.sleep and day < 3
       approach player 1.1 run
-      face player
-      look player
-      say L_d2_nag_5
-      wait_until player_in_bed or player_asleep or bedtime.sleep timeout=12
+      if !player_in_bed and !player_asleep and !bedtime.sleep and day < 3
+        face player
+        look player
+        say L_d2_nag_5
+        wait_until player_in_bed or player_asleep or bedtime.sleep or day >= 3 timeout=12
+      end
     end
-    if !player_in_bed and !player_asleep and !bedtime.sleep
+    if !player_in_bed and !player_asleep and !bedtime.sleep and day < 3
       approach player 1.1
-      face player
-      look player
-      say L_d2_nag_6
+      if !player_in_bed and !player_asleep and !bedtime.sleep and day < 3
+        face player
+        look player
+        say L_d2_nag_6
+      end
     end
     # 约束到点之前继续陪着；上床 / 闭眼立即结束
-    wait_until player_in_bed or player_asleep or bedtime.sleep timeout=45
+    if !player_in_bed and !player_asleep and !bedtime.sleep and day < 3
+      wait_until player_in_bed or player_asleep or bedtime.sleep or day >= 3 timeout=45
+    end
 
-    if player_in_bed and !player_asleep
-      # 躺下了：一句放松的话，然后照旧去床边道晚安
-      face player
-      look player
-      say L_d2_nag_relief
-      call d2_goodnight_soft
-    else
-      if !player_asleep and !player_in_bed
-        # 一直没上床：睡前约束到点，眼睛闭上（和 bedtime_drowsy 末尾一样），她停下
-        look none
-        emit sleep:request
-        set d2.nag_slept true
+    if day < 3
+      if player_in_bed and !player_asleep
+        # 躺下了：一句放松的话，然后照旧去床边道晚安
+        face player
+        look player
+        say L_d2_nag_relief
+        call d2_goodnight_soft
+      else
+        if !player_asleep and !player_in_bed
+          # 一直没上床：睡前约束到点，眼睛闭上（和 bedtime_drowsy 末尾一样），她停下
+          look none
+          emit sleep:request
+          set d2.nag_slept true
+        end
       end
     end
   end
