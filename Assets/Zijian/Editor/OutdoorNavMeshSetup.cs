@@ -66,10 +66,7 @@ public static class OutdoorNavMeshSetup
             EditorUtility.SetDirty(modifier);
         }
         ConfigureGroundOnlyNavigation(root.transform);
-        var reservation = root.transform.Find("Yunfan House Reservation");
-        // Stop at the porch's navigable edge. The narrow outer lip receives
-        // the existing NPC DoorLink; the indoor surface owns the deck beyond it.
-        SetExclusion(reservation, new Vector3(0, 0, 75.4f), new Vector3(3.4f, 2, 1.2f));
+        // The house perimeter and full porch cutout are authored as a modifier volume in the outdoor scene.
         foreach (string name in new[] { "Day control", "Outdoor item return" })
         {
             var sign = root.GetComponentsInChildren<Transform>().Single(t => t.name == name);
