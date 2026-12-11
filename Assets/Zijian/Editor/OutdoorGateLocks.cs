@@ -24,19 +24,12 @@ public static partial class OutdoorStructureBuilder
         var approachPosition=approach.localPosition;approachPosition.y=-.098f;approach.localPosition=approachPosition; // Avoid coplanar grass/path flicker.
         wood=AssetDatabase.LoadAssetAtPath<Material>(Root+"/Materials/Warm Cedar.mat");
         var metal=Mat("Gate Iron",new Color(.12f,.14f,.15f));
-        var brass=Mat("Key Brass",new Color(.85f,.58f,.12f));
         var lockColor=Mat("Gate Lock Red",new Color(.55f,.1f,.08f));
         // The test key is reachable from Main's current outside spawn.
         Box("Test Key Pedestal",new Vector3(1.8f,.45f,46.8f),new Vector3(.65f,.9f,.65f),wood,group);
         var key=Group("GateKey_Front",group);key.localPosition=new Vector3(1.8f,1.13f,46.8f);
-        Box("Key Stem",new Vector3(0,-.1f,0),new Vector3(.025f,.23f,.025f),brass,key,false);
-        for(int i=0;i<12;i++)
-        {
-            float angle=i*Mathf.PI/6;
-            var ring=Box("Key Ring",new Vector3(Mathf.Sin(angle)*.075f,Mathf.Cos(angle)*.075f+.06f,0),new Vector3(.045f,.025f,.025f),brass,key,false);
-            ring.transform.localRotation=Quaternion.Euler(0,0,-angle*Mathf.Rad2Deg);
-        }
-        foreach(float y in new[]{-.13f,-.19f})Box("Key Tooth",new Vector3(.025f,y,0),new Vector3(.06f,.025f,.025f),brass,key,false);
+        var keyModel=AssetDatabase.LoadAssetAtPath<GameObject>(Root+"/Meshes/Front Gate Key.fbx");
+        PrefabUtility.InstantiatePrefab(keyModel,key);
         var keyCollider=key.gameObject.AddComponent<BoxCollider>();keyCollider.center=new Vector3(0,-.04f,0);keyCollider.size=new Vector3(.19f,.36f,.07f);
         var rb=key.gameObject.AddComponent<Rigidbody>();rb.mass=.15f;rb.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;
         var grab=key.gameObject.AddComponent<XRGrabInteractable>();grab.colliders.Clear();grab.colliders.Add(keyCollider);grab.throwOnDetach=false;
