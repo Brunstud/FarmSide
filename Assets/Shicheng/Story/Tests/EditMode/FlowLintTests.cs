@@ -48,7 +48,9 @@ namespace FarmSide.Story.Tests
         static HashSet<string> StoryPointIds()
         {
             var ids = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var line in Read(Root + "/Docs/StoryPoints.md").Split('\n'))
+            const string path = Root + "/Docs/StoryPoints.md";
+            if (!File.Exists(path)) Assert.Ignore("Point comparison requires local StoryPoints.md.");
+            foreach (var line in Read(path).Split('\n'))
             {
                 if (line.StartsWith("## 复用", StringComparison.Ordinal)) break;   // reused objects / zones / audit tables follow
                 var m = Regex.Match(line, @"^\| `([A-Za-z0-9_]+)` \|");
@@ -80,10 +82,16 @@ namespace FarmSide.Story.Tests
         [Test]
         public void TheWholeShippedFlowParsesAndValidatesWithoutErrors()
         {
-            var lib = LoadShipped();
+            var errors = StoryValidator.Validate(LoadShipped()).Where(i => i.IsError).Select(i => i.ToString()).ToList();
+            Assert.IsEmpty(errors, string.Join("\n", errors));
+        }
+
+        [Test]
+        public void ShippedFlowUsesDocumentedPoints()
+        {
             var points = StoryPointIds();
             Assert.Greater(points.Count, 25, "StoryPoints.md tables were not found");
-            var errors = StoryValidator.Validate(lib, points).Where(i => i.IsError).Select(i => i.ToString()).ToList();
+            var errors = StoryValidator.Validate(LoadShipped(), points).Where(i => i.IsError).Select(i => i.ToString()).ToList();
             Assert.IsEmpty(errors, string.Join("\n", errors));
         }
 

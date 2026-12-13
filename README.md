@@ -1,69 +1,56 @@
 # FarmSide
 
-> Codename. A VR farm-life sim that turns into an escape room. Inspired by *MiSide*.
-> CS 417 final project · Unity + XR Interaction Toolkit
+![FarmSide artwork featuring Kuri in a straw hat beside a farm stand](PromoExports/FarmSide%20Bonor.png)
 
-## Concept
+**A VR farm mystery with two endings** · [Visit FarmSide on itch.io](https://brunstud.itch.io/farmside)
 
-You wake up on a quiet manor remembering nothing but your name. A kind farm girl takes care of you, teaching you chores and farm work. But small anomalies keep piling up, and you start to suspect her — until you find out she is the one keeping you here. Now you have to escape without her noticing.
+You wake up at Sunshine Farm with only your name. Kuri shows you how to look after the crops, feed the animals and find your way around the farmhouse. By the third day, the most useful thing you've learned is when she'll be out of the house.
 
-| Act       | Gameplay                                 | She is…       |
-| --------- | ---------------------------------------- | -------------- |
-| Farm      | Chores, farming, exploring the manor     | A gentle guide |
-| Suspicion | Anomalies, forbidden rooms, hidden notes | Watching you   |
-| Escape    | Stealth, puzzles, reaching the gate      | Your captor    |
+| Morning chores | A walk past the pens | Below the farmhouse |
+| :---: | :---: | :---: |
+| ![Kuri beside the kitchen stove](PromoExports/Farm_Day_01_06_itch_1080p.jpg) | ![Kuri by the farm tools and animal pens at dusk](PromoExports/Farm_Day_01_14_itch_1080p.jpg) | ![A distant figure among the cellar crates](PromoExports/Farm_Day_01_15_itch_1080p.jpg) |
+
+## Life on the farm
+
+- **Learn the routine.** Tend the fields, store your harvest and make soup in the farmhouse kitchen.
+- **Watch Kuri.** She follows a daily schedule, reacts to where you go and can give chase. Look for clues in the rooms she keeps off limits.
+- **Find a way out.** Restore power, track down keys and navigate the maze to reach the gate. One ending unlocks **Farm Life**, a free-roam mode.
 
 ## Team
 
-| Member   | Role                                  | Folder             | Scenes                                                      | Main deliverables |
-| -------- | ------------------------------------- | ------------------ | ----------------------------------------------------------- | ----------------- |
-| Shicheng | NPC design and behavior, story system | `Assets/Shicheng/` | `Shicheng_NPC.unity`, `Shicheng_Finale.unity`, `Shicheng_Menu.unity` | Kuri NPC (state system, daily routine, story DSL, chase, death/respawn), Day 1–3 story, Finale and two endings, Menu, BGM/TTS, debug tools etc. |
-| Yunfan   | Indoor scene and tasks                | `Assets/Yunfan/`   | `Yunfan/Scenes/Yunfan_Indoor.unity`                         | Farmhouse interior, indoor tasks (cleaning, cooking, lights, radio), bed/sleep, cellar etc. |
-| Zijian   | Outdoor scene and tasks               | `Assets/Zijian/`   | `Zijian/Scenes/Zijian_Outdoor.unity`                        | Estate grounds, farm, animals, maze, gate/keys, outdoor tasks etc. |
+| Developer | Contributions |
+| --- | --- |
+| Shicheng Hu | Kuri's character design and behavior, story scripting and runtime, dialogue audio, menu and finale |
+| Yunfan Zhang | Farmhouse and cellar, cooking and cleaning interactions, power puzzles and sleep system |
+| Zijian Zhong | Estate grounds, crop and animal care, harvest storage, maze, minecart and gates |
 
-## Project structure
-
-```
-Assets/
-├── _Shared/        Shared scripts, XR rig, settings (team-owned)
-├── Scenes/
-│   └── Main.unity  XR rig, lighting, managers — loads the member scenes additively
-├── Shicheng/       NPC
-│   ├── Scenes/     Shicheng_NPC.unity etc.
-│   └── Sandbox/    Personal test scenes
-├── Yunfan/         Indoor
-│   ├── Scenes/     Yunfan_Indoor.unity
-│   └── Sandbox/
-└── Zijian/         Outdoor
-    ├── Scenes/     Zijian_Outdoor.unity
-    └── Sandbox/
-```
-
-Each member owns everything under their own folder, including the scene and its baked NavMesh and lighting data.
+The team connected indoor and outdoor interactions to Kuri's behavior and story progression through shared gameplay events. [Follow the development timeline](DEVELOPMENT.md) from the first farm prototype to the integrated VR experience.
 
 ## Getting started
 
-1. Install **Git LFS**, then clone the repo and run `git lfs pull` (the `.vrm` models and audio are LFS files; without this the import fails with shader/null errors).
-2. Open the project in Unity Hub with the version in `ProjectSettings/ProjectVersion.txt`.
-3. **To play (normal flow):** menu **FarmSide → Open Mrnu Scenes** and press Play. The game starts from the menu, and the Main scene and member scenes are loaded additively.
-4. **To edit with everything visible:** menu **FarmSide → Open All Scenes**. A debug Director is attached automatically, and the Story Signal Panel is available in the editor..
-5. **Quest build:** Android, IL2CPP, ARM64, OpenXR (Meta Quest). Add the scenes to Build Settings, including `Main` `Shicheng_Menu` `Shicheng_NPC` `Yunfan_Indoor` `Zijian_Outdoor` `Shicheng_Finale`. Delete the saved ending progress (`farm_side_ending_progress.json`) before a fresh run.
+For the game page, see [FarmSide on itch.io](https://brunstud.itch.io/farmside). To run the project in the editor, use **Unity 6000.5.6f1** and an OpenXR setup with tracked controllers.
 
-## Team rules
+1. Install Git and Git LFS. Run `git lfs install`, clone the repository and run `git lfs pull` from its root. LFS stores the character models, textures and audio.
+2. Open the project folder in Unity Hub. Let Unity resolve the [packages](Packages/manifest.json), including UniVRM and uLipSync from Git, and finish importing assets.
+3. Choose **FarmSide → Open Menu Scenes** and press **Play**. This opens the shared scene and the title screen together.
 
-- Only save your own scene. Discard changes to others' scenes.
-- Bake NavMesh only in Indoor and Outdoor scenes. Test floors go in your `Sandbox/`.
-- Don't put the XR rig, main light, or skybox in your own scene — they live in `Main`.
-- Pull before you start; check `git status` before you commit.
-- Work on a branch and open a pull request into `main`.
+For scene editing, **FarmSide → Open All Scenes** opens the farm directly. The [build configuration](ProjectSettings/EditorBuildSettings.asset) already lists all six scenes, with `Main` first. The Android XR settings target Meta Quest through OpenXR.
 
-## TODO
+## How the project fits together
 
-- [ ] Story interaction polish: dialogue length and pacing, player replies, click-on-NPC reminders per task
-- [ ] BGM setup: source tracks, assign clips to the BGM player, tune per-story cues and transitions
-- [ ] NPC pathfinding: arrival and turning, door sequence, follow distance, farm-field NavMesh
-- [ ] NPC animation: jogging and running, left-handed actions (stab, tea), transitions between states
-- [ ] NPC outfit switching (planned, not started)
-- [ ] Cross-scene integration: replace debug signals with real events from the indoor and outdoor scenes (wood, stone, basket, keys, gate, cellar hatch)
-- [ ] Full playthrough on Quest, performance pass (robot count, VRM size, outline shader)
-- [ ] Design Vision Doc, Technical Design Doc and Story Points evidence
+[Main.unity](Assets/Scenes/Main.unity) stays loaded while [MenuSceneFlow](Assets/Shicheng/Menu/Runtime/MenuSceneFlow.cs) switches between the menu and gameplay. Indoor, outdoor and NPC scenes load additively, so each can be edited independently.
+
+| Under [Assets](Assets/) | What's inside |
+| --- | --- |
+| [_Shared](Assets/_Shared/) | Scene bootstrap, game clock, sky and shared events |
+| [Shicheng](Assets/Shicheng/) | Kuri, menu, finale and the story runtime. [Story scripts](Assets/Shicheng/Story/Data/Scripts/) reference [dialogue](Assets/Shicheng/Story/Data/lines.csv) by ID. |
+| [Yunfan](Assets/Yunfan/) | Indoor scene, room prefabs and household interactions |
+| [Zijian](Assets/Zijian/) | Outdoor scene, farm systems and traversal |
+
+[Edit Mode tests](Assets/Shicheng/Story/Tests/EditMode/) cover story validation, event registration and item handling.
+
+---
+
+FarmSide is an unofficial, non-commercial tribute to *MiSide*. See the [in-game credits](Assets/Shicheng/Menu/CreditsConfig.asset) for music, voice, character assets and other acknowledgments. Third-party assets remain subject to their respective licenses.
+
+**DeskSide — Coming Soon** · An experiment with Kuri as a desktop companion.

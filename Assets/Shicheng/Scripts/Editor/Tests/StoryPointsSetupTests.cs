@@ -14,7 +14,12 @@ namespace FarmSide.Story.Tests
         // Relative to the project root (the Editor's working directory).
         const string DocsFolder = "Assets/Shicheng/Docs";
 
-        static string ReadDoc(string name) => File.ReadAllText(Path.Combine(DocsFolder, name)).Replace("\r\n", "\n");
+        static string ReadDoc(string name)
+        {
+            string path = Path.Combine(DocsFolder, name);
+            if (!File.Exists(path)) Assert.Ignore($"This comparison requires local {name}.");
+            return File.ReadAllText(path).Replace("\r\n", "\n");
+        }
 
         static string Block(string text, string tag)
         {

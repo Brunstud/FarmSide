@@ -273,8 +273,13 @@ namespace FarmSide.Story.Tests
         [Test]
         public void ZoneTablesInTheDocsMatchTheCode()
         {
-            string points = File.ReadAllText(Path.Combine(DocsFolder, "StoryPoints.md")).Replace("\r\n", "\n");
-            string outline = File.ReadAllText(Path.Combine(DocsFolder, "StoryMasterOutline.md")).Replace("\r\n", "\n");
+            string pointsPath = Path.Combine(DocsFolder, "StoryPoints.md");
+            string outlinePath = Path.Combine(DocsFolder, "StoryMasterOutline.md");
+            if (!File.Exists(pointsPath) || !File.Exists(outlinePath))
+                Assert.Ignore("Zone comparison requires local StoryPoints.md and StoryMasterOutline.md.");
+
+            string points = File.ReadAllText(pointsPath).Replace("\r\n", "\n");
+            string outline = File.ReadAllText(outlinePath).Replace("\r\n", "\n");
             string block = Block(points, "ZONES");
             Assert.AreEqual(block, Block(outline, "ZONES"), "StoryPoints.md and StoryMasterOutline section 13 must list the same zones");
             var rows = block.Split('\n').Where(l => l.StartsWith("| `"))
