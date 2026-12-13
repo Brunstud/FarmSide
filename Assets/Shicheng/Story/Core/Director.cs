@@ -211,11 +211,51 @@ namespace FarmSide.Story
             // P0: written before the layers see the signal, so a wait_until on seen.* / held.* sees it this tick.
             if (RecordSignals) SignalMemory.Record(Board, signal);
             Bedtime.OnSignal(signal, Actor.Now, Board);
+            AbortStaleStoryOnAwake(signal);
             Story.PostSignal(signal);
             Reaction.PostSignal(signal);
             Routine.PostSignal(signal);
             foreach (var t in Library.Tasks)
                 if (t.OnSignal != null && SignalPattern.Match(t.OnSignal, signal)) triggers[t.Id] = Actor.Now;
+        }
+
+        /// <summary>
+        /// When waking up into Day 3+ (free mode), any Day 1-2 story task still mid-flight (such as d2_return / d2_bed_nag)
+        /// must end immediately so it cannot resume after react_good_morning and block the Day 3 transition.
+        /// </summary>
+        void AbortStaleStoryOnAwake(string signal)
+        {
+            if (signal != SignalMemory.SignalAwake) return;
+            int day = Board.GetInt(SleepRules.DayKey, 1);
+            if (day < StoryMode.FreeFromDay) return;
+            if (!Story.IsActive || Story.Task == null) return;
+            int taskDay = StoryNodeTime.DayOfFile(Story.Task.File);
+            if (taskDay != 1 && taskDay != 2) return;
+
+            var stale = Story.Task;
+            StoryLog.Info($"[Story] aborting '{stale.Id}' on {signal} (day {day}).");
+            Story.Abort();
+            if (stale.Once) completed.Add(stale.Id);
+            if (stale.Id == "d2_return")
+            {
+                Board.Set("d2.done", true);
+                Board.Set(SleepRules.HoldKey, false);
+            }
+            else if (stale.Id == "d1_bedtime")
+            {
+                Board.Set("d1.done", true);
+            }
+            if (ActiveLayer == Layer.Story && !Chase.IsActive)
+            {
+                ActiveLayer = Layer.None;
+                SwitchingTo = Layer.None;
+                Actor.ResetBody();
+                LayerChanged?.Invoke(Layer.Story, Layer.None);
+            }
+            else if (SwitchingTo == Layer.Story)
+            {
+                SwitchingTo = Layer.None;
+            }
         }
 
         // ------------------------------------------------------------------ eligibility

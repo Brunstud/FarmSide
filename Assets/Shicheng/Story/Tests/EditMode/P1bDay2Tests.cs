@@ -572,5 +572,48 @@ namespace FarmSide.Story.Tests
             Assert.AreEqual("d2_investigate", d.Story.Task.Id);
             Assert.IsTrue(board.GetBool("d2.left"));
         }
+
+        [Test]
+        public void WakeUpOnDayThreeAbortsReturnAndMarksDayTwoDone()
+        {
+            var run = JumpToReturn(true, null, false);
+            var emitted = new List<string>();
+            run.Director.Emitted += emitted.Add;
+            run.Until(25);
+            Assert.IsTrue(run.Director.Story.IsActive);
+            Assert.AreEqual("d2_return", run.Director.Story.Task.Id);
+
+            run.Board.Set(SleepRules.DayKey, 3);
+            run.Director.PostSignal(SignalMemory.SignalAwake);
+            run.Actor.Log.Clear();
+            emitted.Clear();
+
+            run.Until(40);
+            Assert.IsTrue(run.Board.GetBool("d2.done"), "d2.done should be true after waking on Day 3");
+            Assert.IsFalse(run.Director.Story.IsActive, "d2_return should stay finished and not restart");
+            Assert.IsFalse(run.Actor.Log.Any(e => e.Contains("L_d2_nag_") || e.Contains("L_d2_goodnight_soft")),
+                "no nag or goodnight lines after waking up");
+            Assert.IsFalse(emitted.Any(s => s == "bedtime:start" || s == SleepRules.SignalRequest),
+                "no bedtime:start or sleep:request after waking up");
+        }
+
+        [Test]
+        public void BedNagExitsImmediatelyWhenAlreadyDayThree()
+        {
+            var lib = LoadShipped();
+            var board = new Blackboard();
+            lib.ApplyDefaults(board);
+            board.Set(SleepRules.DayKey, 3);
+            var actor = new FakeActor { LineDuration = 1, ThinkDuration = 1 };
+            var d = new Director(lib, board, actor) { AutoRunStory = false, AutoRunReactions = false };
+            var emitted = new List<string>();
+            d.Emitted += emitted.Add;
+
+            Assert.IsTrue(d.StartTaskById("d2_bed_nag"));
+            d.Tick();
+            Assert.IsFalse(d.Story.IsActive, "d2_bed_nag should exit immediately on Day 3+");
+            Assert.IsFalse(actor.Log.Any(e => e.Contains("L_d2_nag_") || e.Contains("L_d2_goodnight_soft")));
+            Assert.IsFalse(emitted.Any(s => s == "bedtime:start" || s == SleepRules.SignalRequest));
+        }
     }
 }
